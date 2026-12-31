@@ -16,6 +16,10 @@ from Df.Harness.Idea.WorkspaceXmlBuilder import WorkspaceXmlBuilder
 # "Make IDEA WorkspaceGenerator writes atomic with preimage rollback":
 # https://github.com/dmitry-ai/harness/issues/1452
 from Df.Harness.lib.storage import dfh_replace_bytes
+# 2026-12-31
+# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+# https://github.com/dmitry-ai/harness/issues/1555
+import os
 import subprocess
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 class WorkspaceGenerator:
@@ -24,6 +28,9 @@ class WorkspaceGenerator:
 	# @used-by tests/41–60/59.py
 	# @used-by tests/41–60/59.py::T59::t10
 	# @used-by tests/41–60/59.py::T59::t11
+	# @used-by tests/41–60/59.py::T59::t12
+	# @used-by tests/41–60/59.py::T59::t15
+	# @used-by tests/41–60/59.py::T59::t16
 	# @used-by tests/41–60/59.py::T59::t2
 	# @used-by tests/41–60/59.py::T59::t3
 	# @used-by tests/41–60/59.py::T59::t4
@@ -67,7 +74,10 @@ class WorkspaceGenerator:
 		icon_bytes = WorkspaceGenerator.__resolve_icon(ctx, opts.icon_path)
 		planned: dict[Path, str] = {}
 		planned_bin: dict[Path, bytes] = {}
-		WorkspaceGenerator.__plan_project_files(ctx, macros, excludes, planned)
+		# 2026-12-31
+		# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+		# https://github.com/dmitry-ai/harness/issues/1555
+		WorkspaceGenerator.__plan_project_files(ctx, macros, (excludes, specs), planned)
 		tracker = IdeaModels.AuditCollector()
 		for idx in range(1, opts.instances + 1):
 			spec = IdeaModels.InstanceRenderSpec(flatten_modules=flatten, index=idx, inst_dir=ctx.root / '.idea' / f'{slug}--{idx}', macros=macros, profiles=tuple(active), specs=specs, title_prefix=title_prefix, vcs_roots=vcs_roots)
@@ -108,6 +118,9 @@ class WorkspaceGenerator:
 	# @used-by tests/41–60/59.py
 	# @used-by tests/41–60/59.py::T59::t10
 	# @used-by tests/41–60/59.py::T59::t11
+	# @used-by tests/41–60/59.py::T59::t12
+	# @used-by tests/41–60/59.py::T59::t15
+	# @used-by tests/41–60/59.py::T59::t16
 	# @used-by tests/41–60/59.py::T59::t2
 	# @used-by tests/41–60/59.py::T59::t3
 	# @used-by tests/41–60/59.py::T59::t4
@@ -126,6 +139,19 @@ class WorkspaceGenerator:
 		else:
 			r = self.__finish_apply(ctx, active, opts, title_prefix)
 		return r
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :meth:`WorkspaceGenerator.__plan_project_files()`
+	@staticmethod
+	def __mounted_forbidden_zones(ctx: ProjectContext, macros: dict[str, str], specs: tuple[dict[str, Any], ...]) -> frozenset[str]:
+		dirs = IdeaModels.MacroDirs(base_dir=ctx.root / '.idea', props_dir=ctx.root / '.idea')
+		mounted: set[Path] = set()
+		for ms in specs:
+			macro = str(ms.get('macro') or '').strip()
+			if macro in macros:
+				mounted.add(Path(os.path.normcase(os.path.abspath(PropertiesResolver.expand_url(f'file://${macro}$', dirs, macros)))))
+		return frozenset((z for z in IdeaModels.FORBIDDEN_ROOT_EXCLUDES if any((Path(os.path.normcase(os.path.abspath(ctx.root / z))).is_relative_to(m) for m in mounted))))
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__collect_plan()`
 	@staticmethod
@@ -166,14 +192,19 @@ class WorkspaceGenerator:
 			if prof_def.is_file() and (not dst.is_file()):
 				planned_bin[dst] = prof_def.read_bytes()
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
 	# @used-by :meth:`WorkspaceGenerator.__collect_plan()`
 	@staticmethod
-	def __plan_project_files(ctx: ProjectContext, macros: dict[str, str], excludes: list[str], planned: dict[Path, str]) -> None:
+	def __plan_project_files(ctx: ProjectContext, macros: dict[str, str], root_cfg: tuple[list[str], tuple[dict[str, Any], ...]], planned: dict[Path, str]) -> None:
+		excludes, specs = root_cfg
 		idea_root = ctx.root / '.idea'
 		if macros:
 			planned[idea_root / '.properties'] = PropertiesResolver.render_properties(macros)
 		u_iml = idea_root / '_.iml'
-		planned[u_iml] = InstanceXmlBuilder.render_root_iml(excludes, existing_iml=u_iml)
+		allowed = WorkspaceGenerator.__mounted_forbidden_zones(ctx, macros, specs)
+		planned[u_iml] = InstanceXmlBuilder.render_root_iml(excludes, existing_iml=u_iml, allowed_zones=allowed)
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__apply_rename_only()`
 	@staticmethod

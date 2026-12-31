@@ -177,9 +177,13 @@ class T48(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			ctx = ProjectContext.scan(self._seed_v2(Path(td).resolve() / 'ex'))
 			ex = ProjectDetector.collect_root_excludes(ctx, (GenericProfile(),))
-			self.assertEqual(('ꙮ', '🕮'), BaseProfile.DEFAULT_ROOT_EXCLUDES)
-			self.assertIn('ꙮ', ex)
-			self.assertIn('🕮', ex)
+			# 2026-12-31
+			# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+			# https://github.com/dmitry-ai/harness/issues/1555
+			self.assertFalse(hasattr(BaseProfile, 'DEFAULT_ROOT_EXCLUDES'))
+			self.assertEqual(('.agents', 'ꙮ', '🕮'), IdeaModels.FORBIDDEN_ROOT_EXCLUDES)
+			for zone in IdeaModels.FORBIDDEN_ROOT_EXCLUDES:
+				self.assertNotIn(zone, ex)
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`T48.t10()`
 	# @used-by :meth:`T48.t3()`

@@ -101,10 +101,10 @@ class ProjectDetector:
 	@staticmethod
 	def collect_root_excludes(ctx: ProjectContext, profiles: Sequence[BaseProfile]) -> list[str]:
 		# 2026-12-31
-		# "Exclude journal and manual directories from V2 root IDEA IML":
-		# https://github.com/dmitry-ai/harness/issues/1441
-		seen: set[str] = set(BaseProfile.DEFAULT_ROOT_EXCLUDES)
-		r: list[str] = list(BaseProfile.DEFAULT_ROOT_EXCLUDES)
+		# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+		# https://github.com/dmitry-ai/harness/issues/1555
+		seen: set[str] = set()
+		r: list[str] = []
 		for prof in profiles:
 			for ex in prof.root_excludes(ctx):
 				if ex not in seen:

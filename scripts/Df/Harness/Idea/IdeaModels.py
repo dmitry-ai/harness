@@ -39,6 +39,10 @@ class IdeaModels:
 		'Cache_Data',
 		'*.hprof',
 	)
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	FORBIDDEN_ROOT_EXCLUDES: tuple[str, ...] = ('.agents', 'ꙮ', '🕮')
 	SLOT1_DEFAULT = '⛯'
 	__SLOT_SUFFIX_RE = re.compile(r'^(?P<prefix>.+?)\s+(?:⛯(?:\s+\S+)?|Plans|ꙮM?\s+[≺≻]|🕮\s+[1-3]|\d{2,})$')
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
@@ -57,6 +61,10 @@ class IdeaModels:
 	@dataclass
 	class AuditCollector:
 		errors: list[str] = field(default_factory=list)
+		# 2026-12-31
+		# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+		# https://github.com/dmitry-ai/harness/issues/1555
+		instance_mounted_roots: dict[str, set[Path]] = field(default_factory=dict)
 		seen_cls: set[str] = field(default_factory=set)
 		seen_pids: set[str] = field(default_factory=set)
 		warnings: list[str] = field(default_factory=list)

@@ -65,6 +65,83 @@ class T59(unittest.TestCase):
 			with self.assertRaises(OSError) as cm:
 				WorkspaceGenerator(idea_running_fn=lambda: []).apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='RB'))
 		self.assertTrue(any(('Rollback failed' in n for n in getattr(cm.exception, '__notes__', ()))))
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root = self._tmp_root('t12-bidir')
+		self._seed_v2_magento(root)
+		gen = WorkspaceGenerator(idea_running_fn=lambda: [])
+		self.assertTrue(gen.apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='BI'))['valid'])
+		u_iml = root / '.idea/_.iml'
+		clean_xml = u_iml.read_text(encoding='utf-8')
+		poison = '<excludeFolder url="file://$MODULE_DIR$/ꙮ" /><excludeFolder url="file://$MODULE_DIR$/🕮" /><excludeFolder url="file://$MODULE_DIR$/.agents" /><excludePattern pattern="ꙮ*" />'
+		u_iml.write_text(clean_xml.replace('</content>', f'{poison}</content>'), encoding='utf-8')
+		bad = WorkspaceAuditor().audit(root, strict_names=True)
+		joined = '\n'.join(bad['errors'])
+		self.assertFalse(bad['valid'])
+		for tok in ('ꙮ', '🕮', '.agents', 'excludePattern'):
+			self.assertIn(tok, joined)
+		healed = gen.apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='BI'))
+		self.assertTrue(healed['valid'], healed.get('errors'))
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		root = self._T13_ROOT
+		inst = root / '.idea/t13-mounted--1'
+		pats = ''.join((f'<excludePattern pattern="{p}" />' for p in IdeaModels.EXCLUDE_PATTERNS))
+		(inst / 'Agents.iml').write_text(f'<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$/../../.agents">{pats}</content></component></module>', encoding='utf-8')
+		mods_p = inst / '.idea/modules.xml'
+		mods_p.write_text(mods_p.read_text(encoding='utf-8').replace('</modules>', '<module fileurl="file://$PROJECT_DIR$/Agents.iml" filepath="$PROJECT_DIR$/Agents.iml" /></modules>'), encoding='utf-8')
+		u_iml = root / '.idea/_.iml'
+		u_iml.write_text(u_iml.read_text(encoding='utf-8').replace('</content>', '<excludeFolder url="file://$MODULE_DIR$/.agents" /></content>'), encoding='utf-8')
+		ok = WorkspaceAuditor().audit(root, strict_names=True)
+		self.assertTrue(ok['valid'], ok.get('errors'))
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root = self._T14_ROOT
+		pats = ''.join((f'<excludePattern pattern="{p}" />' for p in IdeaModels.EXCLUDE_PATTERNS))
+		iml_xml = f'<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$/../../.agents">{pats}</content></component></module>'
+		for idx in (1, 2):
+			inst = root / f'.idea/t14-multi-inst--{idx}'
+			(inst / 'Agents.iml').write_text(iml_xml, encoding='utf-8')
+			mods_p = inst / '.idea/modules.xml'
+			mods_p.write_text(mods_p.read_text(encoding='utf-8').replace('</modules>', '<module fileurl="file://$PROJECT_DIR$/Agents.iml" filepath="$PROJECT_DIR$/Agents.iml" /></modules>'), encoding='utf-8')
+			if 1 == idx:
+				u_iml = root / '.idea/_.iml'
+				u_iml.write_text(u_iml.read_text(encoding='utf-8').replace('</content>', '<excludeFolder url="file://$MODULE_DIR$/.agents" /></content>'), encoding='utf-8')
+				self.assertFalse(WorkspaceAuditor().audit(root, strict_names=True)['valid'])
+		self.assertTrue(WorkspaceAuditor().audit(root, strict_names=True)['valid'])
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root = self._T15_ROOT
+		u_iml = root / '.idea/_.iml'
+		base_xml = u_iml.read_text(encoding='utf-8')
+		for bad_url in ('file://$MODULE_DIR$', 'file://$MODULE_DIR$/', 'file://$MODULE_DIR$/./ꙮ', 'file://$MODULE_DIR$/a/../🕮', 'file://$MODULE_DIR$/.AGENTS'):
+			u_iml.write_text(base_xml.replace('</content>', f'<excludeFolder url="{bad_url}" /></content>'), encoding='utf-8')
+			self.assertFalse(WorkspaceAuditor().audit(root, strict_names=True)['valid'], bad_url)
+		self.assertTrue(WorkspaceGenerator(idea_running_fn=lambda: []).apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='NR'))['valid'])
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root = self._T15_ROOT
+		u_iml = root / '.idea/_.iml'
+		base_xml = u_iml.read_text(encoding='utf-8')
+		for bad_url in ('file://$MODULE_DIR$//.agents', 'file://$MODULE_DIR$///ꙮ', 'file://$MODULE_DIR$/\\.agents', 'file://$MODULE_DIR$///', 'file://$MODULE_DIR$/a/../..'):
+			u_iml.write_text(base_xml.replace('</content>', f'<excludeFolder url="{bad_url}" /></content>'), encoding='utf-8')
+			self.assertFalse(WorkspaceAuditor().audit(root, strict_names=True)['valid'], bad_url)
+		self.assertTrue(WorkspaceGenerator(idea_running_fn=lambda: []).apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='NR'))['valid'])
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -220,6 +297,7 @@ class T59(unittest.TestCase):
 		self.assertIn('missing or empty <content url>', joined)
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`T59.t11()`
+	# @used-by :meth:`T59.t12()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t9()`
@@ -244,6 +322,7 @@ class T59(unittest.TestCase):
 		return m_root
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`T59.t11()`
+	# @used-by :meth:`T59.t12()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t7()`
@@ -273,5 +352,19 @@ T59._T10_ROOT = T59._tmp_root('latest-reapply')
 T59._seed_v2_magento(T59._T10_ROOT)
 (T59._T10_ROOT / 'src.svg').write_bytes(b'<svg/>')
 WorkspaceGenerator(idea_running_fn=lambda: []).apply(T59._T10_ROOT, IdeaModels.ApplyOptions(icon_path=T59._T10_ROOT / 'src.svg', instances=2, name_prefix='m-latest', title_prefix='ML'))
+# 2026-12-31
+# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+# https://github.com/dmitry-ai/harness/issues/1555
+T59._T14_ROOT = T59._tmp_root('t14-multi-inst')
+T59._seed_v2_magento(T59._T14_ROOT)
+(T59._T14_ROOT / '.agents').mkdir(exist_ok=True)
+WorkspaceGenerator(idea_running_fn=lambda: []).apply(T59._T14_ROOT, IdeaModels.ApplyOptions(instances=2, title_prefix='MI'))
+T59._T13_ROOT = T59._tmp_root('t13-mounted')
+T59._seed_v2_magento(T59._T13_ROOT)
+(T59._T13_ROOT / '.agents').mkdir(exist_ok=True)
+WorkspaceGenerator(idea_running_fn=lambda: []).apply(T59._T13_ROOT, IdeaModels.ApplyOptions(instances=1, title_prefix='MT'))
+T59._T15_ROOT = T59._tmp_root('t15-norm-rt')
+T59._seed_v2_magento(T59._T15_ROOT)
+WorkspaceGenerator(idea_running_fn=lambda: []).apply(T59._T15_ROOT, IdeaModels.ApplyOptions(instances=1, title_prefix='NR'))
 if '__main__' == __name__:
 	unittest.main()

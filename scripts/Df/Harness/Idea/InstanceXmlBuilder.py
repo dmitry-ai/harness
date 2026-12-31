@@ -3,6 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Idea.IdeaModels import IdeaModels
+# 2026-12-31
+# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+# https://github.com/dmitry-ai/harness/issues/1555
+import os
+import posixpath
 import xml.etree.ElementTree as ET
 # 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 class InstanceXmlBuilder:
@@ -25,20 +30,41 @@ class InstanceXmlBuilder:
 		ET.SubElement(nmr, 'orderEntry', {'type': 'inheritedJdk'})
 		ET.SubElement(nmr, 'orderEntry', {'type': 'sourceFolder', 'forTests': 'false'})
 		return InstanceXmlBuilder.__serialize(mod)
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :meth:`InstanceXmlBuilder.__preserved_entries()`
+	# @used-by :meth:`InstanceXmlBuilder.render_root_iml()`
+	@staticmethod
+	def __is_obsolete_exclude(url: str, base_url: str, obsolete_names: frozenset[str], strip_self: bool) -> bool:
+		raw = url.strip()
+		if raw == base_url:
+			r = strip_self
+		elif raw.startswith(f'{base_url}/'):
+			rel = posixpath.normpath(raw[len(base_url) + 1:].replace('\\', '/').lstrip('/')).strip('/')
+			esc = strip_self and rel.split('/', 1)[0] in ('.', '..')
+			r = esc or os.path.normcase(rel) in {os.path.normcase(x) for x in obsolete_names}
+		else:
+			r = False
+		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
 	# @used-by :meth:`InstanceXmlBuilder.render_module_iml()`
 	# @used-by :meth:`InstanceXmlBuilder.render_root_iml()`
 	@staticmethod
-	def __preserved_entries(existing_iml: Path | None, base_url: str, skip_ex: set[str], skip_src: set[str]) -> tuple[list[str], list[dict[str, str]]]:
+	def __preserved_entries(existing_iml: Path | None, base_url: str, skip_cfg: tuple[set[str], set[str], frozenset[str]]) -> tuple[list[str], list[dict[str, str]]]:
+		skip_ex, skip_src, obsolete_names = skip_cfg
 		extra_ex: list[str] = []
 		extra_src: list[dict[str, str]] = []
 		seen_src = set(skip_src)
 		root_el = InstanceXmlBuilder.__try_parse(existing_iml)
 		if None is not root_el:
-			obsolete = {f'{base_url}/{item}' for item in InstanceXmlBuilder.__OBSOLETE_EXCLUDES}
+			strip_self = any((z in obsolete_names for z in IdeaModels.FORBIDDEN_ROOT_EXCLUDES))
 			for el in root_el.findall('.//excludeFolder'):
 				u = el.attrib.get('url', '')
-				if u and u.startswith(base_url) and u not in skip_ex and u not in obsolete and u not in extra_ex:
+				if u and u.startswith(base_url) and u not in skip_ex and (not InstanceXmlBuilder.__is_obsolete_exclude(u, base_url, obsolete_names, strip_self)) and u not in extra_ex:
 					extra_ex.append(u)
 			for sf in root_el.findall('.//sourceFolder'):
 				u = sf.attrib.get('url', '')
@@ -101,6 +127,7 @@ class InstanceXmlBuilder:
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t12
+	# @used-by tests/41–60/49.py::T49::t14
 	# @used-by tests/41–60/49.py::T49::t4
 	# @used-by tests/41–60/49.py::T49::t8
 	@staticmethod
@@ -108,7 +135,10 @@ class InstanceXmlBuilder:
 		base_url = f"file://${spec['macro']}$"
 		default_ex = [f'{base_url}/{ex}' for ex in spec.get('excludes') or () if ex not in InstanceXmlBuilder.__OBSOLETE_EXCLUDES]
 		default_src = [{'url': f'{base_url}/{rel}', 'isTestSource': 'true' if is_test else 'false'} for rel, is_test in spec.get('sources') or ()]
-		extra_ex, extra_src = InstanceXmlBuilder.__preserved_entries(existing_iml, base_url, set(default_ex), {s['url'] for s in default_src})
+		# 2026-12-31
+		# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+		# https://github.com/dmitry-ai/harness/issues/1555
+		extra_ex, extra_src = InstanceXmlBuilder.__preserved_entries(existing_iml, base_url, (set(default_ex), {s['url'] for s in default_src}, InstanceXmlBuilder.__OBSOLETE_EXCLUDES))
 		return InstanceXmlBuilder.__build_iml_xml(base_url, sorted({*default_ex, *extra_ex}), [*default_src, *extra_src])
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
@@ -139,13 +169,22 @@ class InstanceXmlBuilder:
 		ET.SubElement(st, 'option', {'name': 'USE_PROJECT_PROFILE', 'value': 'false'})
 		return InstanceXmlBuilder.__serialize(comp, xml_decl=False)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_project_files()`
+	# @used-by tests/41–60/49.py::T49::t13
+	# @used-by tests/41–60/49.py::T49::t14
+	# @used-by tests/41–60/49.py::T49::t15
 	# @used-by tests/41–60/49.py::T49::t4
 	@staticmethod
-	def render_root_iml(excludes: list[str], existing_iml: Path | None=None) -> str:
+	def render_root_iml(excludes: list[str], existing_iml: Path | None=None, *, allowed_zones: set[str] | frozenset[str]=frozenset()) -> str:
 		base_url = 'file://$MODULE_DIR$'
-		default_ex = [f'{base_url}/{ex}' for ex in sorted({*excludes}) if ex not in InstanceXmlBuilder.__OBSOLETE_EXCLUDES]
-		extra_ex, extra_src = InstanceXmlBuilder.__preserved_entries(existing_iml, base_url, set(default_ex), set())
+		norm_allowed = {os.path.normcase(z.strip('/')) for z in allowed_zones}
+		unmounted = frozenset((z for z in IdeaModels.FORBIDDEN_ROOT_EXCLUDES if os.path.normcase(z) not in norm_allowed))
+		obsolete = InstanceXmlBuilder.__OBSOLETE_EXCLUDES | unmounted
+		default_ex = [f'{base_url}/{ex}' for ex in sorted({*excludes}) if not InstanceXmlBuilder.__is_obsolete_exclude(f'{base_url}/{ex}', base_url, obsolete, bool(unmounted))]
+		extra_ex, extra_src = InstanceXmlBuilder.__preserved_entries(existing_iml, base_url, (set(default_ex), set(), obsolete))
 		return InstanceXmlBuilder.__build_iml_xml(base_url, sorted({*default_ex, *extra_ex}), extra_src)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`

@@ -226,6 +226,43 @@ class T49(unittest.TestCase):
 		re_iml = InstanceXmlBuilder.render_module_iml({'name': 'Magento', 'macro': 'df.m', 'excludes': ['var'], 'sources': []}, existing_iml=old_iml)
 		sf_urls = [el.attrib.get('url') for el in ET.fromstring(re_iml).findall('.//sourceFolder')]
 		self.assertEqual(['file://$df.m$/lib'], sf_urls)
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		root = self._tmp_root('t13-root-purge')
+		old_root = root / '_.iml'
+		old_root.write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$/ꙮ" /><excludeFolder url="file://$MODULE_DIR$/ꙮ/" /><excludeFolder url="file://$MODULE_DIR$/🕮" /><excludeFolder url="file://$MODULE_DIR$/.agents" /><excludeFolder url="file://$MODULE_DIR$/custom_ex" /></content></component></module>', encoding='utf-8')
+		re_iml = InstanceXmlBuilder.render_root_iml(['Ⰿ/≻/♕/⛯/𝐖', 'ꙮ', '🕮', '.agents'], existing_iml=old_root)
+		ex_urls = [el.attrib.get('url') for el in ET.fromstring(re_iml).findall('.//excludeFolder')]
+		self.assertEqual(['file://$MODULE_DIR$/custom_ex', 'file://$MODULE_DIR$/Ⰿ/≻/♕/⛯/𝐖'], ex_urls)
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root = self._tmp_root('t14-norm-stack')
+		old_root = root / '_.iml'
+		old_root.write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$" /><excludeFolder url="file://$MODULE_DIR$/./ꙮ" /><excludeFolder url="file://$MODULE_DIR$/a/../🕮" /><excludeFolder url="file://$MODULE_DIR$/.AGENTS" /></content></component></module>', encoding='utf-8')
+		re_unmounted = InstanceXmlBuilder.render_root_iml(['Ⰿ/≻/♕/⛯/𝐖'], existing_iml=old_root)
+		self.assertEqual(['file://$MODULE_DIR$/Ⰿ/≻/♕/⛯/𝐖'], [el.attrib.get('url') for el in ET.fromstring(re_unmounted).findall('.//excludeFolder')])
+		re_mounted = InstanceXmlBuilder.render_root_iml(['Ⰿ/≻/♕/⛯/𝐖', '.agents'], existing_iml=old_root, allowed_zones=frozenset({'.agents'}))
+		self.assertIn('file://$MODULE_DIR$/.agents', [el.attrib.get('url') for el in ET.fromstring(re_mounted).findall('.//excludeFolder')])
+		old_mod = root / 'Magento.iml'
+		old_mod.write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$df.m$"><excludeFolder url="file://$df.m$/.agents" /><excludeFolder url="file://$df.m$/.git" /></content></component></module>', encoding='utf-8')
+		re_mod = InstanceXmlBuilder.render_module_iml({'name': 'Magento', 'macro': 'df.m', 'excludes': ['var'], 'sources': []}, existing_iml=old_mod)
+		self.assertEqual(['file://$df.m$/.agents', 'file://$df.m$/var'], [el.attrib.get('url') for el in ET.fromstring(re_mod).findall('.//excludeFolder')])
+	# 2026-12-31
+	# "Enforce bidirectional V2 IDEA root zone visibility invariant":
+	# https://github.com/dmitry-ai/harness/issues/1555
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root = self._tmp_root('t15-escape-slash')
+		old_root = root / '_.iml'
+		old_root.write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$//" /><excludeFolder url="file://$MODULE_DIR$/a/../.." /><excludeFolder url="file://$MODULE_DIR$/.." /><excludeFolder url="file://$MODULE_DIR$/../p/.agents" /><excludeFolder url="file://$MODULE_DIR$//.agents" /><excludeFolder url="file://$MODULE_DIR$/\\.agents" /></content></component></module>', encoding='utf-8')
+		re_iml = InstanceXmlBuilder.render_root_iml(['Ⰿ/≻/♕/⛯/𝐖'], existing_iml=old_root)
+		self.assertEqual(['file://$MODULE_DIR$/Ⰿ/≻/♕/⛯/𝐖'], [el.attrib.get('url') for el in ET.fromstring(re_iml).findall('.//excludeFolder')])
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t7()`
@@ -272,6 +309,9 @@ class T49(unittest.TestCase):
 	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t11()`
 	# @used-by :meth:`T49.t12()`
+	# @used-by :meth:`T49.t13()`
+	# @used-by :meth:`T49.t14()`
+	# @used-by :meth:`T49.t15()`
 	# @used-by :meth:`T49.t2()`
 	# @used-by :meth:`T49.t3()`
 	# @used-by :meth:`T49.t4()`

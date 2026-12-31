@@ -74,6 +74,7 @@ class PropertiesResolver:
 	# @used-by :meth:`Df.Harness.Idea.JvmMacroVerifier.JvmMacroVerifier.__validate_jvm_macros()`
 	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.audit_project()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_iml_content()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__mounted_forbidden_zones()`
 	# @used-by tests/41–60/48.py::T48::t2
 	# @used-by tests/41–60/59.py::T59::t8
 	@staticmethod
