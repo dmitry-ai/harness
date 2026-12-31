@@ -13,7 +13,6 @@ from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Git.HookRunner import HookRunner
-from Df.Harness.Git.LocalTagRefReader import LocalTagRefReader
 from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 import atexit
@@ -44,19 +43,19 @@ class T223(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
-		bad = (
-			['git', 'tag', '-d', '11.7.4'], ['git', 'tag', '--delete', '11.7.4'], ['git', 'tag', '-f', '11.7.4'], ['git', 'tag', '--force', '11.7.4'], ['git', 'tag', '-af', '11.7.4', '-m', 'x'], ['git', 'tag', '-df', '11.7.4'],
-			['git', 'update-ref', '-d', 'refs/tags/11.7.4'], ['git', 'update-ref', 'refs/tags/11.7.4', 'a' * 40], ['git', 'update-ref', '--stdin'], ['git', 'update-ref', '--stdin', '-z'],
-			['git', 'push', '-f', 'origin', 'main'], ['git', 'push', '--force', 'origin', 'main'], ['git', 'push', '--force-with-lease', 'origin', 'main'], ['git', 'push', '--delete', 'origin', '11.7.4'], ['git', 'push', '-d', 'origin', '11.7.4'], ['git', 'push', '--prune', 'origin'], ['git', 'push', '--mirror', 'origin'], ['git', 'push', 'origin', ':refs/tags/11.7.4'], ['git', 'push', 'origin', ':11.7.4'], ['git', 'push', 'origin', '+refs/tags/11.7.4:refs/tags/11.7.4'],
-		)
-		ok = (
-			['git', 'tag', '11.7.5'], ['git', 'tag', '-a', '-m', 'fix draft', '11.7.5'], ['git', 'tag', '-mfix', '11.7.5'], ['git', 'tag', '-l'],
-			['git', 'update-ref', 'refs/heads/dev', 'a' * 40], ['git', 'push', 'origin', 'main'], ['git', 'push', 'origin', 'refs/tags/11.7.5'],
-		)
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		repo = self._mk_repo('t2')
+		(repo / '.git/refs/tags/11.7.4').write_text('a' * 40 + '\n', encoding='utf-8')
+		bad = (['git', 'update-ref', '-d', 'refs/tags/11.7.4'], ['git', 'update-ref', 'refs/tags/11.7.4', 'a' * 40], ['git', 'update-ref', '--stdin'], ['git', 'update-ref', '--stdin', '-z'], ['git', 'push', '--mirror', 'origin'], ['git', 'push', '--no-verify', 'origin', 'main'], ['git', 'push', '-f', '--follow-tags', 'origin', 'main'], ['git', 'push', '--prune', '--tags', 'origin'], ['git', 'push', '--prune', 'origin', 'refs/tags/11.7.4'], ['git', 'push', '-f', '--tags', 'origin'], ['git', 'push', '--force', 'origin', 'refs/tags/11.7.4'], ['git', 'push', '--force-with-lease', 'origin', 'refs/tags/11.7.4'], ['git', 'push', '--delete', 'origin', 'refs/tags/11.7.4'], ['git', 'push', '-d', 'origin', 'refs/tags/11.7.4'], ['git', 'push', 'origin', ':refs/tags/11.7.4'], ['git', 'push', 'origin', '+refs/tags/11.7.4:refs/tags/11.7.4'], ['git', 'push', 'origin', '+HEAD:refs/tags/11.7.4'])
+		bad_local = (['git', 'push', '--delete', 'origin', '11.7.4'], ['git', 'push', 'origin', ':11.7.4'], ['git', 'push', '-f', 'origin', '11.7.4'], ['git', 'push', 'origin', '+11.7.4'], ['git', 'push', 'origin', '+11.7.4:11.7.3'])
+		ok = (['git', 'tag', '11.7.5'], ['git', 'tag', '-a', '-m', 'fix draft', '11.7.5'], ['git', 'tag', '-mfix', '11.7.5'], ['git', 'tag', '-l'], ['git', 'tag', '-d', 'draft-tag'], ['git', 'tag', '-f', 'draft-tag'], ['git', 'update-ref', 'refs/heads/dev', 'a' * 40], ['git', 'push', 'origin', 'main'], ['git', 'push', 'origin', 'refs/tags/11.7.5'], ['git', 'push', '--delete', 'origin', 'feature-branch'], ['git', 'push', 'origin', ':refs/heads/feature-branch'], ['git', 'push', '--force-with-lease', 'origin', 'feature-branch'], ['git', 'push', 'origin', '+refs/heads/dev:refs/heads/dev'], ['git', 'push', '--prune', 'origin'])
 		for argv in bad:
 			self.assertIsNotNone(TagImmutabilitySpecification.argv_violation(argv), msg=str(argv))
+		for argv in bad_local:
+			self.assertIsNotNone(TagImmutabilitySpecification.argv_violation(argv, repo=repo), msg=str(argv))
 		for argv in ok:
-			self.assertIsNone(TagImmutabilitySpecification.argv_violation(argv), msg=str(argv))
+			self.assertIsNone(TagImmutabilitySpecification.argv_violation(argv, repo=repo), msg=str(argv))
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
@@ -75,37 +74,44 @@ class T223(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
-		repo, a, b = (self._mk_repo('t4'), 'a' * 40, 'b' * 40)
-		rem_calls: list[str] = []
-		rem_fn = lambda _r, rem: (rem_calls.append(rem), {'11.7.4': a, '2026-12-31': a})[1]
-		loc_fn = lambda _r: {'11.7.4': b, '11.7.5': b, '2026-12-31': a, 'v2': b}
-		self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'refs/tags/11.7.4'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', '11.7.4'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['--tags', 'origin'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'HEAD:refs/tags/11.7.4'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', f'{b}:refs/tags/11.7.4'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', f'{a}:refs/tags/11.7.4'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'refs/tags/11.7.5'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertIsNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'refs/tags/2026-12-31'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		before = len(rem_calls)
-		self.assertIsNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'main'], remote_tags_fn=rem_fn, local_tags_fn=loc_fn))
-		self.assertEqual(before, len(rem_calls))
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		repo, a = (self._mk_repo('t4'), 'a' * 40)
+		probed: list[str] = []
+		probe_ok = lambda _r, t: (probed.append(t), (a, True) if '11.7.4' == t else (None, True))[1]
+		probe_err = lambda _r, t: (probed.append(t), (None, False))[1]
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-f', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', 'draft', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', 'draft'], probe_fn=probe_err))
+		probed.clear()
+		self.assertIsNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', 'draft'], probe_fn=probe_ok))
+		self.assertIsNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-f', 'draft', 'HEAD'], probe_fn=probe_ok))
+		self.assertEqual(['draft', 'draft'], probed)
+		probed.clear()
+		self.assertIsNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['11.7.5'], probe_fn=probe_ok))
+		self.assertIsNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-l'], probe_fn=probe_ok))
+		self.assertEqual([], probed)
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
-		repo, a, b = (self._mk_repo('t5'), 'a' * 40, 'b' * 40)
-		rem_fn = lambda _r, _rem: {'11.7.4': a}
-		fake_read = lambda _s, args, **_kw: SimpleNamespace(returncode=0, stdout=(f'{a}\t\t11.7.4\n{b}\t\tv2\n' if 'for-each-ref' == args[0] else f'{b}\n').encode('utf-8'))
-		with patch.object(RepoGate, 'run_read', fake_read):
-			with patch.object(LocalTagRefReader, 'resolve_tag_oid', return_value=(None, True)):
-				self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'refs/tags/v2:refs/tags/11.7.4'], remote_tags_fn=rem_fn))
-			with patch.object(LocalTagRefReader, 'resolve_tag_oid', return_value=(None, False)):
-				self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'HEAD:refs/tags/11.7.4'], remote_tags_fn=rem_fn))
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		repo = self._mk_repo('t5')
+		(repo / '.git/refs/tags/11.7.4').write_text('a' * 40 + '\n', encoding='utf-8')
+		sub = repo / 'nested/sub'
+		sub.mkdir(parents=True, exist_ok=True)
 		self.assertIsNotNone(TagImmutabilitySpecification.command_violation('$t = "11.7.4"; git push origin :refs/tags/$t'))
 		self.assertIsNotNone(TagImmutabilitySpecification.command_violation('git update-ref --stdin'))
+		self.assertIsNotNone(TagImmutabilitySpecification.command_violation('git push --delete origin 11.7.4', cwd=sub))
+		self.assertIsNotNone(TagImmutabilitySpecification.command_violation(f'git --git-dir "{repo / ".git"}" push --delete origin 11.7.4'))
+		self.assertIsNotNone(TagImmutabilitySpecification.command_violation(f'GIT_DIR="{repo / ".git"}" git push --delete origin 11.7.4'))
+		self.assertIsNone(TagImmutabilitySpecification.command_violation('git push --delete origin feature-branch', cwd=sub))
+		self.assertIsNone(TagImmutabilitySpecification.command_violation('git push --force-with-lease origin feature-branch', cwd=sub))
+		self.assertIsNone(TagImmutabilitySpecification.command_violation('git tag -d draft-tag', cwd=sub))
 		self.assertIsNone(TagImmutabilitySpecification.command_violation('git tag -l && git push origin main'))
 		pol_tag = TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'any'})}, policy_sha256='t1')
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_tag) as m_pre:
@@ -116,25 +122,25 @@ class T223(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1529
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
-		repo = self._mk_repo('t6')
-		pol_empty = TurnAspectPolicy.empty()
-		pol_tag = TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'shell'})}, policy_sha256='t2')
-		pol_intr = TurnAspectPolicy.empty().with_freestyle(True, intrinsic=True)
-		with patch('Df.Harness.Cli.GitShim.is_agent_git_context', return_value=True), patch.object(MainCheckoutMutationSpecification, 'verify_or_raise'), patch.object(RepoGate, 'ensure_hooks') as m_hooks, patch.object(RepoGate, 'verify_push_blob_sizes'):
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		from Df.Harness.Git.ReleaseTagPublisher import ReleaseTagPublisher
+		repo, a = (self._mk_repo('t6'), 'a' * 40)
+		pol_empty, pol_tag = (TurnAspectPolicy.empty(), TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'shell'})}, policy_sha256='t2'))
+		probe_fn = lambda _r, t, **_kw: (a, True) if '11.7.4' == t else ((None, False) if 'neterr' == t else (None, True))
+		with patch('Df.Harness.Cli.GitShim.is_agent_git_context', return_value=True), patch.object(MainCheckoutMutationSpecification, 'verify_or_raise'), patch.object(RepoGate, 'ensure_hooks') as m_hooks, patch.object(RepoGate, 'verify_push_blob_sizes'), patch.object(RepoGate, 'run_read') as m_read, patch.object(ReleaseTagPublisher, 'probe_pushed_tag_sha', side_effect=probe_fn):
 			with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_empty):
-				GitShim(['tag', '-l'], cwd=repo).run()
+				[GitShim(av, cwd=repo).run() for av in (['tag', '-l'], ['tag', '-d', 'draft'])]
 				m_hooks.assert_not_called()
-				for argv in (['tag', '-d', '11.7.4'], ['update-ref', '-d', 'refs/tags/11.7.4'], ['update-ref', '--stdin'], ['push', 'origin', ':refs/tags/11.7.4']):
+				[GitShim(av, cwd=repo).run() for av in (['push', 'origin', '--delete', 'feature-branch'], ['push', 'origin', 'refs/tags/11.7.5'])]
+				m_read.assert_not_called()
+				for argv in (['tag', '-d', '11.7.4'], ['tag', '-d', 'neterr'], ['update-ref', '-d', 'refs/tags/11.7.4'], ['update-ref', '--stdin'], ['push', 'origin', ':refs/tags/11.7.4']):
 					with self.assertRaisesRegex(ValueError, 'tag_immutability'):
 						GitShim(argv, cwd=repo).run()
-				with patch.object(TagImmutabilitySpecification, 'verify_push_remote_tags', return_value='EXEC-5 / git.tag_immutability: collision'), self.assertRaisesRegex(ValueError, 'collision'):
-					GitShim(['push', 'origin', 'refs/tags/11.7.4'], cwd=repo).run()
-			with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_intr), self.assertRaisesRegex(ValueError, 'tag_immutability'):
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_empty.with_freestyle(True, intrinsic=True)), self.assertRaisesRegex(ValueError, 'tag_immutability'):
 				GitShim(['tag', '-f', '11.7.4'], cwd=repo).run()
 			with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_tag):
-				GitShim(['tag', '-f', '11.7.4'], cwd=repo).run()
-				GitShim(['push', '--force', 'origin', 'refs/tags/11.7.4:refs/tags/11.7.4'], cwd=repo).run()
+				[GitShim(av, cwd=repo).run() for av in (['tag', '-f', '11.7.4'], ['push', '--force', 'origin', 'refs/tags/11.7.4:refs/tags/11.7.4'])]
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
@@ -162,21 +168,24 @@ class T223(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
-		repo, a, b = (self._mk_repo('t8'), 'a' * 40, 'b' * 40)
-		rem_calls, git_calls = ([], [])
-		rem_fn = lambda _r, rem: (rem_calls.append(rem), {'11.7.4': a, 'dev': a})[1]
-		ls_out = f"{'9' * 40}\trefs/tags/11.7.4\n{a}\trefs/tags/11.7.4^{{}}\n"
-		fake_read = lambda _s, args, **_kw: (git_calls.append(args[0]), SimpleNamespace(returncode=0, stdout=(ls_out if 'ls-remote' == args[0] else (f'{a}\t\t11.7.4\n{b}\t\tv2\n' if 'for-each-ref' == args[0] else f'{b}\n')).encode('utf-8')))[1]
-		with patch.object(RepoGate, 'run_read', fake_read):
-			self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'refs/tags/11.7.4'], local_tags_fn=lambda _r: {'11.7.4': b}))
-			with patch.object(LocalTagRefReader, 'resolve_tag_oid', return_value=(None, True)):
-				self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'refs/tags/v2:11.7.4'], remote_tags_fn=rem_fn))
-			with patch.object(LocalTagRefReader, 'resolve_tag_oid', return_value=(None, False)):
-				self.assertIsNotNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['--tags', 'origin', 'HEAD:refs/tags/11.7.4'], remote_tags_fn=rem_fn))
-				rem_calls.clear()
-				git_calls.clear()
-				self.assertIsNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'dev'], remote_tags_fn=rem_fn))
-				self.assertEqual(([], []), (rem_calls, git_calls))
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		repo, a = (self._mk_repo('t8'), 'a' * 40)
+		probe_ok = lambda _r, t: (a, True) if '11.7.4' == t else (None, True)
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-af', '11.7.4', '-m', 'msg'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-am', 'Release 11.7.4', '-f', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-afm', 'msg', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-fF', 'notes.txt', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', '--', '11.7.4'], probe_fn=probe_ok))
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d'], probe_fn=probe_ok))
+		self.assertIsNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-mmsg', '-f', 'draft', 'HEAD'], probe_fn=probe_ok))
+		bare = self._TMP / 't8_bare'
+		(bare / 'refs/tags').mkdir(parents=True, exist_ok=True)
+		(bare / 'HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(bare / 'refs/tags/11.7.4').write_text(f'{a}\n', encoding='utf-8')
+		(repo / '.git/config').write_text(f'[remote "origin"]\n\turl = {bare}\n', encoding='utf-8')
+		self.assertIsNotNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', '11.7.4']))
+		self.assertIsNone(TagImmutabilitySpecification.verify_local_tag_mutation(repo, ['-d', 'local-only']))
 	# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
 	# https://github.com/dmitry-ai/harness/issues/1540
 	# @used-by :mod:`unittest`
@@ -190,14 +199,18 @@ class T223(unittest.TestCase):
 		pol_gw = TurnAspectPolicy(grants={'gate.git_write': frozenset({'any'})}, policy_sha256='gw1')
 		pol_ti = TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'shell'})}, policy_sha256='ti1')
 		with patch.object(PreToolRegistry, 'discover', return_value=subset), patch.object(FreestyleReadOnlyGuard, 'fast_path_decision', return_value=None), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None), patch.object(StageAdapter, 'refresh_on_pre_tool_denial', return_value=None):
+			# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+			# https://github.com/dmitry-ai/harness/issues/1557
 			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_gw):
-				d_tag = PreToolRegistry().run('run_command', {'CommandLine': 'git tag -d 11.7.4'}, {'cwd': str(repo)}, record_stall=False)
-				d_push = PreToolRegistry().run('run_command', {'CommandLine': 'git push origin :refs/tags/11.7.4'}, {'cwd': str(repo)}, record_stall=False)
+				d_ref = PreToolRegistry().run('run_command', {'CommandLine': 'git update-ref -d refs/tags/11.7.4'}, {'cwd': str(repo)}, record_stall=False)
+				d_push = PreToolRegistry().run('run_command', {'CommandLine': 'git push --no-verify origin --delete remote-only'}, {'cwd': str(repo)}, record_stall=False)
+				a_draft = PreToolRegistry().run('run_command', {'CommandLine': 'git tag -d draft-tag'}, {'cwd': str(repo)}, record_stall=False)
+				a_br = PreToolRegistry().run('run_command', {'CommandLine': 'git push --delete origin feature-branch'}, {'cwd': str(repo)}, record_stall=False)
 			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_ti):
-				a_tag = PreToolRegistry().run('run_command', {'CommandLine': 'git tag -d 11.7.4'}, {'cwd': str(repo)}, record_stall=False)
+				a_push = PreToolRegistry().run('run_command', {'CommandLine': 'git push origin :refs/tags/11.7.4'}, {'cwd': str(repo)}, record_stall=False)
 				d_nv = PreToolRegistry().run('run_command', {'CommandLine': 'git commit --no-verify -m x'}, {'cwd': str(repo)}, record_stall=False)
-		self.assertTrue('deny' == d_tag['decision'] and 'tag_immutability' in str(d_tag.get('reason')) and 'deny' == d_push['decision'])
-		self.assertTrue('allow' == a_tag['decision'] and 'deny' == d_nv['decision'])
+		self.assertTrue('deny' == d_ref['decision'] and 'tag_immutability' in str(d_ref.get('reason')) and 'deny' == d_push['decision'])
+		self.assertTrue('allow' == a_draft['decision'] and 'allow' == a_br['decision'] and 'allow' == a_push['decision'] and 'deny' == d_nv['decision'])
 	# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
 	# https://github.com/dmitry-ai/harness/issues/1540
 	# @used-by :mod:`unittest`
@@ -218,6 +231,7 @@ class T223(unittest.TestCase):
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
 	# @used-by :meth:`T223.t10()`
+	# @used-by :meth:`T223.t2()`
 	# @used-by :meth:`T223.t4()`
 	# @used-by :meth:`T223.t5()`
 	# @used-by :meth:`T223.t6()`

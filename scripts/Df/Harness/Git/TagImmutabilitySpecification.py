@@ -13,30 +13,50 @@ class TagImmutabilitySpecification:
 	ASPECT_ID = HarnessGateSpecs.TAG_IMMUTABILITY_ASPECT_ID
 	VERIFIED_WRITE_SUBCOMMANDS = frozenset({'cherry-pick', 'commit', 'filter-branch', 'merge', 'push', 'rebase', 'tag', 'update-ref'})
 	ZERO_OID = '0' * 40
-	__HEX_CHARS = frozenset('0123456789abcdefABCDEF')
-	__PUSH_DESTRUCTIVE_FLAGS = frozenset({'-d', '-f', '--delete', '--force', '--mirror', '--prune'})
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	__PUSH_BOOL_FLAGS = {'--follow-tags': 'has_tags', '--mirror': 'has_mirror', '--no-verify': 'has_no_verify', '--tags': 'has_tags'}
+	__PUSH_DESTRUCTIVE_FLAGS = frozenset({'-d', '-f', '--delete', '--force', '--prune'})
 	__PUSH_VALUE_OPTS = frozenset({'-o', '--exec', '--push-option', '--receive-pack', '--recurse-submodules', '--repo'})
 	__TAG_DESTRUCTIVE_FLAGS = frozenset({'-d', '-f', '--delete', '--force'})
 	__TAG_VALUE_OPTS = frozenset({'-F', '-m', '-n', '-u', '--cleanup', '--contains', '--file', '--format', '--local-user', '--merged', '--message', '--no-contains', '--no-merged', '--points-at', '--sort'})
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.verify_push_remote_tags()`
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.verify_local_tag_mutation()`
 	@classmethod
-	def __collect_push_tag_targets(cls, repo: Path, refspecs: list[str], has_tags: bool, local_tags_fn: Callable[[Path], dict[str, str]] | None) -> list[tuple[str, str]]:
-		loc_map = local_tags_fn(repo) if None is not local_tags_fn else (cls.__read_local_tags(repo) if has_tags else None)
-		allow_rev = None is local_tags_fn
-		r: list[tuple[str, str]] = list((loc_map or {}).items()) if has_tags else []
-		for spec in refspecs:
-			name, sha, explicit = cls.__resolve_refspec_tag(repo, spec, loc_map, allow_rev=allow_rev)
-			if name and (sha or explicit):
-				r.append((name, sha))
+	def __extract_tag_mutation(cls, rest: Sequence[str]) -> tuple[bool, list[str]]:
+		is_dest, is_del, end_opts, idx, pos = (False, False, False, 0, [])
+		while idx < len(rest):
+			tok = str(rest[idx])
+			if (not end_opts) and '--' == tok:
+				end_opts, idx = (True, idx + 1)
+			elif (not end_opts) and tok.startswith('-'):
+				if tok in cls.__TAG_DESTRUCTIVE_FLAGS or cls.__has_short_flag(tok, 'df', 'Fmnu'):
+					is_dest = True
+					is_del = is_del or (tok in ('-d', '--delete') or cls.__has_short_flag(tok, 'd', 'Fmnu'))
+				takes_val = tok in cls.__TAG_VALUE_OPTS or cls.__short_takes_next(tok, 'Fmu')
+				idx += 2 if takes_val and idx + 1 < len(rest) else 1
+			else:
+				pos.append(tok)
+				idx += 1
+		return (is_dest, pos if is_del else pos[:1])
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__resolve_invocation_repo()`
+	@staticmethod
+	def __find_git_root(start: Path | None) -> Path | None:
+		r: Path | None = None
+		if None is not start:
+			for anc in (start, *start.parents):
+				if (anc / '.git').exists() or ((anc / 'HEAD').is_file() and (anc / 'refs').is_dir()):
+					r = anc
+					break
 		return r
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__push_violation()`
-	# @used-by :meth:`TagImmutabilitySpecification.__tag_violation()`
+	# @used-by :meth:`TagImmutabilitySpecification.__extract_tag_mutation()`
+	# @used-by :meth:`TagImmutabilitySpecification.__is_push_dest_flag()`
 	@staticmethod
 	def __has_short_flag(tok: str, chars: str, stop_chars: str) -> bool:
 		r = False
@@ -48,98 +68,98 @@ class TagImmutabilitySpecification:
 					r = True
 					break
 		return r
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__resolve_src_sha()`
-	@classmethod
-	def __is_hex_sha(cls, raw: str) -> bool:
-		return 40 == len(raw) and all((ch in cls.__HEX_CHARS for ch in raw))
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__read_remote_tags()`
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__refspec_targets_tag()`
 	@staticmethod
-	def __parse_ls_remote_tags(raw: str) -> dict[str, str]:
-		direct, peeled = ({}, {})
-		for line in (raw or '').splitlines():
-			parts = line.strip().split('\t', 1)
-			if 2 == len(parts) and parts[1].startswith('refs/tags/'):
-				ref = parts[1][len('refs/tags/'):]
-				if ref.endswith('^{}'):
-					peeled[ref[:-3]] = parts[0].strip()
-				else:
-					direct[ref] = parts[0].strip()
-		return {name: peeled.get(name, sha) for name, sha in direct.items() if peeled.get(name, sha)}
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.verify_push_remote_tags()`
+	def __is_local_tag(repo: Path | None, name: str) -> bool:
+		r = False
+		if None is not repo and name and 'HEAD' != name and (not name.startswith(('refs/heads/', 'refs/remotes/'))):
+			oid, needs_pack = LocalTagRefReader.resolve_tag_oid(repo, name)
+			r = None is not oid or needs_pack
+		return r
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__step_push_token()`
 	@classmethod
-	def __parse_push_targets(cls, rest: Sequence[str]) -> tuple[str, list[str], bool]:
-		state: dict[str, Any] = {'end_opts': False, 'has_tags': False, 'remote': '', 'specs': []}
+	def __is_push_dest_flag(cls, tok: str) -> bool:
+		return tok in cls.__PUSH_DESTRUCTIVE_FLAGS or tok.startswith(('--force-with-lease', '--force-if-includes')) or cls.__has_short_flag(tok, 'df', 'o')
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__push_violation()`
+	@classmethod
+	def __parse_push_flags(cls, rest: Sequence[str]) -> dict[str, Any]:
+		st: dict[str, Any] = {'dest_flags': [], 'end_opts': False, 'has_mirror': False, 'has_no_verify': False, 'has_remote': False, 'has_tags': False, 'specs': []}
 		idx = 0
 		while idx < len(rest):
-			idx = cls.__step_push_target(rest, idx, state)
-		return (state['remote'] or 'origin', state['specs'], bool(state['has_tags']))
+			idx = cls.__step_push_token(rest, idx, st)
+		return st
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.verify_local_tag_mutation()`
+	@staticmethod
+	def __probe_origin_tag(repo: Path, tag_name: str) -> tuple[str | None, bool]:
+		from Df.Harness.Git.ReleaseTagPublisher import ReleaseTagPublisher
+		return ReleaseTagPublisher.probe_pushed_tag_sha(repo, tag_name)
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
 	# @used-by :meth:`TagImmutabilitySpecification.argv_violation()`
 	@classmethod
-	def __push_violation(cls, rest: Sequence[str]) -> str | None:
-		r, end_opts, idx, n = (None, False, 0, len(rest))
-		while idx < n and None is r:
-			tok = str(rest[idx])
-			if (not end_opts) and '--' == tok:
-				end_opts, idx = (True, idx + 1)
-			elif (not end_opts) and tok in cls.__PUSH_VALUE_OPTS and idx + 1 < n:
-				idx += 2
-			elif (not end_opts) and (tok in cls.__PUSH_DESTRUCTIVE_FLAGS or tok.startswith(('--force-with-lease', '--force-if-includes')) or cls.__has_short_flag(tok, 'df', 'o')):
-				r = f'EXEC-5 / {cls.ASPECT_ID}: Destructive git push flag {tok!r} is prohibited; published refs and tags are immutable.'
-			elif (not end_opts) and tok.startswith('-'):
-				idx += 1
-			elif tok.startswith((':', '+')):
-				r = f'EXEC-5 / {cls.ASPECT_ID}: Destructive git push refspec {tok!r} is prohibited; published refs and tags are immutable.'
-			else:
-				idx += 1
-		return r
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__collect_push_tag_targets()`
-	# @used-by :meth:`TagImmutabilitySpecification.__read_remote_tags()`
-	# @used-by :meth:`TagImmutabilitySpecification.__resolve_src_sha()`
-	@staticmethod
-	def __read_local_tags(repo: Path) -> dict[str, str]:
-		from Df.Harness.Git.RepoGate import RepoGate
-		proc = RepoGate(repo).run_read(['for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', 'refs/tags'], check=False)
-		out: dict[str, str] = {}
-		if 0 == proc.returncode:
-			for line in proc.stdout.decode('utf-8', errors='replace').splitlines():
-				parts = line.split('\t')
-				if 3 == len(parts) and parts[2].strip():
-					sha = parts[1].strip() or parts[0].strip()
-					if sha:
-						out[parts[2].strip()] = sha
-		return out
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.verify_push_remote_tags()`
-	@classmethod
-	def __read_remote_tags(cls, repo: Path, remote: str, remote_tags_fn: Callable[[Path, str], dict[str, str]] | None) -> dict[str, str]:
-		if None is not remote_tags_fn:
-			r = remote_tags_fn(repo, remote)
+	def __push_violation(cls, rest: Sequence[str], repo: Path | None=None) -> str | None:
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		st = cls.__parse_push_flags(rest)
+		tag_specs = [sp for sp in st['specs'] if cls.__refspec_targets_tag(sp, repo)]
+		bad_spec = next((sp for sp in tag_specs if sp.startswith((':', '+'))), None)
+		if st['has_mirror']:
+			r: str | None = f"EXEC-5 / {cls.ASPECT_ID}: Destructive git push flag '--mirror' is prohibited; published tags are immutable."
+		elif st['has_no_verify']:
+			r = f"EXEC-5 / {cls.ASPECT_ID}: git push '--no-verify' is prohibited because it bypasses pre-push tag immutability enforcement."
+		elif st['dest_flags'] and (st['has_tags'] or tag_specs):
+			r = f"EXEC-5 / {cls.ASPECT_ID}: Destructive git push flag {st['dest_flags'][0]!r} targeting tags is prohibited; published tags are immutable."
+		elif None is not bad_spec:
+			r = f'EXEC-5 / {cls.ASPECT_ID}: Destructive git push refspec {bad_spec!r} targeting tags is prohibited; published tags are immutable.'
 		else:
-			from Df.Harness.Git.RepoGate import RepoGate
-			local_dir = LocalTagRefReader.resolve_local_origin_dir(repo, remote)
-			if None is not local_dir:
-				r = cls.__read_local_tags(local_dir)
-			else:
-				proc = RepoGate(repo).run_read(['ls-remote', '--tags', remote], check=False)
-				r = cls.__parse_ls_remote_tags(proc.stdout.decode('utf-8', errors='replace')) if 0 == proc.returncode else {}
+			r = None
 		return r
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__push_violation()`
+	@classmethod
+	def __refspec_targets_tag(cls, spec: str, repo: Path | None) -> bool:
+		clean = spec.lstrip('+')
+		src, sep, dst = clean.partition(':')
+		if sep:
+			if dst.startswith(('refs/heads/', 'refs/remotes/')):
+				r = False
+			elif dst.startswith('refs/tags/') or src.startswith('refs/tags/'):
+				r = True
+			else:
+				r = cls.__is_local_tag(repo, dst) or cls.__is_local_tag(repo, src)
+		elif clean.startswith(('refs/heads/', 'refs/remotes/')):
+			r = False
+		elif clean.startswith('refs/tags/'):
+			r = True
+		else:
+			r = cls.__is_local_tag(repo, clean)
+		return r
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.command_violation()`
+	@classmethod
+	def __resolve_invocation_repo(cls, argv: Sequence[str], env_map: dict[str, str], inv_cwd: str | None, base_cwd: Path | str | None) -> Path | None:
+		cur = cls.__safe_path(str(base_cwd), None) if base_cwd else cls.__safe_path(str(Path.cwd()), None)
+		if inv_cwd:
+			cur = cls.__safe_path(inv_cwd, cur) or cur
+		git_dir = cls.__safe_path(env_map['GIT_DIR'], cur) if env_map.get('GIT_DIR') else None
+		_, dirs = GitWriteCommandInspector.parse_git_argv(GitWriteCommandInspector.normalize_git_argv(argv))
+		for kind, val in dirs:
+			if '-C' == kind and val:
+				cur = cls.__safe_path(val, cur) or cur
+			elif '--git-dir' == kind and val:
+				git_dir = cls.__safe_path(val, cur)
+		return cls.__find_git_root(git_dir) if None is not git_dir else cls.__find_git_root(cur)
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
@@ -154,93 +174,49 @@ class TagImmutabilitySpecification:
 		else:
 			r = None
 		return r
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__collect_push_tag_targets()`
-	@classmethod
-	def __resolve_refspec_tag(cls, repo: Path, spec: str, loc_map: dict[str, str] | None, *, allow_rev: bool) -> tuple[str, str, bool]:
-		clean = spec.lstrip('+')
-		src, sep, dst = clean.partition(':')
-		name, src_raw, src_key, explicit = ('', '', '', False)
-		if sep and dst.startswith('refs/tags/'):
-			name, src_raw, explicit = (dst[len('refs/tags/'):], src, True)
-			src_key = src[len('refs/tags/'):] if src.startswith('refs/tags/') else src
-		elif sep and src.startswith('refs/tags/') and dst and '/' not in dst:
-			name, src_raw, src_key, explicit = (dst, src, src[len('refs/tags/'):], True)
-		elif (not sep) and clean.startswith('refs/tags/'):
-			name = src_key = clean[len('refs/tags/'):]
-			src_raw, explicit = (clean, True)
-		elif (not sep) and '/' not in clean and clean not in ('', 'HEAD', 'main', 'master'):
-			name = src_raw = src_key = clean
-		sha = cls.__resolve_src_sha(repo, (src_raw, src_key, explicit), loc_map, allow_rev=allow_rev) if name else ''
-		return (name, sha, explicit)
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__resolve_src_sha()`
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__resolve_invocation_repo()`
 	@staticmethod
-	def __resolve_rev_sha(repo: Path, rev: str) -> str:
-		from Df.Harness.Git.RepoGate import RepoGate
-		proc = RepoGate(repo).run_read(['rev-parse', '--verify', f'{rev}^{{commit}}'], check=False)
-		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__resolve_refspec_tag()`
-	@classmethod
-	def __resolve_src_sha(cls, repo: Path, src_info: tuple[str, str, bool], loc_map: dict[str, str] | None, *, allow_rev: bool) -> str:
-		src_raw, src_key, explicit = src_info
-		if explicit and cls.__is_hex_sha(src_raw):
-			r = src_raw.lower()
-		elif None is not loc_map:
-			r = str(loc_map.get(src_key) or '')
-		else:
-			oid, needs_pack = LocalTagRefReader.resolve_tag_oid(repo, src_key) if src_key else (None, False)
-			r = (cls.__read_local_tags(repo).get(src_key) or '') if needs_pack else str(oid or '')
-		if (not r) and explicit and allow_rev and src_raw and (not src_raw.startswith('refs/tags/')):
-			r = cls.__resolve_rev_sha(repo, src_raw)
+	def __safe_path(raw: str, base: Path | None) -> Path | None:
+		from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
+		r: Path | None = None
+		try:
+			p = HostPathNormalizer(raw).normalize()
+			r = (p if p.is_absolute() or None is base else base / p).resolve()
+		except (OSError, ValueError):
+			r = None
 		return r
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.__parse_push_targets()`
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__extract_tag_mutation()`
+	@staticmethod
+	def __short_takes_next(tok: str, value_chars: str) -> bool:
+		r = False
+		if tok.startswith('-') and (not tok.startswith('--')) and 1 < len(tok):
+			for i, ch in enumerate(tok[1:], start=1):
+				if ch in value_chars:
+					r = len(tok) - 1 == i
+					break
+		return r
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`TagImmutabilitySpecification.__parse_push_flags()`
 	@classmethod
-	def __step_push_target(cls, rest: Sequence[str], idx: int, state: dict[str, Any]) -> int:
+	def __step_push_token(cls, rest: Sequence[str], idx: int, st: dict[str, Any]) -> int:
 		tok, nxt = (str(rest[idx]), idx + 1)
-		if state['end_opts'] or (not tok.startswith('-')):
-			if not state['remote']:
-				state['remote'] = tok
-			else:
-				state['specs'].append(tok)
+		if st['end_opts'] or (not tok.startswith('-')):
+			st['specs'].append(tok) if st['has_remote'] else st.__setitem__('has_remote', True)
 		elif '--' == tok:
-			state['end_opts'] = True
-		elif '--tags' == tok:
-			state['has_tags'] = True
-		elif tok.startswith('--repo='):
-			state['remote'] = tok[7:]
+			st['end_opts'] = True
 		elif tok in cls.__PUSH_VALUE_OPTS and idx + 1 < len(rest):
-			state['remote'] = str(rest[idx + 1]) if '--repo' == tok else state['remote']
+			st['has_remote'] = st['has_remote'] or '--repo' == tok
 			nxt = idx + 2
+		elif tok in cls.__PUSH_BOOL_FLAGS or tok.startswith('--repo='):
+			st[cls.__PUSH_BOOL_FLAGS.get(tok, 'has_remote')] = True
+		elif cls.__is_push_dest_flag(tok):
+			st['dest_flags'].append(tok)
 		return nxt
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`TagImmutabilitySpecification.argv_violation()`
-	@classmethod
-	def __tag_violation(cls, rest: Sequence[str]) -> str | None:
-		r, idx, n = (None, 0, len(rest))
-		while idx < n and None is r:
-			tok = str(rest[idx])
-			if '--' == tok:
-				break
-			if tok in cls.__TAG_DESTRUCTIVE_FLAGS or cls.__has_short_flag(tok, 'df', 'Fmnu'):
-				r = f'EXEC-5 / {cls.ASPECT_ID}: Deleting or force-updating Git tags via git tag {tok!r} is prohibited; published tags are immutable.'
-			elif tok in cls.__TAG_VALUE_OPTS and idx + 1 < n:
-				idx += 2
-			else:
-				idx += 1
-		return r
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
@@ -263,17 +239,17 @@ class TagImmutabilitySpecification:
 	# @used-by :meth:`TagImmutabilitySpecification.command_violation()`
 	# @used-by tests/221–240/223.py::T223::t2
 	@classmethod
-	def argv_violation(cls, argv: Sequence[str], *, subcommand: str | None=None) -> str | None:
+	def argv_violation(cls, argv: Sequence[str], *, subcommand: str | None=None, repo: Path | None=None) -> str | None:
 		norm = GitWriteCommandInspector.normalize_git_argv(argv)
 		sub_idx, _ = GitWriteCommandInspector.parse_git_argv(norm)
 		sub = subcommand.lower() if None is not subcommand else (str(norm[sub_idx]).lower() if None is not sub_idx else '')
 		rest = norm[sub_idx + 1:] if None is not sub_idx else norm
-		if 'tag' == sub:
-			r = cls.__tag_violation(rest)
-		elif 'update-ref' == sub:
+		# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+		# https://github.com/dmitry-ai/harness/issues/1557
+		if 'update-ref' == sub:
 			r = cls.__update_ref_violation(rest)
 		elif 'push' == sub:
-			r = cls.__push_violation(rest)
+			r = cls.__push_violation(rest, repo=repo)
 		else:
 			r = None
 		return r
@@ -283,12 +259,15 @@ class TagImmutabilitySpecification:
 	# @used-by :meth:`Df.Harness.Gate.TagImmutabilityGate.TagImmutabilityGate.check()`
 	# @used-by tests/221–240/223.py::T223::t5
 	@classmethod
-	def command_violation(cls, cmd: str) -> str | None:
+	def command_violation(cls, cmd: str, *, cwd: Path | str | None=None) -> str | None:
 		r: str | None = None
 		if 'git' in (cmd or '').lower():
 			from Df.Harness.Command.CommandParser import CommandParser
-			for argv, _, _ in GitWriteCommandInspector.extract_git_invocations(CommandParser.expand_local_vars(cmd)):
-				if None is not (err := cls.argv_violation(argv)):
+			# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+			# https://github.com/dmitry-ai/harness/issues/1557
+			for argv, env_map, inv_cwd in GitWriteCommandInspector.extract_git_invocations(CommandParser.expand_local_vars(cmd)):
+				eff_repo = cls.__resolve_invocation_repo(argv, env_map, inv_cwd, cwd)
+				if None is not (err := cls.argv_violation(argv, repo=eff_repo)):
 					r = err
 					break
 		return r
@@ -296,6 +275,7 @@ class TagImmutabilitySpecification:
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__validate_write_subcommand()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_tag_immutability()`
 	# @used-by tests/221–240/223.py::T223::t5
 	@classmethod
@@ -303,6 +283,29 @@ class TagImmutabilitySpecification:
 		pol = policy if None is not policy else cls.__resolve_policy(payload, repo)
 		eff = pol.without_intrinsic_freestyle() if None is not pol and hasattr(pol, 'without_intrinsic_freestyle') else pol
 		return False if None is eff else bool(eff.is_unrestricted_cli() or eff.grants_aspect(cls.ASPECT_ID, 'shell') or eff.grants_aspect(cls.ASPECT_ID, 'any'))
+	# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+	# https://github.com/dmitry-ai/harness/issues/1557
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_tag_immutability()`
+	# @used-by tests/221–240/223.py::T223::t4
+	# @used-by tests/221–240/223.py::T223::t8
+	@classmethod
+	def verify_local_tag_mutation(cls, repo: Path, rest: Sequence[str], *, probe_fn: Callable[[Path, str], tuple[str | None, bool]] | None=None) -> str | None:
+		is_dest, names = cls.__extract_tag_mutation(rest)
+		r: str | None = None
+		if is_dest and (not names):
+			r = f'EXEC-5 / {cls.ASPECT_ID}: Destructive git tag mutation without a resolvable tag name is prohibited; published tags are immutable.'
+		elif is_dest:
+			probe = probe_fn if None is not probe_fn else cls.__probe_origin_tag
+			resolved = Path(repo).resolve()
+			for tag_name in names:
+				rem_sha, probe_ok = probe(resolved, tag_name)
+				if not probe_ok:
+					r = f'EXEC-5 / {cls.ASPECT_ID}: Unable to verify whether tag refs/tags/{tag_name} is published on origin; failing closed to protect published tags.'
+					break
+				if None is not rem_sha:
+					r = f'EXEC-5 / {cls.ASPECT_ID}: Tag refs/tags/{tag_name} is already published on origin ({rem_sha[:12]}); deleting or force-updating published tags is prohibited.'
+					break
+		return r
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
@@ -320,26 +323,5 @@ class TagImmutabilitySpecification:
 					break
 				if cls.ZERO_OID != rem_oid and rem_oid.lower() != loc_oid.lower():
 					r = f'EXEC-5 / {cls.ASPECT_ID}: Overwriting existing remote tag {rem_ref} ({rem_oid[:12]} -> {loc_oid[:12]}) is prohibited; published tags are immutable.'
-					break
-		return r
-	# 2026-12-31
-	# "Enforce Git tag immutability across Harness Git enforcement planes":
-	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_tag_immutability()`
-	# @used-by tests/221–240/223.py::T223::t4
-	# @used-by tests/221–240/223.py::T223::t5
-	# @used-by tests/221–240/223.py::T223::t8
-	@classmethod
-	def verify_push_remote_tags(cls, repo: Path, rest: Sequence[str], *, remote_tags_fn: Callable[[Path, str], dict[str, str]] | None=None, local_tags_fn: Callable[[Path], dict[str, str]] | None=None) -> str | None:
-		remote, specs, has_tags = cls.__parse_push_targets(rest)
-		targets = cls.__collect_push_tag_targets(Path(repo).resolve(), specs, has_tags, local_tags_fn)
-		r: str | None = None
-		if targets:
-			rem_tags = cls.__read_remote_tags(Path(repo).resolve(), remote, remote_tags_fn)
-			for tag_name, local_sha in targets:
-				rem_sha = rem_tags.get(tag_name)
-				if rem_sha and ((not local_sha) or rem_sha.lower() != local_sha.lower()):
-					shown = local_sha[:12] if local_sha else '<unresolved>'
-					r = f'EXEC-5 / {cls.ASPECT_ID}: Remote tag refs/tags/{tag_name} on {remote} already points to {rem_sha[:12]} (cannot move to {shown}); published tags are immutable.'
 					break
 		return r

@@ -53,7 +53,10 @@ class PushValidator:
 		if 'commit' == cmd_name:
 			self.__verify_commit(argv, cwd, is_agent, pol)
 		elif 'push' == cmd_name:
-			if enforce_gw and '--no-verify' in argv:
+			# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+			# https://github.com/dmitry-ai/harness/issues/1557
+			enforce_nv = enforce_gw or (is_agent and (not TagImmutabilitySpecification.is_waived(policy=pol)))
+			if enforce_nv and '--no-verify' in argv:
 				raise ValueError('EXEC-5 violation: git push --no-verify is prohibited for agents')
 			# 2026-12-28
 			# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
@@ -101,14 +104,16 @@ class PushValidator:
 	# @used-by :meth:`PushValidator.__validate_write_subcommand()`
 	def __verify_tag_immutability(self, cmd_name: str, argv: list[str] | tuple[str, ...], pol=None) -> None:
 		if not TagImmutabilitySpecification.is_waived(policy=pol):
-			if None is not (err := TagImmutabilitySpecification.argv_violation(argv, subcommand=cmd_name)):
+			# 2026-12-31 "Scope git.tag_immutability strictly to published remote tags":
+			# https://github.com/dmitry-ai/harness/issues/1557
+			if None is not (err := TagImmutabilitySpecification.argv_violation(argv, subcommand=cmd_name, repo=self.__gate.root)):
 				raise ValueError(err)
-			if 'push' == cmd_name:
+			if 'tag' == cmd_name:
 				from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 				sub_idx, _ = GitWriteCommandInspector.parse_git_argv(argv)
 				rest = argv[sub_idx + 1:] if None is not sub_idx else ()
-				if None is not (rem_err := TagImmutabilitySpecification.verify_push_remote_tags(self.__gate.root, rest)):
-					raise ValueError(rem_err)
+				if None is not (tag_err := TagImmutabilitySpecification.verify_local_tag_mutation(self.__gate.root, rest)):
+					raise ValueError(tag_err)
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2

@@ -328,6 +328,7 @@ class GitWriteCommandInspector:
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__extract_inv_target_paths()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__resolve_invocation_repo()`
 	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.argv_violation()`
 	# @used-by :meth:`GitWriteCommandInspector.is_mutating_argv()`
 	@staticmethod
@@ -347,6 +348,7 @@ class GitWriteCommandInspector:
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_tag_immutability()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__resolve_invocation_repo()`
 	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.argv_violation()`
 	# @used-by :meth:`GitWriteCommandInspector.expand_attached_global_opts()`
 	# @used-by :meth:`GitWriteCommandInspector.is_mutating_argv()`

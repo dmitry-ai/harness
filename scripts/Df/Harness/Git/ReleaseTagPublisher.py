@@ -222,6 +222,7 @@ class ReleaseTagPublisher:
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__probe_origin_tag()`
 	# @used-by :meth:`ReleaseTagPublisher.__probe_remote_or_raise()`
 	# @used-by :meth:`ReleaseTagPublisher.__rollback_unaccepted_tag()`
 	# @used-by :meth:`ReleaseTagPublisher.resolve_pushed_tag_sha()`

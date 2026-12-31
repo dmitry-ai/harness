@@ -25,6 +25,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.assert_toplevel()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.main_repo()`
 	# @used-by :meth:`Df.Harness.Git.RepoResolver.RepoResolver.resolve()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__safe_path()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__detect_enclosing()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
@@ -61,6 +62,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.assert_toplevel()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.main_repo()`
 	# @used-by :meth:`Df.Harness.Git.RepoResolver.RepoResolver.resolve()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__safe_path()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__detect_enclosing()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
