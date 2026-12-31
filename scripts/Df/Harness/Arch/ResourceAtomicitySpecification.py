@@ -21,6 +21,7 @@ class ResourceAtomicitySpecification:
 	# 2026-12-31
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
+	# @used-by :meth:`Df.Harness.Cli.AtomicityAuditCli.AtomicityAuditCli.__audit_repo()`
 	# @used-by tests/201–220/205.py::T205::t7
 	@classmethod
 	def audit_files(cls, repo: Path, target_rels: Sequence[str]) -> dict[str, Any]:

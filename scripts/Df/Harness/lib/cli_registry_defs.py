@@ -10,6 +10,9 @@ import argparse
 # 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 # 2026-12-22 "Implement sterile strategic pivot packaging and atomic worktree rollback": https://github.com/dmitry-ai/harness/issues/826
 ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-pivot-builder-prompt', 'arch-pivot-input', 'arch-prepare', 'arch-prepare-pivot', 'arch-record-adr-precedent', 'arch-record-pivot', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
+# 2026-12-31
+# "Add lazy atomicity-audit CLI via AtomicityAuditCli": https://github.com/dmitry-ai/harness/issues/1482
+ATOMICITY_COMMANDS = frozenset({'atomicity-audit'})
 # 2026-12-30
 # "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 # https://github.com/dmitry-ai/harness/issues/1325
@@ -51,7 +54,9 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2026-12-30
 # "Add lazy journal-resolve and journal-read CLI commands":
 # https://github.com/dmitry-ai/harness/issues/1416
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2026-12-31
+# "Add lazy atomicity-audit CLI via AtomicityAuditCli": https://github.com/dmitry-ai/harness/issues/1482
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -154,7 +159,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-30
 	# "Add lazy journal-resolve and journal-read CLI commands":
 	# https://github.com/dmitry-ai/harness/issues/1416
-	groups = ('core', 'arch', 'browser_interact', 'emergency', 'freestyle', 'idea', 'journal', 'lite', 'member_order', 'waf') if None is group else (group,)
+	# 2026-12-31
+	# "Add lazy atomicity-audit CLI via AtomicityAuditCli":
+	# https://github.com/dmitry-ai/harness/issues/1482
+	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'idea', 'journal', 'lite', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -181,7 +189,10 @@ def _register_cli_group(g: str) -> None:
 		# https://github.com/dmitry-ai/harness/issues/1416
 		from Df.Harness.Journal.JournalCli import JournalCli
 		JournalCli.register_commands(dfh_register_command)
-	elif g in ('browser_interact', 'member_order', 'waf'):
+	# 2026-12-31
+	# "Add lazy atomicity-audit CLI via AtomicityAuditCli":
+	# https://github.com/dmitry-ai/harness/issues/1482
+	elif g in ('atomicity', 'browser_interact', 'member_order', 'waf'):
 		# 2026-12-30
 		# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 		# https://github.com/dmitry-ai/harness/issues/1325
@@ -205,7 +216,13 @@ def _register_override_group(g: str) -> None:
 # https://github.com/dmitry-ai/harness/issues/1325
 # @used-by :func:`_register_cli_group()`
 def _register_tool_group(g: str) -> None:
-	if 'browser_interact' == g:
+	# 2026-12-31
+	# "Add lazy atomicity-audit CLI via AtomicityAuditCli":
+	# https://github.com/dmitry-ai/harness/issues/1482
+	if 'atomicity' == g:
+		from Df.Harness.Cli.AtomicityAuditCli import AtomicityAuditCli
+		AtomicityAuditCli.register_commands(dfh_register_command)
+	elif 'browser_interact' == g:
 		from Df.Harness.Text.Browser.BrowserInteractor import BrowserInteractor
 		BrowserInteractor.register_commands(dfh_register_command)
 	elif 'member_order' == g:
@@ -337,6 +354,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/181–200/199.py::T199::t5
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
+# @used-by tests/201–220/207.py::T207::t1
 # @used-by tests/21–40/40.py::T40::t12
 # @used-by tests/21–40/40.py::T40::t16
 # @used-by tests/21–40/40.py::T40::t5
@@ -373,6 +391,8 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/1–20/10.py::T10::t6
 # @used-by tests/1–20/17.py
 # @used-by tests/201–220/203.py::T203::t5
+# @used-by tests/201–220/207.py::T207::t1
+# @used-by tests/201–220/207.py::T207::t3
 # @used-by tests/41–60/59.py::T59::t6
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8
