@@ -258,7 +258,10 @@ def _validate_prepare_response(response: Any) -> None:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
 # @used-by tests/81–100/97.py::T97::t3
 def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, journal_directory: Any=None, dry_run: bool=False, blocked_report: bool=False, ops: dict[str, Any] | None=None, **_legacy: Any) -> dict[str, Any]:
-	eff_ops = ops or {}
+	# 2026-12-31
+	# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
+	# https://github.com/dmitry-ai/harness/issues/1541
+	eff_ops = {**(ops or {}), **({'policy_timeout_s': _legacy['policy_timeout_s']} if None is not _legacy.get('policy_timeout_s') else {})}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":

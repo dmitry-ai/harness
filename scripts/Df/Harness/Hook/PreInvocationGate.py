@@ -10,6 +10,7 @@ from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/201–220/210.py::T210::t13
 	# @used-by tests/201–220/210.py::T210::t8
 	# @used-by tests/21–40/26.py::T26::t1
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
@@ -46,7 +47,10 @@ class PreInvocationGate:
 		cm = nullcontext() if 'opencode' == plat else dfh_pre_flush_begin_context(ctx['brain_dir'], ctx['conversations_dir'], conversation_id)
 		with cm:
 			try:
-				res = begin_cb(canon_root, conversation_id, platform=plat, backend=backend)
+				# 2026-12-31
+				# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
+				# https://github.com/dmitry-ai/harness/issues/1541
+				res = begin_cb(canon_root, conversation_id, platform=plat, backend=backend, **PreInvocationGate.__begin_timeout_kwargs(begin_cb))
 			except ValueError as exc:
 				violation_msg = dfh_binding_violation_message(exc, canon_root, conversation_id, backend, platform=plat)
 				r = dfh_terminate_error(violation_msg) if None is not violation_msg else {}
@@ -64,6 +68,7 @@ class PreInvocationGate:
 		return r
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/201–220/210.py::T210::t13
 	# @used-by tests/201–220/210.py::T210::t8
 	# @used-by tests/21–40/26.py::T26::t1
 	def run(self) -> dict:
@@ -74,6 +79,22 @@ class PreInvocationGate:
 			r = {}
 		else:
 			r = self.__run_begin(ctx)
+		return r
+	# 2026-12-31
+	# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
+	# https://github.com/dmitry-ai/harness/issues/1541
+	# @used-by :meth:`PreInvocationGate.__run_begin()`
+	@staticmethod
+	def __begin_timeout_kwargs(begin_cb) -> dict[str, float]:
+		from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
+		import inspect
+		r: dict[str, float] = {}
+		try:
+			params = inspect.signature(begin_cb).parameters.values()
+			if any(('policy_timeout_s' == p.name or inspect.Parameter.VAR_KEYWORD == p.kind for p in params)):
+				r = {'policy_timeout_s': PolicyCompilerService.INTERACTIVE_TIMEOUT_S}
+		except (TypeError, ValueError):
+			r = {}
 		return r
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":

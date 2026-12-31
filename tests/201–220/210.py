@@ -236,6 +236,34 @@ class T210(unittest.TestCase):
 		with patch.object(Path, 'iterdir', side_effect=AssertionError('must not scan turns_dir')):
 			self.assertTrue(check_pre_invocation._fast_has_handoff(tdir, cid))
 	# 2026-12-31
+	# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
+	# https://github.com/dmitry-ai/harness/issues/1541
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+		from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
+		self.assertEqual((4.0, 12.0), (PolicyCompilerService.INTERACTIVE_TIMEOUT_S, PolicyCompilerService.DEFAULT_TIMEOUT_S))
+		root, seen_kw, seen_to = (self._TMP / 't13_proj', [], [])
+		tdir = root / 'ꘖ/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		ag_ctx = {'backend': self._TMP / 'be13', 'brain_dir': self._TMP, 'canon_root': root, 'conversation_id': 'cid13', 'conversations_dir': self._TMP, 'platform': 'opencode', 't_path': None}
+		# @used-by :meth:`T210.t13()`
+		def _begin(_r, _c, **kw):
+			seen_kw.append(kw)
+			return {'role': 'primary', 'status': 'open', 'turn_key': 'tk13'}
+		with patch('Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_pre_invocation', return_value=(None, ag_ctx)), patch('Df.Harness.lib.hook_opencode_ops.dfh_oc_latest_user_turn', return_value=(1, 'hi')), patch('Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_opencode_pre_invocation_target', return_value=root), patch('Df.Harness.Git.ActiveWorktreeLocator.ActiveWorktreeLocator.list_active_worktrees', return_value=[]), patch('Df.Harness.lib.hook_addon_ops.dfh_format_pre_invocation_companion_warning', return_value=''):
+			PreInvocationGate({'cwd': str(root)}, begin_fn=_begin).run()
+		self.assertEqual(4.0, seen_kw[0].get('policy_timeout_s'))
+		# @used-by :meth:`T210.t13()`
+		class _SlowExt:
+			# @used-by :meth:`T210.t13()`
+			def extract(self, _prompt, *, timeout=12.0):
+				seen_to.append(timeout)
+				raise TimeoutError('slow daemon')
+		val = {'conversation_id': 'cid13', 'key': 'tk13', 'platform': 'antigravity', 'requests': [{'native_step': 1, 'text': 'hi'}], 'status': 'open'}
+		PolicyCompilerService.compile_in_begin(root, {'conversation_id': 'cid13', 'platform': 'antigravity'}, {'requests': val['requests'], 'start_step': 1}, val, ops={'folder': lambda _r: tdir, 'policy_extractor': _SlowExt(), 'policy_registry': AspectCatalog.build_registry(), 'policy_timeout_s': 4.0})
+		self.assertEqual(([4.0], True), (seen_to, bool(val['aspect_policy'].get('pending_retry'))))
+	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
 	# @used-by :meth:`T210.t5()`

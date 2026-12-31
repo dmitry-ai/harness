@@ -29,6 +29,10 @@ import time
 class PolicyCompilerService:
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	DEFAULT_TIMEOUT_S = 12.0
+	# 2026-12-31
+	# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
+	# https://github.com/dmitry-ai/harness/issues/1541
+	INTERACTIVE_TIMEOUT_S = 4.0
 	MAX_PRETOOL_RETRIES = 1
 	RETRY_LOCK_TIMEOUT_S = 3.0
 	# @used-by :meth:`PolicyCompilerService.__fold_deltas()`
@@ -295,6 +299,7 @@ class PolicyCompilerService:
 	def __telemetry_fields(raw_res: Mapping[str, Any]) -> dict[str, Any]:
 		return {k: raw_res[k] for k in ('catalog_sha256', 'cognitive_profile', 'fallback_attempts') if k in raw_res}
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
+	# @used-by tests/201–220/210.py::T210::t13
 	# @used-by tests/41–60/42.py::T42::t15
 	@classmethod
 	def compile_in_begin(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: dict[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any]:
@@ -305,7 +310,11 @@ class PolicyCompilerService:
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 		reg = eff_ops.get('policy_registry') or AppRegistry.merged_registry_for_root(root, AspectCatalog.default_registry())
-		doc = cls.compile_turn_policy(tdir, str(value.get('key') or ''), conversation_id=str(native.get('conversation_id') or value.get('conversation_id') or ''), platform=str(native.get('platform') or value.get('platform') or ''), requests=turn.get('requests') or value.get('requests') or (), clarifications=turn.get('clarifications') or value.get('clarifications') or (), registry=reg, extractor=eff_ops.get('policy_extractor'), backend=native.get('native_backend'), instance=native.get('instance'), ops=eff_ops, persist=False, existing_policy=value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else None, cur_start_step=turn.get('start_step') if int is type(turn.get('start_step')) else None)
+		# 2026-12-31
+		# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
+		# https://github.com/dmitry-ai/harness/issues/1541
+		to_s = float(raw_to) if None is not (raw_to := eff_ops.get('policy_timeout_s')) else cls.DEFAULT_TIMEOUT_S
+		doc = cls.compile_turn_policy(tdir, str(value.get('key') or ''), conversation_id=str(native.get('conversation_id') or value.get('conversation_id') or ''), platform=str(native.get('platform') or value.get('platform') or ''), requests=turn.get('requests') or value.get('requests') or (), clarifications=turn.get('clarifications') or value.get('clarifications') or (), registry=reg, extractor=eff_ops.get('policy_extractor'), timeout=to_s, backend=native.get('native_backend'), instance=native.get('instance'), ops=eff_ops, persist=False, existing_policy=value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else None, cur_start_step=turn.get('start_step') if int is type(turn.get('start_step')) else None)
 		value['aspect_policy'] = doc
 		return ActivePolicyProjection.project_digest(doc)
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`

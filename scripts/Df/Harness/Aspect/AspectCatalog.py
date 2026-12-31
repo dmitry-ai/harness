@@ -356,6 +356,7 @@ class AspectCatalog:
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by tests/121–140/130.py
 	# @used-by tests/1–20/20.py::T20::t7
+	# @used-by tests/201–220/210.py::T210::t13
 	# @used-by tests/201–220/213.py
 	# @used-by tests/21–40/25.py::T25::t1
 	# @used-by tests/21–40/25.py::T25::t7
