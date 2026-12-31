@@ -610,6 +610,7 @@ class PreToolRegistry:
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__run_pipeline()`
 	# @used-by :meth:`PreToolRegistry.__finalize_chain()`
 	# @used-by tests/201–220/216.py::T216::t8
+	# @used-by tests/201–220/216.py::T216::t9
 	@staticmethod
 	def flush_deferred_advisories(decision: dict, pending_deferrals: dict) -> dict:
 		r, advisories = (decision, pending_deferrals.get('advisories') or ())
@@ -617,7 +618,9 @@ class PreToolRegistry:
 			from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
 			payload = pending_deferrals.get('advisory_payload') or {}
 			for item in advisories:
-				adv = AdvisoryBus.publish_for_payload(payload, str(item.get('rule_id') or ''), str(item.get('hint') or ''), override_reason=str(item.get('override_reason') or ''))
+				# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+				# https://github.com/dmitry-ai/harness/issues/1560
+				adv = AdvisoryBus.publish_item_for_payload(payload, item) if item.get('dedupe_key') else AdvisoryBus.publish_for_payload(payload, str(item.get('rule_id') or ''), str(item.get('hint') or ''), override_reason=str(item.get('override_reason') or ''))
 				if adv.get('reason') and callable(cb := item.get('on_allow')):
 					cb()
 				r = PreToolDecisionComposer.merge_allow(r, adv)

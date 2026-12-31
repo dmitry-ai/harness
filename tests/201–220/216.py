@@ -188,6 +188,23 @@ class T216(unittest.TestCase):
 			r3 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [item], 'advisory_payload': pay})
 		self.assertIn('[HARNESS HINT]', r3['reason'])
 		self.assertEqual([1, 1], called)
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		tdir = self._TMP / 't9_dedupe'
+		tdir.mkdir(exist_ok=True)
+		pay = {'conversationId': '55555555-1111-4111-8111-111111111111', 'cwd': str(self._TMP)}
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': pay['conversationId'], 'turn_id': 'ag-9', 'turn_key': 'tk216_dk', 'turns_dir': tdir}
+		i1 = {'dedupe_key': 'a.py:111', 'hint': 'first file', 'rule_id': 'CODE-SIZE-RATCHET-GATE'}
+		i2 = {'dedupe_key': 'b.py:222', 'hint': 'second file', 'rule_id': 'CODE-SIZE-RATCHET-GATE'}
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			r1 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [i1], 'advisory_payload': pay})
+			r2 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [i1], 'advisory_payload': pay})
+			r3 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [i2], 'advisory_payload': pay})
+		self.assertIn('first file', r1.get('reason') or '')
+		self.assertNotIn('reason', r2)
+		self.assertIn('second file', r3.get('reason') or '')
 	# 2026-12-31
 	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
 	# https://github.com/dmitry-ai/harness/issues/1513

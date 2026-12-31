@@ -14,11 +14,20 @@ class AdvisoryBus:
 	LOCK_TIMEOUT_SECONDS = 1.5
 	OVERRIDE_ENV = 'HARNESS_ADVISED_OVERRIDE'
 	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	# @used-by :meth:`AdvisoryBus.__record()`
+	@staticmethod
+	def __build_row(rid: str, clean_hint: str, meta: tuple[str, str]) -> dict[str, str]:
+		row = {'hint': clean_hint, 'override_reason': meta[0], 'rule_id': rid, 'ts': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())}
+		if meta[1]:
+			row['dedupe_key'] = meta[1]
+		return row
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
 	# @used-by :meth:`AdvisoryBus.__record()`
-	# @used-by :meth:`AdvisoryBus.publish_for_payload()`
+	# @used-by :meth:`AdvisoryBus.publish_item_for_payload()`
 	@staticmethod
 	def __format_hint(rule_id: str, hint: str) -> str:
 		return f'[HARNESS HINT] ({rule_id}): {hint}'
@@ -30,6 +39,12 @@ class AdvisoryBus:
 	@staticmethod
 	def __is_link(path: Path) -> bool:
 		return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	# @used-by :meth:`AdvisoryBus.__record()`
+	@staticmethod
+	def __matches_row(row: Mapping[str, Any], rid: str, meta: tuple[str, str]) -> bool:
+		return str(row.get('rule_id') or '') == rid and str(row.get('override_reason') or '') == meta[0] and str(row.get('dedupe_key') or '') == meta[1]
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
@@ -51,11 +66,15 @@ class AdvisoryBus:
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
 	# @used-by :meth:`AdvisoryBus.publish()`
-	# @used-by :meth:`AdvisoryBus.publish_for_payload()`
+	# @used-by :meth:`AdvisoryBus.publish_item()`
+	# @used-by :meth:`AdvisoryBus.publish_item_for_payload()`
 	@classmethod
-	def __record(cls, target: tuple[Path, str], rule_id: str, hint: str, override_reason: str) -> dict[str, Any]:
+	def __record(cls, target: tuple[Path, str], rule_id: str, hint: str, meta: tuple[str, str]=('', '')) -> dict[str, Any]:
 		turns_dir, turn_key = target
-		rid, clean_hint, clean_ov = (str(rule_id or '').strip() or 'ADVISORY', str(hint or '').strip(), str(override_reason or '').strip())
+		# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+		# https://github.com/dmitry-ai/harness/issues/1560
+		rid, clean_hint = (str(rule_id or '').strip() or 'ADVISORY', str(hint or '').strip())
+		clean_meta = (str(meta[0] or '').strip(), str(meta[1] or '').strip())
 		adv_p = cls.advisories_path(turns_dir, turn_key)
 		lock_p = turns_dir / f'{cls.__safe_key(turn_key)}-advisories.lock'
 		emitted = True
@@ -63,10 +82,9 @@ class AdvisoryBus:
 			try:
 				with dfh_locked(lock_p, timeout=cls.LOCK_TIMEOUT_SECONDS):
 					rows = cls.__read_rows(adv_p)
-					dup = any((str(row.get('rule_id') or '') == rid and str(row.get('override_reason') or '') == clean_ov for row in rows))
-					emitted = not dup
+					emitted = not any((cls.__matches_row(row, rid, clean_meta) for row in rows))
 					if emitted:
-						rows.append({'hint': clean_hint, 'override_reason': clean_ov, 'rule_id': rid, 'ts': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
+						rows.append(cls.__build_row(rid, clean_hint, clean_meta))
 						payload = ''.join((json.dumps(row, ensure_ascii=False, sort_keys=True) + '\n' for row in rows)).encode('utf-8')
 						dfh_replace_bytes(adv_p, payload)
 			except (OSError, TimeoutError):
@@ -86,6 +104,7 @@ class AdvisoryBus:
 	# https://github.com/dmitry-ai/harness/issues/1494
 	# @used-by :meth:`AdvisoryBus.__record()`
 	# @used-by tests/201–220/210.py::T210::t1
+	# @used-by tests/201–220/210.py::T210::t14
 	# @used-by tests/201–220/210.py::T210::t2
 	# @used-by tests/201–220/216.py::T216::t4
 	# @used-by tests/201–220/216.py::T216::t5
@@ -164,7 +183,9 @@ class AdvisoryBus:
 	# @used-by tests/201–220/210.py::T210::t8
 	@classmethod
 	def publish(cls, turns_dir: Path, turn_key: str, rule_id: str, hint: str) -> dict[str, Any]:
-		return cls.__record((Path(turns_dir), turn_key), rule_id, hint, '')
+		# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+		# https://github.com/dmitry-ai/harness/issues/1560
+		return cls.__record((Path(turns_dir), turn_key), rule_id, hint, ('', ''))
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
@@ -172,11 +193,28 @@ class AdvisoryBus:
 	# @used-by tests/201–220/210.py::T210::t2
 	@classmethod
 	def publish_for_payload(cls, payload: Mapping[str, Any] | None, rule_id: str, hint: str, *, override_reason: str='') -> dict[str, Any]:
+		# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+		# https://github.com/dmitry-ai/harness/issues/1560
+		return cls.publish_item_for_payload(payload, {'hint': hint, 'override_reason': override_reason, 'rule_id': rule_id})
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	# @used-by tests/201–220/210.py::T210::t14
+	@classmethod
+	def publish_item(cls, turns_dir: Path, turn_key: str, item: Mapping[str, Any]) -> dict[str, Any]:
+		return cls.__record((Path(turns_dir), turn_key), str(item.get('rule_id') or ''), str(item.get('hint') or ''), (str(item.get('override_reason') or ''), str(item.get('dedupe_key') or '')))
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	# @used-by :meth:`AdvisoryBus.publish_for_payload()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.flush_deferred_advisories()`
+	# @used-by tests/201–220/210.py::T210::t14
+	@classmethod
+	def publish_item_for_payload(cls, payload: Mapping[str, Any] | None, item: Mapping[str, Any]) -> dict[str, Any]:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 		bind = ActiveTurnPointer.resolve_turn_context(payload) if isinstance(payload, Mapping) and payload else None
+		rid, hint = (str(item.get('rule_id') or ''), str(item.get('hint') or ''))
+		meta = (str(item.get('override_reason') or ''), str(item.get('dedupe_key') or ''))
 		if None is not bind and bind.get('turns_dir') and bind.get('turn_key'):
-			r = cls.__record((Path(bind['turns_dir']), str(bind['turn_key'])), rule_id, hint, override_reason)
+			r = cls.__record((Path(bind['turns_dir']), str(bind['turn_key'])), rid, hint, meta)
 		else:
-			rid = str(rule_id or '').strip() or 'ADVISORY'
-			r = {'decision': 'allow', 'reason': cls.__format_hint(rid, str(hint or '').strip())}
+			r = {'decision': 'allow', 'reason': cls.__format_hint(rid.strip() or 'ADVISORY', hint.strip())}
 		return r

@@ -2,9 +2,16 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+# https://github.com/dmitry-ai/harness/issues/1560
+from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
 from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
 from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
-from Df.Harness.lib import completion_commands as _warm_cc
+# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+# https://github.com/dmitry-ai/harness/issues/1560
+from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
+from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
+from Df.Harness.lib import completion_commands as _warm_cc, hook_addon_ops as _warm_ha, hook_opencode_ops as _warm_ho
 from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
 from Df.Harness.lib.hook_pre_invocation_ops import dfh_format_turn_begin_message
 import atexit
@@ -21,7 +28,9 @@ import unittest
 # https://github.com/dmitry-ai/harness/issues/1494
 class T210(unittest.TestCase):
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t210_')).resolve()
-	_WARM = (_warm_cc,)
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	_WARM = (ActiveWorktreeLocator, PolicyCompilerService, WorkspaceContextFacade, _warm_cc, _warm_ha, _warm_ho, dfh_evaluate_hot_hook_transitive_budgets(Path(__file__).resolve().parents[2], ['scripts/check_pre_invocation.py']))
 	_WT = Path(__file__).resolve().parents[2]
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-31
@@ -263,6 +272,26 @@ class T210(unittest.TestCase):
 		val = {'conversation_id': 'cid13', 'key': 'tk13', 'platform': 'antigravity', 'requests': [{'native_step': 1, 'text': 'hi'}], 'status': 'open'}
 		PolicyCompilerService.compile_in_begin(root, {'conversation_id': 'cid13', 'platform': 'antigravity'}, {'requests': val['requests'], 'start_step': 1}, val, ops={'folder': lambda _r: tdir, 'policy_extractor': _SlowExt(), 'policy_registry': AspectCatalog.build_registry(), 'policy_timeout_s': 4.0})
 		self.assertEqual(([4.0], True), (seen_to, bool(val['aspect_policy'].get('pending_retry'))))
+	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1560
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		tdir = self._TMP / 't14'
+		tdir.mkdir(exist_ok=True)
+		a1 = AdvisoryBus.publish_item(tdir, 'tk14', {'dedupe_key': 'a.py:111', 'hint': 'a v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'})
+		a1_dup = AdvisoryBus.publish_item(tdir, 'tk14', {'dedupe_key': 'a.py:111', 'hint': 'a v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'})
+		a2 = AdvisoryBus.publish_item(tdir, 'tk14', {'dedupe_key': 'a.py:222', 'hint': 'a v2', 'rule_id': 'CODE-SIZE-RATCHET-GATE'})
+		b1 = AdvisoryBus.publish_item(tdir, 'tk14', {'dedupe_key': 'b.py:111', 'hint': 'b v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'})
+		self.assertIn('a v1', a1.get('reason') or '')
+		self.assertEqual({'decision': 'allow'}, a1_dup)
+		self.assertIn('a v2', a2.get('reason') or '')
+		self.assertIn('b v1', b1.get('reason') or '')
+		rows = [json.loads(ln) for ln in AdvisoryBus.advisories_path(tdir, 'tk14').read_text(encoding='utf-8').splitlines() if ln.strip()]
+		self.assertEqual(['a.py:111', 'a.py:222', 'b.py:111'], [row.get('dedupe_key') for row in rows])
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': 'cid14', 'turn_id': 'ag-14', 'turn_key': 'tk14', 'turns_dir': tdir}
+		with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=bind):
+			self.assertEqual({'decision': 'allow'}, AdvisoryBus.publish_item_for_payload({'cwd': str(self._TMP)}, {'dedupe_key': 'b.py:111', 'hint': 'b v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'}))
+			self.assertIn('c v1', AdvisoryBus.publish_item_for_payload({'cwd': str(self._TMP)}, {'dedupe_key': 'c.py:111', 'hint': 'c v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'}).get('reason') or '')
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
