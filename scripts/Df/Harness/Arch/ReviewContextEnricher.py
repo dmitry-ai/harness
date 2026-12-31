@@ -25,6 +25,10 @@ class ReviewContextEnricher:
 	MAX_EXCERPT_CHARS = 4096
 	MAX_EXEMPLAR_ARCHETYPES = 3
 	MAX_EXEMPLARS_PER_ARCH = 2
+	# 2026-12-31
+	# "Attach direct Xref callers and callees context in ReviewContextEnricher":
+	# https://github.com/dmitry-ai/harness/issues/1588
+	MAX_XREF_REFS = 25
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	__SKIP_DIRS = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
 	# 2026-12-31
@@ -80,6 +84,13 @@ class ReviewContextEnricher:
 		rels = cls.__companion_test_candidates(repo_p, target_rels, dirty_tests)[:cls.MAX_COMPANION_TESTS]
 		return [ex for rel in rels if None is not (ex := cls.__read_excerpt(repo_p, rel))]
 	# 2026-12-31
+	# "Attach direct Xref callers and callees context in ReviewContextEnricher":
+	# https://github.com/dmitry-ai/harness/issues/1588
+	# @used-by :meth:`ReviewContextEnricher.collect_extras()`
+	@classmethod
+	def __collect_xref_context(cls, repo_p: Path, target_rels: Sequence[str]) -> list[dict[str, Any]]:
+		return [it for rel in target_rels if None is not (it := cls.__extract_file_xref(repo_p, rel))]
+	# 2026-12-31
 	# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
 	# https://github.com/dmitry-ai/harness/issues/1463
 	# @used-by :meth:`ReviewContextEnricher.__collect_companion_tests()`
@@ -114,6 +125,26 @@ class ReviewContextEnricher:
 	def __exemplar_cache_dir(cat: Any, target: Path, root: Path | None) -> Path | None:
 		roots = cat.candidate_receipt_roots(target, project_root=root)
 		return (roots[0] / 'magento-exemplar-cache') if roots else None
+	# 2026-12-31
+	# "Attach direct Xref callers and callees context in ReviewContextEnricher":
+	# https://github.com/dmitry-ai/harness/issues/1588
+	# @used-by :meth:`ReviewContextEnricher.__collect_xref_context()`
+	@classmethod
+	def __extract_file_xref(cls, repo_p: Path, rel: str) -> dict[str, Any] | None:
+		norm = str(rel).strip().replace('\\', '/').lstrip('./')
+		fp = repo_p / norm if norm.endswith('.py') else None
+		r: dict[str, Any] | None = None
+		if None is not fp and fp.is_file():
+			try:
+				lines = fp.read_text(encoding='utf-8', errors='replace').splitlines()
+			except OSError:
+				lines = []
+			callers = sorted({s[10:].strip() for ln in lines if (s := ln.strip()).startswith('# @used-by') and s[10:].strip()})
+			callees = sorted({s[7:].strip() for ln in lines if (s := ln.strip()).startswith('# @uses') and s[7:].strip()})
+			if callers or callees:
+				lim = cls.MAX_XREF_REFS
+				r = {'callees': callees[:lim], 'callers': callers[:lim], 'path': norm, 'truncated': lim < len(callers) or lim < len(callees)}
+		return r
 	# 2026-12-31
 	# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
 	# https://github.com/dmitry-ai/harness/issues/1463
@@ -214,6 +245,7 @@ class ReviewContextEnricher:
 	# @used-by tests/201–220/204.py::T204::t3
 	# @used-by tests/201–220/204.py::T204::t5
 	# @used-by tests/201–220/207.py::T207::t4
+	# @used-by tests/201–220/207.py::T207::t8
 	@classmethod
 	def collect_extras(cls, kind: str, repo: Path | None, target_rels: Sequence[str], opts: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		out: dict[str, Any] = {}
@@ -229,6 +261,11 @@ class ReviewContextEnricher:
 			# https://github.com/dmitry-ai/harness/issues/1483
 			if (surface := MutationSurfaceAuditor.extract(repo_p, target_rels)):
 				out['mutation_and_resource_surface'] = surface
+			# 2026-12-31
+			# "Attach direct Xref callers and callees context in ReviewContextEnricher":
+			# https://github.com/dmitry-ai/harness/issues/1588
+			if (xref := cls.__collect_xref_context(repo_p, target_rels)):
+				out['xref_context'] = xref
 		return out
 	# 2026-12-31
 	# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
@@ -280,7 +317,10 @@ class ReviewContextEnricher:
 		# 2026-12-31
 		# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
 		# https://github.com/dmitry-ai/harness/issues/1483
-		for key in ('author_exemplars', 'companion_tests', 'mutation_and_resource_surface'):
+		# 2026-12-31
+		# "Attach direct Xref callers and callees context in ReviewContextEnricher":
+		# https://github.com/dmitry-ai/harness/issues/1588
+		for key in ('author_exemplars', 'companion_tests', 'mutation_and_resource_surface', 'xref_context'):
 			if isinstance(val := art.get(key), list) and val:
 				out[key] = list(val)
 		return out

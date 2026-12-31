@@ -160,6 +160,25 @@ class T207(unittest.TestCase):
 		v_ok = {**v_miss, 'atomicity_checks': [{'durability_fsync': True, 'evidence': 'AtomicWriter', 'failure_rollback': True, 'file': 'mod.py', 'line': 2, 'resource_cleanup': True}]}
 		self.assertEqual(('needs_changes', 'needs_changes', 'approved'), tuple((ReviewLedgerWriter._ReviewLedgerWriter__evaluate_round2_scope(idx, pkg, v)[0] for v in (v_miss, v_bad, v_ok))))
 	# 2026-12-31
+	# "Attach direct Xref callers and callees context in ReviewContextEnricher":
+	# https://github.com/dmitry-ai/harness/issues/1588
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		repo = self._TMP / 't8'
+		repo.mkdir(parents=True, exist_ok=True)
+		(repo / 'mod.py').write_text('\n'.join(('# @used-by :meth:`Caller.run()`', '# @used-by tests/1–20/1.py::T1::t1', '# @uses :func:`Dep.helper()`', 'def f():', '\treturn 1')) + '\n', encoding='utf-8', newline='\n')
+		many_lines = [f'# @used-by :func:`m{i:02d}()`' for i in range(30)] + ['def g():', '\treturn 2']
+		(repo / 'many.py').write_text('\n'.join(many_lines) + '\n', encoding='utf-8', newline='\n')
+		with patch.object(ReviewContextEnricher, 'dirty_test_files', return_value=[]):
+			extras = ReviewContextEnricher.collect_extras('code_diff', repo, ['mod.py', 'many.py'])
+		merged = PrePrepareStaticGate.artifact_extras('code_diff', extras)
+		ctx = {it['path']: it for it in merged['xref_context']}
+		self.assertEqual([':meth:`Caller.run()`', 'tests/1–20/1.py::T1::t1'], ctx['mod.py']['callers'])
+		self.assertEqual([':func:`Dep.helper()`'], ctx['mod.py']['callees'])
+		self.assertEqual(ReviewContextEnricher.MAX_XREF_REFS, len(ctx['many.py']['callers']))
+		self.assertTrue(ctx['many.py']['truncated'])
+	# 2026-12-31
 	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1483
 	# @used-by :meth:`T207.t5()`

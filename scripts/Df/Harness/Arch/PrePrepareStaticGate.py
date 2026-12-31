@@ -227,6 +227,7 @@ class PrePrepareStaticGate:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
 	# @used-by tests/201–220/204.py::T204::t4
 	# @used-by tests/201–220/207.py::T207::t4
+	# @used-by tests/201–220/207.py::T207::t8
 	@staticmethod
 	def artifact_extras(kind: str, artifacts: dict[str, Any] | None) -> dict[str, Any]:
 		art, out = (artifacts or {}, {})
