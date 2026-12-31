@@ -15,25 +15,29 @@ Derived from `mage2pro/core` (`765` `.php` files).
 
 ## Classes, Visibility, and Members
 
-1. Declare concrete classes as `final class` by default unless designed for inheritance (`abstract class` or extensible `class`).  
+1. Declare concrete classes as `final class` by default unless designed for inheritance (`abstract class` or extensible `class`); keep Magento `Plugin/` classes stateless whenever possible, using `mage2pro/core` `df_*()` facades instead of DI `__construct()` properties (`mage2pro/Programming/PHP.md#II/A.1.8`).  
+<!-- 2026-12-31 "Sync references/code-formatting/programming/php.md with canonical mage2pro PHP conventions": https://github.com/dmitry-ai/harness/issues/1458 -->  
+1. Whenever Magento 2 interceptor, proxy, or factory code generation prevents declaring a leaf class `final`, annotate the class with the exact PHPDoc line `@final Unable to use the PHP «final» keyword here because of the M2 code generation.` (`mage2pro/Programming/PHP.md#II/A.2.2`).  
 1. Place the opening `{` on the same line as the `class`, `interface`, or `trait` header.  
 1. Omit the redundant `public` keyword on public methods and class constants (`function file():string`, `const KEY = 'value';`); always write `protected` and `private` explicitly.  
-1. Prefer `private` properties over `protected` or `public`, prefixing non-public property names with a leading underscore (`private $_a;`).  
+1. Prefer `private` properties over `protected` or `public`, placing property declarations and class constants at the bottom of the class body after methods (`II/A.2.7`), prefixing private instance properties with a single leading underscore (`private $_camelCase;`, `II/A.2.8`), and naming non-public `static` properties in `UPPER_SNAKE_CASE` without a leading underscore (`private static $P__E = 'element';`, `II/A.2.9`).  
 <!-- 2026-12-29 "Codify non-static-before-static class member ordering in Coding Standards": https://github.com/dmitry-ai/harness/issues/1239 -->  
 1. Order class methods strictly with all non-static (instance) methods (including `__construct`) before all `static` methods (`code1.member_static_order`, `mage2pro/Programming/PHP.md#II/A.2.6`), ordered public/implicit -> `protected` -> `private` and alphabetically within each visibility tier; place non-static properties before `static` properties, and order standalone functions in a file alphabetically.  
+1. Expose uniform single-letter static entry points when appropriate: `::s()` for cached singletons, `::i()` for factory instantiation, and `::p()` for primary payload processing (`II/A.2.10`).  
 1. In multi-member PHP classes (`mage2pro` *lex specialis* `II/A.1.3`), separate consecutive class members (constants, properties, methods) with exactly one blank line while keeping zero blank lines inside method bodies and zero trailing newline at EOF.  
 
 ## Functions, Return Types, Closures, and Casts
 
 1. Place the opening `{` on the same line as every function or method signature.  
 1. Write return type declarations with no space after the colon (`function file():string`, `function line():int`, `function isPHTML():bool`, `function run():void`).  
-1. Keep single-statement functions and methods on a single compact line (`function line():int {return (int)$this['line'];}`).  
+1. Keep single-statement functions and methods on a single compact line (`function line():int {return (int)$this['line'];}`), and close single-call multi-line bodies with compact `);}` or `;}` (`II/A.3.3`).  
 1. Write closures with no space after `function` and no space after `use` (`function(string $k, array $v):array use($ctx) { ... }`).  
 1. Write type casts with no space between the cast and the operand (`(int)$this['line']`, `(string)$v`).  
+1. Apply `#[\ReturnTypeWillChange]` directly above `\ArrayAccess::offsetGet()` overrides that preserve PHP `7`/`8` compatibility (`II/A.5.6`).  
 
 ## Arrays, Strings, Operators, and Comments
 
-1. Always use short array syntax `[...]` instead of `array(...)`.  
+1. Always use short array syntax `[...]` instead of `array(...)`, and unpack tuple return values with symmetric array destructuring `[$a, $b] = ...` instead of `list(...)` (`II/A.4.2`).  
 1. Surround `=>` and string concatenation `.` with single spaces (`'key' => $value`, `$a . $b`).  
 1. In multi-line arrays and argument lists, use a leading comma `,` at the start of each continuation line instead of trailing commas.  
 1. Use single quotes (`'...'`) by default; use double quotes (`"..."`) only for variable interpolation (`"{$libDir}/{$c}"`, `"$s1 ($s2)"`) or escape sequences (`"\n"`).  
@@ -50,6 +54,7 @@ Follow `Ⰿ/≻/♙/Coding Conventions/mage2pro/General.md` (`5.4`) and `Program
    For Magento `Plugin/` methods (`before*`/`around*`/`after*`), link the intercepted target method via `@see \Intercepted\Class::method()` instead of `@used-by ...di.xml`.  
 1. Every overriding method must carry the full triad: `@override` (or PHP 8.3+ `#[\Override]`), `@see` referencing the exact overridden parent method, and `@used-by` naming its caller or framework dispatcher (for example `@used-by \PHPUnit\Framework\TestCase::runBare()` on `setUp()` / `tearDown()`), enforced unconditionally even on legacy-ratcheted files.  
 1. Place dated issue URLs and five-element [Forensic Proof Blocks](../issue-comments.md#forensic-proof-block) chronologically inside existing `/** ... */` blocks (`code3.block_comment_continuity`), wrapping dated issue comments to `106` visual columns (`1-line` -> `2-line` -> `3-line`, `code3.issue_comment_wrap`), and omit adding any issue or explanatory comment when the only change in a file is removing cross-reference annotations (`code3.xref_removal_no_comment`).  
+1. Document associative array shapes in PHPDoc using `array(K => V)` notation and append `[optional]` to `@param` tags whose parameters have default values (`II/A.5.4`).  
 
 ## Unit Testing Standards (mage2pro)
 
