@@ -335,7 +335,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.resolve_project_root()`
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_governed_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__append_missing_issue_repos()`
 	# @used-by :meth:`EvidenceWorkspace.resolve_issue_targets()`
 	@staticmethod
 	def find_local_code_repo(repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
@@ -391,6 +391,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.resolve()`
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__touched_repo_slugs()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.similar_project_repo_slugs()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__append_missing_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`

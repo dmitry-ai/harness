@@ -123,7 +123,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__normalize_touched_repos()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.origin_repo_slug()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__append_missing_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_touched_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
@@ -236,7 +236,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_governed_repo()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.peer_code_repo_candidates()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__append_missing_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_touched_repos()`
 	# @used-by tests/101–120/109.py

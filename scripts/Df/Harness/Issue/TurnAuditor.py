@@ -41,6 +41,7 @@ class TurnAuditor:
 	# @used-by tests/161–180/166.py
 	# @used-by tests/161–180/166.py::T166::_run_lib_turn_audit
 	# @used-by tests/161–180/166.py::T166::_run_turn_audit
+	# @used-by tests/161–180/166.py::T166::t12
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/21–40/29.py::T29::t11
@@ -65,6 +66,18 @@ class TurnAuditor:
 		else:
 			raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 		return r
+	# 2026-12-31 "Fix duplicate clone binding in TurnAuditor.__bind_issue_repos":
+	# https://github.com/dmitry-ai/harness/issues/1581
+	# @used-by :meth:`TurnAuditor.__bind_issue_repos()`
+	def __append_missing_issue_repos(self) -> None:
+		known = {s.lower() for c in self.candidate_repos if (s := self.workspace.origin_repo_slug(c))}
+		for info in self.turn_issues.values():
+			slug_low = info['repo'].lower()
+			if slug_low not in known:
+				found = self.workspace.find_local_code_repo(info['repo'], project_root=self.root)
+				if None is not found and RepoGate(found.resolve()).is_issue_tracked():
+					self.candidate_repos.append(found.resolve())
+					known.add(slug_low)
 	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`TurnAuditor.__check_repo_commits_and_files()`
@@ -91,10 +104,9 @@ class TurnAuditor:
 	# 2026-12-02 "Check not_planned state_reason in TurnAuditor.__bind_issue_repos": https://github.com/dmitry-ai/harness/issues/534
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	def __bind_issue_repos(self) -> tuple[dict[Path, set[str]], dict[str, Path]]:
-		for info in self.turn_issues.values():
-			found = self.workspace.find_local_code_repo(info['repo'], project_root=self.root)
-			if None is not found and RepoGate(found.resolve()).is_issue_tracked() and found.resolve() not in self.candidate_repos:
-				self.candidate_repos.append(found.resolve())
+		# 2026-12-31 "Fix duplicate clone binding in TurnAuditor.__bind_issue_repos":
+		# https://github.com/dmitry-ai/harness/issues/1581
+		self.__append_missing_issue_repos()
 		required_by_repo: dict[Path, set[str]] = {rep: set() for rep in self.candidate_repos}
 		repo_by_url: dict[str, Path] = {}
 		for url, info in self.turn_issues.items():
@@ -105,6 +117,7 @@ class TurnAuditor:
 					if self.__requires_close_commit(info):
 						required_by_repo.setdefault(cand, set()).add(url)
 						self.repo_touched.setdefault(cand, set())
+					break
 		return (required_by_repo, repo_by_url)
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
@@ -268,6 +281,7 @@ class TurnAuditor:
 	# @used-by tests/161–180/166.py
 	# @used-by tests/161–180/166.py::T166::_run_lib_turn_audit
 	# @used-by tests/161–180/166.py::T166::_run_turn_audit
+	# @used-by tests/161–180/166.py::T166::t12
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/61–80/73.py::T73::t14
@@ -361,6 +375,7 @@ class TurnAuditor:
 		return pnum if isinstance(pnum, int) and pnum != int(num) and (not require_parent_evidence or self.workspace.evidence_issue_files(self.root, slug, f'issue-{pnum}.json', self.candidate_repos)) else None
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 	# @used-by :mod:`agent_tools.issues.auditor`
+	# @used-by tests/161–180/166.py::T166::t12
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None) -> None:
 		cls.__verify_fn = verify_fn

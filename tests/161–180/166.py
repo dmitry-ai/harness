@@ -207,9 +207,32 @@ class T166(unittest.TestCase):
 				ver = IssueCloseVerifier(SimpleNamespace(root=lib)).verify('o/r', 1, git_cache=SimpleNamespace(dirty_referencing_issue=lambda *_a, **_k: [], find_commit_for_issue=lambda *_a, **_k: 'a' * 40, is_commit_on_upstream=lambda *_a, **_k: True))
 			res_free = self._run_lib_turn_audit(lib, {'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'f1', 'presets': ['freestyle']})
 		self.assertTrue(ver['verified'] and (not any(('1.3.0' in v for v in res_free['violations']))))
+	# 2026-12-31 "Fix duplicate clone binding in TurnAuditor.__bind_issue_repos":
+	# https://github.com/dmitry-ai/harness/issues/1581
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		base = self._case_dir('t12')
+		primary, stale = (base / 'primary', base / 'stale')
+		self._seed_pkg(primary, 'mage2pro/core', 'magento2-module', '11.7.5')
+		self._seed_pkg(stale, 'mage2pro/core', 'magento2-module', '11.6.2')
+		url, seen = ('https://github.com/mage2pro/core/issues/526', [])
+		ws = SimpleNamespace(evidence_issue_files=lambda *_a, **_k: [], evidence_issue_state=lambda *_a, **_k: 'closed', find_local_code_repo=lambda *_a, **_k: stale, origin_repo_slug=lambda p: 'mage2pro/core' if p in (primary, stale) else None)
+		turn = {'issue_actions': [{'action': 'close', 'number': 526, 'repo': 'mage2pro/core', 'state': 'closed', 'state_reason': 'completed', 'url': url}], 'touched_files': [str(primary / 'composer.json')]}
+		aud = TurnAuditor(base, turn, response=url, workspace=ws)
+		aud.git_cache = SimpleNamespace(has_dirty_for_paths=lambda *_a, **_k: False, latest_commit_urls_for_files=lambda *_a, **_k: {url})
+		pp = SimpleNamespace(code_repos=(), data_dir=base / 'data', evidence_dir=base / 'ev', similar_projects=(), turns_dir=base / 'turns')
+		v_fn = lambda r, *_a, **_k: (seen.append(r), {'verified': r == primary, 'violations': [] if r == primary else [f'no commit in {r}']})[1]
+		TurnAuditor.bind_runtime_hooks(verify_fn=v_fn)
+		try:
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(CompetingTurnChecker, 'has_competing', return_value=False), patch('agent_tools.path_registry.project_paths', return_value=pp), patch.object(RepoGate, 'is_issue_tracked', lambda s: s.root in (primary, stale)), patch.object(ParityAuditor, 'audit', return_value={}), patch.object(OrphanTurnIssueSpecification, 'audit_turn', return_value=[]), patch.object(ModuleReleaseSpecification, 'audit_turn_repo', return_value=[]), patch.object(WorktreePathResolver, 'resolve', return_value=(primary, 'composer.json')), patch('agent_tools.tdd.diff_executability.check_touched_mixed_commit_warning', return_value=None):
+				res = aud.audit()
+		finally:
+			TurnAuditor.bind_runtime_hooks(verify_fn=None)
+		self.assertTrue([primary] == seen and res['verified'] and (stale not in aud.repo_touched))
 	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 	# https://github.com/dmitry-ai/harness/issues/1316
 	# @used-by :meth:`T166._seed_hot_fixtures()`
+	# @used-by :meth:`T166.t12()`
 	# @used-by :meth:`T166.t2()`
 	# @used-by :meth:`T166.t3()`
 	# @used-by :meth:`T166.t5()`
@@ -296,6 +319,7 @@ class T166(unittest.TestCase):
 	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 	# https://github.com/dmitry-ai/harness/issues/1316
 	# @used-by :meth:`T166._seed_hot_fixtures()`
+	# @used-by :meth:`T166.t12()`
 	# @used-by :meth:`T166.t2()`
 	# @used-by :meth:`T166.t3()`
 	# @used-by :meth:`T166.t5()`
