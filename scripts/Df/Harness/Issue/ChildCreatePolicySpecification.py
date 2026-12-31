@@ -51,6 +51,17 @@ class ChildCreatePolicySpecification:
 					except (OSError, ValueError):
 						continue
 		return spec if spec else fallback_body
+	# 2026-12-31
+	# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+	# https://github.com/dmitry-ai/harness/issues/1525
+	# @used-by :meth:`ChildCreatePolicySpecification.__unfulfilled_hits()`
+	@classmethod
+	def __completed_sibling_texts(cls, ctx: Mapping[str, Any], parent_num: int) -> list[tuple[int, str]]:
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		ws = EvidenceWorkspace()
+		sibs = ws.find_tracked_child_issues(ctx['repo'], parent_num, project_root=ctx['eff_proj'], code_repo=ctx['code_repo'])
+		bad = ('duplicate', 'not_planned')
+		return [(int(s['number']), cls.__sibling_issue_text(ws, ctx, int(s['number']))) for s in sibs if 'closed' == s.get('state') and str(s.get('state_reason') or '').strip().lower() not in bad]
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
@@ -178,15 +189,18 @@ class ChildCreatePolicySpecification:
 		r: dict[str, Any] | None = None
 		parsed = dfh_parse_issue_url(p_key)
 		if None is not parsed and parsed[0].lower() == repo.lower() and ParentRequirementSpecification.parent_is_open_and_ready(([eff_proj], code_repo, ()), repo, parsed[1]):
-			mods = [str(m) for ent in (entries or ()) if isinstance(ent, Mapping) for m in (ent.get('modules') or ())]
-			hit = cls.__matched_modules(mods, text)
+			# 2026-12-31
+			# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+			# https://github.com/dmitry-ai/harness/issues/1525
+			hit = cls.__unfulfilled_hits(ctx, parsed[1], entries or ())
 			if hit:
 				r = {'ok': False, 'action': 'create', 'stage': 'pre_flight_parent_required', 'repo': repo, 'parent_url': p_key, 'required_parent': parsed[1], 'matched_modules': hit, 'error': f"EXEC-5 ISSUE-FIRST-GATE: New issue references module(s) ({', '.join(hit[:5])}) covered by active not_planned replacement slot under {p_key}; pass --parent {parsed[1]}."}
 		return r
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
-	# @used-by :meth:`ChildCreatePolicySpecification.__match_slot_entry()`
+	# @used-by :meth:`ChildCreatePolicySpecification.__uncovered_entry_hits()`
+	# @used-by :meth:`ChildCreatePolicySpecification.__unfulfilled_hits()`
 	@classmethod
 	def __matched_modules(cls, modules: Sequence[str], text: str) -> list[str]:
 		text_low = text.replace('\\', '/').lower()
@@ -243,23 +257,79 @@ class ChildCreatePolicySpecification:
 		else:
 			r = cls.__is_architectural_parent(parent, str(req['repo']), eff_root) and (not cls.__is_non_architectural_child(req.get('child_body')))
 		return r
+	# 2026-12-31
+	# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+	# https://github.com/dmitry-ai/harness/issues/1525
+	# @used-by :meth:`ChildCreatePolicySpecification.__completed_sibling_texts()`
+	@staticmethod
+	def __sibling_issue_text(ws: Any, ctx: Mapping[str, Any], num: int) -> str:
+		repo, code_repo, safe = (ctx['repo'], ctx['code_repo'], ctx['repo'].replace('/', '__'))
+		targets = list(ws.resolve_issue_targets([], repo, project_root=ctx['eff_proj'], code_repo=code_repo))
+		extra = ws.issue_target_for_path(Path(code_repo).resolve().parent) if None is not code_repo else None
+		if None is not extra and (extra[0].resolve(), extra[1].resolve()) not in targets:
+			targets.append((extra[0].resolve(), extra[1].resolve()))
+		r = ''
+		for gh_root, _ in targets:
+			cand = gh_root / safe / f'issue-{num}.json'
+			if cand.is_file():
+				try:
+					raw = json.loads(cand.read_text(encoding='utf-8'))
+				except (OSError, ValueError):
+					raw = None
+				iss = raw.get('issue') if isinstance(raw, dict) and isinstance(raw.get('issue'), dict) else raw
+				if isinstance(iss, dict):
+					r = f"{iss.get('title') or ''}\n{iss.get('body') or ''}".strip()
+					break
+		return r
+	# 2026-12-31
+	# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+	# https://github.com/dmitry-ai/harness/issues/1525
+	# @used-by :meth:`ChildCreatePolicySpecification.__unfulfilled_hits()`
+	@classmethod
+	def __uncovered_entry_hits(cls, ent: Mapping[str, Any], hit: Sequence[str], done: Sequence[tuple[int, str]]) -> set[str]:
+		ref = dfh_parse_issue_url(str(ent.get('issue_url') or ''))
+		arch_num = ref[1] if None is not ref else 0
+		covered = {m for n, txt in done if n > arch_num for m in cls.__matched_modules(hit, txt)}
+		return {m for m in hit if m not in covered}
+	# 2026-12-31
+	# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+	# https://github.com/dmitry-ai/harness/issues/1525
+	# @used-by :meth:`ChildCreatePolicySpecification.__match_slot_entry()`
+	@classmethod
+	def __unfulfilled_hits(cls, ctx: Mapping[str, Any], parent_num: int, entries: Sequence[Any]) -> list[str]:
+		overlaps = [(ent, cls.__matched_modules([str(m) for m in (ent.get('modules') or ())], ctx['text'])) for ent in entries if isinstance(ent, Mapping)]
+		active = [(ent, hit) for ent, hit in overlaps if hit]
+		rem: set[str] = set()
+		if active:
+			done = cls.__completed_sibling_texts(ctx, parent_num)
+			for ent, hit in active:
+				rem.update(cls.__uncovered_entry_hits(ent, hit, done))
+		return sorted(rem)
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_create_preflight()`
 	# @used-by tests/101–120/114.py::T114::t6
+	# @used-by tests/101–120/114.py::T114::t7
+	# @used-by tests/101–120/114.py::T114::t8
 	@classmethod
 	def check_not_planned_overlap(cls, repo: str, text: str, raw_proj: str | Path | None, code_repo: Path | None) -> dict[str, Any] | None:
-		eff_root = Path(str(raw_proj)).resolve() if raw_proj else (Path(code_repo).resolve() if None is not code_repo else None)
-		store_root, link_err = cls.__select_unlinked_store(eff_root, code_repo, repo) if None is not eff_root else (None, None)
-		if None is not link_err:
-			r: dict[str, Any] | None = {'ok': False, 'action': 'create', 'stage': 'pre_flight_parent_required', 'repo': repo, 'reason': link_err, 'error': f'EXEC-5 ISSUE-FIRST-GATE: Refusing linked project, repo, or arch-reviews path while validating parent requirement in {repo}.'}
-		elif None is store_root:
-			r = None
+		# 2026-12-31
+		# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+		# https://github.com/dmitry-ai/harness/issues/1525
+		if AtomicIssueContractSpecification.is_decomposition_required_record({'body': text}):
+			r: dict[str, Any] | None = None
 		else:
-			slots = ReviewIndexRepository.load(store_root).get('not_planned_replacements') or {}
-			ctx = {'code_repo': code_repo, 'eff_proj': eff_root, 'repo': repo, 'text': text}
-			r = next((pay for p_key, entries in sorted(slots.items()) if None is not (pay := cls.__match_slot_entry(ctx, str(p_key), entries))), None)
+			eff_root = Path(str(raw_proj)).resolve() if raw_proj else (Path(code_repo).resolve() if None is not code_repo else None)
+			store_root, link_err = cls.__select_unlinked_store(eff_root, code_repo, repo) if None is not eff_root else (None, None)
+			if None is not link_err:
+				r = {'ok': False, 'action': 'create', 'stage': 'pre_flight_parent_required', 'repo': repo, 'reason': link_err, 'error': f'EXEC-5 ISSUE-FIRST-GATE: Refusing linked project, repo, or arch-reviews path while validating parent requirement in {repo}.'}
+			elif None is store_root:
+				r = None
+			else:
+				slots = ReviewIndexRepository.load(store_root).get('not_planned_replacements') or {}
+				ctx = {'code_repo': code_repo, 'eff_proj': eff_root, 'repo': repo, 'text': text}
+				r = next((pay for p_key, entries in sorted(slots.items()) if None is not (pay := cls.__match_slot_entry(ctx, str(p_key), entries))), None)
 		return r
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":

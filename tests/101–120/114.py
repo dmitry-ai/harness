@@ -146,6 +146,46 @@ class T114(unittest.TestCase):
 				with self.assertRaises(ValueError) as ctx:
 					svc.verify_and_persist_parent_issue([], self._REPO, 100, project_root=root, require_design_ready=True)
 			self.assertIn('TRIAGE_ONLY_LOCK', str(ctx.exception))
+	# 2026-12-31
+	# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+	# https://github.com/dmitry-ai/harness/issues/1525
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			self._seed_parent(root, approved=True)
+			idx_p = root / 'ꘖ/data/arch-reviews/index.json'
+			idx = json.loads(idx_p.read_text(encoding='utf-8'))
+			idx['not_planned_replacements'] = {self._PARENT_URL: [{'issue_url': f'https://github.com/{self._REPO}/issues/101', 'modules': ['scripts/foo_bar.py']}]}
+			idx_p.write_text(json.dumps(idx), encoding='utf-8')
+			epic_txt = 'Scope Kind: parent_epic\nStatus: decomposition_required\nUpdate scripts/foo_bar.py'
+			with self._iso(root):
+				self.assertIsNone(ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, epic_txt, root, None))
+				self.assertEqual(100, (ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Fix scripts/foo_bar.py', root, None) or {}).get('required_parent'))
+				ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo/issue-102.json'
+				ev.write_text(json.dumps({'body': 'Parent: #100\nTarget Slice: `scripts/foo_bar.py`', 'number': 102, 'parent_number': 100, 'repo': self._REPO, 'state': 'closed', 'state_reason': 'completed'}), encoding='utf-8')
+				self.assertIsNone(ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Fix scripts/foo_bar.py', root, None))
+	# 2026-12-31
+	# "Exempt parent epics and fulfilled slots in check_not_planned_overlap":
+	# https://github.com/dmitry-ai/harness/issues/1525
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			self._seed_parent(root, approved=True)
+			idx_p = root / 'ꘖ/data/arch-reviews/index.json'
+			idx = json.loads(idx_p.read_text(encoding='utf-8'))
+			idx['not_planned_replacements'] = {self._PARENT_URL: [{'issue_url': f'https://github.com/{self._REPO}/issues/101', 'modules': ['scripts/a.py', 'scripts/b.py']}]}
+			idx_p.write_text(json.dumps(idx), encoding='utf-8')
+			ev_dir = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+			(ev_dir / 'issue-102.json').write_text(json.dumps({'issue': {'body': 'Parent: #100\nTarget Slice: `scripts/a.py`', 'number': 102, 'parent_number': 100, 'state': 'closed', 'state_reason': 'completed'}}), encoding='utf-8')
+			(ev_dir / 'issue-103.json').write_text(json.dumps({'body': 'Parent: #100\nTarget Slice: `scripts/b.py`', 'number': 103, 'parent_number': 100, 'state': 'closed', 'state_reason': 'duplicate'}), encoding='utf-8')
+			with self._iso(root):
+				with patch.object(EvidenceWorkspace, 'find_tracked_child_issues', side_effect=AssertionError('must stay lazy')):
+					self.assertIsNone(ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Touch scripts/unrelated.py', root, None))
+				self.assertIsNone(ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Fix scripts/a.py', root, None))
+				err = ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Fix scripts/a.py and scripts/b.py', root, None)
+				self.assertEqual(['scripts/b.py'], (err or {}).get('matched_modules'))
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
@@ -179,6 +219,8 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t3()`
 	# @used-by :meth:`T114.t4()`
 	# @used-by :meth:`T114.t6()`
+	# @used-by :meth:`T114.t7()`
+	# @used-by :meth:`T114.t8()`
 	@staticmethod
 	def _iso(root: Path, *, policy: TurnAspectPolicy | None=None) -> ExitStack:
 		tgts = [(root / 'ꘖ/KB/Evidence/GitHub', root / 'ꘖ/data/turns')]
@@ -200,6 +242,8 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t3()`
 	# @used-by :meth:`T114.t4()`
 	# @used-by :meth:`T114.t6()`
+	# @used-by :meth:`T114.t7()`
+	# @used-by :meth:`T114.t8()`
 	@classmethod
 	def _seed_parent(cls, root: Path, *, approved: bool=False, body: str | None=None, open_sibling: int | None=None) -> None:
 		ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'

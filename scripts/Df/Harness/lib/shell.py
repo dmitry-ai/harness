@@ -55,6 +55,7 @@ def dfh_normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 # @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.__is_closed_in_evidence()`
 # @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__match_slot_entry()`
+# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__uncovered_entry_hits()`
 # @used-by :meth:`Df.Harness.Issue.CrossRepoIssueLinkageSpecification.CrossRepoIssueLinkageSpecification.__load_link_graph()`
 # @used-by :meth:`Df.Harness.Issue.CrossRepoIssueLinkageSpecification.CrossRepoIssueLinkageSpecification.extract_related_urls()`
 # @used-by :meth:`Df.Harness.Issue.CrossRepoLinkSynchronizer.CrossRepoLinkSynchronizer.__validate_target_snap()`

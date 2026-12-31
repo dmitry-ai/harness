@@ -172,6 +172,7 @@ class AtomicIssueContractSpecification:
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_decomposition_required_record()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_architectural_parent()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_governed_workspace()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.check_not_planned_overlap()`
 	@classmethod
 	def is_decomposition_required_record(cls, record: Mapping[str, Any] | None) -> bool:
 		if not isinstance(record, Mapping):
