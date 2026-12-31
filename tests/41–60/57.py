@@ -14,8 +14,11 @@ import tempfile
 import unittest
 # 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 class T57(unittest.TestCase):
-	_WT = Path(__file__).resolve().parents[2]
+	# 2026-12-31 "Pre-warm Magento aspect registry in T57":
+	# https://github.com/dmitry-ai/harness/issues/1585
+	_MAGENTO_REG = None
 	_WRITE_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
+	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -90,8 +93,9 @@ class T57(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			pkg = self._seed_pkg(Path(td).resolve(), 'mage2pro/core', '>=7.1.0')
 			bad = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nfinal class BadTest extends \\PHPUnit\\Framework\\TestCase { function t01():void { $this->assertTrue(str_starts_with('a', 'a')); } }"
-			reg = AppRegistry.sub_registry_for_apps(('magento',), primary=self._WT)
-			eng = GateEngine(reg)
+			# 2026-12-31 "Pre-warm Magento aspect registry in T57":
+			# https://github.com/dmitry-ai/harness/issues/1585
+			eng = GateEngine(self._MAGENTO_REG)
 			tgt = TargetDescriptor(surface='code_file', path='Qa/Test/Trace/BadTest.php', file_ext='.php', repo_root=pkg.as_posix())
 			ctx = StageContext(stage=Stage.GIT_STAGED, target=tgt, raw_text=bad)
 			self.assertEqual('deny', eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['decision'])
@@ -104,8 +108,9 @@ class T57(unittest.TestCase):
 			pkg = self._seed_pkg(Path(td).resolve(), 'mage2pro/core', '>=7.1.0')
 			grp_use = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nuse PHPUnit\\Framework\\{TestCase as _P};\nfinal class BadGrp extends _P { function t01():void { $this->assertTrue(true); } }"
 			self.assertTrue(any(('TestCase' in v.message for v in self._eval(pkg, 'Qa/Test/Trace/BadGrp.php', grp_use))))
-			reg = AppRegistry.sub_registry_for_apps(('magento',), primary=self._WT)
-			eng = GateEngine(reg)
+			# 2026-12-31 "Pre-warm Magento aspect registry in T57":
+			# https://github.com/dmitry-ai/harness/issues/1585
+			eng = GateEngine(self._MAGENTO_REG)
 			tgt_pt = TargetDescriptor(surface='code_file', path=(pkg / 'Qa/Test/Trace/BadGrp.php').as_posix(), tool_name='write_file', file_ext='.php', repo_root=pkg.as_posix())
 			ctx_pt = StageContext(stage=Stage.PRE_TOOL, target=tgt_pt, raw_text=grp_use)
 			self.assertEqual('deny', eng.evaluate(Stage.PRE_TOOL, tgt_pt, ctx_pt)['decision'])
@@ -201,3 +206,6 @@ class T57(unittest.TestCase):
 		if 'mage2pro/core' == name:
 			(pkg / 'Core/lib').mkdir(parents=True, exist_ok=True)
 		return pkg
+# 2026-12-31 "Pre-warm Magento aspect registry in T57":
+# https://github.com/dmitry-ai/harness/issues/1585
+T57._MAGENTO_REG = AppRegistry.sub_registry_for_apps(('magento',), primary=T57._WT)

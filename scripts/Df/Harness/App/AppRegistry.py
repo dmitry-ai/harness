@@ -429,8 +429,7 @@ class AppRegistry:
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/56.py
 	# @used-by tests/41–60/56.py::T56::t15
-	# @used-by tests/41–60/57.py::T57::t7
-	# @used-by tests/41–60/57.py::T57::t8
+	# @used-by tests/41–60/57.py
 	@classmethod
 	def sub_registry_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> Any:
 		from Df.Harness.Aspect.AspectRegistry import AspectRegistry
