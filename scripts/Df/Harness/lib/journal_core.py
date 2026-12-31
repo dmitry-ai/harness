@@ -288,6 +288,7 @@ def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:
 	base = Path(data_root) if None is not data_root else dfh_journal_data_dir_for(eff)
 	return base / '.journal' / dfh_digest(identity.encode('utf-8'))[:24]
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_journal_dir()`
+# @used-by :func:`Df.Harness.lib.journal_integrity_ops._active_journal_steps()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prepared_rids_committed()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`

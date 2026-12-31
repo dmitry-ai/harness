@@ -134,6 +134,7 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 	return isinstance(entry, dict) and RELEASED_CONFLICT_STATUS == entry.get('status')
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
+# @used-by :func:`Df.Harness.lib.journal_integrity_ops._active_journal_steps()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops._collect_all_open_candidates()`

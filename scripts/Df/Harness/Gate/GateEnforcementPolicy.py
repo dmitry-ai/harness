@@ -34,8 +34,11 @@ class GateEnforcementPolicy:
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# 2026-12-31
+	# "Verify pre-existing journal baseline integrity in StopChecksGate":
+	# https://github.com/dmitry-ai/harness/issues/1535
 	NON_WAIVABLE_ANSWER_GATES = frozenset({
-		'answer_prepare_receipt', 'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'unfinished_work_banner', 'workflow', 'workflow_adoption',
+		'answer_prepare_receipt', 'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'journal_integrity', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'unfinished_work_banner', 'workflow', 'workflow_adoption',
 	})
 	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
@@ -164,6 +167,7 @@ class GateEnforcementPolicy:
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
+	# @used-by tests/221–240/224.py::T224::t5
 	@classmethod
 	def allows_answer_gate(cls, gate_name: str | None, policy: Any, *, surface: str='chat_reply') -> bool:
 		# 2026-12-27
@@ -175,7 +179,12 @@ class GateEnforcementPolicy:
 			r = True
 		else:
 			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
-			r = cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_answer(gate_name), policy, surface=surface)
+			# 2026-12-31
+			# "Verify pre-existing journal baseline integrity in StopChecksGate":
+			# https://github.com/dmitry-ai/harness/issues/1535
+			aids = HarnessGateSpecs.aspect_ids_for_answer(gate_name)
+			surfs = (surface, 'markdown_file', 'shell') if 'journal_integrity' == str(gate_name or '').strip() else (surface,)
+			r = any((cls.__policy_allows(aids, policy, surface=s) for s in surfs))
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`

@@ -25,6 +25,10 @@ class HarnessGateSpecs:
 		'http_fetch': ('gate.http_fetch',),
 		'issue_first': ('gate.issue_first',),
 		'journal_admission': ('file3.journal_required',),
+		# 2026-12-31
+		# "Verify pre-existing journal baseline integrity in StopChecksGate":
+		# https://github.com/dmitry-ai/harness/issues/1535
+		'journal_integrity': ('file3.journal_required', 'gate.journal_write'),
 		'language_and_stub': ('gate.language_and_stub',),
 		'links': ('gate.links',),
 		'plan_deliverable': ('gate.plan_deliverable',),
@@ -169,6 +173,7 @@ class HarnessGateSpecs:
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_answer_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/221–240/224.py::T224::t5
 	# @used-by tests/61–80/66.py::T66::t7
 	@classmethod
 	def aspect_ids_for_answer(cls, gate_id: str | None) -> tuple[str, ...]:

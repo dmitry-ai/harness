@@ -18,6 +18,7 @@ class StopChecksGate:
 	# @used-by tests/121–140/132.py::T132::t5
 	# @used-by tests/21–40/37.py::T37::t20
 	# @used-by tests/21–40/37.py::T37::t4
+	# @used-by tests/221–240/224.py::T224::t5
 	# @used-by tests/61–80/66.py::T66::t6
 	# @used-by tests/61–80/66.py::T66::t7
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
@@ -25,6 +26,7 @@ class StopChecksGate:
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_ephemeral_artifact_links()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_heading_numbering()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_journal_integrity()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_plan_deliverable()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`
@@ -199,6 +201,16 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (ifc.get('violations') or ()))) or 'Issue-First verification failed (parent GitHub issue required before tests and code)'
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate (ISSUE-FIRST): {detail}. Establish a parent GitHub issue via df_github_issue.py before tests/code and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-31
+	# "Verify pre-existing journal baseline integrity in StopChecksGate":
+	# https://github.com/dmitry-ai/harness/issues/1535
+	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
+	@staticmethod
+	def __check_journal_integrity(state: dict) -> dict | None:
+		from Df.Harness.Journal.JournalBaselineSpecification import JournalBaselineSpecification
+		errs = JournalBaselineSpecification.verify(state)
+		return None if not errs else {'decision': 'continue', 'reason': f"FILE-3 / JOURNAL-INTEGRITY Stop Gate: {'; '.join(errs)}. Restore pre-existing journal files unmodified before finishing."}
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`StopChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
@@ -358,6 +370,10 @@ class StopChecksGate:
 		(10, 'prepared', __check_prepared),
 		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 		(12, 'answer_prepare_receipt', __check_receipt),
+		# 2026-12-31
+		# "Verify pre-existing journal baseline integrity in StopChecksGate":
+		# https://github.com/dmitry-ai/harness/issues/1535
+		(13, 'journal_integrity', __check_journal_integrity),
 		# 2026-12-28
 		# "Implement Emergency Mode accountability gate across completion and stop planes":
 		# https://github.com/dmitry-ai/harness/issues/1166

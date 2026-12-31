@@ -16,6 +16,17 @@ import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 SEQUENCE_RECOVERY_FILE = 'sequence-recovery.json'
 _OTHER_JOB_RE = re.compile('~(\\d{10,})')
+# 2026-12-31
+# "Verify pre-existing journal baseline integrity in StopChecksGate":
+# https://github.com/dmitry-ai/harness/issues/1535
+# @used-by :func:`dfh_sync_begin_turn_state()`
+def _active_journal_steps(root: Path, jdir: Path, value: dict) -> set[int]:
+	eff = Path(jdir).resolve()
+	steps = {s for s in (value.get('reserved_journal_steps') or ()) if int is type(s) and 1 <= s} | {s for e in dfh_iter_turn_reservations(eff).values() for s in (e.get('steps') or ()) if int is type(s) and 1 <= s}
+	for st in dfh_turn_index_for_project(root)[0].values():
+		if st.get('status') in ('open', 'prepared') and None is st.get('delivery') and (not st.get('journal') or dfh_resolve_journal_dir(root, st['journal']).resolve() == eff):
+			steps.update((s for s in (*_committed_turn_steps(st), *(st.get('reserved_journal_steps') or ())) if int is type(s) and 1 <= s))
+	return steps
 # @used-by :func:`dfh_validate_finalize_journal()`
 def _check_reconciliation_failures(root: Path, cids: set[str]) -> None:
 	by_key, _ = dfh_turn_index_for_project(root)
@@ -25,29 +36,22 @@ def _check_reconciliation_failures(root: Path, cids: set[str]) -> None:
 		if (not cids or cid in cids) and isinstance(rec, dict) and False is rec.get('valid'):
 			err_text = rec.get('error') or 'unknown'
 			raise ValueError(f'Unresolved native_reconciliation error before finalizing: {err_text}')
+# @used-by :func:`_active_journal_steps()`
 # @used-by :func:`_eligible_active_turn_keys()`
 # @used-by :func:`_is_stale_released_conflict()`
 # @used-by :func:`dfh_collect_conversation_journal_steps()`
 # @used-by :func:`dfh_finalize_conflict_turn()`
 def _committed_turn_steps(st_obj: dict) -> list[int]:
-	r: list[int] = []
-	for slot in ('prepared', 'journal_record', 'delivery'):
-		rec = st_obj.get(slot)
-		if isinstance(rec, dict) and isinstance(rec.get('journal_steps'), list):
-			r.extend((s for s in rec['journal_steps'] if int is type(s) and 1 <= s))
-	return r
+	return [s for slot in ('prepared', 'journal_record', 'delivery') if isinstance(rec := st_obj.get(slot), dict) and isinstance(rec.get('journal_steps'), list) for s in rec['journal_steps'] if int is type(s) and 1 <= s]
 # @used-by :func:`dfh_collect_conversation_journal_steps()`
 def _eligible_active_turn_keys(cid_turns: list[tuple[str, dict]]) -> tuple[set[str], set[int]]:
 	max_start = max((st['native_start_step'] for _, st in cid_turns if isinstance(st.get('native_start_step'), int)), default=-1)
-	keys: set[str] = set()
-	steps: set[int] = set()
+	keys, steps = (set(), set())
 	for t_key, st in cid_turns:
 		rec = st.get('native_reconciliation')
-		st_start = st['native_start_step'] if isinstance(st.get('native_start_step'), int) else max_start
-		if (not _committed_turn_steps(st)) and 'open' == st.get('status') and (not (isinstance(rec, dict) and False is rec.get('valid'))) and st_start >= max_start:
+		if (not _committed_turn_steps(st)) and 'open' == st.get('status') and (not (isinstance(rec, dict) and False is rec.get('valid'))) and (st['native_start_step'] if isinstance(st.get('native_start_step'), int) else max_start) >= max_start:
 			keys.add(t_key)
-			if isinstance(st.get('reserved_journal_steps'), list):
-				steps.update((s for s in st['reserved_journal_steps'] if int is type(s) and 1 <= s))
+			steps.update((s for s in (st.get('reserved_journal_steps') or ()) if int is type(s) and 1 <= s))
 	return (keys, steps)
 # @used-by :func:`dfh_collect_conversation_journal_steps()`
 def _group_steps_for_cid(jdir: Path, cid: str, iter_groups_fn: Any) -> set[int]:
@@ -93,13 +97,7 @@ def _iter_turn_states(turns_dir: Path, read_fn: Any) -> list[tuple[Path, dict]]:
 # @used-by :func:`dfh_turn_matches_handoff()`
 def _mentioned_other_job(reqs: list[dict], job_str: str) -> bool:
 	target_num = str(job_str or '').lstrip('~').strip()
-	r = False
-	if target_num:
-		for req in reqs:
-			if any((num != target_num for num in _OTHER_JOB_RE.findall(str(req.get('text') or '')))):
-				r = True
-				break
-	return r
+	return bool(target_num) and any((num != target_num for req in reqs for num in _OTHER_JOB_RE.findall(str(req.get('text') or ''))))
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
 def _prune_one_conflict_reservation(jdir: Path, turn_key: str, entry: dict, st: dict | None, max_existing: int, stale: bool) -> bool:
@@ -127,6 +125,16 @@ def _subtract_entry_overlap(entry: dict, req_set: set[str], committed_steps: set
 def _subtract_released_overlap(entry: dict, e_reqs: list, e_steps: list, req_set: set[str], committed_steps: set[int]) -> tuple[dict | None, bool]:
 	hit = bool((set(e_reqs) & req_set) or (set(e_steps) & committed_steps))
 	return (None, True) if hit else (entry, False)
+# 2026-12-31
+# "Verify pre-existing journal baseline integrity in StopChecksGate":
+# https://github.com/dmitry-ai/harness/issues/1535
+# @used-by :func:`dfh_sync_begin_turn_state()`
+def _sync_begin_reconciliation(value: dict, native_reconciliation: dict | None) -> None:
+	if isinstance(native_reconciliation, dict):
+		if False is native_reconciliation.get('valid'):
+			value['native_reconciliation'] = native_reconciliation
+		elif True is native_reconciliation.get('valid'):
+			value.pop('native_reconciliation', None)
 # @used-by :func:`Df.Harness.lib.journal_reservations._valid_candidate_steps()`
 # @used-by :func:`dfh_finalize_conflict_turn()`
 # @used-by :func:`dfh_missing_contiguous_steps()`
@@ -314,18 +322,22 @@ def dfh_route_foreign_sync_outcome(root: Path, turn_key: str, cid: str, st: Mapp
 		r = LivenessProbe.route_sync_outcome(turn_key, cid, st, res, adopt_conflict=adopt_conflict)
 	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
+# @used-by tests/221–240/224.py::T224::t2
 def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict, native_reconciliation: dict | None, *, dir_fn: Any, recorded_fn: Any, reserve_fn: Any) -> None:
 	if 'open' == value.get('status') and (not recorded_fn(value)) and (not turn.get('completed')):
-		req_ids = [req['id'] for req in (turn.get('requests') or ()) if isinstance(req, dict) and req.get('id')]
+		# 2026-12-31
+		# "Verify pre-existing journal baseline integrity in StopChecksGate":
+		# https://github.com/dmitry-ai/harness/issues/1535
+		jdir, req_ids = (dir_fn(root, value['journal']), [req['id'] for req in (turn.get('requests') or ()) if isinstance(req, dict) and req.get('id')])
 		if req_ids:
-			value['reserved_journal_steps'] = reserve_fn(dir_fn(root, value['journal']), value['key'], native['conversation_id'], req_ids)
+			value['reserved_journal_steps'] = reserve_fn(jdir, value['key'], native['conversation_id'], req_ids)
+		if not isinstance(value.get('journal_baseline'), dict):
+			from Df.Harness.Journal.JournalBaselineSpecification import JournalBaselineSpecification
+			value['journal_baseline'] = JournalBaselineSpecification.capture(jdir, reserved_steps=_active_journal_steps(root, jdir, value))
 	elif 'reserved_journal_steps' in value and recorded_fn(value):
 		value.pop('reserved_journal_steps', None)
-	if isinstance(native_reconciliation, dict):
-		if False is native_reconciliation.get('valid'):
-			value['native_reconciliation'] = native_reconciliation
-		elif True is native_reconciliation.get('valid'):
-			value.pop('native_reconciliation', None)
+	_sync_begin_reconciliation(value, native_reconciliation)
+# @used-by :func:`_active_journal_steps()`
 # @used-by :func:`_check_reconciliation_failures()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 def dfh_turn_index_for_project(project_root: Path | None) -> tuple[dict[str, dict], dict[str, int]]:
