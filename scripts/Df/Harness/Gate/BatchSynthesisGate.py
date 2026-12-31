@@ -1,16 +1,18 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from pathlib import Path
-from Df.Harness.Command.CommandParser import CommandParser
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class BatchSynthesisGate:
 	NAME = 'VERIFY-1-BATCH-SYNTHESIS-GATE'
 	PRIORITY = 60
-	TOOLS = frozenset({'run_command', 'write_file', 'edit_file'})
+	# 2026-12-31 "Drop obsolete shell check in BatchSynthesisGate":
+	# https://github.com/dmitry-ai/harness/issues/1574
+	TOOLS = frozenset({'edit_file', 'write_file'})
 	__WRITE_CALL_RE = re.compile('\\b(?:write_' + 'text|write_' + 'bytes|open\\s*\\()\\b')
 	# @used-by :func:`agent_tools.gates.batch_synthesis.check()`
+	# @used-by tests/221–240/233.py::T233::t1
+	# @used-by tests/221–240/233.py::T233::t2
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if name in ('write_file', 'edit_file'):
@@ -19,16 +21,6 @@ class BatchSynthesisGate:
 			in_staging = ('/scratch/' in path or '/ꘖ/' in path) and ('/data/worktrees/' not in path)
 			if path.endswith('.py') and in_staging and isinstance(content, str) and ('analysis.md' in content.lower()) and BatchSynthesisGate.__WRITE_CALL_RE.search(content):
 				r = 'FILE-5 / EXEC-1 / VERIFY-1: Writing batch Python generator scripts in scratch/ to synthesize analysis.md files from memory is prohibited. Write each analysis.md directly from its primary source.md or delegate via invoke_subagent.'
-		elif 'run_command' == name and BatchSynthesisGate.__runs_build_analyses(args.get('CommandLine') or ''):
-			r = 'FILE-5 / EXEC-1 / VERIFY-1: Executing batch analysis.md synthesis scripts is prohibited.'
-		return r
-	# @used-by :meth:`BatchSynthesisGate.check()`
-	@staticmethod
-	def __runs_build_analyses(cmd: str) -> bool:
-		r = False
-		for inv in CommandParser.parse_all(cmd):
-			tgt = inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable
-			if 'build_analyses.py' == Path(str(tgt or '').replace('\\', '/')).name.lower():
-				r = True
-				break
+		# 2026-12-31 "Drop obsolete shell check in BatchSynthesisGate":
+		# https://github.com/dmitry-ai/harness/issues/1574
 		return r
