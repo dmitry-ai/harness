@@ -10,6 +10,10 @@ import unittest
 _SCRIPTS = str(Path(__file__).resolve().parents[2] / 'scripts')
 if _SCRIPTS not in sys.path:
 	sys.path.insert(0, _SCRIPTS)
+# 2026-12-31
+# "Include intermediate parent issue URLs in DesignIssueScopeResolver.scoped_urls":
+# https://github.com/dmitry-ai/harness/issues/1521
+from Df.Harness.Arch.DesignIssueScopeResolver import DesignIssueScopeResolver
 from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.DesignlessCodeDiffCapSpecification import DesignlessCodeDiffCapSpecification
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
@@ -160,6 +164,44 @@ class T115(unittest.TestCase):
 				over_s = DesignlessCodeDiffCapSpecification.evaluate('code_diff', m8, man_big, ctx)
 			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e and '9/8' in e for e in over_u)))
 			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e and '480/450' in e for e in over_s)))
+	# 2026-12-31
+	# "Include intermediate parent issue URLs in DesignIssueScopeResolver.scoped_urls":
+	# https://github.com/dmitry-ai/harness/issues/1521
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+			pkg_dir = root / 'ꘖ/data/arch-reviews/packages'
+			ev.mkdir(parents=True)
+			pkg_dir.mkdir(parents=True)
+			u200, u201, u202 = (self._PARENT_URL, self._CHILD_URL, 'https://github.com/dmitry-ai/demo-repo/issues/202')
+			(ev / 'issue-201.json').write_text(json.dumps({'number': 201, 'parent_number': 200}), encoding='utf-8')
+			(ev / 'issue-202.json').write_text(json.dumps({'number': 202, 'parent_number': 201}), encoding='utf-8')
+			(pkg_dir / 'd200.json').write_text(json.dumps({'spec_text': '## Subtask Slices\n1. `S1`: `scripts/a/One.py`\n'}), encoding='utf-8')
+			(pkg_dir / 'd201.json').write_text(json.dumps({'spec_text': '## Subtask Slices\n1. `S1A`: `scripts/a/One.py`, `scripts/a/Two.py`\n'}), encoding='utf-8')
+			idx = {'approved_subjects': {'a': {'issue_url': u200, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/d200.json'}, 'b': {'issue_url': u201, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/d201.json'}}}
+			self.assertEqual(u200, DesignIssueScopeResolver.resolve_parent_issue_url(u202, [root], None))
+			self.assertEqual({u200.lower(), u201.lower(), u202.lower()}, DesignIssueScopeResolver.scoped_urls([u202], [root], None))
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				self.assertEqual([], DesignProxyEvaluator.verify_subtask_slice(['scripts/a/One.py', 'scripts/a/Two.py'], idx, [root], {'diff_urls': [u202], 'repo': root}))
+	# 2026-12-31
+	# "Include intermediate parent issue URLs in DesignIssueScopeResolver.scoped_urls":
+	# https://github.com/dmitry-ai/harness/issues/1521
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+			ev.mkdir(parents=True)
+			u202 = 'https://github.com/dmitry-ai/demo-repo/issues/202'
+			(ev / 'issue-202.json').write_text(json.dumps({'number': 202, 'parent_number': 201}), encoding='utf-8')
+			frag = 'https://github.com/dmitry-ai/demo-repo/issues/999999#issuecomment-1'
+			canon = 'https://github.com/dmitry-ai/demo-repo/issues/999999'
+			self.assertEqual(canon, DesignIssueScopeResolver.resolve_parent_issue_url(frag, [root], None))
+			self.assertEqual({frag.lower(), canon.lower()}, DesignIssueScopeResolver.scoped_urls([frag], [root], None))
+			with patch.object(DesignIssueScopeResolver, 'resolve_parent_issue_url', return_value=u202):
+				self.assertEqual({u202.lower()}, DesignIssueScopeResolver.scoped_urls([u202], [root], None))
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1171

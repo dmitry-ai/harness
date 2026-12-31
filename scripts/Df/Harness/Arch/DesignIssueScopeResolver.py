@@ -90,20 +90,29 @@ class DesignIssueScopeResolver:
 		return found
 	# @used-by :meth:`DesignIssueScopeResolver.scoped_urls()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.resolve_parent_issue_url()`
+	# @used-by tests/101–120/115.py::T115::t10
+	# @used-by tests/101–120/115.py::T115::t9
 	@staticmethod
-	def resolve_parent_issue_url(issue_url: str, roots: Sequence[Path], repo: Path | None) -> str:
+	def resolve_parent_issue_url(issue_url: str, roots: Sequence[Path], repo: Path | None, *, trail: list[str] | None=None) -> str:
 		m = DesignIssueScopeResolver.__ISSUE_URL_RE.search(str(issue_url or ''))
 		r = str(issue_url or '').strip()
 		if None is not m:
 			from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 			slug, cur_num = (m.group(1), int(m.group(2)))
-			cand_repos = [repo] if None is not repo else []
+			# 2026-12-31
+			# "Include intermediate parent issue URLs in DesignIssueScopeResolver.scoped_urls":
+			# https://github.com/dmitry-ai/harness/issues/1521
+			cand_repos, seen, chain = ([repo] if None is not repo else [], {cur_num}, [f'https://github.com/{slug}/issues/{cur_num}'])
 			for _ in range(2):
 				nxt = DesignIssueScopeResolver.__lookup_parent_num(roots, slug, cur_num, cand_repos, EvidenceWorkspace)
-				if None is nxt or nxt == cur_num:
+				if None is nxt or nxt in seen:
 					break
+				seen.add(nxt)
 				cur_num = nxt
-			r = f'https://github.com/{slug}/issues/{cur_num}'
+				chain.append(f'https://github.com/{slug}/issues/{cur_num}')
+			if None is not trail:
+				trail.extend(chain)
+			r = chain[-1]
 		return r
 	# @used-by :meth:`DesignIssueScopeResolver.__collect_turn_urls_in_root()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__scan_turn_file()`
@@ -119,6 +128,8 @@ class DesignIssueScopeResolver:
 					out.append(raw_u)
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__select_designs()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
+	# @used-by tests/101–120/115.py::T115::t10
+	# @used-by tests/101–120/115.py::T115::t9
 	@staticmethod
 	def scoped_urls(raw_urls: Sequence[str], roots: Sequence[Path], repo: Path | None) -> set[str]:
 		out: set[str] = set()
@@ -126,5 +137,10 @@ class DesignIssueScopeResolver:
 			norm = u.strip().lower()
 			if norm:
 				out.add(norm)
-				out.add(DesignIssueScopeResolver.resolve_parent_issue_url(u, roots, repo).lower())
+				# 2026-12-31
+				# "Include intermediate parent issue URLs in DesignIssueScopeResolver.scoped_urls":
+				# https://github.com/dmitry-ai/harness/issues/1521
+				trail: list[str] = []
+				out.add(DesignIssueScopeResolver.resolve_parent_issue_url(u, roots, repo, trail=trail).lower())
+				out.update((anc.lower() for anc in trail))
 		return out

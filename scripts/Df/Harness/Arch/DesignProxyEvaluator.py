@@ -433,6 +433,7 @@ class DesignProxyEvaluator:
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`DesignProxyEvaluator.__pre_tool_slice_result()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__verify_staged_design()`
+	# @used-by tests/101–120/115.py::T115::t9
 	@staticmethod
 	def verify_subtask_slice(all_rels: Sequence[str], index: Mapping[str, Any], roots: Sequence[Path], ctx: Mapping[str, Any] | None=None) -> list[str]:
 		c = ctx if isinstance(ctx, Mapping) else {}
