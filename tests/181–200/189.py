@@ -6,11 +6,22 @@ from unittest.mock import patch
 from Df.Harness.Arch.DispatchAborter import DispatchAborter
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-31
+# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+# https://github.com/dmitry-ai/harness/issues/1455
+from Df.Harness.Arch.ReviewValidator import ReviewValidator
+from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
 from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
 from Df.Harness.lib.ag_inputs import dfh_find_crashed_subagent_invocations, dfh_find_subagent_invocations
+from Df.Harness.lib.path_resolve import dfh_load_registry
 from Df.Harness.lib.trace_common import dfh_read_crashed_jsonl_objects
+# 2026-12-31
+# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+# https://github.com/dmitry-ai/harness/issues/1455
+import atexit
 import hashlib
 import json
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -18,49 +29,59 @@ import unittest
 # "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 # https://github.com/dmitry-ai/harness/issues/1419
 class T189(unittest.TestCase):
+	_FX: dict[str, tuple[Path, str, dict[str, Any]]] = {}
 	_PAR = '11111111-1111-4111-8111-111111111111'
 	_REV = '22222222-2222-4222-8222-222222222222'
+	# 2026-12-31
+	# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+	# https://github.com/dmitry-ai/harness/issues/1455
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t189_')).resolve()
+	_WARM = (dfh_load_registry(), ReviewValidator(), VerdictDecoder)
+	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-30
 	# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 	# https://github.com/dmitry-ai/harness/issues/1419
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, pkg_rel, paths = self.__seed_env(Path(td), b'\x00' * 128)
-			ab = DispatchAborter(root, proof_fn=self.__fail_proof)
-			with patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', root / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=paths):
-				res = ab.abort(pkg_rel, parent_id=self._PAR, reviewer_id=self._REV, reason='power outage')
-			self.assertTrue(res['aborted'])
-			self.assertEqual('crashed_trace', res['evidence_mode'])
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root, pkg_rel, paths = self._FX['t1']
+		ab = DispatchAborter(root, proof_fn=self.__fail_proof)
+		with patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', root / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=paths):
+			res = ab.abort(pkg_rel, parent_id=self._PAR, reviewer_id=self._REV, reason='power outage')
+		self.assertTrue(res['aborted'])
+		self.assertEqual('crashed_trace', res['evidence_mode'])
 	# 2026-12-30
 	# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 	# https://github.com/dmitry-ai/harness/issues/1419
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td)
-			prefix = json.dumps({'content': 'working...', 'step_index': 1, 'type': 'PLANNER_RESPONSE'}).encode('utf-8') + b'\n' + (b'\x00' * 64)
-			root, pkg_rel, paths = self.__seed_env(base, prefix)
-			ab = DispatchAborter(root, proof_fn=self.__fail_proof)
-			with patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', root / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=paths):
-				res = ab.abort(pkg_rel, parent_id=self._PAR, reviewer_id=self._REV, reason='tail NUL corruption')
-			self.assertTrue(res['aborted'])
-			self.assertEqual('crashed_trace', res['evidence_mode'])
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root, pkg_rel, paths = self._FX['t2']
+		ab = DispatchAborter(root, proof_fn=self.__fail_proof)
+		with patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', root / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=paths):
+			res = ab.abort(pkg_rel, parent_id=self._PAR, reviewer_id=self._REV, reason='tail NUL corruption')
+		self.assertTrue(res['aborted'])
+		self.assertEqual('crashed_trace', res['evidence_mode'])
 	# 2026-12-30
 	# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 	# https://github.com/dmitry-ai/harness/issues/1419
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td)
-			root, pkg_rel, paths = self.__seed_verdict_prefix(base)
-			ab = DispatchAborter(root, proof_fn=self.__fail_proof)
-			with patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', root / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=paths):
-				with self.assertRaisesRegex(ValueError, 'schema-valid verdict'):
-					ab.abort(pkg_rel, parent_id=self._PAR, reviewer_id=self._REV, reason='tail NUL after verdict')
-			c_log = Path(paths['brain_dir']) / self._REV / '.system_generated/logs/transcript_full.jsonl'
-			with patch('Df.Harness.lib.trace_common.dfh_read_jsonl_objects', side_effect=PermissionError('locked')), self.assertRaises(PermissionError):
-				dfh_read_crashed_jsonl_objects(c_log)
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root, pkg_rel, paths = self._FX['t3']
+		ab = DispatchAborter(root, proof_fn=self.__fail_proof)
+		with patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', root / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=paths):
+			with self.assertRaisesRegex(ValueError, 'schema-valid verdict'):
+				ab.abort(pkg_rel, parent_id=self._PAR, reviewer_id=self._REV, reason='tail NUL after verdict')
+		c_log = Path(paths['brain_dir']) / self._REV / '.system_generated/logs/transcript_full.jsonl'
+		with patch('Df.Harness.lib.trace_common.dfh_read_jsonl_objects', side_effect=PermissionError('locked')), self.assertRaises(PermissionError):
+			dfh_read_crashed_jsonl_objects(c_log)
 	# 2026-12-30
 	# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 	# https://github.com/dmitry-ai/harness/issues/1419
@@ -86,8 +107,7 @@ class T189(unittest.TestCase):
 	# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 	# https://github.com/dmitry-ai/harness/issues/1419
 	# @used-by :meth:`T189.__seed_verdict_prefix()`
-	# @used-by :meth:`T189.t1()`
-	# @used-by :meth:`T189.t2()`
+	# @used-by :meth:`T189._seed_all()`
 	@classmethod
 	def __seed_env(cls, base: Path, child_bytes: bytes) -> tuple[Path, str, dict[str, Any]]:
 		root, pkg_rel = (base / 'proj', 'ꘖ/data/arch-reviews/packages/code_diff-test.json')
@@ -108,6 +128,11 @@ class T189(unittest.TestCase):
 		brain, db_p = (base / 'brain', base / 'conversations.db')
 		conn = sqlite3.connect(db_p)
 		try:
+			# 2026-12-31
+			# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+			# https://github.com/dmitry-ai/harness/issues/1455
+			conn.execute('PRAGMA synchronous=OFF')
+			conn.execute('PRAGMA journal_mode=MEMORY')
 			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT, agent_name TEXT, status TEXT, not_fully_idle INTEGER)')
 			conn.execute('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?)', (cls._REV, cls._PAR, 'arch-auditor', 'IDLE', 0))
 			conn.commit()
@@ -125,7 +150,7 @@ class T189(unittest.TestCase):
 	# 2026-12-30
 	# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 	# https://github.com/dmitry-ai/harness/issues/1419
-	# @used-by :meth:`T189.t3()`
+	# @used-by :meth:`T189._seed_all()`
 	@classmethod
 	def __seed_verdict_prefix(cls, base: Path) -> tuple[Path, str, dict[str, Any]]:
 		root, pkg_rel, paths = cls.__seed_env(base, b'')
@@ -136,5 +161,16 @@ class T189(unittest.TestCase):
 		c_log = Path(paths['brain_dir']) / cls._REV / '.system_generated/logs/transcript_full.jsonl'
 		c_log.write_bytes(('\n'.join((json.dumps(r) for r in rows)) + '\n').encode('utf-8') + (b'\x00' * 32))
 		return (root, pkg_rel, paths)
+	# 2026-12-31
+	# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+	# https://github.com/dmitry-ai/harness/issues/1455
+	# @used-by tests/181–200/189.py
+	@classmethod
+	def _seed_all(cls) -> dict[str, tuple[Path, str, dict[str, Any]]]:
+		p2 = json.dumps({'content': 'working...', 'step_index': 1, 'type': 'PLANNER_RESPONSE'}).encode('utf-8') + b'\n' + (b'\x00' * 64)
+		for name in ('t1', 't2', 't3'):
+			(cls._TMP / name).mkdir(parents=True, exist_ok=True)
+		return {'t1': cls.__seed_env(cls._TMP / 't1', b'\x00' * 128), 't2': cls.__seed_env(cls._TMP / 't2', p2), 't3': cls.__seed_verdict_prefix(cls._TMP / 't3')}
+T189._FX = T189._seed_all()
 if '__main__' == __name__:
 	unittest.main()

@@ -174,6 +174,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
 # @used-by tests/141–160/155.py
 # @used-by tests/141–160/156.py
+# @used-by tests/181–200/189.py
 # @used-by tests/181–200/194.py
 # @used-by tests/181–200/198.py::T198::t1
 # @used-by tests/181–200/198.py::T198::t6

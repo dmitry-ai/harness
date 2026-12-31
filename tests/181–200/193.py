@@ -20,8 +20,13 @@ from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from agent_tools.github_issue import build_parser
 from agent_tools.path_registry import project_paths
+# 2026-12-31
+# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+# https://github.com/dmitry-ai/harness/issues/1455
+import atexit
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -33,6 +38,12 @@ _WARM = (build_parser(), AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_AS
 # "Add bidirectional --related cross-repo issue linking and closure verification":
 # https://github.com/dmitry-ai/harness/issues/1403
 class T193(unittest.TestCase):
+	# 2026-12-31
+	# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+	# https://github.com/dmitry-ai/harness/issues/1455
+	_CLEAN_ENV = {k: v for k, v in os.environ.items() if k in ('HARNESS_TEST_NO_FSYNC', 'TEMP', 'TMP')}
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t193_')).resolve()
+	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-30
 	# "Add bidirectional --related cross-repo issue linking and closure verification":
 	# https://github.com/dmitry-ai/harness/issues/1403
@@ -56,12 +67,13 @@ class T193(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1403
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {}, clear=True), patch('agent_tools.path_registry.store_value', return_value=''), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), patch.object(ExecutionReceiptRepository, 'record_issue_action'), patch.object(Linter, 'lint', return_value=[]), patch.object(Linter, 'lint_issue_scope', return_value=[]), patch.object(IssueEvidenceGrounder, 'lint_errors', return_value=[]), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'test-cid')):
-			root, store = (Path(td).resolve(), {('dmitry-ai/harness', 1336): {'body': '## Problem\nRule.', 'html_url': 'https://github.com/dmitry-ai/harness/issues/1336', 'id': 1336, 'number': 1336, 'state': 'closed', 'title': 'Rule'}})
-			(root / 'ꘖ/KB/Evidence/GitHub').mkdir(parents=True)
-			(root / 'ꘖ/data/turns').mkdir(parents=True)
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't2'
+		with patch.dict(os.environ, self._CLEAN_ENV, clear=True), patch('agent_tools.path_registry.store_value', return_value=''), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), patch.object(ExecutionReceiptRepository, 'record_issue_action'), patch.object(Linter, 'lint', return_value=[]), patch.object(Linter, 'lint_issue_scope', return_value=[]), patch.object(IssueEvidenceGrounder, 'lint_errors', return_value=[]), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'test-cid')):
+			store = {('dmitry-ai/harness', 1336): {'body': '## Problem\nRule.', 'html_url': 'https://github.com/dmitry-ai/harness/issues/1336', 'id': 1336, 'number': 1336, 'state': 'closed', 'title': 'Rule'}}
 			bf = root / 'body.md'
-			bf.write_text('## Problem\nFix.\n\n## Scope\n\n- Scope Kind: `test_refactor`\n- Target Slice: `a.php`\n- Acceptance Invariant: Passes all unit tests cleanly.\n', encoding='utf-8')
 			out: list[dict[str, Any]] = []
 			svc = self._make_service(store, out)
 			args = build_parser().parse_args(['create', '--repo', 'mage2pro/core', '--title', 'Fix test', '--body-file', str(bf), '--related', 'https://github.com/dmitry-ai/harness/issues/1336', '--no-metadata', '--project-root', str(root)])
@@ -75,8 +87,11 @@ class T193(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1403
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {}, clear=True), patch('agent_tools.path_registry.store_value', return_value=''), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), patch.object(ExecutionReceiptRepository, 'record_issue_action'), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'test-cid')):
-			root = Path(td).resolve()
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't3'
+		with patch.dict(os.environ, self._CLEAN_ENV, clear=True), patch('agent_tools.path_registry.store_value', return_value=''), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), patch.object(ExecutionReceiptRepository, 'record_issue_action'), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'test-cid')):
 			(root / 'ꘖ/KB/Evidence/GitHub').mkdir(parents=True)
 			(root / 'ꘖ/data/turns').mkdir(parents=True)
 			store = {('mage2pro/core', 513): {'body': '## Problem\nClosed.', 'html_url': 'https://github.com/mage2pro/core/issues/513', 'id': 513, 'number': 513, 'state': 'closed', 'title': 'Reuse'}, ('dmitry-ai/harness', 1336): {'body': '## Problem\nRule.', 'html_url': 'https://github.com/dmitry-ai/harness/issues/1336', 'id': 1336, 'number': 1336, 'state': 'closed', 'title': 'Rule'}}
@@ -93,24 +108,29 @@ class T193(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1403
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			gh = root / 'ꘖ/KB/Evidence/GitHub'
-			self._write_ev(gh, 'dmitry-ai/harness', 1336, '## Problem\nRule.')
-			self._write_ev(gh, 'mage2pro/core', 513, '## Problem\nNo link.')
-			ti = {'https://github.com/dmitry-ai/harness/issues/1336': {'actions': ['create'], 'last_action': 'create', 'number': 1336, 'repo': 'dmitry-ai/harness', 'state': 'closed'}, 'https://github.com/mage2pro/core/issues/513': {'actions': ['create'], 'last_action': 'create', 'number': 513, 'repo': 'mage2pro/core', 'state': 'closed'}}
-			errs = CrossRepoIssueLinkageSpecification.audit_turn(root, ti, (), EvidenceWorkspace())
-			self.assertTrue(any(('dmitry-ai/harness' in e and 'mage2pro/core' in e for e in errs)), errs)
-			self._write_ev(gh, 'dmitry-ai/harness', 1336, '## Problem\nRule.\n\nRelated:\n- https://github.com/mage2pro/core/issues/513')
-			self._write_ev(gh, 'mage2pro/core', 513, '## Problem\nLinked.\n\nRelated:\n- https://github.com/dmitry-ai/harness/issues/1336')
-			self.assertEqual([], CrossRepoIssueLinkageSpecification.audit_turn(root, ti, (), EvidenceWorkspace()))
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't4'
+		gh = root / 'ꘖ/KB/Evidence/GitHub'
+		self._write_ev(gh, 'dmitry-ai/harness', 1336, '## Problem\nRule.')
+		self._write_ev(gh, 'mage2pro/core', 513, '## Problem\nNo link.')
+		ti = {'https://github.com/dmitry-ai/harness/issues/1336': {'actions': ['create'], 'last_action': 'create', 'number': 1336, 'repo': 'dmitry-ai/harness', 'state': 'closed'}, 'https://github.com/mage2pro/core/issues/513': {'actions': ['create'], 'last_action': 'create', 'number': 513, 'repo': 'mage2pro/core', 'state': 'closed'}}
+		errs = CrossRepoIssueLinkageSpecification.audit_turn(root, ti, (), EvidenceWorkspace())
+		self.assertTrue(any(('dmitry-ai/harness' in e and 'mage2pro/core' in e for e in errs)), errs)
+		self._write_ev(gh, 'dmitry-ai/harness', 1336, '## Problem\nRule.\n\nRelated:\n- https://github.com/mage2pro/core/issues/513')
+		self._write_ev(gh, 'mage2pro/core', 513, '## Problem\nLinked.\n\nRelated:\n- https://github.com/dmitry-ai/harness/issues/1336')
+		self.assertEqual([], CrossRepoIssueLinkageSpecification.audit_turn(root, ti, (), EvidenceWorkspace()))
 	# 2026-12-30
 	# "Add bidirectional --related cross-repo issue linking and closure verification":
 	# https://github.com/dmitry-ai/harness/issues/1403
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', '')):
-			root = Path(td).resolve()
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't5'
+		with patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', '')):
 			gh, td_dir = (root / 'ꘖ/KB/Evidence/GitHub', root / 'ꘖ/data/turns')
 			td_dir.mkdir(parents=True)
 			self._write_ev(gh, 'dmitry-ai/harness', 1336, '## Problem\nRule.')
@@ -133,31 +153,34 @@ class T193(unittest.TestCase):
 		merged = CrossRepoIssueLinkageSpecification.merge_related_block(fenced, [u1, u2])
 		self.assertTrue(merged.startswith('```json\n'))
 		self.assertEqual({u1, u2}, CrossRepoIssueLinkageSpecification.extract_related_urls(merged))
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store = {('acme/core', 513): {'body': 'Orig core.', 'html_url': u2, 'id': 513, 'number': 513, 'state': 'open', 'title': 'Core'}, ('acme/harness', 1336): {'body': 'Orig harness.', 'html_url': u1, 'id': 1336, 'number': 1336, 'state': 'open', 'title': 'Rule'}, ('acme/harness', 99): {'body': 'PR', 'html_url': 'https://github.com/acme/harness/pull/99', 'id': 99, 'number': 99, 'pull_request': {'url': 'x'}, 'state': 'open', 'title': 'PR'}}
-			svc = self._make_service(store, [], fail_patch=('acme/harness', 1336))
-			with self.assertRaises(ValueError):
-				CrossRepoLinkSynchronizer.preflight_targets(svc, ['https://github.com/acme/harness/issues/99'])
-			with self.assertRaises(RuntimeError):
-				CrossRepoLinkSynchronizer.apply_related_only(svc, ('acme/core', 513), {'project_root': root, 'related': [u1]})
-			self.assertEqual('Orig core.', store[('acme/core', 513)]['body'])
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't6'
+		root.mkdir(parents=True, exist_ok=True)
+		store = {('acme/core', 513): {'body': 'Orig core.', 'html_url': u2, 'id': 513, 'number': 513, 'state': 'open', 'title': 'Core'}, ('acme/harness', 1336): {'body': 'Orig harness.', 'html_url': u1, 'id': 1336, 'number': 1336, 'state': 'open', 'title': 'Rule'}, ('acme/harness', 99): {'body': 'PR', 'html_url': 'https://github.com/acme/harness/pull/99', 'id': 99, 'number': 99, 'pull_request': {'url': 'x'}, 'state': 'open', 'title': 'PR'}}
+		svc = self._make_service(store, [], fail_patch=('acme/harness', 1336))
+		with self.assertRaises(ValueError):
+			CrossRepoLinkSynchronizer.preflight_targets(svc, ['https://github.com/acme/harness/issues/99'])
+		with self.assertRaises(RuntimeError):
+			CrossRepoLinkSynchronizer.apply_related_only(svc, ('acme/core', 513), {'project_root': root, 'related': [u1]})
+		self.assertEqual('Orig core.', store[('acme/core', 513)]['body'])
 	# 2026-12-30
 	# "Add bidirectional --related cross-repo issue linking and closure verification":
 	# https://github.com/dmitry-ai/harness/issues/1403
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
 		u1, u2 = ('https://github.com/acme/harness/issues/1336', 'https://github.com/acme/core/issues/513')
-		with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {}, clear=True), patch('agent_tools.path_registry.store_value', return_value=''), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), patch.object(ExecutionReceiptRepository, 'record_issue_action'), patch.object(Linter, 'lint', return_value=[]), patch.object(Linter, 'lint_issue_scope', return_value=[]), patch.object(IssueEvidenceGrounder, 'lint_errors', return_value=[]), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'test-cid')):
-			root = Path(td).resolve()
-			(root / 'ꘖ/KB/Evidence/GitHub').mkdir(parents=True)
-			(root / 'ꘖ/data/turns').mkdir(parents=True)
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't7'
+		with patch.dict(os.environ, self._CLEAN_ENV, clear=True), patch('agent_tools.path_registry.store_value', return_value=''), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), patch.object(ExecutionReceiptRepository, 'record_issue_action'), patch.object(Linter, 'lint', return_value=[]), patch.object(Linter, 'lint_issue_scope', return_value=[]), patch.object(IssueEvidenceGrounder, 'lint_errors', return_value=[]), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'test-cid')):
 			store = {('acme/core', 513): {'body': '## Problem\nOrig.', 'html_url': u2, 'id': 513, 'number': 513, 'state': 'open', 'title': 'Old'}, ('acme/harness', 1336): {'body': '## Problem\nRule.', 'html_url': u1, 'id': 1336, 'number': 1336, 'state': 'open', 'title': 'Rule'}, ('acme/harness', 1337): {'body': '## Problem\nR2.', 'html_url': 'https://github.com/acme/harness/issues/1337', 'id': 1337, 'number': 1337, 'state': 'open', 'title': 'R2'}}
 			out: list[dict[str, Any]] = []
 			self.assertEqual(0, self._make_service(store, out).cmd_edit(build_parser().parse_args(['edit', '--repo', 'acme/core', '--issue', '513', '--title', 'New Title', '--related', u1, '--project-root', str(root)])), out)
 			self.assertTrue('New Title' == store[('acme/core', 513)]['title'] and u1 in store[('acme/core', 513)]['body'] and (u2 in store[('acme/harness', 1336)]['body']))
 			bf = root / 'e.md'
-			bf.write_text('## Problem\nEdited.\n\n## Scope\n\n- Scope Kind: `test_refactor`\n- Target Slice: `a.php`\n- Acceptance Invariant: Passes.\n', encoding='utf-8')
 			before_body = store[('acme/core', 513)]['body']
 			with self.assertRaises(RuntimeError):
 				self._make_service(store, [], fail_patch=('acme/harness', 1337)).cmd_edit(build_parser().parse_args(['edit', '--repo', 'acme/core', '--issue', '513', '--body-file', str(bf), '--related', 'https://github.com/acme/harness/issues/1337', '--no-metadata', '--project-root', str(root)]))
@@ -168,8 +191,11 @@ class T193(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		u1, u2 = ('https://github.com/acme/harness/issues/1336', 'https://github.com/acme/core/issues/513')
-		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'cid-a')):
-			root = Path(td).resolve()
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		root = self._TMP / 't8'
+		with patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', 'cid-a')):
 			gh, td_dir, code_dir = (root / '_/ꘖ/KB/Evidence/GitHub', root / '_/ꘖ/data/turns', root / 'code')
 			td_dir.mkdir(parents=True)
 			code_dir.mkdir(parents=True)
@@ -226,6 +252,14 @@ class T193(unittest.TestCase):
 			bf.write_text('## Problem\nW.\n\n## Scope\n\n- Scope Kind: `test_refactor`\n- Target Slice: `a.php`\n- Acceptance Invariant: Passes.\n', encoding='utf-8')
 			st = {('acme/harness', 1): {'body': '## Problem\nR.', 'html_url': 'https://github.com/acme/harness/issues/1', 'id': 1, 'number': 1, 'state': 'closed', 'title': 'R'}}
 			cls._make_service(st, []).cmd_create(build_parser().parse_args(['create', '--repo', 'acme/core', '--title', 'Warm', '--body-file', str(bf), '--related', 'https://github.com/acme/harness/issues/1', '--no-metadata', '--project-root', str(root)]))
+		# 2026-12-31
+		# "Eliminate per-test TemporaryDirectory duration spikes in T189 and T193":
+		# https://github.com/dmitry-ai/harness/issues/1455
+		for sub in ('t2', 't7'):
+			(cls._TMP / sub / 'ꘖ/KB/Evidence/GitHub').mkdir(parents=True, exist_ok=True)
+			(cls._TMP / sub / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
+		(cls._TMP / 't2/body.md').write_text('## Problem\nFix.\n\n## Scope\n\n- Scope Kind: `test_refactor`\n- Target Slice: `a.php`\n- Acceptance Invariant: Passes all unit tests cleanly.\n', encoding='utf-8')
+		(cls._TMP / 't7/e.md').write_text('## Problem\nEdited.\n\n## Scope\n\n- Scope Kind: `test_refactor`\n- Target Slice: `a.php`\n- Acceptance Invariant: Passes.\n', encoding='utf-8')
 	# 2026-12-30
 	# "Add bidirectional --related cross-repo issue linking and closure verification":
 	# https://github.com/dmitry-ai/harness/issues/1403
