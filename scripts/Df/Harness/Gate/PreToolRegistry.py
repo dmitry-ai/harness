@@ -124,6 +124,9 @@ class PreToolRegistry:
 	# @used-by tests/201–220/217.py::T217::t3
 	# @used-by tests/201–220/217.py::T217::t4
 	# @used-by tests/201–220/217.py::T217::t5
+	# @used-by tests/201–220/219.py::T219::t3
+	# @used-by tests/201–220/219.py::T219::t4
+	# @used-by tests/201–220/219.py::T219::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -318,6 +321,9 @@ class PreToolRegistry:
 	# @used-by tests/201–220/217.py::T217::t3
 	# @used-by tests/201–220/217.py::T217::t4
 	# @used-by tests/201–220/217.py::T217::t5
+	# @used-by tests/201–220/219.py::T219::t3
+	# @used-by tests/201–220/219.py::T219::t4
+	# @used-by tests/201–220/219.py::T219::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -554,6 +560,7 @@ class PreToolRegistry:
 	# @used-by tests/201–220/209.py::T209::t4
 	# @used-by tests/201–220/216.py
 	# @used-by tests/201–220/217.py
+	# @used-by tests/201–220/219.py
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py

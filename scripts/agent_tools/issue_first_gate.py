@@ -59,7 +59,7 @@ def build_turn_shell_issue_events(step: int, cmd: str, outputs: list[str] | tupl
 # @used-by tests/21–40/35.py::T35::_run_bg_issue
 def evaluate_issue_first_events(events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> dict:
 	return IssueFirstEvaluator(events, requests=requests, project_root=project_root).evaluate()
-# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
+# @used-by unused
 def evaluate_pre_tool_use_issue_first(name: str, args: dict, payload: dict) -> str | None:
 	return IssueFirstPreToolEvaluator(name, args, payload).evaluate()
 # @used-by unused

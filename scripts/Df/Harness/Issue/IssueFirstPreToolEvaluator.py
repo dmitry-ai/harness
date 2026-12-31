@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+# https://github.com/dmitry-ai/harness/issues/1524
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
 # 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector
 # 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
@@ -21,6 +25,7 @@ from agent_tools.tdd_gate import classify_code_path
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueFirstPreToolEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
+	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
 	# @used-by tests/101–120/105.py
 	# @used-by tests/101–120/105.py::T105::t11
 	# @used-by tests/101–120/105.py::T105::t12
@@ -39,6 +44,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/101–120/107.py::T107::t12
 	# @used-by tests/101–120/107.py::T107::t4
 	# @used-by tests/101–120/107.py::T107::t8
+	# @used-by tests/201–220/219.py::T219::t2
 	# @used-by tests/61–80/62.py::T62::t13
 	# @used-by tests/61–80/62.py::T62::t18
 	# @used-by tests/61–80/62.py::T62::t7
@@ -51,7 +57,11 @@ class IssueFirstPreToolEvaluator:
 		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
 		self.__name, self.__args, self.__payload = (name, args, payload)
 		cwd_raw = str(payload.get('cwd') or '').strip()
-		self.__cwd = Path(cwd_raw).resolve() if cwd_raw else None
+		# 2026-12-31
+		# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+		# https://github.com/dmitry-ai/harness/issues/1524
+		self.__cwd = HostPathNormalizer(cwd_raw).normalize().resolve() if cwd_raw else None
+		self.__exec_cwd = IssueFirstPreToolEvaluator.__resolve_exec_cwd(args or {}, self.__cwd) if 'run_command' == name else self.__cwd
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :meth:`IssueFirstPreToolEvaluator.evaluate()`
 	def __can_skip_without_transcript(self, cmd_inits: Sequence[Mapping[str, Any]]) -> bool:
@@ -59,8 +69,11 @@ class IssueFirstPreToolEvaluator:
 			r = True
 		elif 'run_command' == self.__name:
 			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+			# 2026-12-31
+			# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+			# https://github.com/dmitry-ai/harness/issues/1524
 			cmd = str(self.__args.get('CommandLine') or '')
-			r = (not cmd_inits) and (not ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=self.__cwd)) and (not ShellWriteTargetInspector.unresolved_dynamic_write_targets(cmd, cwd=self.__cwd)) and (not ShellWriteTargetInspector.magento_pull_snapshot_targets(cmd, cwd=self.__cwd))
+			r = (not cmd_inits) and (not ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=self.__exec_cwd)) and (not ShellWriteTargetInspector.unresolved_dynamic_write_targets(cmd, cwd=self.__exec_cwd)) and (not ShellWriteTargetInspector.magento_pull_snapshot_targets(cmd, cwd=self.__exec_cwd))
 		else:
 			r = self.__is_skippable_write_target()
 		return r
@@ -102,7 +115,10 @@ class IssueFirstPreToolEvaluator:
 			if 'git_dir_copy' == ev.get('action') and ev.get('repo_slug') and ev.get('repo_root'):
 				rr = Path(str(ev['repo_root'])).resolve()
 				r.append((rr / '.git', {'repo_root': rr, 'repo_slug': str(ev['repo_slug']), 'rel_path': '.git', 'classification': 'production'}))
-		for store_root in ShellWriteTargetInspector.magento_pull_snapshot_targets(cmd, cwd=self.__cwd):
+		# 2026-12-31
+		# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+		# https://github.com/dmitry-ai/harness/issues/1524
+		for store_root in ShellWriteTargetInspector.magento_pull_snapshot_targets(cmd, cwd=self.__exec_cwd):
 			rr = self.__find_git_repo_root(store_root) or store_root
 			# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 			slug = RepoOwnershipSpecification.governed_origin_slug(rr)
@@ -114,30 +130,24 @@ class IssueFirstPreToolEvaluator:
 	def __collect_pending_targets(self, repo_inits: Sequence[Mapping[str, Any]]=(), *, cmd_inits: Sequence[Mapping[str, Any]]=()) -> list[tuple[Path, dict]]:
 		r: list[tuple[Path, dict]] = []
 		if self.__name in ('write_file', 'edit_file'):
-			pair = self.__collect_write_target(repo_inits)
-			if None is not pair:
-				r.append(pair)
+			r = [pair] if None is not (pair := self.__collect_write_target(repo_inits)) else []
 		elif 'run_command' == self.__name:
 			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+			# 2026-12-31
+			# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+			# https://github.com/dmitry-ai/harness/issues/1524
 			cmd = str(self.__args.get('CommandLine') or '')
-			for wt in ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=self.__cwd):
-				info = self.resolve_target(wt, repo_inits=repo_inits)
-				if None is not info:
-					r.append((wt, info))
+			r = [(wt, info) for wt in ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=self.__exec_cwd) if None is not (info := self.resolve_target(wt, repo_inits=repo_inits))]
 			r.extend(self.__collect_extra_run_targets(cmd, cmd_inits))
 		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	def __collect_write_target(self, repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[Path, dict] | None:
 		raw_p = str(self.__args.get('Path') or '').strip()
-		r: tuple[Path, dict] | None = None
-		if raw_p:
-			cand = HostPathNormalizer(raw_p).normalize()
-			target_path = cand.resolve() if cand.is_absolute() else (self.__cwd / cand).resolve() if self.__cwd else cand.resolve()
-			hint = self.__args.get('Content') if 'write_file' == self.__name and isinstance(self.__args.get('Content'), str) else None
-			info = self.resolve_target(target_path, content=hint, repo_inits=repo_inits)
-			if None is not info:
-				r = (target_path, info)
-		return r
+		cand = HostPathNormalizer(raw_p).normalize() if raw_p else None
+		tp = (cand.resolve() if cand.is_absolute() else (self.__cwd / cand).resolve() if self.__cwd else cand.resolve()) if None is not cand else None
+		hint = self.__args.get('Content') if 'write_file' == self.__name and isinstance(self.__args.get('Content'), str) else None
+		info = self.resolve_target(tp, content=hint, repo_inits=repo_inits) if None is not tp else None
+		return (tp, info) if None is not tp and None is not info else None
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_opencode()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_payload()`
@@ -163,7 +173,10 @@ class IssueFirstPreToolEvaluator:
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__unresolved_dynamic_write_error()`
 	def __is_governed_dynamic_target(self, raw_tok: str, cmd_inits: Sequence[Mapping[str, Any]]) -> bool:
-		probe = ShellWriteTargetInspector.dynamic_probe_path(raw_tok, cwd=self.__cwd)
+		# 2026-12-31
+		# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+		# https://github.com/dmitry-ai/harness/issues/1524
+		probe = ShellWriteTargetInspector.dynamic_probe_path(raw_tok, cwd=self.__exec_cwd)
 		r = False
 		if None is not probe:
 			repo_root = self.__find_git_repo_root(probe)
@@ -184,7 +197,10 @@ class IssueFirstPreToolEvaluator:
 		r: str | None = None
 		if 'run_command' == self.__name:
 			cmd = str(self.__args.get('CommandLine') or '')
-			dyn = ShellWriteTargetInspector.unresolved_dynamic_write_targets(cmd, cwd=self.__cwd)
+			# 2026-12-31
+			# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+			# https://github.com/dmitry-ai/harness/issues/1524
+			dyn = ShellWriteTargetInspector.unresolved_dynamic_write_targets(cmd, cwd=self.__exec_cwd)
 			gov = dyn if ShellWriteTargetInspector.has_unresolved_magento_pull_snapshot(cmd) else [tok for tok in dyn if self.__is_governed_dynamic_target(tok, cmd_inits)]
 			if gov:
 				joined = ', '.join(gov[:3])
@@ -252,6 +268,7 @@ class IssueFirstPreToolEvaluator:
 		return r
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
+	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
 	# @used-by tests/101–120/105.py
 	# @used-by tests/101–120/105.py::T105::t11
 	# @used-by tests/101–120/105.py::T105::t12
@@ -270,6 +287,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/101–120/107.py::T107::t12
 	# @used-by tests/101–120/107.py::T107::t4
 	# @used-by tests/101–120/107.py::T107::t8
+	# @used-by tests/201–220/219.py::T219::t2
 	# @used-by tests/61–80/62.py::T62::t13
 	# @used-by tests/61–80/62.py::T62::t18
 	# @used-by tests/61–80/62.py::T62::t7
@@ -278,14 +296,12 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/61–80/71.py::T71::t11
 	# @used-by tests/61–80/71.py::T71::t3
 	def evaluate(self) -> str | None:
-		cmd_inits = RepoInitExtractor(1, str(self.__args.get('CommandLine') or ''), (), cwd=self.__cwd, require_success=False).extract() if 'run_command' == self.__name else []
-		r: str | None = None
-		if not self.__can_skip_without_transcript(cmd_inits):
-			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-			r = self.__unresolved_dynamic_write_error(cmd_inits)
-			if None is r:
-				r = self.__evaluate_with_payload(cmd_inits)
-		return r
+		# 2026-12-31
+		# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+		# https://github.com/dmitry-ai/harness/issues/1524
+		cmd_inits = RepoInitExtractor(1, str(self.__args.get('CommandLine') or ''), (), cwd=self.__exec_cwd, require_success=False).extract() if 'run_command' == self.__name else []
+		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+		return None if self.__can_skip_without_transcript(cmd_inits) else (self.__unresolved_dynamic_write_error(cmd_inits) or self.__evaluate_with_payload(cmd_inits))
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	@staticmethod
@@ -306,6 +322,19 @@ class IssueFirstPreToolEvaluator:
 	def __find_git_repo_root(path: Path) -> Path | None:
 		start = path if path.is_dir() else path.parent
 		return next((anc for anc in (start, *start.parents) if (anc / '.git').exists()), None)
+	# 2026-12-31
+	# "Convert IssueFirstPreToolGate shell checks to deferred AdvisoryBus hints":
+	# https://github.com/dmitry-ai/harness/issues/1524
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__init__()`
+	@staticmethod
+	def __resolve_exec_cwd(args: Mapping[str, Any], base_cwd: Path | None) -> Path | None:
+		raw = next((v for k in ('Cwd', 'DirectoryPath', 'cwd', 'workdir') if (v := str(args.get(k) or '').strip())), '')
+		if not raw:
+			r = base_cwd
+		else:
+			dp = PathUriCodec.local_uri_to_path(raw) if 'file:' == raw[:5].casefold() else HostPathNormalizer(raw).normalize()
+			r = ((base_cwd / dp) if None is not base_cwd and (not dp.is_absolute()) and (not dp.drive) else dp).resolve()
+		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	@classmethod
 	def __resolve_repo_rel(cls, path: str | Path) -> tuple[Path, Path, str] | None:

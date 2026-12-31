@@ -92,6 +92,10 @@ class AdvisoryBus:
 	# @used-by tests/201–220/216.py::T216::t7
 	# @used-by tests/201–220/217.py::T217::t2
 	# @used-by tests/201–220/217.py::T217::t3
+	# @used-by tests/201–220/219.py::T219::t1
+	# @used-by tests/201–220/219.py::T219::t3
+	# @used-by tests/201–220/219.py::T219::t4
+	# @used-by tests/201–220/219.py::T219::t5
 	@classmethod
 	def advisories_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}-advisories.jsonl'

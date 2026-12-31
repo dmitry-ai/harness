@@ -6,5 +6,7 @@ NAME = IssueFirstPreToolGate.NAME
 PRIORITY = IssueFirstPreToolGate.PRIORITY
 TOOLS = IssueFirstPreToolGate.TOOLS
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
+# @used-by tests/201–220/219.py::T219::t1
+# @used-by tests/201–220/219.py::T219::t2
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	return IssueFirstPreToolGate().check(name, args, payload)
