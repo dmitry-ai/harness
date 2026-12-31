@@ -210,6 +210,7 @@ def dfh_reviewer_assigned_package(native_log: str | Path, package: str, *, paren
 			break
 	return r
 # 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_ag_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 def dfh_reviewer_incoming_prompts(rows: list, *, parent_id: str | None=None, parent_log: Path | None=None, reviewer_id: str | None=None, agent_name: str='arch-auditor') -> list[str]:
 	out: list[str] = []

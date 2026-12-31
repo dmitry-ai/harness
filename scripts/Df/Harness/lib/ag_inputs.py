@@ -174,6 +174,7 @@ def dfh_antigravity_model_tiers(settings_fn=None) -> tuple[str, ...]:
 # @used-by :func:`dfh_request_scope()`
 # @used-by :func:`dfh_require_current_binding()`
 # @used-by :func:`dfh_workspace_context()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_ag_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__discover_active_session_root()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.run()`
@@ -311,6 +312,7 @@ def dfh_require_current_binding(root, conversation_id: str, *, backend=None, ins
 	return dfh_require_turn_binding(selected, active, binding, f'Native Antigravity conversation is currently bound to another project or no exact project root ({diag})')
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`dfh_load_transcript_inputs()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_ag_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__ancestor_inputs()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.validate_if_present()`

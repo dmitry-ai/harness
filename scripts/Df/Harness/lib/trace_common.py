@@ -92,6 +92,7 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.oc_db._query_session_bundle()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_child_sessions()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_session_exists_ci()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_ag_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__opencode_sliced_texts()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__resolve_canonical_sid()`
@@ -148,6 +149,7 @@ def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row
 # @used-by :func:`Df.Harness.lib.trace_review._ag_calls_from_row()`
 # @used-by :func:`Df.Harness.lib.trace_review._codex_calls_from_row()`
 # @used-by :func:`dfh_iter_antigravity_subagents()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__codex_item_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_plaintext_prompts()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_spawn_by_call_id()`
 # @used-by :meth:`Df.Harness.Git.IssueActionExtractor.IssueActionExtractor.__is_call_eligible()`
@@ -171,6 +173,7 @@ def dfh_parse_tool_args(raw) -> dict:
 # 2026-12-30
 # "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
 # https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_ag_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by tests/181–200/189.py::T189::t3
 def dfh_read_crashed_jsonl_objects(source: Path) -> tuple[list[Any], bool]:

@@ -106,6 +106,9 @@ def dfh_platform_name(value: str | None=None, *, config: dict | None=None, setti
 # @used-by :func:`agent_tools.platforms.opencode._oc_ops()`
 # @used-by :func:`agent_tools.runtime.platform_settings()`
 # @used-by :func:`dfh_role_settings()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_ag_reviewer_id()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_codex_reviewer_id()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_oc_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__matches_arch_agent()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__validate_codex_child_arch()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_codex_proof_agent_type()`

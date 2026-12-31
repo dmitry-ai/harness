@@ -253,6 +253,7 @@ class MetricsSummarizer:
 	def resolve_platform_and_backend(platform, backend, instance, conversation_id=None):
 		return MetricsSummarizer.resolve_target(platform, backend, instance, conversation_id=conversation_id)[:2]
 	# @used-by :func:`agent_tools.metrics._resolve_target()`
+	# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.discover_reviewer_id()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_fallback()`
 	# @used-by :meth:`MetricsSummarizer.native_executor_metadata()`
 	# @used-by :meth:`MetricsSummarizer.native_requests()`

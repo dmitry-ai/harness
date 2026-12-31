@@ -13,6 +13,10 @@ from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 # 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 from Df.Harness.Arch.ConvergenceMetricsEvaluator import ConvergenceMetricsEvaluator
+# 2026-12-31
+# "Enforce pending dispatched review checks with dead-reviewer auto-abort":
+# https://github.com/dmitry-ai/harness/issues/1576
+from Df.Harness.Arch.DeadDispatchReaper import DeadDispatchReaper
 from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
@@ -389,6 +393,9 @@ class ReviewStore:
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :func:`agent_tools.arch.review_store.prepare_arch_package()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+	# @used-by tests/221–240/234.py
+	# @used-by tests/221–240/234.py::T234::t4
+	# @used-by tests/221–240/234.py::T234::t5
 	# @used-by tests/61–80/70.py::T70::t10
 	# @used-by tests/61–80/70.py::T70::t7
 	@staticmethod
@@ -397,6 +404,10 @@ class ReviewStore:
 			raise ValueError(f'Unsupported architecture review subject kind: {kind}')
 		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
 		sess_root, store_root, eff_repo = ReviewStorageRouter.resolve_prepare_roots(root, parent_id, kind=kind, repo=repo, issue_url=issue_url, platform=platform, instance=instance, backend=backend)
+		# 2026-12-31
+		# "Enforce pending dispatched review checks with dead-reviewer auto-abort":
+		# https://github.com/dmitry-ai/harness/issues/1576
+		DeadDispatchReaper.enforce_pending_dispatched(store_root, parent_id, {'issue_url': issue_url, 'kind': kind}, {'instance': instance, 'platform': platform, 'repo': eff_repo, 'sess_root': sess_root})
 		target_repo, modules = (ReviewStore.__normalize_repo(eff_repo), ReviewStore.__collect_modules(eff_repo, files))
 		merged_idx, idx_roots = ReviewStore.__merged_index(store_root)
 		# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798

@@ -96,6 +96,7 @@ def dfh_codex_native_requests(root, conversation_id: str, *, backend=None, insta
 # @used-by :func:`dfh_codex_native_requests()`
 # @used-by :func:`dfh_codex_require_current_binding()`
 # @used-by :func:`dfh_codex_trace()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_codex_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
@@ -134,6 +135,7 @@ def dfh_codex_require_current_binding(root, conversation_id: str, *, backend=Non
 # @used-by :func:`agent_tools.platforms.codex._trace()`
 # @used-by :func:`dfh_codex_native_requests()`
 # @used-by :func:`dfh_codex_require_current_binding()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_codex_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ExecutorMetadataReader.ExecutorMetadataReader.run()`
@@ -152,6 +154,7 @@ def dfh_codex_trace(home, conversation_id: str, *, paths=None, platform_settings
 		raise ValueError('Codex trace is outside the selected profile sessions')
 	raw = path.read_bytes()
 	return (row, path, raw, _parse_codex_rollout_rows(raw, conversation_id))
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__codex_call_output_ids()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_output()`
 # @used-by :meth:`Df.Harness.Platform.SubagentAnchorResolver.SubagentAnchorResolver.__codex_record_ids()`
 def dfh_extract_codex_spawn_output_uuids(out_text: str) -> list[str]:
@@ -167,6 +170,7 @@ def dfh_extract_codex_spawn_output_uuids(out_text: str) -> list[str]:
 			matched = [u for u in dict.fromkeys((str(parsed[k]).strip().lower() for k in ('agent_id', 'conversationId', 'subagent_id', 'id', 'thread_id') if isinstance(parsed.get(k), str))) if re.fullmatch(UUID_PATTERN, u)]
 			r = matched if matched or any((k in parsed for k in ('output', 'message', 'response', 'content'))) else [m.lower() for m in re.findall(f'\\b({UUID_PATTERN})\\b', out_text, flags=re.I)]
 	return r
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__codex_item_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_plaintext_prompts()`
 # @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.__collect_matched_prompts()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_call()`

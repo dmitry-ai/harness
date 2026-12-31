@@ -33,10 +33,14 @@ class DispatchAborter:
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex', 'opencode-ui': 'opencode'}
 	__UUID_RE = re.compile(r'(?:[a-f0-9-]{36}|ses_[A-Za-z0-9_-]+)')
+	# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.enforce_pending_dispatched()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
 	# @used-by tests/181–200/189.py::T189::t1
 	# @used-by tests/181–200/189.py::T189::t2
 	# @used-by tests/181–200/189.py::T189::t3
+	# @used-by tests/221–240/234.py::T234::t1
+	# @used-by tests/221–240/234.py::T234::t2
+	# @used-by tests/221–240/234.py::T234::t3
 	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None, repo: Path | None=None) -> None:
 		self.__root, self.__repo, self.__proof_fn, self.__assign_fn = (Path(root), repo, proof_fn, assign_fn)
 		self.__session_root = self.__storage_root = self.__root.resolve()

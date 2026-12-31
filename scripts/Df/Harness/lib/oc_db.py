@@ -115,6 +115,7 @@ def dfh_oc_child_sessions(db_path: Path, parent_id: str) -> list[dict[str, Any]]
 		except sqlite3.Error:
 			r = []
 	return r
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__oc_part_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__match_spawn_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__match_spawn_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_spawn_prompt()`
@@ -150,6 +151,7 @@ def dfh_oc_native_requests(root, conversation_id: str, *, backend=None, instance
 	return dfh_current_turn_requests(selected, conversation_id, 'opencode-ui', 'Native OpenCode requests do not identify this project; open the session in the exact project directory or pass its /upwork-init URL', id_fmt='opencode:{cid}:{idx}', extra={'native_db_path': str(db_path)})
 # @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
 # @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_tdd_shell()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__oc_part_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.__match_spawn_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__match_spawn_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__extract_part_receipts()`
@@ -172,6 +174,7 @@ def dfh_oc_part_output_text(part_data: dict[str, Any]) -> str:
 # @used-by :func:`Df.Harness.lib.completion_core._native_companion_dbs()`
 # @used-by :func:`dfh_oc_native_requests()`
 # @used-by :func:`dfh_oc_require_current_binding()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_oc_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.__resolve_service()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
@@ -205,6 +208,7 @@ def dfh_oc_require_current_binding(root, conversation_id: str, *, backend=None, 
 	return dfh_require_turn_binding(selected, active, binding, f'Native OpenCode session is currently bound to another project or no exact project root ({diag})')
 # @used-by :func:`dfh_oc_native_requests()`
 # @used-by :func:`dfh_oc_require_current_binding()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_oc_reviewer_id()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ExecutorMetadataReader.ExecutorMetadataReader.run()`
@@ -304,6 +308,7 @@ def _oc_scan_instances_for_cid(sid: str, inst_hint: str | None, configured: list
 	return preferred if None is not preferred else (hits[0] if 1 == len(hits) else (None, None, None))
 # @used-by :func:`_oc_scan_instances_for_cid()`
 # @used-by :func:`dfh_oc_resolve_session_db()`
+# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.__find_oc_reviewer_id()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_opencode_ci_match()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.summarize_instance()`
 def dfh_oc_session_exists_ci(db_path: Path, session_id: str) -> str | None:

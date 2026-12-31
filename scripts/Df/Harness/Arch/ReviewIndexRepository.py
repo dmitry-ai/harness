@@ -38,6 +38,7 @@ class ReviewIndexRepository:
 	@staticmethod
 	def index_path(root: Path) -> Path:
 		return ReviewIndexRepository.arch_dir(root) / 'index.json'
+	# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.enforce_pending_dispatched()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_abort_eligibility()`
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.check_close_preflight()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
@@ -56,6 +57,10 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.check_not_planned_overlap()`
 	# @used-by :meth:`ReviewIndexRepository.locked_update()`
 	# @used-by tests/141–160/158.py::T158::t4
+	# @used-by tests/221–240/234.py::T234::t1
+	# @used-by tests/221–240/234.py::T234::t2
+	# @used-by tests/221–240/234.py::T234::t3
+	# @used-by tests/221–240/234.py::T234::t5
 	@staticmethod
 	def load(root: Path) -> dict[str, Any]:
 		path = ReviewIndexRepository.index_path(root)
@@ -81,6 +86,7 @@ class ReviewIndexRepository:
 	# @used-by tests/141–160/158.py::T158::t4
 	# @used-by tests/181–200/189.py::T189::__seed_env
 	# @used-by tests/21–40/24.py::T24::t4
+	# @used-by tests/221–240/234.py::T234::__seed_case
 	# @used-by tests/61–80/70.py::T70::_seed_store_round1
 	# @used-by tests/61–80/70.py::T70::t14
 	# @used-by tests/61–80/70.py::T70::t16
