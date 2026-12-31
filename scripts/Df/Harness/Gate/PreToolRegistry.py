@@ -37,7 +37,10 @@ class PreToolRegistry:
 		'issue_first': frozenset({'run_command', 'write_file', 'edit_file'}),
 		'journal_write': frozenset({'run_command', 'write_file', 'edit_file'}),
 		# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
-		'legacy_powershell': frozenset({'run_command'}),
+		# 2026-12-31
+		# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+		# https://github.com/dmitry-ai/harness/issues/1513
+		'legacy_powershell': ShellCallNormalizer.SHELL_TOOLS,
 		# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 		'main_checkout_git_mutation': frozenset({'run_command'}),
 		# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
@@ -112,6 +115,8 @@ class PreToolRegistry:
 	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/201–220/209.py::T209::t3
 	# @used-by tests/201–220/209.py::T209::t7
+	# @used-by tests/201–220/216.py::T216::t4
+	# @used-by tests/201–220/216.py::T216::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -205,17 +210,20 @@ class PreToolRegistry:
 		is_shell = ShellCallNormalizer.is_shell_tool(name)
 		cmd_key, eff_args = (ShellCallNormalizer.primary_cmd_key(args) if is_shell else 'CommandLine', ShellCallNormalizer.normalize_args(name, args))
 		r, denied_gate, denied_reason = ({'decision': 'allow'}, None, None)
-		lease_box, policy_box, deferred_mods, timings = ([], [], [], {})
+		lease_box, policy_box, deferred_mods, timings, advisories = ([], [], [], {}, [])
 		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
 			g_name = 'run_command' if is_shell and None is not gate['tools'] and name not in gate['tools'] and 'run_command' in gate['tools'] else name
 			t0 = time.perf_counter()
 			raw = gate['check'](g_name, eff_args, payload)
 			timings[gate['name']] = round((time.perf_counter() - t0) * 1000.0, 3)
-			r, eff_args, denied_gate, denied_reason, stop = self.__step_gate_result(gate, raw, (r, eff_args, g_name, cmd_key), (payload, lease_box, deferred_mods, policy_box))
+			r, eff_args, denied_gate, denied_reason, stop = self.__step_gate_result(gate, raw, (r, eff_args, g_name, cmd_key), (payload, lease_box, deferred_mods, policy_box, advisories))
 			if stop:
 				break
 		self.__record_gate_timings(timings)
-		PreToolRegistry.__finalize_deferrals(r, lease_box, deferred_mods, pending_deferrals)
+		# 2026-12-31
+		# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+		# https://github.com/dmitry-ai/harness/issues/1513
+		r = PreToolRegistry.__finalize_chain(r, (lease_box, deferred_mods, advisories), payload, pending_deferrals)
 		rec = PreToolPostAllowRecorder(self.__pkg_name)
 		rec.record_post_allow((name, eff_args), payload, r, defer_shell=None is not pending_deferrals)
 		rec.record_unresolved_action(name, eff_args, payload, r)
@@ -225,20 +233,28 @@ class PreToolRegistry:
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	def __step_gate_result(self, gate: dict, raw: object, state: tuple[dict, dict, str, str], ctx: tuple[dict, list, list[str], list]) -> tuple[dict, dict, str | None, str | None, bool]:
+	def __step_gate_result(self, gate: dict, raw: object, state: tuple[dict, dict, str, str], ctx: tuple[dict, list, list[str], list, list[dict]]) -> tuple[dict, dict, str | None, str | None, bool]:
 		cur, eff_args, g_name, cmd_key = state
-		payload, lease_box, deferred_mods, policy_box = ctx
+		payload, lease_box, deferred_mods, policy_box, advisories = ctx
 		if PreToolDecisionComposer.is_deny_result(raw):
 			err_txt = str(raw.get('reason') or '') if isinstance(raw, dict) else str(raw)
 			ok, retry_raw = self.__try_defer_gate(gate, payload, lease_box, deferred_mods, policy_box=policy_box, tool_name=g_name, tool_args=eff_args, reason=err_txt)
 			if ok:
-				dec = PreToolDecisionComposer.merge_allow(cur, retry_raw, cmd_key=cmd_key) if isinstance(retry_raw, dict) else cur
+				# 2026-12-31
+				# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+				# https://github.com/dmitry-ai/harness/issues/1513
+				clean_retry = PreToolRegistry.__extract_advisory(retry_raw, advisories)
+				dec = PreToolDecisionComposer.merge_allow(cur, clean_retry, cmd_key=cmd_key) if isinstance(clean_retry, dict) else cur
 				r = (dec, PreToolDecisionComposer.effective_args(eff_args, dec), None, None, False)
 			else:
 				dec, dg, dr = PreToolDecisionComposer.apply_gate_result(cur, raw, gate['name'], cmd_key=cmd_key)
 				r = (dec, eff_args, dg, dr, True)
 		elif isinstance(raw, dict):
-			dec, _, _ = PreToolDecisionComposer.apply_gate_result(cur, raw, gate['name'], cmd_key=cmd_key)
+			# 2026-12-31
+			# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+			# https://github.com/dmitry-ai/harness/issues/1513
+			clean_raw = PreToolRegistry.__extract_advisory(raw, advisories)
+			dec, _, _ = PreToolDecisionComposer.apply_gate_result(cur, clean_raw, gate['name'], cmd_key=cmd_key)
 			r = (dec, PreToolDecisionComposer.effective_args(eff_args, dec), None, None, False)
 		else:
 			r = (cur, eff_args, None, None, False)
@@ -289,6 +305,8 @@ class PreToolRegistry:
 	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/201–220/209.py::T209::t3
 	# @used-by tests/201–220/209.py::T209::t7
+	# @used-by tests/201–220/216.py::T216::t4
+	# @used-by tests/201–220/216.py::T216::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -363,6 +381,17 @@ class PreToolRegistry:
 			cand = gate['check'](tname, targs, payload)
 			r = (False, None) if PreToolDecisionComposer.is_deny_result(cand) else (True, cand)
 		return r
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :meth:`PreToolRegistry.__step_gate_result()`
+	@staticmethod
+	def __extract_advisory(raw: object, advisories: list[dict]) -> object:
+		r = raw
+		if isinstance(raw, dict) and isinstance(raw.get('advisory'), dict):
+			advisories.append(dict(raw['advisory']))
+			r = {k: v for k, v in raw.items() if k not in ('advisory', 'reason')}
+		return r
 	# @used-by :meth:`PreToolRegistry.__load_builtin_entry()`
 	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
 	@staticmethod
@@ -373,8 +402,23 @@ class PreToolRegistry:
 		raw_tools = getattr(mod, 'TOOLS', None)
 		tools = frozenset((str(t) for t in raw_tools)) if isinstance(raw_tools, (set, frozenset, list, tuple)) else None
 		return {'name': str(name), 'priority': int(priority), 'check': check, 'module': getattr(mod, '__name__', ''), 'tools': tools} if isinstance(name, str) and isinstance(priority, int) and callable(check) else None
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	@staticmethod
+	def __finalize_chain(decision: dict, boxes: tuple[list, list[str], list[dict]], payload: dict, pending_deferrals: dict | None) -> dict:
+		lease_box, deferred_mods, advisories = boxes
+		PreToolRegistry.__finalize_deferrals(decision, lease_box, deferred_mods, pending_deferrals)
+		r = decision
+		if 'allow' == decision.get('decision') and advisories:
+			from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
+			for item in advisories:
+				adv = AdvisoryBus.publish_for_payload(payload, str(item.get('rule_id') or ''), str(item.get('hint') or ''), override_reason=str(item.get('override_reason') or ''))
+				r = PreToolDecisionComposer.merge_allow(r, adv)
+		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`PreToolRegistry.__finalize_chain()`
 	@staticmethod
 	def __finalize_deferrals(decision: dict, lease_box: list, deferred_mods: list[str], pending_deferrals: dict | None) -> None:
 		if 'allow' == decision.get('decision') and deferred_mods and lease_box and None is not lease_box[0]:
@@ -492,6 +536,7 @@ class PreToolRegistry:
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
 	# @used-by tests/201–220/209.py::T209::t4
+	# @used-by tests/201–220/216.py
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py

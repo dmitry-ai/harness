@@ -1,0 +1,144 @@
+# 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
+from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
+from agent_tools.gates import legacy_powershell
+import atexit
+import shutil
+import tempfile
+import unittest
+# 2026-12-31
+# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+# https://github.com/dmitry-ai/harness/issues/1513
+class T216(unittest.TestCase):
+	_ONLY_GATE = [g for g in PreToolRegistry.discover(tool_name='run_command') if 'agent_tools.gates.legacy_powershell' == g['module']]
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t216_')).resolve()
+	atexit.register(shutil.rmtree, _TMP, True)
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		self.assertEqual(ShellCallNormalizer.SHELL_TOOLS, LegacyPowerShellGate.TOOLS)
+		self.assertEqual(ShellCallNormalizer.SHELL_TOOLS, legacy_powershell.TOOLS)
+		self.assertEqual(ShellCallNormalizer.SHELL_TOOLS, PreToolRegistry.BUILTIN_TOOLS_MANIFEST['legacy_powershell'])
+		gate = LegacyPowerShellGate()
+		self.assertIsInstance(LegacyPowerShellGate.check_command(self._join('powershell', '-File', 'a.ps1')), str)
+		for tool, key in (('run_command', 'CommandLine'), ('bash', 'command'), ('exec', 'cmd'), ('exec_command', 'cmd'), ('shell', 'command')):
+			res = gate.check(tool, {key: self._join('powershell.exe', '-File', 'a.ps1')}, {})
+			self.assertIsInstance(res, dict, tool)
+			self.assertEqual('allow', res['decision'])
+			self.assertEqual('pwsh.exe -NoProfile -File a.ps1', res['overwrite']['CommandLine'])
+			self.assertIn('[HARNESS HINT]', res['reason'])
+		self.assertIsNone(gate.check('run_command', {'CommandLine': 'pwsh.exe -NoProfile -File a.ps1'}, {}))
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		gate = LegacyPowerShellGate()
+		cases = (
+			('powershell.exe -NoProfile -File run.ps1', 'pwsh.exe -NoProfile -File run.ps1'),
+			('powershell.exe -ex Bypass -noprofi -co 1', 'pwsh.exe -ex Bypass -noprofi -co 1'),
+			('powershell.exe -NoProfile "Write-Output 1"', self._join('pwsh.exe', '-NoProfile', '-Command', '"Write-Output 1"')),
+			('powershell.exe "Write-Output 1"', self._join('pwsh.exe', '-NoProfile', '-Command', '"Write-Output 1"')),
+			('"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -File run.ps1', 'pwsh.exe -NoProfile -File run.ps1'),
+			('powershell.exe -File a.ps1 && powershell -NoP -File b.ps1', 'pwsh.exe -NoProfile -File a.ps1 && pwsh.exe -NoP -File b.ps1'),
+		)
+		for raw, expected in cases:
+			res = gate.check('run_command', {'CommandLine': raw}, {})
+			self.assertIsInstance(res, dict, raw)
+			self.assertEqual(expected, res['overwrite']['CommandLine'], raw)
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		gate = LegacyPowerShellGate()
+		denied = (
+			'powershell_ise.exe',
+			'powershell.exe -Version 5.1 -File a.ps1',
+			'powershell.exe -ve 5.1 -NoProfile -File a.ps1',
+			'powershell.exe -PSConsoleFile a.psc1 -File a.ps1',
+			'powershell.exe -ps a.psc1 -File a.ps1',
+			'powershell.exe -ImportSystemModules -File a.ps1',
+			'powershell.exe -NoProfile -',
+			'cmd /c "powershell.exe -File a.ps1"',
+			self._join('pwsh', '-NoProfile', '-c', '"powershell.exe -File a.ps1"'),
+			'powershell.exe -File a.ps1 && powershell_ise.exe',
+		)
+		for cmd in denied:
+			res = gate.check('run_command', {'CommandLine': cmd}, {})
+			self.assertIsInstance(res, str, cmd)
+			self.assertIn('EXEC-1', res, cmd)
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		tdir = self._TMP / 't4_turns'
+		tdir.mkdir(exist_ok=True)
+		pay = {'conversationId': '11111111-1111-4111-8111-111111111111', 'cwd': str(self._TMP)}
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': pay['conversationId'], 'turn_id': 'ag-1', 'turn_key': 'tk216', 'turns_dir': tdir}
+		with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			r1 = PreToolRegistry().run('exec', {'cmd': 'powershell.exe -File a.ps1'}, pay, record_stall=False)
+			r2 = PreToolRegistry().run('bash', {'command': 'powershell.exe -File b.ps1'}, pay, record_stall=False)
+		self.assertEqual('allow', r1['decision'])
+		self.assertEqual({'cmd': 'pwsh.exe -NoProfile -File a.ps1'}, r1['overwrite'])
+		self.assertIn('[HARNESS HINT]', r1['reason'])
+		self.assertEqual('allow', r2['decision'])
+		self.assertEqual({'command': 'pwsh.exe -NoProfile -File b.ps1'}, r2['overwrite'])
+		self.assertNotIn('reason', r2)
+		self.assertEqual(1, len(AdvisoryBus.advisories_path(tdir, 'tk216').read_text(encoding='utf-8').splitlines()))
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		tdir = self._TMP / 't5_turns'
+		tdir.mkdir(exist_ok=True)
+		pay = {'conversationId': '22222222-1111-4111-8111-111111111111', 'cwd': str(self._TMP)}
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': pay['conversationId'], 'turn_id': 'ag-2', 'turn_key': 'tk216_atomic', 'turns_dir': tdir}
+		deny_gate = {'check': lambda _n, _a, _p: 'downstream blocked', 'module': 'x.down', 'name': 'DOWN-GATE', 'priority': 125, 'tools': frozenset({'run_command'})}
+		with patch.object(PreToolRegistry, 'discover', return_value=[*self._ONLY_GATE, deny_gate]), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			denied = PreToolRegistry().run('exec', {'cmd': 'powershell.exe -File a.ps1 >nul'}, pay, record_stall=False)
+		self.assertEqual('deny', denied['decision'])
+		self.assertFalse(AdvisoryBus.advisories_path(tdir, 'tk216_atomic').exists())
+		with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			ok = PreToolRegistry().run('exec', {'cmd': 'powershell.exe -File a.ps1'}, pay, record_stall=False)
+		self.assertEqual('allow', ok['decision'])
+		self.assertIn('[HARNESS HINT]', ok['reason'])
+		self.assertNotIn('advisory', ok)
+		self.assertEqual(1, len(AdvisoryBus.advisories_path(tdir, 'tk216_atomic').read_text(encoding='utf-8').splitlines()))
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		gate = LegacyPowerShellGate()
+		unsafe = (
+			'x=$(powershell.exe -File a.ps1)',
+			'a=1; x=$(powershell.exe -File a.ps1)',
+			'for i in 1 2 3; do powershell.exe -File a.ps1; done',
+			'foreach ($x in @("a","b")) { powershell.exe "Write-Output $x" }',
+			'foreach ($exe in @("powershell.exe", "python.exe")) { & $exe a.ps1 }',
+			'$p = "powershell.exe"; & $p -File a.ps1',
+		)
+		for cmd in unsafe:
+			res = gate.check('run_command', {'CommandLine': cmd}, {})
+			self.assertIsInstance(res, str, cmd)
+			self.assertIn('EXEC-1', res, cmd)
+	# 2026-12-31
+	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
+	# https://github.com/dmitry-ai/harness/issues/1513
+	# @used-by :meth:`T216.t1()`
+	# @used-by :meth:`T216.t2()`
+	# @used-by :meth:`T216.t3()`
+	@staticmethod
+	def _join(*parts: str) -> str:
+		return ' '.join(parts)

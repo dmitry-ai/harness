@@ -87,6 +87,8 @@ class AdvisoryBus:
 	# @used-by :meth:`AdvisoryBus.__record()`
 	# @used-by tests/201–220/210.py::T210::t1
 	# @used-by tests/201–220/210.py::T210::t2
+	# @used-by tests/201–220/216.py::T216::t4
+	# @used-by tests/201–220/216.py::T216::t5
 	@classmethod
 	def advisories_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}-advisories.jsonl'
@@ -148,6 +150,7 @@ class AdvisoryBus:
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__finalize_chain()`
 	# @used-by tests/201–220/210.py::T210::t2
 	@classmethod
 	def publish_for_payload(cls, payload: Mapping[str, Any] | None, rule_id: str, hint: str, *, override_reason: str='') -> dict[str, Any]:
