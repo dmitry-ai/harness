@@ -11,8 +11,8 @@ import glob
 import json
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_DELIVERABLE_DIRS = ('result', 'Letters', '\u2c0f/\u227b/\u2655/\U0001f582', '\u2c0f/\u227a/\U0001f582')
-_LEGACY_JOURNAL_SUBS = ('1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437')
+_DELIVERABLE_DIRS = ('result', 'Letters', 'Ⰿ/≻/♕/🖂', 'Ⰿ/≺/🖂')
+_LEGACY_JOURNAL_SUBS = ('1 - Analysis', '1 - Анализ')
 # @used-by :func:`dfh_count_project_conversations()`
 def _count_ag_conversations(ag_projects, ag_rows, rec_ag_ids: dict[str, set[str]], keys: list[str], belongs_fn, key_cache: dict) -> dict[str, int]:
 	r: dict[str, int] = {}
@@ -87,7 +87,7 @@ def _extract_nested_project_ids(section, map_key: str) -> dict[str, set[str]]:
 	return r
 # @used-by :func:`dfh_journal_pair_activity()`
 def _journal_dirs_for_project(root: Path) -> list[Path]:
-	j_root = root / '\ua66e'
+	j_root = root / 'ꙮ'
 	r: list[Path] = []
 	if j_root.is_dir():
 		r.append(j_root)
@@ -98,12 +98,12 @@ def _journal_dirs_for_project(root: Path) -> list[Path]:
 	return r
 # @used-by :func:`dfh_collect_handoff_activity()`
 def _launcher_turn_dirs(root: Path, config: dict) -> list[Path]:
-	cands: list[Path] = [root / '\ua616/data/turns']
+	cands: list[Path] = [root / 'ꘖ/data/turns']
 	ws_raw = config.get('workspace_root') if isinstance(config, dict) else None
 	if ws_raw:
-		cands.append(Path(ws_raw) / 'proposals/init/\ua616/data/turns')
+		cands.append(Path(ws_raw) / 'proposals/init/ꘖ/data/turns')
 	if 4 <= len(root.parents):
-		cands.append(root.parents[3].parent / 'init/\ua616/data/turns')
+		cands.append(root.parents[3].parent / 'init/ꘖ/data/turns')
 	seen: set[str] = set()
 	r: list[Path] = []
 	for d in cands:
@@ -145,7 +145,7 @@ def _probe_disabled_ag_db(inst: dict, daily: Path) -> tuple[Path, bool, Path] | 
 	return r
 # @used-by :func:`dfh_count_project_conversations()`
 def _recorded_native_ids(root: Path) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
-	data = _safe_json_dict(root / '\ua616/data/registrations.json') or {}
+	data = _safe_json_dict(root / 'ꘖ/data/registrations.json') or {}
 	ag_sec = data.get('antigravity')
 	ag_ids = _extract_nested_project_ids(ag_sec, 'instances')
 	if isinstance(ag_sec, dict) and ag_sec.get('project_id'):
@@ -224,7 +224,7 @@ def dfh_collect_rename_activity(state: dict) -> datetime | None:
 	return best
 # @used-by :meth:`Df.Harness.Cleanup.LifecycleEvaluator.LifecycleEvaluator.run()`
 def dfh_collect_workflow_finalize(root: Path) -> datetime | None:
-	data = _safe_json_dict(root / '\ua616/data/workflow.json')
+	data = _safe_json_dict(root / 'ꘖ/data/workflow.json')
 	stages = data.get('stages') if isinstance(data, dict) else None
 	fin = stages.get('finalize') if isinstance(stages, dict) else None
 	return _parse_iso_dt(fin.get('time')) if isinstance(fin, dict) else None
@@ -288,7 +288,7 @@ def dfh_load_codex_history_rows(homes: dict, globs: dict, guard_fn) -> dict[str,
 def dfh_project_canonical_keys(root, path_key_fn) -> list[str]:
 	keys = [path_key_fn(root)]
 	if isinstance(root, (str, Path)):
-		data = _safe_json_dict(Path(root) / '\ua616/project.json')
+		data = _safe_json_dict(Path(root) / 'ꘖ/project.json')
 		for item in (data.get('renamed_from') or ()) if isinstance(data, dict) else ():
 			if isinstance(item, dict) and item.get('from'):
 				try:

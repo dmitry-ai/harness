@@ -20,5 +20,5 @@ class Kb1UrlMembershipCheck:
 				tk = EvidenceBundleIngestor.discourse_topic_key(nu)
 				in_http = nu in idx.observed_http_urls or (bool(tk) and tk in idx.observed_http_topics)
 				if (not in_http) and nu not in kb_urls and (not tk or tk not in kb_topics):
-					out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'KB-1 / KB-3: External URL in response is missing from \ua616/KB modules/Analysis.json (record verified sources in \ua616/KB before answer-prepare): {u}'))
+					out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'KB-1 / KB-3: External URL in response is missing from ꘖ/KB modules/Analysis.json (record verified sources in ꘖ/KB before answer-prepare): {u}'))
 		return tuple(out)

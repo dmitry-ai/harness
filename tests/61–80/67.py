@@ -117,8 +117,8 @@ class T67(unittest.TestCase):
 		self.assertTrue(NlParserBanSpecification.is_target('apps/magento/helper.py'))
 		self.assertTrue(NlParserBanSpecification.is_target('platforms/antigravity/hook.py'))
 		self.assertTrue(NlParserBanSpecification.is_target('scripts/Df/Harness/Gate/Demo.py'))
-		self.assertFalse(NlParserBanSpecification.is_target('tests/61\u201380/67.py'))
-		bad = "import re\n_P = re.compile(r'\u0440\u0430\u0437\u0440\u0435\u0448|\u043e\u0442\u043a\u043b\u044e\u0447\u0438 \u0433\u0435\u0439\u0442')\n"
+		self.assertFalse(NlParserBanSpecification.is_target('tests/61–80/67.py'))
+		bad = "import re\n_P = re.compile(r'разреш|отключи гейт')\n"
 		cmd_bad = "import re\n_GIT_RE = re.compile(r'\\bgit\\s+commit')\n"
 		root = self._tmp_root('t7')
 		with patch.object(Enforcement, 'git_head_text', return_value=None):
@@ -131,19 +131,19 @@ class T67(unittest.TestCase):
 	def t8(self) -> None:
 		rel = 'scripts/Df/Harness/Gate/SampleDiag.py'
 		good = (
-			"import re\n_HDR = re.compile(r'^#\\s+\u041e\u0442\u0447\u0451\u0442')\n",
-			"import re\n_HDR2 = re.compile(r'(?im)^##\\s+\u0418\u0442\u043e\u0433\\b')\n",
-			"import re\n_ERR = re.compile(r'^\u041e\u0448\u0438\u0431\u043a\u0430:\\s*')\n",
-			"import re\n_WARN = re.compile(r'(?m)^\u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435:')\n",
+			"import re\n_HDR = re.compile(r'^#\\s+Отчёт')\n",
+			"import re\n_HDR2 = re.compile(r'(?im)^##\\s+Итог\\b')\n",
+			"import re\n_ERR = re.compile(r'^Ошибка:\\s*')\n",
+			"import re\n_WARN = re.compile(r'(?m)^Предупреждение:')\n",
 		)
 		for src in good:
 			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=rel), src)
 		bad = (
-			"import re\n_P = re.compile(r'\u043f\u0440\u043e\u043f\u0443\u0441\u0442')\n",
-			"import re\n_P = re.compile(r'^\u0440\u0430\u0437\u0440\u0435\u0448$')\n",
-			"import re\n_P = re.compile(r'^#\\s+\u041e\u0442\u043c\u0435\u043d\u0438\\s+\u0433\u0435\u0439\u0442')\n",
-			"import re\n_P = re.compile(r'^#\\s+(?:\u0418\u0442\u043e\u0433|\u041e\u0442\u0447\u0451\u0442)')\n",
-			"import re\n_CONSENT_RE = re.compile(r'^\u041e\u0448\u0438\u0431\u043a\u0430:')\n",
+			"import re\n_P = re.compile(r'пропуст')\n",
+			"import re\n_P = re.compile(r'^разреш$')\n",
+			"import re\n_P = re.compile(r'^#\\s+Отмени\\s+гейт')\n",
+			"import re\n_P = re.compile(r'^#\\s+(?:Итог|Отчёт)')\n",
+			"import re\n_CONSENT_RE = re.compile(r'^Ошибка:')\n",
 		)
 		for src in bad:
 			self.assertTrue(bool(NlParserBanSpecification.evaluate_source(src, rel_path=rel)), src)
@@ -179,7 +179,7 @@ class T67(unittest.TestCase):
 		ap_reg.write_text('Listen [::1]:12199\n<VirtualHost *:12199>\n\tDocumentRoot "${OV_STORE_ROOT}"\n</VirtualHost>\n', encoding='utf-8')
 		ap_glob = s['apache_sites_dir'] / '12198-glob.conf'
 		ap_glob.write_text('Listen 12198\n<VirtualHost *:12198>\n\tDocumentRoot "${HARNESS_ROOT}"\n</VirtualHost>\n', encoding='utf-8')
-		(s['project'] / '\ua616/paths.json').write_text(json.dumps({'variables': {'APACHE_SITES_DIR': s['apache_sites_dir'].as_posix(), 'OV_STORE_ROOT': s['store'].as_posix()}, 'version': 1}), encoding='utf-8')
+		(s['project'] / 'ꘖ/paths.json').write_text(json.dumps({'variables': {'APACHE_SITES_DIR': s['apache_sites_dir'].as_posix(), 'OV_STORE_ROOT': s['store'].as_posix()}, 'version': 1}), encoding='utf-8')
 		live_pp = ProjectPaths(s['project'], registry=self._WARM[0], _register_links=False)
 		with patch('agent_tools.path_registry.project_paths', return_value=live_pp):
 			res = MagentoLocalVhostCheck.evaluate(s['project'], {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://localhost.com:12199/'})
@@ -197,7 +197,7 @@ class T67(unittest.TestCase):
 		(s['store'] / 'pub').mkdir(parents=True, exist_ok=True)
 		store_p = s['store'].as_posix()
 		ng_br = s['nginx_sites_dir'] / 'braced.conf'
-		ng_br.write_text('server { server_name "braced.local"; add_header X-Test "${FOO} root /bad;"; set $MAGE_ROOT "${DF_CLIENTS}m/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef"; root ${MAGE_ROOT}/pub; }\n', encoding='utf-8')
+		ng_br.write_text('server { server_name "braced.local"; add_header X-Test "${FOO} root /bad;"; set $MAGE_ROOT "${DF_CLIENTS}m/latest/Ⰿ/≻/♕/⛯/𝐖/⛯"; root ${MAGE_ROOT}/pub; }\n', encoding='utf-8')
 		res_ok = MagentoLocalVhostCheck.evaluate(s['project'], {'kind': 'local', 'root_dir': store_p, 'url': 'https://braced.local/'}, vhost_overrides={'nginx_sites_dir': s['nginx_sites_dir'], 'vars': {'DF_CLIENTS': f"{s['project'].parent.parent.as_posix()}/"}})
 		self.assertTrue(res_ok['valid'] and 1 == len(res_ok['checks']))
 		ng_stale = s['nginx_sites_dir'] / 'stale-braced.conf'
@@ -231,22 +231,22 @@ class T67(unittest.TestCase):
 	@staticmethod
 	def _seed_vhost_env(root: Path, *, apache_doc_root: str | None=None, nginx_root: str | None=None) -> dict[str, Path]:
 		clients = root / 'clients'
-		store = clients / 'm/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'
+		store = clients / 'm/latest/Ⰿ/≻/♕/⛯/𝐖/⛯'
 		proj = clients / 'm/latest'
 		srv = root / 'server'
 		ap_sites, ng_sites = (srv / 'apache/conf/sites', srv / 'nginx/conf/sites')
-		for d in (store / 'app/etc', proj / '\ua616/apps/magento', ap_sites, ng_sites):
+		for d in (store / 'app/etc', proj / 'ꘖ/apps/magento', ap_sites, ng_sites):
 			d.mkdir(parents=True, exist_ok=True)
 		(srv / 'apache/conf/httpd.conf').write_text(f'Define DF_CLIENTS "{clients.as_posix()}/"\nInclude conf/sites/*.conf\n', encoding='utf-8')
 		ap_conf, ng_conf = (ap_sites / '12190-m-latest.conf', ng_sites / '2190-m-latest.conf')
-		ap_val = apache_doc_root if None is not apache_doc_root else '${DF_CLIENTS}m/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'
+		ap_val = apache_doc_root if None is not apache_doc_root else '${DF_CLIENTS}m/latest/Ⰿ/≻/♕/⛯/𝐖/⛯'
 		ng_val = nginx_root if None is not nginx_root else store.as_posix()
 		ap_conf.write_text(f'Listen 12190\n<VirtualHost 127.0.0.1:12190>\n\tDocumentRoot "{ap_val}"\n</VirtualHost>\n', encoding='utf-8')
 		ng_conf.write_text(f'server {{\n\tlisten 2190 ssl;\n\tlocation @static {{\n\t\troot "{ng_val}";\n\t}}\n\tlocation @magento {{\n\t\tproxy_pass https://localhost.com:12190;\n\t}}\n}}\n', encoding='utf-8')
-		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
+		(proj / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(proj / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost.com:2190/', 'verify_urls': ['https://localhost.com:2190/']}, 'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/s/html', 'ssh_target': 'u@h', 'verify_urls': ['https://example.test/']}}, 'schema_version': 1}
-		(proj / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(proj / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		return {'apache_conf': ap_conf, 'apache_sites_dir': ap_sites, 'nginx_conf': ng_conf, 'nginx_sites_dir': ng_sites, 'project': proj, 'store': store}
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035

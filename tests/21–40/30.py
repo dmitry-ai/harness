@@ -303,11 +303,11 @@ class T30(unittest.TestCase):
 	@staticmethod
 	def _seed_magento(root: Path) -> tuple[Path, MagentoProjectConfig, Path, dict[tuple[Path, str], bytes]]:
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'pub'):
+		for d in (root / 'ꘖ/apps/magento', store / 'pub'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8')
 		pdir = PayloadWorkspace.stage_files(root / 'stage-di', {'app/code/A/B/etc/db_schema.xml': b'<schema/>'})
@@ -321,9 +321,9 @@ class T30(unittest.TestCase):
 	# @used-by :meth:`T30.t7()`
 	@staticmethod
 	def _seed_simple(root: Path, *, prod_extra: dict[str, Any] | None=None) -> Path:
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
 		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/'}
 		prod.update(prod_extra or {})
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'site').as_posix(), 'url': 'https://localhost:2269/'}, 'production': prod}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		return PayloadWorkspace.stage_files(root / 'stage', {'a.txt': b'hello\n'})

@@ -10,7 +10,7 @@ from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 # "Implement Emergency Mode accountability gate across completion and stop planes":
 # https://github.com/dmitry-ai/harness/issues/1166
 class EmergencyReportSpecification:
-	MARKER = '\U0001d5d8'
+	MARKER = '𝗘'
 	MIN_EXPLANATION_CHARS = 10
 	__CAPTURE_CTX: ContextVar[dict[str, Any] | None] = ContextVar('_emergency_capture_ctx', default=None)
 	# 2026-12-28

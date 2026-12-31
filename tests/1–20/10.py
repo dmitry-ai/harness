@@ -188,7 +188,7 @@ class T10(unittest.TestCase):
 			conn.commit()
 		T10._write_turn(tdir, 'k-old', cid, 'open', '2026-12-20T00:00:00+00:00', backend=be, platform='Antigravity')
 		p_child = T10._write_ctx(tdir, '22222222-2222-2222-2222-222222222222', {'native_backend': str(be), 'platform': 'Antigravity', 'role': 'child'}, now_ts - 7200.0)
-		rel_ign = '\ua616/data/turns/subagent-concurrency/quota-cache.json'
+		rel_ign = 'ꘖ/data/turns/subagent-concurrency/quota-cache.json'
 		with patch('Df.Harness.Runtime.SettingsLoader.SettingsLoader.run', side_effect=ValueError('Missing addons_profiles_json')), patch('Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.untrack_ignored_ephemeral', return_value=[rel_ign]) as m_untrack:
 			rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=now_ts).run()
 		self.assertEqual(['k-old'], rep['abandoned_turns'])
@@ -207,10 +207,10 @@ class T10(unittest.TestCase):
 	# @used-by :meth:`T10.t9()`
 	@staticmethod
 	def _seed_project(root: Path) -> tuple[Path, Path]:
-		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
+		tdir, jdir = (root / 'ꘖ/data/turns', root / 'ꙮ')
 		tdir.mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
+		(jdir / '≻/1–20').mkdir(parents=True, exist_ok=True)
+		(jdir / '≺/1–20').mkdir(parents=True, exist_ok=True)
 		return (tdir, jdir)
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`T10.t2()`

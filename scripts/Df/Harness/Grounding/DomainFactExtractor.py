@@ -158,7 +158,7 @@ class DomainFactExtractor:
 		msg_nums: set[int] = set()
 		is_ticket_source = False
 		if 'source.md' == path.name.lower():
-			for m in re.finditer('(?m)^##\\s+(\\d+)\\s+[\\u2014\\u2013-]\\s+(.+?)\\s+\\(', raw):
+			for m in re.finditer('(?m)^##\\s+(\\d+)\\s+[—–-]\\s+(.+?)\\s+\\(', raw):
 				msg_nums.add(int(m.group(1)))
 				is_ticket_source = True
 			for m in re.finditer('(?m)^###\\s+Message\\s+#?(\\d+)\\b', raw, re.I):
@@ -183,7 +183,7 @@ class DomainFactExtractor:
 	@staticmethod
 	def ticket_author_issues(sline: str, combined_norm: str, src_label: str) -> list[str]:
 		r: list[str] = []
-		for m_auth in re.finditer('[\\u0410-\\u042f\\u0401][\\u0430-\\u044f\\u0451]+(?:\\s+[\\u0410-\\u042f\\u0401][\\u0430-\\u044f\\u0451]+)+\\s*\\(`([A-Z][a-z]+(?:\\s+[A-Z][a-z]+)+)`\\)', sline):
+		for m_auth in re.finditer('[А-ЯЁ][а-яё]+(?:\\s+[А-ЯЁ][а-яё]+)+\\s*\\(`([A-Z][a-z]+(?:\\s+[A-Z][a-z]+)+)`\\)', sline):
 			author_name = m_auth.group(1).strip()
 			if author_name.lower() not in combined_norm:
 				r.append(f'VERIFY-1 / LINK-1: Cited person "{author_name}" is absent from {src_label}')
@@ -194,7 +194,7 @@ class DomainFactExtractor:
 	@staticmethod
 	def ticket_message_issues(sline: str, valid_msg_nums: set[int], bound_ticket_ids: set[str]) -> list[str]:
 		r: list[str] = []
-		for m_msg in re.finditer('(?:\\u0441\\u043e\\u043e\\u0431\\u0449\\u0435\\u043d\\u0438[\\u0435\\u044f\\u0438\\u0439\\u044f\\u0445\\u043c]+\\s*(?:\\u2116|#)?\\s*(\\d+)(?:\\s*(?:\\u0438|,|-)\\s*(?:\\u2116|#)?\\s*(\\d+))?|\\bMessage\\s*#?(\\d+)\\b)', sline, re.I):
+		for m_msg in re.finditer('(?:сообщени[еяийяхм]+\\s*(?:№|#)?\\s*(\\d+)(?:\\s*(?:и|,|-)\\s*(?:№|#)?\\s*(\\d+))?|\\bMessage\\s*#?(\\d+)\\b)', sline, re.I):
 			prefix = sline[max(0, m_msg.start() - 45):m_msg.start()]
 			if not [tid for tid in re.findall('\\b(\\d{7,8})\\b', prefix) if tid not in bound_ticket_ids]:
 				for g_idx in (1, 2, 3):

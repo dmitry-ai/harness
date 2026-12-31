@@ -18,7 +18,7 @@ class PayloadWorkspace:
 		self.__payload_dir = payload_dir
 		self.__uploads = uploads
 		self.__delete_paths = delete_paths
-		self.__rollback_root = project_root / '\ua616/data/deploy/rollback-blobs'
+		self.__rollback_root = project_root / 'ꘖ/data/deploy/rollback-blobs'
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`PayloadWorkspace.build_rollback_payload()`
 	# @used-by :meth:`PayloadWorkspace.load_rollback_manifest()`

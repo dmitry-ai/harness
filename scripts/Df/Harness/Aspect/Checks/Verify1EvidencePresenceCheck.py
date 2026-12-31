@@ -30,7 +30,7 @@ class Verify1EvidencePresenceCheck:
 			if nu not in idx.observed_urls and (not tk or tk not in idx.observed_topics) and (not in_err):
 				reason = f' ({idx.invalid_observations[nu]})' if nu in idx.invalid_observations else ''
 				qual = ' valid' if reason else ''
-				loc = '\ua616/KB/Evidence' if reason else '\ua616/KB/Evidence/HTTP or \ua616/KB/Evidence'
+				loc = 'ꘖ/KB/Evidence' if reason else 'ꘖ/KB/Evidence/HTTP or ꘖ/KB/Evidence'
 				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'VERIFY-1 / KB-3: External article link [{label}]({href}) has no{qual} saved observation in {loc}{reason}'))
 			else:
 				for msg in dfh_external_anchor_issues(label, href, nu, idx.observed_anchors, idx.response):

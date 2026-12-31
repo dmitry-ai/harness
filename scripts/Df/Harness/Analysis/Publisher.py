@@ -21,9 +21,9 @@ class Publisher:
 		proj_root = resolve_project_root(self.__source)
 		pp = project_paths(proj_root, exact_root=True)
 		expected_source = (pp.kb_dir / 'Analysis.json').resolve()
-		is_standard = 'Analysis.json' == self.__source.name and 'KB' == self.__source.parent.name and ('\ua616' == self.__source.parent.parent.name)
+		is_standard = 'Analysis.json' == self.__source.name and 'KB' == self.__source.parent.name and ('ꘖ' == self.__source.parent.parent.name)
 		if self.__source != expected_source and (not is_standard):
-			raise ValueError('Publish a reconciled schema 3 candidate from its project \ua616/KB/Analysis.json')
+			raise ValueError('Publish a reconciled schema 3 candidate from its project ꘖ/KB/Analysis.json')
 		return self.__source.parents[2] if self.__source != expected_source and is_standard else proj_root
 	# @used-by :func:`agent_tools.analysis.publish_analysis()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__emit_validation_result()`

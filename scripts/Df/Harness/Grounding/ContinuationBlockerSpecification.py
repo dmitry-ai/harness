@@ -6,10 +6,10 @@ from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 from Df.Harness.lib.path_resolve import dfh_project_paths
 import re
 class ContinuationBlockerSpecification:
-	__BLOCKER_HINT_RE = re.compile(r'(?i)(?:block(?:er|ed|ing)?|error|fail(?:ed|ure)?|pause[d]?|interrupt(?:ed)?|unavailab\w*|timeout|expired|mismatch|\u0431\u043b\u043e\u043a\u0435\u0440\w*|\u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\w*|\u043e\u0448\u0438\u0431\u043a\w*|\u0441\u0431\u043e[\u0439\u0435\u0432\u044f]\w*|\u043f\u0440\u0435\u0440\u0432\u0430\u043d\w*|\u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\w*)')
+	__BLOCKER_HINT_RE = re.compile(r'(?i)(?:block(?:er|ed|ing)?|error|fail(?:ed|ure)?|pause[d]?|interrupt(?:ed)?|unavailab\w*|timeout|expired|mismatch|блокер\w*|заблокир\w*|ошибк\w*|сбо[йевя]\w*|прерван\w*|недоступ\w*)')
 	__HEADING_RE = re.compile(r'^\s{0,3}(#{1,6})\s+(.+?)\s*$')
 	__ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+', re.I)
-	__NON_BLOCKER_SEC_RE = re.compile(r'(?i)(?:\b(?:completed?|done|closed?|landed|resolved?|archiv(?:e|ed|ing)?|histor(?:y|ical)|next(?:-|\s+)(?:steps?|conversation|actions?)|resume\s+plan|ready(?:-|\s+)to(?:-|\s+)freeze|preserved)\b|\b(?:\u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\w*|\u0437\u0430\u0432\u0435\u0440\u0448[\u0435\u0451]\u043d\w*|\u0437\u0430\u043a\u0440\u044b\u0442\w*|\u0430\u0440\u0445\u0438\u0432\w*|\u0438\u0441\u0442\u043e\u0440\u0438\w*|\u0441\u043b\u0435\u0434\u0443\u044e\u0449\w*\s+\u0448\u0430\u0433\w*|\u043f\u043b\u0430\u043d\s+\u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0435\u043d\w*))')
+	__NON_BLOCKER_SEC_RE = re.compile(r'(?i)(?:\b(?:completed?|done|closed?|landed|resolved?|archiv(?:e|ed|ing)?|histor(?:y|ical)|next(?:-|\s+)(?:steps?|conversation|actions?)|resume\s+plan|ready(?:-|\s+)to(?:-|\s+)freeze|preserved)\b|\b(?:выполнен\w*|заверш[её]н\w*|закрыт\w*|архив\w*|истори\w*|следующ\w*\s+шаг\w*|план\s+продолжен\w*))')
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.forbidden_reason_issue()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.local_defect_issue()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__documented_blocked_family()`

@@ -23,7 +23,7 @@ _WS_CODE_PFX = '|'.join((re.escape(f'{p}/') for p in ('code', *V2_CODE_RELS)))
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class TriggerClassifier:
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
-	M_LINE_RE = re.compile(rf'(?im)^(?:#{{1,6}}\s+{_M_TOKEN}|(?:\s*(?:[-*+]|\d+[.)])\s+)?{_M_TOKEN}(?:\*\*|__)?(?:\s*[:.\u2014\u2013]|\s+-\s+))')
+	M_LINE_RE = re.compile(rf'(?im)^(?:#{{1,6}}\s+{_M_TOKEN}|(?:\s*(?:[-*+]|\d+[.)])\s+)?{_M_TOKEN}(?:\*\*|__)?(?:\s*[:.—–]|\s+-\s+))')
 	M_TITLE_RE = re.compile(rf'(?i)^{_M_TOKEN}')
 	REGISTRY_PATH_HINTS = (
 		'gates/__init__.py',
@@ -34,12 +34,12 @@ class TriggerClassifier:
 		'cli_domains.py',
 		'platforms/antigravity/hooks.json',
 	)
-	__ARCH_HEADING_RE = re.compile(r'(?im)^#{1,4}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
+	__ARCH_HEADING_RE = re.compile(r'(?im)^#{1,4}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\bархитектур|\bцелевая\s+схема)')
 	# 2026-12-30
 	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
 	# https://github.com/dmitry-ai/harness/issues/1339
 	__CLASS_KW = frozenset({'class', 'interface', 'protocol', 'trait', 'struct'})
-	__DESIGN_VERB_RE = re.compile(r'(?i)\b(?:create|implement|introduce|refactor|redesign|decompose|build|architect|\u0441\u043e\u0437\u0434\u0430\u0442\u044c|\u0440\u0435\u0430\u043b\u0438\u0437\u043e\u0432\u0430\u0442\u044c|\u0432\u043d\u0435\u0434\u0440\u0438\u0442\u044c|\u043f\u0435\u0440\u0435\u043f\u0440\u043e\u0435\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c)\b')
+	__DESIGN_VERB_RE = re.compile(r'(?i)\b(?:create|implement|introduce|refactor|redesign|decompose|build|architect|создать|реализовать|внедрить|перепроектировать)\b')
 	__FUNC_KW = frozenset({'def', 'fn', 'func', 'function'})
 	__GENERIC_CLASS_RE = re.compile(r'\b(?:class|interface|protocol|trait|struct)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	__GENERIC_FUNC_RE = re.compile(r'\b(?:function|def|func)\s+([A-Za-z_][A-Za-z0-9_]*)')
@@ -56,13 +56,13 @@ class TriggerClassifier:
 	__MIN_SLOC_DELTA = 30
 	__STRUCT_TOKEN_PATS = (
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		('code_file', re.compile(rf'(?:https://github\.com/[^/\s]+/[^/\s]+/blob/[^/\s]+/(?:[^/\s]+/)*|(?<![A-Za-z0-9_./\\:\u2c0f\u227b\u2655\u26ef\ua616-])(?:\./|\ua616/data/worktrees/[^/\s]+/|{_WS_CODE_PFX})?)(?:scripts/|src/|app/|lib/)[A-Za-z0-9_./-]+\.(?:py|js|ts|java|php|go|rs)\b')),
+		('code_file', re.compile(rf'(?:https://github\.com/[^/\s]+/[^/\s]+/blob/[^/\s]+/(?:[^/\s]+/)*|(?<![A-Za-z0-9_./\\:Ⰿ≻♕⛯ꘖ-])(?:\./|ꘖ/data/worktrees/[^/\s]+/|{_WS_CODE_PFX})?)(?:scripts/|src/|app/|lib/)[A-Za-z0-9_./-]+\.(?:py|js|ts|java|php|go|rs)\b')),
 		('class_decl', re.compile(r'\b(?:class|Protocol|ABC|interface)\s+`?[A-Z][A-Za-z0-9_]*`?')),
 		('hook_registry', re.compile(r'\b(?:PreToolUse|ANSWER_GATES|STOP_GATES|cli_registry|staged_gates|gates/__init__|hooks\.json)\b')),
-		('subagent_role', re.compile(r'\b(?:subagent|arch-auditor|invoke_subagent|spawn_agent|\u0441\u0443\u0431\u0430\u0433\u0435\u043d\u0442)\b', re.I)),
-		('subsystem_noun', re.compile(r'\b(?:subsystem|plugin\s+registry|pipeline|middleware|dispatcher|router|layer(?:ed)?|\u043f\u043e\u0434\u0441\u0438\u0441\u0442\u0435\u043c|\u0440\u0435\u0435\u0441\u0442\u0440|\u043c\u043e\u0434\u0443\u043b|\u0433\u0435\u0439\u0442|\u0445\u0443\u043a)\b', re.I)),
+		('subagent_role', re.compile(r'\b(?:subagent|arch-auditor|invoke_subagent|spawn_agent|субагент)\b', re.I)),
+		('subsystem_noun', re.compile(r'\b(?:subsystem|plugin\s+registry|pipeline|middleware|dispatcher|router|layer(?:ed)?|подсистем|реестр|модул|гейт|хук)\b', re.I)),
 	)
-	__WORKTREE_PFX_RE = re.compile(r'^\ua616/data/worktrees/[^/]+/')
+	__WORKTREE_PFX_RE = re.compile(r'^ꘖ/data/worktrees/[^/]+/')
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :func:`agent_tools.arch.triggers.classify_code_change_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`

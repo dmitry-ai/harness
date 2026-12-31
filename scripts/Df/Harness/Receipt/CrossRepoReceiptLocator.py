@@ -13,7 +13,7 @@ class CrossRepoReceiptLocator:
 	__EVENT_PATH_KEYS = ('commit_scope', 'cwd', 'path', 'rebase_scope', 'repo_root', 'scope')
 	__HARNESS_MARKS = ('ai/harness', 'dmitry-ai/harness')
 	__PAYLOAD_ARG_KEYS = ('AbsolutePath', 'Cwd', 'FilePath', 'Path', 'TargetFile', 'cwd', 'filePath', 'file_path', 'path', 'workdir')
-	__TURNS_REL = '\ua616/data/turns'
+	__TURNS_REL = 'ꘖ/data/turns'
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
 	# https://github.com/dmitry-ai/harness/issues/1107
@@ -46,7 +46,7 @@ class CrossRepoReceiptLocator:
 	@classmethod
 	def __append_targets(cls, tgts: tuple[str | Path, ...], out: list[tuple[Path, bool]], seen: set[str], tmp: Path) -> None:
 		anchor = out[0][0] if out else (cls.__anchor_path(tgts[0], None) if tgts else None)
-		prim_root = out[0][0].parents[2] if out and 3 <= len(out[0][0].parts) and ('\ua616', 'data', 'turns') == tuple((x.lower() for x in out[0][0].parts[-3:])) else None
+		prim_root = out[0][0].parents[2] if out and 3 <= len(out[0][0].parts) and ('ꘖ', 'data', 'turns') == tuple((x.lower() for x in out[0][0].parts[-3:])) else None
 		prim_tmp = False
 		with suppress(OSError, ValueError):
 			prim_tmp = None is not anchor and anchor.resolve().is_relative_to(tmp)
@@ -87,11 +87,11 @@ class CrossRepoReceiptLocator:
 	# @used-by :meth:`CrossRepoReceiptLocator.__resolve_one_target()`
 	@classmethod
 	def __fast_local_turns(cls, cand: Path, filename: str) -> Path | None:
-		if cand.is_dir() and (not cls.__is_link(cand)) and (('\ua616', 'data', 'turns') == tuple((p.lower() for p in cand.parts[-3:])) or (cand / filename).is_file()):
+		if cand.is_dir() and (not cls.__is_link(cand)) and (('ꘖ', 'data', 'turns') == tuple((p.lower() for p in cand.parts[-3:])) or (cand / filename).is_file()):
 			r: Path | None = cand.resolve()
 		else:
-			wt_d = next((td.resolve() for i in range(len(cand.parts) - 3) if ('\ua616', 'data', 'worktrees') == (cand.parts[i], cand.parts[i + 1].lower(), cand.parts[i + 2].lower()) and (td := Path(*cand.parts[:i + 2]) / 'turns').is_dir() and (not cls.__is_link(td))), None)
-			r = wt_d or next((d.resolve() for anc in (cand, *cand.parents[:7]) for rel in (cls.__TURNS_REL, '_/\ua616/data/turns') if (d := anc / rel).is_dir() and (not cls.__is_link(d))), None)
+			wt_d = next((td.resolve() for i in range(len(cand.parts) - 3) if ('ꘖ', 'data', 'worktrees') == (cand.parts[i], cand.parts[i + 1].lower(), cand.parts[i + 2].lower()) and (td := Path(*cand.parts[:i + 2]) / 'turns').is_dir() and (not cls.__is_link(td))), None)
+			r = wt_d or next((d.resolve() for anc in (cand, *cand.parents[:7]) for rel in (cls.__TURNS_REL, '_/ꘖ/data/turns') if (d := anc / rel).is_dir() and (not cls.__is_link(d))), None)
 		return r
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
@@ -102,7 +102,7 @@ class CrossRepoReceiptLocator:
 		r: Path | None = None
 		with suppress(ImportError, KeyError, OSError, ValueError):
 			if None is anchor or (not anchor.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())):
-				ok = lambda p, c: c.is_dir() and (not any((cls.__is_link(x) for x in (p, p / '\ua616', p / '\ua616/data', c))))
+				ok = lambda p, c: c.is_dir() and (not any((cls.__is_link(x) for x in (p, p / 'ꘖ', p / 'ꘖ/data', c))))
 				r = next((c.resolve() for p in Path(__file__).resolve().parents if ok(p, c := p / cls.__TURNS_REL)), None)
 				if None is r:
 					from Df.Harness.lib.path_resolve import dfh_var_value

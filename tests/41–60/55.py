@@ -48,7 +48,7 @@ class T55(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual('rules/11-code-formatting.md', OnDemandRuleReadGate.canonical_rule_id('C:/repo/rules/11-code-formatting.md'))
-		self.assertEqual('rules/11-code-formatting.md', OnDemandRuleReadGate.canonical_rule_id('C:/proj/\ua616/data/worktrees/w1/rules/11-code-formatting.md'))
+		self.assertEqual('rules/11-code-formatting.md', OnDemandRuleReadGate.canonical_rule_id('C:/proj/ꘖ/data/worktrees/w1/rules/11-code-formatting.md'))
 		self.assertEqual('apps/magento/rules/20-magento-boundaries.md', OnDemandRuleReadGate.canonical_rule_id('C:/repo/apps/magento/rules/20-magento-boundaries.md'))
 		self.assertIsNone(OnDemandRuleReadGate.canonical_rule_id('C:/proj/.agents/rules/90-project.md'))
 		self.assertIsNone(OnDemandRuleReadGate.canonical_rule_id('C:/proj/docs/readme.md'))
@@ -158,9 +158,9 @@ class T55(unittest.TestCase):
 			pay = {'conversationId': self._CID, 'cwd': str(proj)}
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding):
 				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/app.py'), 'Content': 'x = 1\n'}, pay, primary=prim) or ''))
-				wt_py = proj / '\ua616/data/worktrees/w1/scripts/app.py'
+				wt_py = proj / 'ꘖ/data/worktrees/w1/scripts/app.py'
 				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(wt_py), 'Content': 'x = 1\n'}, pay, primary=prim) or ''))
-				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / '\ua616/data/state.json'), 'Content': '{}'}, pay, primary=prim))
+				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'ꘖ/data/state.json'), 'Content': '{}'}, pay, primary=prim))
 				OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {'EndLine': 5, 'StartLine': 1}, pay)
 				self.assertIsNotNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/app.py'), 'Content': 'x = 1\n'}, pay, primary=prim))
 				OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {}, pay)
@@ -214,7 +214,7 @@ class T55(unittest.TestCase):
 		self.assertTrue(parsed.include_code_rules)
 		with tempfile.TemporaryDirectory() as td:
 			proj, prim, binding = self._seed_workspace(Path(td).resolve())
-			res = {'branch': 'task/t1', 'main_repo': str(proj), 'valid': True, 'worktree': str(proj / '\ua616/data/worktrees/t1')}
+			res = {'branch': 'task/t1', 'main_repo': str(proj), 'valid': True, 'worktree': str(proj / 'ꘖ/data/worktrees/t1')}
 			out = WorktreeCreator.attach_code_rules(res, include_code_rules=True, primary=prim, conversation_id=self._CID)
 			self.assertEqual('rules/11-code-formatting.md', out['code_rules_digest']['rule_id'])
 			self.assertIn('CODE-1', out['code_rules_digest']['content'])
@@ -269,7 +269,7 @@ class T55(unittest.TestCase):
 				out2 = WorktreeCreator.attach_code_rules({'main_repo': str(tgt), 'valid': True}, include_code_rules=True, conversation_id=self._CID)
 			self.assertEqual('rules/11-code-formatting.md', out2['code_rules_digest']['rule_id'])
 			other = tgt.parent / 'other_with_turns'
-			(other / '\ua616/data/turns').mkdir(parents=True)
+			(other / 'ꘖ/data/turns').mkdir(parents=True)
 			with patch.object(Path, 'cwd', return_value=tgt):
 				out3 = WorktreeCreator.attach_code_rules({'main_repo': str(other), 'valid': True}, include_code_rules=True, primary=prim, conversation_id=self._CID)
 			self.assertTrue(out3['code_rules_precredited'])
@@ -313,11 +313,11 @@ class T55(unittest.TestCase):
 	def _seed_handoff(cls, base: Path) -> tuple[Path, Path, Path, Path, str]:
 		proj, prim, _ = cls._seed_workspace(base)
 		tgt = base / 'handoff_proj'
-		t_turns = tgt / '\ua616/data/turns'
+		t_turns = tgt / 'ꘖ/data/turns'
 		t_turns.mkdir(parents=True)
 		t_tk, t_log = ('c' * 40, base / 'transcript.jsonl')
 		t_log.write_text('{"step_index": 1, "type": "USER_INPUT"}\n{"step_index": 77, "type": "CHECKPOINT"}\n', encoding='utf-8')
-		ActiveTurnPointer.write(proj / '\ua616/data/turns', cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'handoff_target_root': str(tgt), 'role': 'primary', 't_path': str(t_log), 'turn_key': 'a' * 40, 'turns_dir': str(t_turns)})
+		ActiveTurnPointer.write(proj / 'ꘖ/data/turns', cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'handoff_target_root': str(tgt), 'role': 'primary', 't_path': str(t_log), 'turn_key': 'a' * 40, 'turns_dir': str(t_turns)})
 		ActiveTurnPointer.write(t_turns, cls._CID, {'canon_root': str(tgt), 'conversation_id': cls._CID, 'role': 'primary', 't_path': str(t_log), 'turn_key': t_tk, 'turns_dir': str(t_turns)})
 		return (proj, prim, tgt, t_turns, t_tk)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
@@ -332,7 +332,7 @@ class T55(unittest.TestCase):
 	@classmethod
 	def _seed_workspace(cls, base: Path, *, with_magento: bool=False) -> tuple[Path, Path, dict]:
 		proj, prim = (base / 'proj', base / 'prim')
-		tdir = proj / '\ua616/data/turns'
+		tdir = proj / 'ꘖ/data/turns'
 		for d in (tdir, prim / 'rules', prim / 'apps/magento/rules', proj / 'scripts'):
 			d.mkdir(parents=True, exist_ok=True)
 		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')
@@ -340,7 +340,7 @@ class T55(unittest.TestCase):
 		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n', encoding='utf-8', newline='\n')
 		(prim / 'apps/magento/rules/21-magento-deploy-lockdown.md').write_text('---\ntrigger: model_decision\ndescription: "Deploy"\n---\n# Deploy\n', encoding='utf-8', newline='\n')
 		if with_magento:
-			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			(proj / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 		tk = 'a' * 40
 		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'key': tk, 'status': 'open'}), encoding='utf-8')
 		ActiveTurnPointer.write(tdir, cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})

@@ -98,13 +98,13 @@ class ProjectContext:
 	@staticmethod
 	def __find_site_leaf(site_dir: Path) -> list[Path]:
 		found: list[Path] = []
-		direct_code = site_dir / '\u26ef'
+		direct_code = site_dir / '⛯'
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		if direct_code.is_dir():
 			found.append(direct_code)
 		for child in sorted(site_dir.iterdir(), reverse=True):
-			if child.is_dir() and child.name not in ProjectContext.__SKIP_DIRS and (child / '\u26ef').is_dir():
-				found.append(child / '\u26ef')
+			if child.is_dir() and child.name not in ProjectContext.__SKIP_DIRS and (child / '⛯').is_dir():
+				found.append(child / '⛯')
 		return found
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`ProjectContext.scan()`
@@ -112,12 +112,12 @@ class ProjectContext:
 	def __find_website_roots(root: Path, w_dir: Path, ppaths: ProjectPaths | None) -> tuple[Path, ...]:
 		found = ProjectContext.__declared_website_roots(root, ppaths, w_dir)
 		if w_dir.is_dir():
-			direct = w_dir / '\u26ef'
+			direct = w_dir / '⛯'
 			# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 			if direct.is_dir() and direct not in found:
 				found.append(direct)
 			for site_dir in sorted(w_dir.iterdir()):
-				if site_dir.is_dir() and '\u26ef' != site_dir.name and site_dir.name not in ProjectContext.__SKIP_DIRS:
+				if site_dir.is_dir() and '⛯' != site_dir.name and site_dir.name not in ProjectContext.__SKIP_DIRS:
 					for leaf in ProjectContext.__find_site_leaf(site_dir):
 						if leaf not in found:
 							found.append(leaf)
@@ -131,7 +131,7 @@ class ProjectContext:
 	# @used-by :meth:`ProjectContext.scan()`
 	@staticmethod
 	def __load_app_configs(root: Path) -> dict[str, dict[str, Any]]:
-		apps_dir = root / '\ua616/apps'
+		apps_dir = root / 'ꘖ/apps'
 		out: dict[str, dict[str, Any]] = {}
 		if apps_dir.is_dir():
 			for child in sorted(apps_dir.iterdir()):
@@ -175,7 +175,7 @@ class ProjectContext:
 	@staticmethod
 	def __load_project_paths(root: Path) -> ProjectPaths | None:
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-		ov_file = next((root / rel for rel in ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json') if (root / rel).is_file()), None)
+		ov_file = next((root / rel for rel in ('ꘖ/paths.json', '.agents/paths.json', '_/ꘖ/paths.json') if (root / rel).is_file()), None)
 		r: ProjectPaths | None = None
 		if None is not ov_file:
 			try:
@@ -200,9 +200,9 @@ class ProjectContext:
 			if 'client_code_dir' in ppaths.paths_str:
 				cands.append(Path(ppaths.paths_str['client_code_dir']))
 			if 'website_snapshot_dir' in ppaths.paths_str:
-				cands.append(Path(ppaths.paths_str['website_snapshot_dir']) / '\u26ef')
+				cands.append(Path(ppaths.paths_str['website_snapshot_dir']) / '⛯')
 			w_res = w_dir.resolve()
-			cands.extend((repo for repo in ppaths.code_repos if '\u26ef' == repo.name and repo.is_relative_to(w_res)))
+			cands.extend((repo for repo in ppaths.code_repos if '⛯' == repo.name and repo.is_relative_to(w_res)))
 		return cands
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_context()`
@@ -227,14 +227,14 @@ class ProjectContext:
 	@classmethod
 	def scan(cls, root: str | Path) -> ProjectContext:
 		root_p = Path(root).resolve()
-		soft_dir = root_p / '\u2c0f/\u227b/\u2655/\u26ef'
+		soft_dir = root_p / 'Ⰿ/≻/♕/⛯'
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		ppaths = cls.__load_project_paths(root_p)
-		overlay = dict(ppaths.overlay) if None is not ppaths and ppaths.overlay else cls.__load_json_first(root_p, ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json'))
+		overlay = dict(ppaths.overlay) if None is not ppaths and ppaths.overlay else cls.__load_json_first(root_p, ('ꘖ/paths.json', '.agents/paths.json', '_/ꘖ/paths.json'))
 		instances, names = cls.__find_instances(root_p / '.idea')
 		sw_repo = soft_dir if (soft_dir / '.git').exists() else None
 		code_repos = ppaths.code_repos if None is not ppaths else ()
 		res_paths = dict(ppaths.paths_str) if None is not ppaths else {}
-		envs = cls.__load_json_first(root_p, ('\ua616/environments.json',))
-		proj_cfg = cls.__load_json_first(root_p, ('\ua616/project.json',))
-		return cls(root=root_p, app_configs=cls.__load_app_configs(root_p), code_repos=code_repos, environments=envs, existing_instances=instances, idea_macros=cls.__load_idea_properties(root_p), instance_names=names, paths_overlay=overlay, project_config=proj_cfg, resolved_paths=res_paths, server_roots=cls.__find_server_roots(soft_dir / '\U0001d412'), software_repo=sw_repo, website_roots=cls.__find_website_roots(root_p, soft_dir / '\U0001d416', ppaths))
+		envs = cls.__load_json_first(root_p, ('ꘖ/environments.json',))
+		proj_cfg = cls.__load_json_first(root_p, ('ꘖ/project.json',))
+		return cls(root=root_p, app_configs=cls.__load_app_configs(root_p), code_repos=code_repos, environments=envs, existing_instances=instances, idea_macros=cls.__load_idea_properties(root_p), instance_names=names, paths_overlay=overlay, project_config=proj_cfg, resolved_paths=res_paths, server_roots=cls.__find_server_roots(soft_dir / '𝐒'), software_repo=sw_repo, website_roots=cls.__find_website_roots(root_p, soft_dir / '𝐖', ppaths))

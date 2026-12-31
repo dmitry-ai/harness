@@ -16,14 +16,14 @@ class TriageIssuePolicy:
 	FATIGUE_TOOL_STEP_THRESHOLD = 80
 	__ARCH_SPEC_HEAD_RE = re.compile(r'(?im)^#{1,4}\s+[^\n]*\barchitecture\s*\(\s*software\s+design\s+patterns\s*\)')
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
-	__ARCH_TITLE_RE = re.compile(r'(?i)(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
+	__ARCH_TITLE_RE = re.compile(r'(?i)(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|архитектур|целевая\s+схема)')
 	__ATX_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
 	__FENCE_OPEN_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
-	__HYP_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?(?:(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis)\s+)?H-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
+	__HYP_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?(?:(?:гипотеза|hypothesis)\s+)?H-(?:[A-Za-z0-9]+-)*\d+[A-Za-z]?(?![A-Za-z0-9-])')
 	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
-	__SOL_TITLE_RE = re.compile(r'(?i)(?:(?<![\w-])(?:\u0441\u043f\u043e\u0441\u043e\u0431\w*|\u043c\u0435\u0442\u043e\u0434\w*)\s+(?:\u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d|\u0440\u0435\u0448\u0435\u043d|\u0438\u0441\u043f\u0440\u0430\u0432\u043b\u0435\u043d)|(?<![\w-])(?:\u0441\u043f\u043e\u0441\u043e\u0431\u044b|\u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d\w*|\u0440\u0435\u0448\u0435\u043d\u0438[\u044f\u0435\u0439]|\u043f\u043b\u0430\u043d\u044b?)(?![\w-])|\b(?:solutions?|remediations?|mitigations?|workarounds?|plans?)\b)')
+	__SOL_TITLE_RE = re.compile(r'(?i)(?:(?<![\w-])(?:способ\w*|метод\w*)\s+(?:устранен|решен|исправлен)|(?<![\w-])(?:способы|устранен\w*|решени[яей]|планы?)(?![\w-])|\b(?:solutions?|remediations?|mitigations?|workarounds?|plans?)\b)')
 	__STATUS_DESIGN_DRAFT_RE = re.compile(r'(?im)^(?:\s*(?:[-*+]\s+)?)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__|`)?design_draft(?:\*\*|__|`)?(?:\s|$)')
 	__STATUS_TRIAGE_RE = re.compile(r'(?im)^(?:\s*(?:[-*+]\s+)?)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__|`)?triage_only(?:\*\*|__|`)?(?:\s|$)')
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
@@ -193,9 +193,9 @@ class TriageIssuePolicy:
 				cands.append(dfh_project_paths(rp, exact_root=True).turns_dir)
 			except (OSError, ValueError):
 				pass
-			cands.extend((rp / '\ua616/data/turns', rp / '_/\ua616/data/turns'))
-			if 4 <= len(rp.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == rp.parts[-4:]:
-				cands.append(rp.parents[3] / '\ua616/data/turns')
+			cands.extend((rp / 'ꘖ/data/turns', rp / '_/ꘖ/data/turns'))
+			if 4 <= len(rp.parts) and ('Ⰿ', '≻', '♕', '⛯') == rp.parts[-4:]:
+				cands.append(rp.parents[3] / 'ꘖ/data/turns')
 			r = next((p for p in cands if p.is_dir()), None)
 		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610

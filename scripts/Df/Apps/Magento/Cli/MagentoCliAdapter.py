@@ -218,7 +218,7 @@ class MagentoCliAdapter:
 			except (FileNotFoundError, OSError, ValueError) as exc:
 				r = (None, None, str(exc))
 		elif bool(getattr(args, 'dry_run', False)):
-			ephem = Path(args.project).resolve() / '\ua616/data/deploy/dry-run-stage' / f'dry-{uuid.uuid4().hex[:8]}'
+			ephem = Path(args.project).resolve() / 'ꘖ/data/deploy/dry-run-stage' / f'dry-{uuid.uuid4().hex[:8]}'
 			PayloadWorkspace.stage_files(ephem, {}, delete_paths=())
 			r = (ephem, ephem, None)
 		else:

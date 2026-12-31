@@ -121,7 +121,7 @@ class CommandHygieneAuditSpecification:
 	def __load_jsonl_incidents(tc: dict[str, Any]) -> list[dict[str, Any]]:
 		raw_rt, tstate = (tc.get('root'), tc.get('turn_state'))
 		tkey = str(tstate.get('key') or '').strip() if isinstance(tstate, dict) else ''
-		fp = Path(raw_rt).resolve() / '\ua616/data/telemetry/turn-incidents.jsonl' if tkey and raw_rt and str(raw_rt).strip() else None
+		fp = Path(raw_rt).resolve() / 'ꘖ/data/telemetry/turn-incidents.jsonl' if tkey and raw_rt and str(raw_rt).strip() else None
 		# 2026-12-28
 		# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
 		# https://github.com/dmitry-ai/harness/issues/1139

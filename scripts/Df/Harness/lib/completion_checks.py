@@ -133,8 +133,8 @@ def _scan_kb_touched_file(tf: Any, pp: Any, kb_prefix: str, ev_prefix: str, r: d
 	tf_norm = str(tf).replace('\\', '/').lower()
 	fpath = Path(tf) if Path(tf).is_absolute() else (pp.root / Path(tf))
 	fpath_low = fpath.as_posix().lower()
-	in_kb = '/\ua616/kb/' in tf_norm or tf_norm.endswith('/kb/analysis.md') or tf_norm.endswith('/kb/analysis.json') or fpath_low.startswith(kb_prefix)
-	in_ev = '/\ua616/kb/evidence/' in tf_norm or fpath_low.startswith(ev_prefix)
+	in_kb = '/ꘖ/kb/' in tf_norm or tf_norm.endswith('/kb/analysis.md') or tf_norm.endswith('/kb/analysis.json') or fpath_low.startswith(kb_prefix)
+	in_ev = '/ꘖ/kb/evidence/' in tf_norm or fpath_low.startswith(ev_prefix)
 	if in_kb and (not in_ev):
 		basename = Path(tf).name.lower()
 		if basename in ('analysis.md', 'analysis.json'):
@@ -280,7 +280,7 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 	norm = str(path_text).replace('\\', '/').lower()
 	segs = ('/letters/', '/result/', '/defects/')
 	# 2026-12-26 "Fix false positives in turn path-classification predicates": https://github.com/dmitry-ai/harness/issues/991
-	if '/\ua616/' in norm or '/\ua66e/' in norm or '/\u26ef/' in norm:
+	if '/ꘖ/' in norm or '/ꙮ/' in norm or '/⛯/' in norm:
 		r = False
 	elif None is not root:
 		pp = dfh_project_paths(root, exact_root=True)

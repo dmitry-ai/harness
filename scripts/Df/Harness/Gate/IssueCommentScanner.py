@@ -245,7 +245,7 @@ class IssueCommentScanner:
 	@staticmethod
 	def is_governed_rel(rel: str) -> bool:
 		parts = Path(str(rel or '').replace('\\', '/')).parts
-		return df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES and (not any((p.casefold() in ('\ua616', '\ua66e', '.git') for p in parts)))
+		return df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES and (not any((p.casefold() in ('ꘖ', 'ꙮ', '.git') for p in parts)))
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.__is_splitting_line_comment()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.iter_c_comment_lines()`
@@ -304,6 +304,6 @@ class IssueCommentScanner:
 			if df_path_suffix(target) in IssueCommentScanner.SUPPORTED_SUFFIXES:
 				repo = df_git_root(target.parent)
 				rel = target.relative_to(repo).as_posix() if None is not repo and target.is_relative_to(repo) else target.name
-				if not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
+				if not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')):
 					r = (repo, target, rel)
 		return r

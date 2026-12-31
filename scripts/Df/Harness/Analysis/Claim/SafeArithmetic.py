@@ -86,7 +86,7 @@ class SafeArithmetic:
 	# @used-by :meth:`SafeArithmetic.evaluate()`
 	def __parse(self) -> ast.AST | None:
 		norm = re.sub('(?<=\\d)[ \\u00a0\\u202f](?=\\d{3}(?!\\d))', '', self.__expr.strip())
-		norm = re.sub('(?<=\\d),(?=\\d{3}(?!\\d))', '', norm).replace('\u2212', '-').replace('\u00d7', '*').replace('\u00f7', '/')
+		norm = re.sub('(?<=\\d),(?=\\d{3}(?!\\d))', '', norm).replace('−', '-').replace('×', '*').replace('÷', '/')
 		r: ast.AST | None = None
 		for cand in (norm, re.sub('(?<=\\d),(?=\\d)', '.', norm)):
 			try:

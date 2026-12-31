@@ -21,7 +21,7 @@ class SubtaskSliceSpecification:
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
-	__LABEL_RE = re.compile(r'^(?:\*\*|__)?`?([A-Za-z][A-Za-z0-9_.-]*)`?(?:\*\*|__)?(?:\s*(?:\[\s*parallel\s*\]|\(\s*parallel\s*\)))?\s*[:\u2014\u2013-]', re.I)
+	__LABEL_RE = re.compile(r'^(?:\*\*|__)?`?([A-Za-z][A-Za-z0-9_.-]*)`?(?:\*\*|__)?(?:\s*(?:\[\s*parallel\s*\]|\(\s*parallel\s*\)))?\s*[:—–-]', re.I)
 	__LINK_PATH_RE = re.compile(r'\[[^\]\r\n]+\]\(<?https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/[^/\s#)]+/([^#\s)>]+)(?:#[^)\s>]*)?>?\)', re.I)
 	# 2026-12-29
 	# "Merge nested Markdown bullets in SubtaskSliceSpecification slice extraction":

@@ -249,8 +249,8 @@ class T103(unittest.TestCase):
 	def t11(self) -> None:
 		root, tdir = self._tmp_turns('hardening_r2_f6_f9')
 		cid, tk = ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'tkaa')
-		self.assertTrue(EmergencyOverrideStore.is_clean_emergency_cli('python "C:/work/research/provision/code/AI/harness/\u2c0f/\u227b/\u2655/\u26ef/scripts/harness.py" emergency-enable C:/proj --reason "Site 503"'))
-		self.assertTrue(EmergencyOverrideStore.is_clean_emergency_cli('python "C:/x/Artifacts/\u227b/Deliverables/\u26ef/scripts/harness.py" emergency-status C:/proj'))
+		self.assertTrue(EmergencyOverrideStore.is_clean_emergency_cli('python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/harness.py" emergency-enable C:/proj --reason "Site 503"'))
+		self.assertTrue(EmergencyOverrideStore.is_clean_emergency_cli('python "C:/x/Artifacts/≻/Deliverables/⛯/scripts/harness.py" emergency-status C:/proj'))
 		ap = {'effective': {'grants': {'doc4.tables': ['any']}, 'restrictions': {}}, 'policy_sha256': 'abc123', 'presets': ['lite']}
 		(tdir / f'{tk}.json').write_text(json.dumps({'aspect_policy': ap, 'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
 		ActiveTurnPointer.write(tdir, cid, {'canon_root': str(root), 'conversation_id': cid, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
@@ -299,7 +299,7 @@ class T103(unittest.TestCase):
 	def t14(self) -> None:
 		root, tdir = self._tmp_turns('multi_req_stop_capture')
 		cid, tk = ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'tk_mr')
-		(root / '\ua616/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
+		(root / 'ꘖ/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
 		EmergencyOverrideStore.enable(tdir, cid, reason='Prod 503', options={'activated_step': 720, 'trigger_source': 'agent_cli'})
 		EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200', revoked_step=711)
 		self.assertTrue(bool(EmergencyReportSpecification.evaluate_text(tdir, cid, 'No marker.', turn_step=711)))
@@ -309,7 +309,7 @@ class T103(unittest.TestCase):
 		be = root / 'ag_be'
 		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
 		log_p.parent.mkdir(parents=True, exist_ok=True)
-		rows = [{'content': 'start', 'step_index': 711, 'type': 'USER_INPUT'}, {'content': 'follow-up', 'step_index': 720, 'type': 'USER_INPUT'}, {'content': '\U0001d5d8 Activated Emergency Mode for production HTTP 503 outage.', 'step_index': 721, 'type': 'PLANNER_RESPONSE'}]
+		rows = [{'content': 'start', 'step_index': 711, 'type': 'USER_INPUT'}, {'content': 'follow-up', 'step_index': 720, 'type': 'USER_INPUT'}, {'content': '𝗘 Activated Emergency Mode for production HTTP 503 outage.', 'step_index': 721, 'type': 'PLANNER_RESPONSE'}]
 		log_p.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
 		pay = {'conversationId': cid, 'cwd': str(root), 'fullyIdle': True, 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(log_p)}
 		captured: list[bool] = []
@@ -361,8 +361,8 @@ class T103(unittest.TestCase):
 	def t17(self) -> None:
 		root, tdir = self._tmp_turns('handoff_multireq_and_revoke_none')
 		cid, tgt = ('34343434-3434-3434-3434-343434343434', root / 'tgt')
-		(root / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
-		(tgt / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/project.json').write_text('{"name":"demo"}', encoding='utf-8')
+		(tgt / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		(tdir / 'tk_l.json').write_text(json.dumps({'conversation_id': cid, 'handed_off_to': {'project_root': str(tgt)}, 'key': 'tk_l', 'native_start_step': 711, 'status': 'handed_off'}), encoding='utf-8')
 		EmergencyOverrideStore.enable(tdir, cid, reason='Outage', options={'activated_step': 711, 'trigger_source': 'slash_command'})
 		rev = EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200')
@@ -397,7 +397,7 @@ class T103(unittest.TestCase):
 			cls._td = tempfile.TemporaryDirectory()
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		return (root, tdir)
 	# 2026-12-27

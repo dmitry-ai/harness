@@ -28,7 +28,7 @@ import unittest
 class T107(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t107_')).resolve()
 	_REPO = _TMP_ROOT / 'shared_repo'
-	_SCRATCH = _REPO / '\ua616/data/scratch'
+	_SCRATCH = _REPO / 'ꘖ/data/scratch'
 	_TP = _TMP_ROOT / 'ag/brain/11111111-1111-1111-1111-111111111148/.system_generated/logs/transcript_full.jsonl'
 	_PAY = {'cwd': str(_REPO), 'transcriptPath': str(_TP)}
 	_WARM = ((_REPO / '.git/refs/heads').mkdir(parents=True, exist_ok=True), (_REPO / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8'), (_REPO / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8'), (_REPO / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/acme/m2.git\n', encoding='utf-8'), _SCRATCH.mkdir(parents=True, exist_ok=True), _TP.parent.mkdir(parents=True, exist_ok=True), _TP.write_text(json.dumps({'content': 'edit', 'step_index': 0, 'type': 'USER_INPUT'}) + '\n', encoding='utf-8'), _warm_asc, _warm_bg, _warm_cs, _warm_ife, _warm_inh, _warm_pr, _warm_rg, _warm_tec, _warm_pr2.project_paths(_REPO), _warm_ros.governed_origin_slug(_REPO), ShellWriteTargetInspector.concrete_write_targets('echo ok', cwd=_REPO), IssueFirstPreToolEvaluator('run_command', {'CommandLine': "Set-Content scripts/foo.py 'x'"}, _PAY).evaluate())
@@ -94,7 +94,7 @@ class T107(unittest.TestCase):
 		repo, pay = (self._REPO, self._PAY)
 		hdr_sub = 'for f in $(echo hi > scripts/evil.py); do echo "$f"; done'
 		self.assertEqual([repo / 'scripts/evil.py'], ShellWriteTargetInspector.concrete_write_targets(hdr_sub, cwd=repo))
-		cd_in_for = 'for f in a; do cd \ua616/data/scratch; done; echo hi > scripts/foo.py'
+		cd_in_for = 'for f in a; do cd ꘖ/data/scratch; done; echo hi > scripts/foo.py'
 		self.assertIsNotNone(IssueFirstPreToolEvaluator('run_command', {'CommandLine': cd_in_for}, pay).evaluate())
 		big_items = ' '.join((f'f{i}.py' for i in range(16)))
 		overflow = f'for a in {big_items}; do for b in {big_items}; do cp "$a" "dst/$a/$b"; done; done'
@@ -144,7 +144,7 @@ class T107(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
 		repo = self._REPO
-		scr = (repo / '\ua616/data/scratch/ok.txt').as_posix()
+		scr = (repo / 'ꘖ/data/scratch/ok.txt').as_posix()
 		loop_mut = f'p="{scr}"; for f in a b; do echo hi > "$p"; p="scripts/evil.py"; done'
 		self.assertIn(repo / 'scripts/evil.py', ShellWriteTargetInspector.concrete_write_targets(loop_mut, cwd=repo))
 		self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write(f'p="{scr}"; for f in *.py; do echo x > "$p"; p="scripts/evil.py"; done', cwd=repo))
@@ -194,7 +194,7 @@ class T107(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1148
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		repo, scr = (self._REPO, (self._REPO / '\ua616/data/scratch/ok.txt').as_posix())
+		repo, scr = (self._REPO, (self._REPO / 'ꘖ/data/scratch/ok.txt').as_posix())
 		brace_cp = 'for f in {a,b}.py; do cp "$f" "dst/$f"; done'
 		self.assertEqual([], ShellWriteTargetInspector.concrete_write_targets(brace_cp, cwd=repo))
 		self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write(brace_cp, cwd=repo))
@@ -216,14 +216,14 @@ class T107(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1148
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		repo, scr = (self._REPO, (self._REPO / '\ua616/data/scratch/ok.txt').as_posix())
+		repo, scr = (self._REPO, (self._REPO / 'ꘖ/data/scratch/ok.txt').as_posix())
 		dyn_cases = (
 			f"$p = '{scr}'; $files | ForEach-Object -Begin {{ $p = 'scripts/evil.py' }} -Process {{ Set-Content \"$p\" 'x' }}",
 			f"$p = '{scr}'; @('a.py') | ForEach-Object -Process {{ $p = 'scripts/evil.py' }} -End {{ Set-Content \"$p\" 'x' }}",
 			f"$_ = '{scr}'; $files | & '%' {{ Set-Content \"$_\" 'x' }}",
 			f"$i = '{scr}'; for ($i = 0; $i -lt 2; $i++) {{ Set-Content \"$i\" 'x' }}",
 			f"x=\"ok.txt scripts/evil.py\"; for f in '{scr[:-6]}'$x; do echo hi > \"$f\"; done",
-			"cd \ua616/data/scratch; $p = @('../../../scripts/evil.py'); Write-Output @p | ForEach-Object { Set-Content $_ 'x' }",
+			"cd ꘖ/data/scratch; $p = @('../../../scripts/evil.py'); Write-Output @p | ForEach-Object { Set-Content $_ 'x' }",
 			f"$a = '{scr[:-6]}'; @($a+'../../../scripts/evil.py') | ForEach-Object {{ Set-Content $_ 'x' }}",
 			"$i = '1'; @($i..3) | % { Set-Content \"scripts/$_.py\" 'x' }",
 		)

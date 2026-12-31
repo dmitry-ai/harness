@@ -47,12 +47,12 @@ class TimesheetCommon:
 	@staticmethod
 	def __bucket_name(step_num: int) -> str:
 		start = ((step_num - 1) // 20) * 20 + 1
-		return f'{start}\u2013{start + 19}'
+		return f'{start}–{start + 19}'
 	# @used-by :meth:`TimesheetCommon.resolve_journal_step_meta()`
 	@staticmethod
 	def __journal_response_candidates(project_root: Path, step_num: int) -> list[Path]:
-		jroot, bucket = (project_root / '\ua66e', TimesheetCommon.__bucket_name(step_num))
-		return [jroot / '\u227a' / bucket / f'{step_num}.md', jroot / '\u227a' / f'{step_num}.md', jroot / 'res' / f'{step_num}.md', jroot / '1 - Analysis/res' / f'{step_num}.md']
+		jroot, bucket = (project_root / 'ꙮ', TimesheetCommon.__bucket_name(step_num))
+		return [jroot / '≺' / bucket / f'{step_num}.md', jroot / '≺' / f'{step_num}.md', jroot / 'res' / f'{step_num}.md', jroot / '1 - Analysis/res' / f'{step_num}.md']
 	# @used-by :meth:`TimesheetCommon.resolve_trace_source()`
 	@staticmethod
 	def __lookup_conversation_trace(cid: str, instance: str | None, platform: str | None, summary_db: Path | None) -> tuple[Path, Path | None]:

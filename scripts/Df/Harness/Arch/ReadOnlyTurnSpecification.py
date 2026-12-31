@@ -127,9 +127,9 @@ class ReadOnlyTurnSpecification:
 				cands.append(dfh_project_paths(rp, exact_root=True).turns_dir)
 			except (OSError, ValueError):
 				pass
-			cands.extend((rp / '\ua616/data/turns', rp / '_/\ua616/data/turns'))
-			if 4 <= len(rp.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == rp.parts[-4:]:
-				cands.append(rp.parents[3] / '\ua616/data/turns')
+			cands.extend((rp / 'ꘖ/data/turns', rp / '_/ꘖ/data/turns'))
+			if 4 <= len(rp.parts) and ('Ⰿ', '≻', '♕', '⛯') == rp.parts[-4:]:
+				cands.append(rp.parents[3] / 'ꘖ/data/turns')
 			r = next((p for p in cands if p.is_dir()), None)
 		return r
 	# @used-by :meth:`ReadOnlyTurnSpecification.has_tracked_code_edit()`

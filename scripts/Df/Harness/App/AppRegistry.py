@@ -97,7 +97,7 @@ class AppRegistry:
 	@staticmethod
 	def __is_inside_agent_worktree(anc: Path) -> bool:
 		parts = anc.parts
-		return any((('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower()) for i in range(len(parts) - 3)))
+		return any((('ꘖ', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower()) for i in range(len(parts) - 3)))
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	@classmethod
@@ -118,11 +118,11 @@ class AppRegistry:
 	@classmethod
 	def __parse_apps_from_boundary(cls, abs_key: str, boundary: Path) -> tuple[tuple[str, ...], Path | None, bool]:
 		b_str = str(boundary)
-		apps, ok = cls.__stat_apps_file(os.path.join(b_str, '\ua616', 'project.json'))
+		apps, ok = cls.__stat_apps_file(os.path.join(b_str, 'ꘖ', 'project.json'))
 		if ok:
 			r: tuple[tuple[str, ...], Path | None, bool] = (apps, boundary, True)
 		else:
-			apps2, ok2 = cls.__stat_apps_file(os.path.join(b_str, '_', '\ua616', 'project.json'))
+			apps2, ok2 = cls.__stat_apps_file(os.path.join(b_str, '_', 'ꘖ', 'project.json'))
 			if ok2 or os.path.isdir(b_str):
 				r = (apps2, boundary, True)
 			else:
@@ -200,9 +200,9 @@ class AppRegistry:
 			if None is not visited_miss and akey in visited_miss:
 				break
 			walked.append(akey)
-			if '\ua616' == anc.name or cls.__is_inside_agent_worktree(anc):
+			if 'ꘖ' == anc.name or cls.__is_inside_agent_worktree(anc):
 				continue
-			if (anc / '\ua616/project.json').is_file() or (anc / '_/\ua616/project.json').is_file() or (anc / '\ua616').is_dir() or (anc / '_/\ua616').is_dir() or (anc / '.agents').is_dir():
+			if (anc / 'ꘖ/project.json').is_file() or (anc / '_/ꘖ/project.json').is_file() or (anc / 'ꘖ').is_dir() or (anc / '_/ꘖ').is_dir() or (anc / '.agents').is_dir():
 				r = anc
 				break
 		if None is r and None is not visited_miss:

@@ -8,7 +8,7 @@ from agent_tools.cli_output_json import top_level_json_has_failure
 from agent_tools.tdd_gate import _BG_TASK_FINISHED_RE, parse_command_outcome
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_FAIL_DISCLOSE_RE = re.compile(r'(?i)(?:valid\s*[:=]\s*false|"valid"\s*:\s*false|exit(?:ed)?\s*(?:with\s+code\s+|status\s+|=)?[1-9]\d*|\bfail(?:ed|ure)?\b|\berror\b|\u0443\u043f\u0430\u043b|\u043f\u0440\u043e\u0432\u0430\u043b|\u043e\u0448\u0438\u0431\u043a|\u043d\u0435\s+\u043f\u0440\u043e\u0448)')
+_FAIL_DISCLOSE_RE = re.compile(r'(?i)(?:valid\s*[:=]\s*false|"valid"\s*:\s*false|exit(?:ed)?\s*(?:with\s+code\s+|status\s+|=)?[1-9]\d*|\bfail(?:ed|ure)?\b|\berror\b|упал|провал|ошибк|не\s+прош)')
 # @used-by :func:`dfh_detect_shadow_replay_runs()`
 def _inspect_shadow_call(call: dict[str, Any], matched: str, step_idx: int, bg_steps: dict[str, int], runs: list[dict[str, Any]]) -> None:
 	cmd = dfh_cmd_from_call(call)

@@ -7,7 +7,7 @@ from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
 import re
 # 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 class GitignoreHygieneSpecification:
-	REMOVAL_VER_RE = re.compile(r'(?:>=|\u2265)\s*2\.\d+(?:\.\d+)?(?:-[A-Za-z0-9.]+)?')
+	REMOVAL_VER_RE = re.compile(r'(?:>=|≥)\s*2\.\d+(?:\.\d+)?(?:-[A-Za-z0-9.]+)?')
 	SEC_TAG_RE = re.compile(r'(?i)\b(?:apsb\w*|vuln-\w*|cve-\d{4}-\d+|acsd-\w*|mdva-\w*|prodsecbug-\w*|hotfix|security[\s_-]+patch)\b')
 	URL_RE = re.compile(r'https://[^\s<>"\')`]+')
 	__ARCHIVE_EXTS = frozenset({'.7z', '.bz2', '.diff', '.gz', '.patch', '.rar', '.tar', '.tgz', '.xz', '.zip'})

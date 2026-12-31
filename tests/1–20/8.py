@@ -44,7 +44,7 @@ class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		self.assertIn('\ua616/data/turns/subagent-concurrency/', HARNESS_GLOBAL_IGNORE_PATTERNS)
+		self.assertIn('ꘖ/data/turns/subagent-concurrency/', HARNESS_GLOBAL_IGNORE_PATTERNS)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			plain = root / 'plain'
@@ -57,7 +57,7 @@ class T8(unittest.TestCase):
 			body = (repo / '.gitignore').read_text(encoding='utf-8')
 			self.assertIn(GIT_IGNORE_START, body)
 			self.assertIn(GIT_IGNORE_END, body)
-			self.assertIn('\ua616/data/turns/subagent-concurrency/', body)
+			self.assertIn('ꘖ/data/turns/subagent-concurrency/', body)
 			res2 = GlobalIgnoreSyncer.sync_project_gitignore(repo)
 			self.assertTrue(res2['valid'] and (not res2['changed']))
 	# 2026-12-27
@@ -103,19 +103,19 @@ class T8(unittest.TestCase):
 		rt, ok_sh = ({'platforms': {}, 'version': 2, 'workspace_root': str(proj)}, {'issues': [], 'removed': [], 'valid': True, 'written': []})
 		with patch('Df.Harness.lib.native_codex_plan.dfh_build_shared_native', return_value=ok_sh), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_relocated_harness_code_dirs', return_value=[]):
 			self.assertFalse(NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()['valid'])
-			self.assertTrue(NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt).run()['valid'] and NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()['valid'] and (proj / '.agents/skills.json').is_file() and (not (proj / '\ua616/data/native-config.json').exists()))
+			self.assertTrue(NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt).run()['valid'] and NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()['valid'] and (proj / '.agents/skills.json').is_file() and (not (proj / 'ꘖ/data/native-config.json').exists()))
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			repo = T8._mk_git(Path(td).resolve() / 'meta')
 			gi = repo / '.gitignore'
-			gi.write_text('/\u2c0f/\u227b/\u2655/\u26ef/\n**/*.lock\n__pycache__/\n*.py[cod]\n/\ua616/data/scratch/\n/\ua616/data/worktrees/\n', encoding='utf-8')
+			gi.write_text('/Ⰿ/≻/♕/⛯/\n**/*.lock\n__pycache__/\n*.py[cod]\n/ꘖ/data/scratch/\n/ꘖ/data/worktrees/\n', encoding='utf-8')
 			self.assertFalse(GlobalIgnoreSyncer.sync_project_gitignore(repo, check=True)['valid'])
 			res = GlobalIgnoreSyncer.sync_project_gitignore(repo)
 			self.assertTrue(res['valid'] and res['changed'])
 			lines = gi.read_text(encoding='utf-8').splitlines()
-			self.assertEqual(['/\u2c0f/\u227b/\u2655/\u26ef/', '__pycache__/', '*.py[cod]'], lines[:lines.index(GIT_IGNORE_START)])
+			self.assertEqual(['/Ⰿ/≻/♕/⛯/', '__pycache__/', '*.py[cod]'], lines[:lines.index(GIT_IGNORE_START)])
 			self.assertEqual(1, lines.count('**/*.lock'))
 			self.assertTrue(GlobalIgnoreSyncer.sync_project_gitignore(repo, check=True)['valid'])
 			gi.write_text(f'{GIT_IGNORE_START}\nonly-start\n', encoding='utf-8')
@@ -127,9 +127,9 @@ class T8(unittest.TestCase):
 			root = Path(td).resolve()
 			dual = root / 'dual'
 			T8._mk_git(dual / '_')
-			(dual / '_/\ua616').mkdir(parents=True, exist_ok=True)
+			(dual / '_/ꘖ').mkdir(parents=True, exist_ok=True)
 			std = T8._mk_git(root / 'std')
-			(std / '\ua616').mkdir(parents=True, exist_ok=True)
+			(std / 'ꘖ').mkdir(parents=True, exist_ok=True)
 			chk = GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=True)
 			self.assertFalse(chk['valid'])
 			res = GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=False)
@@ -146,7 +146,7 @@ class T8(unittest.TestCase):
 			base = Path(td).resolve()
 			prim = T8._seed_primary(base)
 			proj = T8._mk_git(base / 'proj')
-			(proj / '\ua616').mkdir(parents=True, exist_ok=True)
+			(proj / 'ꘖ').mkdir(parents=True, exist_ok=True)
 			ProjectConfigurator(proj, primary_agents_dir=prim).configure()
 			self.assertIn(GIT_IGNORE_START, (proj / '.gitignore').read_text(encoding='utf-8'))
 			self.assertTrue(ConfigurationChecker(proj, primary_agents_dir=prim).check()['valid'])
@@ -159,7 +159,7 @@ class T8(unittest.TestCase):
 			base = Path(td).resolve()
 			prim = T8._seed_primary(base)
 			proj = T8._mk_git(base / 'proj')
-			(proj / '\ua616').mkdir(parents=True, exist_ok=True)
+			(proj / 'ꘖ').mkdir(parents=True, exist_ok=True)
 			(proj / '.gitignore').write_text('__pycache__/\n', encoding='utf-8')
 			g_ign = base / 'global-ignore'
 			with patch('agent_tools.runtime_snapshot.finalize_native_install', side_effect=lambda r, *_a, **_k: r):
@@ -188,13 +188,13 @@ class T8(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			bad_dir, good_dir = (T8._mk_git(base / 'bad'), T8._mk_git(base / 'good'))
-			for d, rels in ((good_dir, ('\ua616/paths.json',)), (bad_dir, ('\ua616/paths.json', '.agents/paths.json'))):
+			for d, rels in ((good_dir, ('ꘖ/paths.json',)), (bad_dir, ('ꘖ/paths.json', '.agents/paths.json'))):
 				for rel in rels:
 					fp = d / rel
 					fp.parent.mkdir(parents=True, exist_ok=True)
 					fp.write_text('{}', encoding='utf-8')
-			fake_reg = type('Reg', (), {'overlay_candidates': ('.agents/paths.json', '\ua616/paths.json'), 'overlay_discovery_globs': (), 'overlay_discovery_roots': (str(bad_dir), str(good_dir))})()
-			ov_fn = lambda rp, _r: (_ for _ in ()).throw(ValueError('conflicting overlay')) if rp == bad_dir else rp / '\ua616/paths.json'
+			fake_reg = type('Reg', (), {'overlay_candidates': ('.agents/paths.json', 'ꘖ/paths.json'), 'overlay_discovery_globs': (), 'overlay_discovery_roots': (str(bad_dir), str(good_dir))})()
+			ov_fn = lambda rp, _r: (_ for _ in ()).throw(ValueError('conflicting overlay')) if rp == bad_dir else rp / 'ꘖ/paths.json'
 			with patch('Df.Harness.lib.path_resolve.dfh_load_registry', return_value=fake_reg), patch('Df.Harness.lib.path_schema.dfh_discover_overlay_file', side_effect=ov_fn):
 				found = GlobalIgnoreSyncer._GlobalIgnoreSyncer__discover_meta_roots(None)
 			self.assertEqual([good_dir], found)
@@ -208,9 +208,9 @@ class T8(unittest.TestCase):
 			self.assertEqual([], GlobalIgnoreSyncer.untrack_ignored_ephemeral(plain, apply=True))
 			repo = T8._mk_git(base / 'meta')
 			(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-			tdir = repo / '\ua616/data/turns'
+			tdir = repo / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True, exist_ok=True)
-			rel = '\ua616/data/turns/subagent-concurrency/quota-cache.json'
+			rel = 'ꘖ/data/turns/subagent-concurrency/quota-cache.json'
 			ls_ok = SimpleNamespace(returncode=0, stdout=rel.encode('utf-8') + b'\x00')
 			with patch('Df.Harness.Git.GlobalIgnoreSyncer.subprocess.run', side_effect=[ls_ok, ls_ok, SimpleNamespace(returncode=0, stdout=b''), ls_ok, SimpleNamespace(returncode=1, stdout=b'')]) as m_run:
 				self.assertEqual([rel], GlobalIgnoreSyncer.untrack_ignored_ephemeral(repo, subdir=tdir, apply=False))
@@ -236,7 +236,7 @@ class T8(unittest.TestCase):
 			body = (repo / '.gitignore').read_text(encoding='utf-8')
 			self.assertTrue(res['valid'] and all((p in body for p in expected)))
 			dual = T8._mk_git(root / 'dual_top')
-			(dual / '_/\ua616').mkdir(parents=True, exist_ok=True)
+			(dual / '_/ꘖ').mkdir(parents=True, exist_ok=True)
 			GlobalIgnoreSyncer.sync_project_gitignore(dual)
 			d_body = (dual / '.gitignore').read_text(encoding='utf-8')
 			# 2026-12-29

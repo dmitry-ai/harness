@@ -70,7 +70,7 @@ def dfh_require_current_admission(capability, identity: dict) -> dict:
 def dfh_resolve_admission_proof_file(raw_file: str, journal_dir: str) -> Path:
 	path = Path(raw_file)
 	r = path
-	if not path.is_file() and 'publication-admissions' == path.parent.name and 'data' == path.parents[1].name and '\ua616' == path.parents[2].name:
+	if not path.is_file() and 'publication-admissions' == path.parent.name and 'data' == path.parents[1].name and 'ꘖ' == path.parents[2].name:
 		cand = dfh_data_dir_for(Path(journal_dir)) / 'publication-admissions' / path.name
 		if cand.is_file():
 			reg = dfh_load_registry()

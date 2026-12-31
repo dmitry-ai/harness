@@ -35,6 +35,6 @@ class CodeSizeAnalyzer:
 			repo_root = df_git_root(target)
 			if None is not repo_root:
 				rel = target.relative_to(repo_root).as_posix()
-				if not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
+				if not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')):
 					r = (repo_root, target, rel)
 		return r

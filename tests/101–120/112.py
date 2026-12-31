@@ -117,14 +117,14 @@ class T112(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
 		root, tdir = self._tmp_project('cli_worktree_overlay')
-		wt = root / '\ua616/data/worktrees/wt1'
+		wt = root / 'ꘖ/data/worktrees/wt1'
 		wt.mkdir(parents=True, exist_ok=True)
 		cid = '66666666-6666-6666-6666-666666666666'
 		with patch.object(TurnScopeResolver, 'resolve_primary_cid', return_value=cid):
 			en = EmergencyOverrideCli.exec_enable(SimpleNamespace(backend=None, conversation=cid, project=wt, reason='Worktree unwrap outage recovery'))
 		self.assertTrue(en['valid'] and en['enabled'])
 		self.assertEqual('active', (EmergencyOverrideStore.load_active(tdir, cid) or {}).get('status'))
-		self.assertFalse((wt / '\ua616/data/turns').exists())
+		self.assertFalse((wt / 'ꘖ/data/turns').exists())
 		ActiveTurnPointer.write(tdir, cid, {'canon_root': str(root), 'conversation_id': cid, 'role': 'arch', 'turn_key': 'tk_ov', 'turns_dir': str(tdir)})
 		with patch.dict(os.environ, {'HARNESS_PATHS_FILE': str(root / 'custom-paths.json')}):
 			ov_blocked = EmergencyOverrideCli.exec_disable(SimpleNamespace(backend=None, conversation=cid, project=root, reason='Overlay arch attempt'))
@@ -135,7 +135,7 @@ class T112(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
 		root, tdir = self._tmp_project('cli_platform_handoff')
-		ho_tdir = root / 'target/\ua616/data/turns'
+		ho_tdir = root / 'target/ꘖ/data/turns'
 		ho_tdir.mkdir(parents=True, exist_ok=True)
 		oc_cid = 'ses_primary_01'
 		ActiveTurnPointer.write(tdir, oc_cid, {'canon_root': str(root), 'conversation_id': oc_cid, 'native_start_step': 27, 'role': 'primary', 'turn_key': 'tk_ho', 'turns_dir': str(ho_tdir)})
@@ -162,6 +162,6 @@ class T112(unittest.TestCase):
 			cls._td = tempfile.TemporaryDirectory()
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		return (root, tdir)

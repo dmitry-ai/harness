@@ -19,7 +19,7 @@ from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 import hashlib
 import json
 import re
-_ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
+_ARCH_HEAD_RE = re.compile(r'(?i)^#{1,6}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\bархитектур|\bцелевая\s+схема)')
 _ATX_HEAD_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
 _EMPTY_SHA = hashlib.sha256(b'').hexdigest()
 # 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
@@ -28,7 +28,7 @@ _ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+
 # 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 _M_TITLE_RE = TriggerClassifier.M_TITLE_RE
 _OPT_TITLE_RE = re.compile(r'(?i)^(?:\*\*|__)?Option\s+[A-Z0-9]+\b')
-_PROP_TEXT_RE = re.compile(r'(?i)(?:paradigm\s+matrix|target\s+architecture|proposed\s+architecture|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430)')
+_PROP_TEXT_RE = re.compile(r'(?i)(?:paradigm\s+matrix|target\s+architecture|proposed\s+architecture|целевая\s+архитектура)')
 class ResponseUnitDigestSpecification:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__check_response_proxy()`

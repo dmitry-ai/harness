@@ -49,7 +49,7 @@ class XrefChecker:
 		'python': ('.py',),
 	}
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
-	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'generated', 'node_modules', 'out', 'pub', 'target', 'var', 'vendor', 'venv', '\ua616', '\ua66e'})
+	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'generated', 'node_modules', 'out', 'pub', 'target', 'var', 'vendor', 'venv', 'ꘖ', 'ꙮ'})
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	XREF_ENGINE_PREFIX = 'scripts/Df/Harness/Xref/'
 	# 2026-12-30

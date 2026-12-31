@@ -57,7 +57,7 @@ class T77(unittest.TestCase):
 		IssueAtomicityVerifier.clear_cache()
 		body = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/a.py`\nAcceptance Invariant: Validates the disk cache read and write modes.'
 		with tempfile.TemporaryDirectory() as td:
-			tdir = Path(td) / '\ua616/data/turns'
+			tdir = Path(td) / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True)
 			calls: list[str] = []
 			ext = self._fake_extractor(False, calls, tasks=['Task A', 'Task B'])
@@ -80,7 +80,7 @@ class T77(unittest.TestCase):
 		self.assertFalse(IssueAtomicityVerifier.verify('Offline', 'Body', {'env': {}})['available'])
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td)
-			tdir = root / '\ua616/data/turns'
+			tdir = root / 'ꘖ/data/turns'
 			ActiveTurnPointer.write(tdir, '11111111-1111-4111-8111-111111111111', {'backend': str(root / 'be'), 'platform': 'antigravity', 'role': 'primary', 'turn_key': 'tk-ag'})
 			with patch('Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.extract', return_value={'raw_text': 'bad'}):
 				res_ag = IssueAtomicityVerifier.verify('Ag check', 'Body', {'conversation_id': '11111111-1111-4111-8111-111111111111', 'env': {}, 'project_root': root})

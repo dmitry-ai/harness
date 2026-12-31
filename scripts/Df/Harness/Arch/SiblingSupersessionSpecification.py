@@ -13,7 +13,7 @@ from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.shell import dfh_parse_issue_url
 class SiblingSupersessionSpecification:
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
-	__WORKTREE_MARKER = '/\ua616/data/worktrees/'
+	__WORKTREE_MARKER = '/ꘖ/data/worktrees/'
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`SiblingSupersessionSpecification.__entry_supersedes()`
 	@staticmethod
@@ -61,7 +61,7 @@ class SiblingSupersessionSpecification:
 			from agent_tools.path_registry import project_paths, store_path
 			safe_repo, fname, in_temp, cands = (slug.replace('/', '__'), f'issue-{int(num)}.json', any((dfh_is_temp_path(rt) for rt in eff_roots)), [])
 			for rt in eff_roots:
-				bases = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub']
+				bases = [rt / '_/ꘖ/KB/Evidence/GitHub', rt / 'ꘖ/KB/Evidence/GitHub']
 				try:
 					ev_dir = project_paths(rt, exact_root=True).evidence_dir / 'GitHub'
 					if (not dfh_is_linked(ev_dir)) and ((not in_temp) or dfh_is_temp_path(ev_dir)):

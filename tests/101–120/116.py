@@ -41,8 +41,8 @@ class T116(unittest.TestCase):
 		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, c_sl, 'Site restored.'))
 		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, c_nl, 'Site restored.'))
 		self.assertTrue(bool(EmergencyReportSpecification.evaluate_text(tdir, c_cli, 'Site restored without marker.')))
-		self.assertTrue(bool(EmergencyReportSpecification.evaluate_text(tdir, c_cli, '\U0001d5d8 ok')))
-		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, c_cli, '\U0001d5d8 Activated Emergency Mode because production returned HTTP 503.'))
+		self.assertTrue(bool(EmergencyReportSpecification.evaluate_text(tdir, c_cli, '𝗘 ok')))
+		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, c_cli, '𝗘 Activated Emergency Mode because production returned HTTP 503.'))
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
@@ -53,7 +53,7 @@ class T116(unittest.TestCase):
 		EmergencyOverrideStore.enable(tdir, cid, reason='Storefront HTTP 503 outage', options={'activated_step': 10, 'trigger_source': 'agent_cli'})
 		EmergencyOverrideStore.revoke(tdir, cid, reason='Storefront restored HTTP 200', revoked_step=10)
 		self.assertTrue(bool(EmergencyReportSpecification.evaluate_text(tdir, cid, 'Done without marker.', turn_step=10)))
-		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, cid, '\U0001d5d8 Used Emergency Mode to restore HTTP 200 on production.', turn_step=10))
+		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, cid, '𝗘 Used Emergency Mode to restore HTTP 200 on production.', turn_step=10))
 		self.assertEqual([], EmergencyReportSpecification.evaluate_text(tdir, cid, 'Later normal turn reply.', turn_step=15))
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
@@ -66,7 +66,7 @@ class T116(unittest.TestCase):
 		iss_bad, chk_bad = AnswerChecksGate().run(self._answer_ctx(root, tdir, cid, 'Fixed storefront.'))
 		self.assertEqual(['emergency_report'], [i['gate_id'] for i in iss_bad])
 		self.assertFalse(chk_bad['emergency_report'])
-		iss_ok, chk_ok = AnswerChecksGate().run(self._answer_ctx(root, tdir, cid, '\U0001d5d8 Activated Emergency Mode because production returned HTTP 503.'))
+		iss_ok, chk_ok = AnswerChecksGate().run(self._answer_ctx(root, tdir, cid, '𝗘 Activated Emergency Mode because production returned HTTP 503.'))
 		self.assertEqual([], iss_ok)
 		self.assertTrue(chk_ok['emergency_report'])
 	# 2026-12-28
@@ -85,7 +85,7 @@ class T116(unittest.TestCase):
 			EmergencyReportSpecification.check_runner(prep)
 		self.assertFalse(st_v['emergency_report_check']['verified'])
 		prep._fail_gate('unfinished_work_banner', 'waived under emergency')
-		prep_ok = AnswerPreparer(root, '\U0001d5d8 Activated Emergency Mode to recover HTTP 503 production storefront.', {'turn_key': tk}, {'conversation_id': cid}, {'requests': [{'text': 'fix'}], 'start_step': 8}, _ops=ops)
+		prep_ok = AnswerPreparer(root, '𝗘 Activated Emergency Mode to recover HTTP 503 production storefront.', {'turn_key': tk}, {'conversation_id': cid}, {'requests': [{'text': 'fix'}], 'start_step': 8}, _ops=ops)
 		EmergencyReportSpecification.check_runner(prep_ok)
 		self.assertTrue(st_v['emergency_report_check']['verified'])
 	# 2026-12-28
@@ -102,7 +102,7 @@ class T116(unittest.TestCase):
 		hit_bad = StopChecksGate().run(state, turns_dir=tdir)
 		self.assertIsNotNone(hit_bad)
 		self.assertIn('EMERGENCY-REPORT', hit_bad['reason'])
-		rf.write_text('\U0001d5d8 Activated Emergency Mode because production returned HTTP 503.', encoding='utf-8')
+		rf.write_text('𝗘 Activated Emergency Mode because production returned HTTP 503.', encoding='utf-8')
 		self.assertIsNone(StopChecksGate().run(state, turns_dir=tdir))
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
@@ -117,7 +117,7 @@ class T116(unittest.TestCase):
 		dec_bad = StopGate(pay_bad, backend_override=be, settings_fn=cfg_fn).run()
 		self.assertEqual('continue', dec_bad['decision'])
 		self.assertIn('EMERGENCY-REPORT', dec_bad['reason'])
-		pay_ok, _ = self._seed_stop_workspace(root, cid, '\U0001d5d8 Activated Emergency Mode because production returned HTTP 503.')
+		pay_ok, _ = self._seed_stop_workspace(root, cid, '𝗘 Activated Emergency Mode because production returned HTTP 503.')
 		captured: list[bool] = []
 		with patch.object(EmergencyCapturer, 'run', side_effect=lambda: captured.append(True)):
 			dec_ok = StopGate(pay_ok, backend_override=be, settings_fn=cfg_fn).run()
@@ -131,7 +131,7 @@ class T116(unittest.TestCase):
 		root, tdir = self._tmp_turns('stop_gate_handoff_prov')
 		cid = '99999999-9999-9999-9999-999999999999'
 		target_root = root / 'target_proj'
-		(target_root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(target_root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		(tdir / 'tk_ho.json').write_text(json.dumps({'conversation_id': cid, 'handed_off_to': {'project_root': str(target_root)}, 'key': 'tk_ho', 'native_start_step': 1, 'status': 'handed_off'}), encoding='utf-8')
 		EmergencyOverrideStore.enable(tdir, cid, reason='User /df--emergency command', options={'activated_step': 1, 'trigger_source': 'slash_command'})
 		pay, be = self._seed_stop_workspace(root, cid, 'Site restored immediately.')
@@ -157,9 +157,9 @@ class T116(unittest.TestCase):
 		self.assertEqual('continue', dec_opt['decision'])
 		self.assertIn('EMERGENCY-REPORT', dec_opt['reason'])
 		target_root = root / 'handoff_rev'
-		(target_root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(target_root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		(tdir / 'tk_opt.json').write_text(json.dumps({'conversation_id': cid, 'handed_off_to': {'project_root': str(target_root)}, 'key': 'tk_opt', 'native_start_step': 1, 'status': 'handed_off'}), encoding='utf-8')
-		(target_root / '\ua616/data/turns/tk_tgt.json').write_text(json.dumps({'conversation_id': cid, 'journal_required': False, 'key': 'tk_tgt', 'native_start_step': 1, 'status': 'open'}), encoding='utf-8')
+		(target_root / 'ꘖ/data/turns/tk_tgt.json').write_text(json.dumps({'conversation_id': cid, 'journal_required': False, 'key': 'tk_tgt', 'native_start_step': 1, 'status': 'open'}), encoding='utf-8')
 		EmergencyOverrideStore.revoke(tdir, cid, reason='Restored', revoked_step=1)
 		dec_ho = StopGate(pay_bad, backend_override=be, settings_fn=cfg_fn).run()
 		self.assertEqual('continue', dec_ho['decision'])
@@ -176,7 +176,7 @@ class T116(unittest.TestCase):
 		hit_stale = StopChecksGate().run(st_v, turns_dir=tdir)
 		self.assertIsNotNone(hit_stale)
 		self.assertIn('EMERGENCY-REPORT', hit_stale['reason'])
-		ctx = self._answer_ctx(root, tdir, cid, 'Plain chat reply.\n\n<!-- DF-ARTIFACT-BEGIN -->\n\U0001d5d8 Artifact text explaining emergency mode.\n<!-- DF-ARTIFACT-END -->')
+		ctx = self._answer_ctx(root, tdir, cid, 'Plain chat reply.\n\n<!-- DF-ARTIFACT-BEGIN -->\n𝗘 Artifact text explaining emergency mode.\n<!-- DF-ARTIFACT-END -->')
 		ctx['aspect_policy'] = {'effective': {'grants': {}, 'revokes': {}}, 'presets': []}
 		ctx['raw_chat_response'] = 'Plain chat reply without marker.'
 		iss, chk = AnswerChecksGate().run(ctx)
@@ -197,7 +197,7 @@ class T116(unittest.TestCase):
 		with patch('Df.Harness.lib.completion_core.dfh_persist'), patch('Df.Harness.lib.hook_stop_ops.dfh_release_turn_steps'):
 			with EmergencyReportSpecification.resolved_capture_scope(root, {'conversation_id': cid}) as prov:
 				self.assertEqual('emergency_mode', prov)
-				hook_stop_ops._persist_emergency_state(tdir / f'{tk}.json', val, rec, reason='Emergency Mode', jdir=root / '\ua66e', request_ids=['r1'])
+				hook_stop_ops._persist_emergency_state(tdir / f'{tk}.json', val, rec, reason='Emergency Mode', jdir=root / 'ꙮ', request_ids=['r1'])
 		self.assertEqual('emergency_mode', val['emergency_capture']['provenance'])
 		self.assertEqual('stop_gate_emergency_capture', val['completion_provenance'])
 		self.assertEqual('stop_gate_emergency_capture', dfh_resolve_sync_provenance(val, adopt_conflict=False))
@@ -207,7 +207,7 @@ class T116(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
 		root, tdir = self._tmp_turns('builders_em_meta')
-		cid, jdir = ('dddddddd-dddd-dddd-dddd-dddddddddddd', root / '\ua66e')
+		cid, jdir = ('dddddddd-dddd-dddd-dddd-dddddddddddd', root / 'ꙮ')
 		jdir.mkdir(parents=True, exist_ok=True)
 		nat = {'conversation_id': cid, 'platform': 'codex', 'source_file': str(root / 'rollout.jsonl')}
 		trn = {'final_step': 2, 'requests': [{'text': 'fix'}], 'start_step': 1, 'turn_id': f'cx-{cid}-1'}
@@ -235,8 +235,8 @@ class T116(unittest.TestCase):
 	# @used-by :meth:`T116.t8()`
 	@staticmethod
 	def _seed_stop_workspace(root: Path, cid: str, reply: str) -> tuple[dict, Path]:
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
 		be = root / 'ag_be'
 		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
 		log_p.parent.mkdir(parents=True, exist_ok=True)
@@ -264,6 +264,6 @@ class T116(unittest.TestCase):
 			cls._td = tempfile.TemporaryDirectory()
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		return (root, tdir)

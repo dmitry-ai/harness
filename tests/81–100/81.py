@@ -31,7 +31,7 @@ class T81(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._TMP_ROOT / 'c1'
-		tdir, ag_be = (root / '\ua616/data/turns', root / 'user\\.gemini\\antigravity')
+		tdir, ag_be = (root / 'ꘖ/data/turns', root / 'user\\.gemini\\antigravity')
 		tdir.mkdir(parents=True, exist_ok=True)
 		cid, oc_cid = ('11111111-1111-4111-8111-111111111111', 'ses_demo1234')
 		check_pre_invocation._fast_sync_primary_pointer(root, tdir, ag_be, cid, 0, {'key': 'tk1', 'status': 'open'}, '')
@@ -91,7 +91,7 @@ class T81(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		root = self._TMP_ROOT / 'c4'
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		(tdir / 'tk-st.json').write_text(json.dumps({'platform': 'codex', 'status': 'open'}), encoding='utf-8')
 		TurnTelemetryRepository.sync_active_pointer(root, tdir, 'tk-st', '44444444-4444-4444-8444-444444444444', backend=root / 'plain', turn_id='plain-1')
@@ -191,7 +191,7 @@ class T81(unittest.TestCase):
 	@classmethod
 	def _seed_ws(cls, name: str, slug: str='acme/demo') -> tuple[Path, Path, Path]:
 		root = cls._TMP_ROOT / name
-		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
+		tdir, sc = (root / 'ꘖ/data/turns', root / 'ꘖ/data/scratch')
 		tdir.mkdir(parents=True, exist_ok=True)
 		sc.mkdir(parents=True, exist_ok=True)
 		(root / '.git').mkdir(exist_ok=True)

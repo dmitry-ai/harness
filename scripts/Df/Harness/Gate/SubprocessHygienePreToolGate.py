@@ -76,7 +76,7 @@ class SubprocessHygienePreToolGate:
 		for idx, tok in enumerate(tokens):
 			op, tgt = cls.__redirect_target(tokens, idx)
 			if tgt and cls.__is_reserved_device_target(tgt):
-				r = f'SUBPROCESS-HYGIENE: Output redirection ({op}{tgt}) targets Windows reserved device name; use /dev/null in Cygwin bash or $null in PowerShell 7 and isolate live probes inside <project>/\ua616/data/scratch/.'
+				r = f'SUBPROCESS-HYGIENE: Output redirection ({op}{tgt}) targets Windows reserved device name; use /dev/null in Cygwin bash or $null in PowerShell 7 and isolate live probes inside <project>/ꘖ/data/scratch/.'
 				break
 			if tok.kind in ('scriptblock', 'subshell') and 0 < depth and tok.value.strip():
 				r = cls.__check_command(tok.value, depth - 1)

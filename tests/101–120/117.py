@@ -91,16 +91,16 @@ class T117(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		root = self._tmp_repo('deploy_orch_em')
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'loc').as_posix(), 'url': 'https://loc/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'api_key_env': 'EM_MISS_K', 'api_secret_env': 'EM_MISS_S', 'provider': 'sucuri_waf'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod/'}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		pdir = PayloadWorkspace.stage_files(root / 'st', {'a.txt': b'ok\n'})
 		stub_cls = type('_EmStubOrch', (AbstractDeployOrchestrator,), {'_build_execution_plan': lambda *_a: {'env': 'production'}, '_capture_preflight': lambda *_a: {'ok': True}, '_execute_plan': lambda *_a: {'exit_code': 0, 'ok': True, 'timed_out': False}, '_rollback': lambda *_a: {'ok': True}, '_validate_payload': lambda *_a: ['PROVENANCE_FAILED'], '_validate_payload_safety': lambda *_a: ['SAFETY_FAILED']})
 		orch = stub_cls(root, transport=SshPosixTransport(ssh_exe=Path('ssh')), verifier=StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 8, 'errors': [], 'ok': True, 'status': 200, 'url': u}), purger=EdgeCachePurger())
 		orch.leases.quarantine('production', owner='prev', reason='stuck')
 		opts = DeployRunOptions(conversation_id='conv-em-t4')
 		self.assertFalse(orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40}, options=opts)['valid'])
-		EmergencyOverrideStore.enable(root / '\ua616/data/turns', 'conv-em-t4', reason='site down')
+		EmergencyOverrideStore.enable(root / 'ꘖ/data/turns', 'conv-em-t4', reason='site down')
 		res = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40}, options=opts)
 		res2 = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40}, options=opts)
 		self.assertTrue(res['valid'] and res2['valid'] and 'EMERGENCY_MODE_ACTIVE' in res['warnings'])

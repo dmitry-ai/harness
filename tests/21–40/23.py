@@ -35,18 +35,18 @@ class T23(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		bad_test = 'import subprocess, sys\ndef run_it():\n\treturn subprocess.run([sys.executable, "-c", "pass"], capture_output=True)\n'
-		errs_test = SubprocessHygieneChecker('tests/1\u201320/9.py', bad_test).check()
+		errs_test = SubprocessHygieneChecker('tests/1–20/9.py', bad_test).check()
 		self.assertEqual(2, len(errs_test), errs_test)
 		self.assertTrue(any(('stdin' in e for e in errs_test)) and any(('timeout' in e for e in errs_test)))
 		errs_launch = SubprocessHygieneChecker('scripts/agent_tools/runtime_launchers.py', 'from subprocess import Popen\ndef launch(cmd):\n\treturn Popen(cmd)\n').check()
 		self.assertEqual(1, len(errs_launch))
 		self.assertIn('stdin', errs_launch[0])
-		self.assertEqual(2, len(SubprocessHygieneChecker('tests/1\u201320/9.py', 'import subprocess\nsubprocess.run(["echo"], stdin=None, timeout=None)\n').check()))
+		self.assertEqual(2, len(SubprocessHygieneChecker('tests/1–20/9.py', 'import subprocess\nsubprocess.run(["echo"], stdin=None, timeout=None)\n').check()))
 		good_src = 'import subprocess\nsubprocess.run(["echo"], stdin=subprocess.DEVNULL, timeout=10)\nsubprocess.run(["echo"], input=b"", timeout=10)\nsubprocess.Popen(["echo"], stdin=subprocess.DEVNULL)\n'
-		self.assertEqual([], SubprocessHygieneChecker('tests/1\u201320/9.py', good_src).check())
+		self.assertEqual([], SubprocessHygieneChecker('tests/1–20/9.py', good_src).check())
 		self.assertEqual([], SubprocessHygieneChecker('scripts/agent_tools/notes_helper.py', bad_test).check())
-		self.assertEqual([], SubprocessHygieneChecker('tests/1\u201320/9.py', bad_test + 'X = 1\n', baseline_source=bad_test).check())
-		self.assertEqual(2, len(SubprocessHygieneChecker('tests/1\u201320/9.py', bad_test + 'def run_two():\n\treturn subprocess.run(["echo"], capture_output=True)\n', baseline_source=bad_test).check()))
+		self.assertEqual([], SubprocessHygieneChecker('tests/1–20/9.py', bad_test + 'X = 1\n', baseline_source=bad_test).check())
+		self.assertEqual(2, len(SubprocessHygieneChecker('tests/1–20/9.py', bad_test + 'def run_two():\n\treturn subprocess.run(["echo"], capture_output=True)\n', baseline_source=bad_test).check()))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -55,7 +55,7 @@ class T23(unittest.TestCase):
 		gate = SubprocessHygienePreToolGate()
 		with tempfile.TemporaryDirectory() as td:
 			repo = clone_template_git_repo(Path(td).resolve() / 'r')
-			rel = 'tests/1\u201320/9.py'
+			rel = 'tests/1–20/9.py'
 			fp = repo / rel
 			fp.parent.mkdir(parents=True)
 			fp.write_text(bad_body, encoding='utf-8')
@@ -160,7 +160,7 @@ class T23(unittest.TestCase):
 		)
 		skips = (
 			'scripts/Df/Harness/Gate/GatePolicyInvariantSpecification.py',
-			'tests/21\u201340/23.py',
+			'tests/21–40/23.py',
 			'rules/00-scope.md',
 			'scripts/Df/Harness/Journal/Publisher.py',
 		)

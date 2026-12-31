@@ -24,6 +24,6 @@ NO_JOURNAL_COMMANDS = frozenset({'issue-first-check', 'ratchet-ok', 'recover-che
 def dfh_add_completion_parser_arguments(parser: Any, command: str) -> None:
 	specs: list[tuple[str, dict[str, Any]]] = [('project', {'type': Path}), ('--conversation', {'help': 'Actual current native conversation UUID; Codex can use CODEX_THREAD_ID'})]
 	if command not in NO_JOURNAL_COMMANDS:
-		specs.append(('--journal', {'type': Path, 'help': 'User-selected journal; otherwise preserve the turn binding or use \ua66e/1 - Analysis'}))
+		specs.append(('--journal', {'type': Path, 'help': 'User-selected journal; otherwise preserve the turn binding or use ꙮ/1 - Analysis'}))
 	specs.extend(COMMAND_ARG_SPECS.get(command, ()))
 	dfh_add_arg_specs(parser, specs)

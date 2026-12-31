@@ -5,20 +5,20 @@ from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 import re
 # 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 class CandidateItemParser:
-	__AGAINST_RE = re.compile(r'(?i)(?:\u0434\u043e\u0432\u043e\u0434\u044b\s+\u043f\u0440\u043e\u0442\u0438\u0432|\u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b\s+\u043f\u0440\u043e\u0442\u0438\u0432|(?:^|[\s(*_-])\u043f\u0440\u043e\u0442\u0438\u0432\s*[:\u2014\u2013-]|arguments?\s+against|counterevidence|cons\s*[:\u2014\u2013-])')
-	__BOLD_BULLET_FIELD_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+(?:\*\*|__)[^*\n]+?(?:\*\*|__)\s*[:\u2014]')
-	__FIELD_LINE_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?([A-Za-z_ \u0400-\u04ff]+?)(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\)|(?:in|\u0432)\s+%)?\s*[:\u2014]\s*(?:\*\*|__)?\s*(.*?)\s*$')
-	__FOR_RE = re.compile(r'(?i)(?:\u0434\u043e\u0432\u043e\u0434\u044b\s+\u0437\u0430|\u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b\s+\u0437\u0430|(?:^|[\s(*_-])\u0437\u0430\s*[:\u2014\u2013-]|arguments?\s+for|evidence\s+for|pros\s*[:\u2014\u2013-])')
+	__AGAINST_RE = re.compile(r'(?i)(?:доводы\s+против|аргументы\s+против|(?:^|[\s(*_-])против\s*[:—–-]|arguments?\s+against|counterevidence|cons\s*[:—–-])')
+	__BOLD_BULLET_FIELD_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+(?:\*\*|__)[^*\n]+?(?:\*\*|__)\s*[:—]')
+	__FIELD_LINE_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?([A-Za-z_ Ѐ-ӿ]+?)(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\)|(?:in|в)\s+%)?\s*[:—]\s*(?:\*\*|__)?\s*(.*?)\s*$')
+	__FOR_RE = re.compile(r'(?i)(?:доводы\s+за|аргументы\s+за|(?:^|[\s(*_-])за\s*[:—–-]|arguments?\s+for|evidence\s+for|pros\s*[:—–-])')
 	__HEAD_LINE_RE = re.compile(r'^ {0,3}#{1,6}\s+')
-	__HYP_ID_RE = re.compile(r'(?i)\b((?:H|\u0413)(?:-[A-Za-z0-9]+)*-\d+)\b')
-	__ID_RE = re.compile(r'(?i)\b((?:H|M|\u0413|\u041c)(?:-[A-Za-z0-9]+)*-\d+)\b')
+	__HYP_ID_RE = re.compile(r'(?i)\b((?:H|Г)(?:-[A-Za-z0-9]+)*-\d+)\b')
+	__ID_RE = re.compile(r'(?i)\b((?:H|M|Г|М)(?:-[A-Za-z0-9]+)*-\d+)\b')
 	__INLINE_PATTERNS = (
-		('winning_axis', re.compile(r'(?i)(?:^|[;\u2014\u2013.\s])(?:\*\*|__)?(?:winning\s+axis|\u0432\u044b\u0438\u0433\u0440\u044b\u0448\u043d\u0430\u044f\s+\u043e\u0441\u044c|\u043e\u0441\u044c\s+\u043f\u0440\u0435\u0438\u043c\u0443\u0449\u0435\u0441\u0442\u0432\u0430)(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\))?\s*:\s*([^;\n]+)')),
-		('switch_condition', re.compile(r'(?i)(?:^|[;\u2014\u2013.\s])(?:\*\*|__)?(?:switch\s+condition|\u0443\u0441\u043b\u043e\u0432\u0438\u0435\s+(?:\u0432\u044b\u0431\u043e\u0440\u0430|\u043f\u0435\u0440\u0435\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f))(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\))?\s*:\s*([^;\n]+)')),
-		('why_no_fork', re.compile(r'(?i)(?:^|[;\u2014\u2013.\s])(?:\*\*|__)?(?:why\s+no\s+fork|\u043f\u043e\u0447\u0435\u043c\u0443\s+\u0431\u0435\u0437\s+\u0440\u0430\u0437\u0432\u0438\u043b\u043a\u0438|\u043e\u0431\u043e\u0441\u043d\u043e\u0432\u0430\u043d\u0438\u0435\s+\u0435\u0434\u0438\u043d\u0441\u0442\u0432\u0435\u043d\u043d\u043e\u0433\u043e\s+\u0440\u0435\u0448\u0435\u043d\u0438\u044f)(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\))?\s*:\s*([^;\n]+)')),
-		('target_cause', re.compile(r'(?i)(?:^|[;\u2014\u2013.\s])(?:\*\*|__)?(?:target\s+causes?|\u0446\u0435\u043b\u0435\u0432(?:\u0430\u044f|\u044b\u0435)\s+\u043f\u0440\u0438\u0447\u0438\u043d[\u0430\u044b])(?:\*\*|__)?\s*:\s*([^;\n]+)')),
+		('winning_axis', re.compile(r'(?i)(?:^|[;—–.\s])(?:\*\*|__)?(?:winning\s+axis|выигрышная\s+ось|ось\s+преимущества)(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\))?\s*:\s*([^;\n]+)')),
+		('switch_condition', re.compile(r'(?i)(?:^|[;—–.\s])(?:\*\*|__)?(?:switch\s+condition|условие\s+(?:выбора|переключения))(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\))?\s*:\s*([^;\n]+)')),
+		('why_no_fork', re.compile(r'(?i)(?:^|[;—–.\s])(?:\*\*|__)?(?:why\s+no\s+fork|почему\s+без\s+развилки|обоснование\s+единственного\s+решения)(?:\*\*|__)?\s*(?:\([^)\n]{1,40}\))?\s*:\s*([^;\n]+)')),
+		('target_cause', re.compile(r'(?i)(?:^|[;—–.\s])(?:\*\*|__)?(?:target\s+causes?|целев(?:ая|ые)\s+причин[аы])(?:\*\*|__)?\s*:\s*([^;\n]+)')),
 	)
-	__ITEM_START_RE = re.compile(r'(?i)^(?: {0,3}#{2,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\*\*|__|`)*(?:(?:H|M|\u0413|\u041c)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis|\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method|solution)\s*\d+)\b)')
+	__ITEM_START_RE = re.compile(r'(?i)^(?: {0,3}#{2,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\*\*|__|`)*(?:(?:H|M|Г|М)(?:-[A-Za-z0-9]+)*-\d+|(?:гипотеза|hypothesis|способ|метод|method|solution)\s*\d+)\b)')
 	__KEY_MAP = {
 		'addresses': 'target_cause',
 		'analyst score': 'score',
@@ -39,32 +39,32 @@ class CandidateItemParser:
 		'target causes': 'target_cause',
 		'why no fork': 'why_no_fork',
 		'winning axis': 'winning_axis',
-		'\u0430\u0434\u0440\u0435\u0441\u0443\u0435\u0442': 'target_cause',
-		'\u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b \u043f\u0440\u043e\u0442\u0438\u0432': 'against',
-		'\u0432\u0435\u0440\u043e\u044f\u0442\u043d\u043e\u0441\u0442\u044c': 'score',
-		'\u0432\u044b\u0438\u0433\u0440\u044b\u0448\u043d\u0430\u044f \u043e\u0441\u044c': 'winning_axis',
-		'\u0434\u0438\u0441\u043a\u0440\u0438\u043c\u0438\u043d\u0438\u0440\u0443\u044e\u0449\u0430\u044f \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430': 'discriminating_check',
-		'\u0434\u043e\u0432\u043e\u0434\u044b \u043f\u0440\u043e\u0442\u0438\u0432': 'against',
-		'\u0434\u043e\u043a\u0430\u0437\u0430\u0442\u0435\u043b\u044c\u0441\u0442\u0432\u043e': 'proof',
-		'\u043e\u0431\u043e\u0441\u043d\u043e\u0432\u0430\u043d\u0438\u0435 \u0435\u0434\u0438\u043d\u0441\u0442\u0432\u0435\u043d\u043d\u043e\u0433\u043e \u0440\u0435\u0448\u0435\u043d\u0438\u044f': 'why_no_fork',
-		'\u043e\u0441\u044c \u043f\u0440\u0435\u0438\u043c\u0443\u0449\u0435\u0441\u0442\u0432\u0430': 'winning_axis',
-		'\u043e\u0446\u0435\u043d\u043a\u0430': 'score',
-		'\u043e\u0446\u0435\u043d\u043a\u0430 \u0430\u043d\u0430\u043b\u0438\u0442\u0438\u043a\u0430': 'score',
-		'\u043e\u0446\u0435\u043d\u043a\u0430 \u043f\u0440\u0430\u0432\u0434\u043e\u043f\u043e\u0434\u043e\u0431\u043d\u043e\u0441\u0442\u0438': 'score',
-		'\u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u0435': 'proof',
-		'\u043f\u043e\u0447\u0435\u043c\u0443 \u0431\u0435\u0437 \u0440\u0430\u0437\u0432\u0438\u043b\u043a\u0438': 'why_no_fork',
-		'\u043f\u0440\u0430\u0432\u0434\u043e\u043f\u043e\u0434\u043e\u0431\u043d\u043e\u0441\u0442\u044c': 'score',
-		'\u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0434\u043b\u044f \u0432\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u0438': 'discriminating_check',
-		'\u0440\u0435\u0436\u0438\u043c': 'mode',
-		'\u0441\u0442\u0430\u0442\u0443\u0441': 'status',
-		'\u0441\u0443\u0442\u044c': 'essence',
-		'\u0443\u0441\u043b\u043e\u0432\u0438\u0435 \u0432\u044b\u0431\u043e\u0440\u0430': 'switch_condition',
-		'\u0443\u0441\u043b\u043e\u0432\u0438\u0435 \u043f\u0435\u0440\u0435\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f': 'switch_condition',
-		'\u0446\u0435\u043b\u0435\u0432\u0430\u044f \u043f\u0440\u0438\u0447\u0438\u043d\u0430': 'target_cause',
-		'\u0446\u0435\u043b\u0435\u0432\u044b\u0435 \u043f\u0440\u0438\u0447\u0438\u043d\u044b': 'target_cause',
-		'\u044d\u043a\u0441\u043f\u0435\u0440\u0442\u043d\u0430\u044f \u043e\u0446\u0435\u043d\u043a\u0430': 'score',
-		'\u044d\u043a\u0441\u043f\u0435\u0440\u0442\u043d\u0430\u044f \u043e\u0446\u0435\u043d\u043a\u0430 \u043f\u0440\u0430\u0432\u0434\u043e\u043f\u043e\u0434\u043e\u0431\u043d\u043e\u0441\u0442\u0438': 'score',
-		'\u044d\u043a\u0441\u043f\u0435\u0440\u0442\u043d\u0430\u044f \u043f\u0440\u0430\u0432\u0434\u043e\u043f\u043e\u0434\u043e\u0431\u043d\u043e\u0441\u0442\u044c': 'score',
+		'адресует': 'target_cause',
+		'аргументы против': 'against',
+		'вероятность': 'score',
+		'выигрышная ось': 'winning_axis',
+		'дискриминирующая проверка': 'discriminating_check',
+		'доводы против': 'against',
+		'доказательство': 'proof',
+		'обоснование единственного решения': 'why_no_fork',
+		'ось преимущества': 'winning_axis',
+		'оценка': 'score',
+		'оценка аналитика': 'score',
+		'оценка правдоподобности': 'score',
+		'подтверждение': 'proof',
+		'почему без развилки': 'why_no_fork',
+		'правдоподобность': 'score',
+		'проверка для верификации': 'discriminating_check',
+		'режим': 'mode',
+		'статус': 'status',
+		'суть': 'essence',
+		'условие выбора': 'switch_condition',
+		'условие переключения': 'switch_condition',
+		'целевая причина': 'target_cause',
+		'целевые причины': 'target_cause',
+		'экспертная оценка': 'score',
+		'экспертная оценка правдоподобности': 'score',
+		'экспертная правдоподобность': 'score',
 	}
 	__LINK_RE = re.compile(r'\[[^\]]+\]\([^)]+\)|https?://\S+|file://\S+')
 	__MODE_MAP = {
@@ -96,35 +96,35 @@ class CandidateItemParser:
 		'verified_clean': 'verified_clean',
 		'viable': 'viable',
 		'winner': 'selected',
-		'\u0432\u0435\u0440\u0438\u0444\u0438\u0446\u0438\u0440\u043e\u0432\u0430\u043d\u0430': 'verified',
-		'\u0432\u044b\u0431\u0440\u0430\u043d': 'selected',
-		'\u0432\u044b\u0431\u0440\u0430\u043d\u0430': 'selected',
-		'\u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0439': 'selected',
-		'\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430': 'hypothesis',
-		'\u0434\u043e\u043a\u0430\u0437\u0430\u043d\u0430': 'verified',
-		'\u0434\u043e\u043a\u0430\u0437\u0430\u043d\u043e': 'verified',
-		'\u0436\u0438\u0437\u043d\u0435\u0441\u043f\u043e\u0441\u043e\u0431\u043d\u0430': 'viable',
-		'\u0436\u0438\u0437\u043d\u0435\u0441\u043f\u043e\u0441\u043e\u0431\u043d\u044b\u0439': 'viable',
-		'\u043e\u043f\u0440\u043e\u0432\u0435\u0440\u0433\u043d\u0443\u0442\u0430': 'refuted',
-		'\u043e\u043f\u0440\u043e\u0432\u0435\u0440\u0433\u043d\u0443\u0442\u043e': 'refuted',
-		'\u043e\u0442\u0432\u0435\u0440\u0433\u043d\u0443\u0442': 'rejected',
-		'\u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d': 'rejected',
-		'\u043e\u0442\u043a\u043b\u043e\u043d\u0451\u043d': 'rejected',
-		'\u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0430': 'verified',
-		'\u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u043e': 'verified',
-		'\u043f\u0440\u043e\u0444\u0438\u043b\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0439': 'preventive',
+		'верифицирована': 'verified',
+		'выбран': 'selected',
+		'выбрана': 'selected',
+		'выбранный': 'selected',
+		'гипотеза': 'hypothesis',
+		'доказана': 'verified',
+		'доказано': 'verified',
+		'жизнеспособна': 'viable',
+		'жизнеспособный': 'viable',
+		'опровергнута': 'refuted',
+		'опровергнуто': 'refuted',
+		'отвергнут': 'rejected',
+		'отклонен': 'rejected',
+		'отклонён': 'rejected',
+		'подтверждена': 'verified',
+		'подтверждено': 'verified',
+		'профилактический': 'preventive',
 	}
 	__STOP_FIELD_KEYS = frozenset({
 		'applicability', 'applicability conditions', 'arguments for', 'category', 'collaboration', 'consequences',
 		'evidence for', 'for', 'idiom_exception', 'intent', 'native construct', 'observable verification',
 		'participants', 'pattern', 'pros', 'rationale', 'verification', 'verification criterion',
-		'\u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b \u0437\u0430', '\u0432\u0437\u0430\u0438\u043c\u043e\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435', '\u0434\u043e\u0432\u043e\u0434\u044b \u0437\u0430', '\u0437\u0430',
-		'\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435 \u0438\u0434\u0438\u043e\u043c\u044b', '\u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f', '\u043a\u0440\u0438\u0442\u0435\u0440\u0438\u0439 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438', '\u043d\u0430\u0431\u043b\u044e\u0434\u0430\u0435\u043c\u044b\u0439 \u043a\u0440\u0438\u0442\u0435\u0440\u0438\u0439 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438',
-		'\u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435', '\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0439 \u043c\u0435\u0445\u0430\u043d\u0438\u0437\u043c', '\u043e\u0431\u043e\u0441\u043d\u043e\u0432\u0430\u043d\u0438\u0435', '\u043f\u0430\u0442\u0442\u0435\u0440\u043d',
-		'\u043f\u043e\u0441\u043b\u0435\u0434\u0441\u0442\u0432\u0438\u044f', '\u0443\u0441\u043b\u043e\u0432\u0438\u044f \u043f\u0440\u0438\u043c\u0435\u043d\u0438\u043c\u043e\u0441\u0442\u0438', '\u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u0438',
+		'аргументы за', 'взаимодействие', 'доводы за', 'за',
+		'исключение идиомы', 'категория', 'критерий проверки', 'наблюдаемый критерий проверки',
+		'назначение', 'нативный механизм', 'обоснование', 'паттерн',
+		'последствия', 'условия применимости', 'участники',
 	})
-	__TITLE_REJECTED_RE = re.compile(r'(?i)[\(\[]\s*(?:rejected|declined|excluded|\u043e\u0442\u043a\u043b\u043e\u043d[\u0451\u0435]\u043d\w*|\u043e\u0442\u0432\u0435\u0440\u0433\u043d\u0443\u0442\w*)\s*[\)\]]')
-	__VERBATIM_RE = re.compile(r'```|^\s*>\s*\S|\u00ab[^\u00bb]{4,}\u00bb|"[^"\n]{4,}"|`[^`\n]{3,}`', re.M)
+	__TITLE_REJECTED_RE = re.compile(r'(?i)[\(\[]\s*(?:rejected|declined|excluded|отклон[ёе]н\w*|отвергнут\w*)\s*[\)\]]')
+	__VERBATIM_RE = re.compile(r'```|^\s*>\s*\S|«[^»]{4,}»|"[^"\n]{4,}"|`[^`\n]{3,}`', re.M)
 	# @used-by :meth:`CandidateItemParser.parse_items()`
 	@classmethod
 	def __build_candidate(cls, label: str, body: str, kind: str) -> dict[str, Any]:
@@ -270,9 +270,9 @@ class CandidateItemParser:
 	@staticmethod
 	def normalize_id(raw_id: str) -> str:
 		up = str(raw_id or '').strip().upper()
-		if up.startswith('\u0413'):
+		if up.startswith('Г'):
 			r = 'H' + up[1:]
-		elif up.startswith('\u041c'):
+		elif up.startswith('М'):
 			r = 'M' + up[1:]
 		else:
 			r = up

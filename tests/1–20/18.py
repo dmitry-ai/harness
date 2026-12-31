@@ -168,7 +168,7 @@ class T18(unittest.TestCase):
 	def t9(self) -> None:
 		with HermeticTestFirewall.suspended(), tempfile.TemporaryDirectory() as td:
 			meta = Path(td).resolve() / 'meta'
-			wt, main_repo = (meta / '\ua616/data/worktrees/wt1', meta / '\u2c0f/\u227b/\u2655/\u26ef')
+			wt, main_repo = (meta / 'ꘖ/data/worktrees/wt1', meta / 'Ⰿ/≻/♕/⛯')
 			(wt / 'tests').mkdir(parents=True)
 			(main_repo / '.git/worktrees/wt1').mkdir(parents=True)
 			(main_repo / '.git/worktrees/wt1/commondir').write_text('../..\n', encoding='utf-8')
@@ -205,14 +205,14 @@ class T18(unittest.TestCase):
 			base = Path(td).resolve()
 			root, log_f = (base / 'repo', base / 'hooks.log')
 			tdir, sdir = (root / 'tests', base / 'shards')
-			(tdir / '1\u201320').mkdir(parents=True)
-			mod_p = tdir / '1\u201320/9.py'
+			(tdir / '1–20').mkdir(parents=True)
+			mod_p = tdir / '1–20/9.py'
 			rec = f"open({str(log_f)!r}, 'a', encoding='utf-8').write(str(HermeticTestFirewall.is_armed()) + '\\n')"
 			mod_p.write_text(f"from pathlib import Path\nfrom Df.Harness.Receipt.HermeticTestFirewall import HermeticTestFirewall\nimport unittest\ndef setUpModule():\n\t{rec}\ndef tearDownModule():\n\t{rec}\nclass T9(unittest.TestCase):\n\t@classmethod\n\tdef setUpClass(cls):\n\t\t{rec}\n\t@classmethod\n\tdef tearDownClass(cls):\n\t\t{rec}\n\tdef t1(self):\n\t\t(Path(__file__).resolve().parents[2] / 'leak.txt').write_text('no', encoding='utf-8')\n\tdef t2(self):\n\t\tself.assertTrue(True)\n", encoding='utf-8')
 			rc_mod = UnittestDurationRunner.run_module(mod_p, tdir, failfast=False, shards_dir=sdir, perf_counter_fn=lambda: 1.0)
 			self.assertEqual((1, ['True', 'True', 'True', 'True']), (rc_mod, log_f.read_text(encoding='utf-8').splitlines()))
 			self.assertTrue((not (root / 'leak.txt').exists()) and any(sdir.glob('*.json')))
-			self.assertEqual(0, UnittestDurationRunner.run_nodeids(tdir, ['tests/1\u201320/9.py::T9::t2'], shards_dir=sdir, perf_counter_fn=lambda: 1.0))
+			self.assertEqual(0, UnittestDurationRunner.run_nodeids(tdir, ['tests/1–20/9.py::T9::t2'], shards_dir=sdir, perf_counter_fn=lambda: 1.0))
 			self.assertFalse(HermeticTestFirewall.is_armed())
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :mod:`unittest`

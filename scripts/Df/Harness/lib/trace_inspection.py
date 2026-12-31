@@ -19,7 +19,7 @@ _PY_WRITE_METHODS = frozenset({'write', 'write_bytes', 'write_text', 'writeallby
 _READONLY_GH_VERBS = frozenset({'checks', 'diff', 'list', 'status', 'view'})
 _READONLY_GIT_SUBS = frozenset({'blame', 'cat-file', 'check-ignore', 'describe', 'diff', 'for-each-ref', 'grep', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'merge-base', 'name-rev', 'reflog', 'rev-list', 'rev-parse', 'shortlog', 'show', 'show-ref', 'status', 'whatchanged'})
 _READONLY_INSPECT_TOOLS = frozenset({'browser_subagent', 'find_by_name', 'glob', 'grep', 'grep_search', 'list', 'list_dir', 'list_resources', 'read_resource', 'read_url_content', 'view_code_item', 'view_file_outline'})
-_SCRATCH_PATH_TOKENS = ('\ua616/data/scratch/', '\ua616/data/continuation.md')
+_SCRATCH_PATH_TOKENS = ('ꘖ/data/scratch/', 'ꘖ/data/continuation.md')
 _SERVICE_SUBS = frozenset({'adopt-requests', 'answer-check', 'answer-prepare', 'authorize', 'evidence-query', 'journal-sync', 'native-executor-metadata', 'native-review-proof', 'prepare-review', 'reconcile-unprepared-delivery', 'record-review', 'recover-checkpoint', 'recover-turn-violation', 'review-disposition', 'review-input', 'turn-begin', 'unadopt-requests'})
 _SHELL_WRITE_EXES = frozenset({'ac', 'add-content', 'clear-content', 'clc', 'out-file', 'sc', 'set-content', 'set-item', 'tee'})
 _SUBAGENT_ROLE_KEYS = ('agent', 'agent_type', 'role', 'subagent_type', 'task_name', 'type_name')
@@ -188,7 +188,7 @@ def _is_write_call_node(node: ast.AST) -> bool:
 # @used-by :func:`dfh_is_inspection_read_path()`
 # @used-by :func:`dfh_is_scratch_path()`
 def _norm_slashes(text: str) -> str:
-	r = str(text or '').strip().lower().replace('\\ua616', '\ua616').replace('\\', '/')
+	r = str(text or '').strip().lower().replace('\\ua616', 'ꘖ').replace('\\', '/')
 	while '//' in r:
 		r = r.replace('//', '/')
 	return r

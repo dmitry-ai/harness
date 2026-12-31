@@ -40,7 +40,7 @@ class T79(unittest.TestCase):
 			(root / '.git').mkdir()
 			(root / 'scripts/agent_tools').mkdir(parents=True)
 			(root / 'scripts/agent_tools/wrap_alpha.py').write_text('from Df.Harness.Alpha.Parser import Parser\n', encoding='utf-8')
-			prod, t_imp, t_wrap, t_bad, t_cmt = ('scripts/Df/Harness/Alpha/Parser.py', 'tests/1\u201320/1.py', 'tests/1\u201320/2.py', 'tests/1\u201320/10.py', 'tests/1\u201320/11.py')
+			prod, t_imp, t_wrap, t_bad, t_cmt = ('scripts/Df/Harness/Alpha/Parser.py', 'tests/1–20/1.py', 'tests/1–20/2.py', 'tests/1–20/10.py', 'tests/1–20/11.py')
 			blobs = {f'HEAD:{prod}': 'class Parser:\n\tdef run(self):\n\t\treturn 1\n', f':{prod}': 'class Parser:\n\tdef run(self):\n\t\treturn 2\n', f'HEAD:{t_imp}': 'import unittest\n', f':{t_imp}': 'from Df.Harness.Alpha.Parser import Parser\nimport unittest\n', f'HEAD:{t_wrap}': 'import unittest\n', f':{t_wrap}': 'from agent_tools.wrap_alpha import Parser\nimport unittest\n', f'HEAD:{t_cmt}': 'from Df.Harness.Beta.Other import Other\n', f':{t_cmt}': '# @used-by :mod:`unittest`\nfrom Df.Harness.Beta.Other import Other\n', f'HEAD:{t_bad}': 'from Df.Harness.Beta.Other import Other\n', f':{t_bad}': 'from Df.Harness.Beta.Other import Other\nX = 2\n'}
 			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
 				self.assertEqual([], DiffPlanePuritySpecification.verify_staged(root, [prod, t_imp, t_wrap, t_cmt], use_index=True))

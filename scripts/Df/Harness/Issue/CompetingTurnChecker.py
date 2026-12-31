@@ -26,7 +26,7 @@ class CompetingTurnChecker:
 			cands.append(project_paths(self.__root, exact_root=True).turns_dir.resolve())
 		except (OSError, ValueError):
 			pass
-		for sub in ('_/\ua616/data/turns', '\ua616/data/turns'):
+		for sub in ('_/ꘖ/data/turns', 'ꘖ/data/turns'):
 			p = (self.__root / sub).resolve()
 			if p not in cands:
 				cands.append(p)

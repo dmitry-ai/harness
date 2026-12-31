@@ -137,7 +137,7 @@ class PostRenameVerifier:
 			r: Path | None = Path(launcher_root).resolve()
 		elif None is not daily_root:
 			cand = (Path(daily_root).resolve().parent / 'init').resolve()
-			r = cand if (cand / '\ua616/data/turns').is_dir() else None
+			r = cand if (cand / 'ꘖ/data/turns').is_dir() else None
 		else:
 			r = None
 		return r

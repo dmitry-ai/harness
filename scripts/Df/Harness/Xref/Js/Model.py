@@ -7,7 +7,7 @@ from Df.Harness.Xref.Js.Lexer import Lexer
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Model:
 	JS_EXTS = ('.js', '.mjs', '.cjs', '.ts', '.tsx')
-	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', '\ua616', '\ua66e'})
+	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', 'ꘖ', 'ꙮ'})
 	__CLASS_MODS = frozenset({'abstract', 'async', 'declare', 'get', 'override', 'private', 'protected', 'public', 'readonly', 'set', 'static'})
 	__CTRL_WORDS = frozenset({'catch', 'do', 'else', 'finally', 'for', 'if', 'new', 'return', 'switch', 'throw', 'try', 'while', 'with'})
 	# @used-by :func:`agent_tools.xref.js_model.build_js_repo_index()`

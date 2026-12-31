@@ -6,7 +6,7 @@ from Df.Harness.Idea.IdeaModels import IdeaModels
 import xml.etree.ElementTree as ET
 # 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 class InstanceXmlBuilder:
-	__OBSOLETE_EXCLUDES = frozenset({'.git', '\ua616/data'})
+	__OBSOLETE_EXCLUDES = frozenset({'.git', 'ꘖ/data'})
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`InstanceXmlBuilder.render_module_iml()`
 	# @used-by :meth:`InstanceXmlBuilder.render_root_iml()`

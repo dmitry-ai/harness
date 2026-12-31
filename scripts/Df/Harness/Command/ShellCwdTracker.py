@@ -210,8 +210,8 @@ class ShellCwdTracker:
 	def __climb_out_of_meta(cwd: Path) -> Path:
 		cur = cwd if cwd.is_absolute() else cwd.resolve()
 		parts = cur.parts
-		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
-		m = next((i for i in range(wt, len(parts)) if parts[i] in ('\ua616', '\ua66e', '.git')), None)
+		wt = next((i + 4 for i in range(len(parts) - 3) if ('ꘖ', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+		m = next((i for i in range(wt, len(parts)) if parts[i] in ('ꘖ', 'ꙮ', '.git')), None)
 		m = m - 1 if None is not m and 1 < m and '_' == parts[m - 1] else m
 		return Path(*parts[:m]) if None is not m and 0 < m else cur
 	# 2026-12-27

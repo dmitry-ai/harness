@@ -136,8 +136,8 @@ class ContextAssembler:
 			canon_j = canonicalize_journal_dir_identity(jdir)
 			if canon_j.is_dir():
 				jdir = LetterDiscoverer.inside_allowed(root, canon_j, allowed)
-			elif journal_rel in ('\ua66e/1 - Analysis', '\ua66e/1 - \u0410\u043d\u0430\u043b\u0438\u0437'):
-				alt = LetterDiscoverer.inside_allowed(root, '\ua66e/1 - \u0410\u043d\u0430\u043b\u0438\u0437' if '\ua66e/1 - Analysis' == journal_rel else '\ua66e/1 - Analysis', allowed)
+			elif journal_rel in ('ꙮ/1 - Analysis', 'ꙮ/1 - Анализ'):
+				alt = LetterDiscoverer.inside_allowed(root, 'ꙮ/1 - Анализ' if 'ꙮ/1 - Analysis' == journal_rel else 'ꙮ/1 - Analysis', allowed)
 				if alt.is_dir():
 					jdir = alt
 		return jdir

@@ -96,7 +96,7 @@ class StageCompleter:
 					self.__engine.invalidate_caches()
 		in_hashes = HashCollector(self.__root, self.__inputs).collect()
 		out_hashes = HashCollector(self.__root, self.__outputs).collect()
-		forbidden = {'\ua616/data/workflow.json', '\ua616/data/rendered.json', '\ua616/KB/Progress.md', self.__pp.rel_to_root(self.__pp.workflow_json), self.__pp.rel_to_root(self.__pp.rendered_json), self.__pp.rel_to_root(self.__pp.kb_dir / 'Progress.md')}
+		forbidden = {'ꘖ/data/workflow.json', 'ꘖ/data/rendered.json', 'ꘖ/KB/Progress.md', self.__pp.rel_to_root(self.__pp.workflow_json), self.__pp.rel_to_root(self.__pp.rendered_json), self.__pp.rel_to_root(self.__pp.kb_dir / 'Progress.md')}
 		if set((*in_hashes, *out_hashes)) & forbidden:
 			raise ValueError('Generated workflow/navigation state cannot serve as its own stage proof')
 		upd = (lambda ev, fn: StateUpdater(self.__root, ev, fn, engine=self.__engine).update()) if None is self.__update_fn else (lambda ev, fn: self.__update_fn(self.__root, ev, fn))

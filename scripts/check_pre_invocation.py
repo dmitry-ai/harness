@@ -11,7 +11,7 @@ import sys
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 import time
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-_OVERLAY_CANDIDATES = ('.agents/paths.json', '_/\ua616/paths.json', '\ua616/paths.json')
+_OVERLAY_CANDIDATES = ('.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json')
 _REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'turns_dir'})
 _REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'TURNS_DIR'})
 _SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork'})
@@ -66,9 +66,9 @@ def _fast_backend(t_path_raw: str, backend_override: Path | None) -> Path | None
 # @used-by :func:`_fast_write_child_context()`
 # @used-by :func:`_try_fast_exit()`
 def _fast_default_turns_dir(root: Path) -> Path | None:
-	t_dir = root / '\ua616/data/turns'
+	t_dir = root / 'ꘖ/data/turns'
 	r: Path | None = None
-	if not os.environ.get('HARNESS_PATHS_FILE', '').strip() and t_dir.is_dir() and (not _fast_is_dual_repo(root)) and (not any((_fast_is_link(seg) for seg in (root / '\ua616', root / '\ua616/data', t_dir)))):
+	if not os.environ.get('HARNESS_PATHS_FILE', '').strip() and t_dir.is_dir() and (not _fast_is_dual_repo(root)) and (not any((_fast_is_link(seg) for seg in (root / 'ꘖ', root / 'ꘖ/data', t_dir)))):
 		ovs = [root / rel for rel in _OVERLAY_CANDIDATES if (root / rel).exists() or _fast_is_link(root / rel)]
 		if 0 == len(ovs) or (1 == len(ovs) and _fast_overlay_allows_default(ovs[0])):
 			r = t_dir
@@ -119,7 +119,7 @@ def _fast_has_handoff(t_dir: Path, cid: str) -> bool:
 	return r
 # @used-by :func:`_fast_default_turns_dir()`
 def _fast_is_dual_repo(root: Path) -> bool:
-	return (root / '_/\ua616').exists() or (root / '_/\ua66e').exists() or ((root / '_').is_dir() and (root / 'code').is_dir())
+	return (root / '_/ꘖ').exists() or (root / '_/ꙮ').exists() or ((root / '_').is_dir() and (root / 'code').is_dir())
 # @used-by :func:`_fast_default_turns_dir()`
 # @used-by :func:`_fast_overlay_allows_default()`
 # @used-by :func:`_fast_write_active_context()`

@@ -58,11 +58,11 @@ def _arch_target_repo_roots(root: Path, prompts, *, storage_root: Path | None=No
 # @used-by :func:`_validated_target_roots()`
 def _enclosing_target_root(raw_target: Path) -> Path | None:
 	parts = raw_target.parts
-	if 4 <= len(parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == parts[-4:]:
+	if 4 <= len(parts) and ('Ⰿ', '≻', '♕', '⛯') == parts[-4:]:
 		r: Path | None = raw_target.parents[3]
-	elif 5 <= len(raw_target.parents) and 'worktrees' == raw_target.parent.name and 'data' == raw_target.parents[1].name and '\ua616' == raw_target.parents[2].name and '_' == raw_target.parents[3].name:
+	elif 5 <= len(raw_target.parents) and 'worktrees' == raw_target.parent.name and 'data' == raw_target.parents[1].name and 'ꘖ' == raw_target.parents[2].name and '_' == raw_target.parents[3].name:
 		r = raw_target.parents[4]
-	elif 4 <= len(raw_target.parents) and 'worktrees' == raw_target.parent.name and 'data' == raw_target.parents[1].name and '\ua616' == raw_target.parents[2].name:
+	elif 4 <= len(raw_target.parents) and 'worktrees' == raw_target.parent.name and 'data' == raw_target.parents[1].name and 'ꘖ' == raw_target.parents[2].name:
 		r = raw_target.parents[3]
 	elif 'code' == raw_target.name and (raw_target.parent / '_').is_dir():
 		r = raw_target.parent

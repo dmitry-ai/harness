@@ -70,8 +70,8 @@ class T47(unittest.TestCase):
 			base = Path(td).resolve()
 			prim = self._seed_primary(base)
 			ws = base / 'ws'
-			(ws / '\ua616').mkdir(parents=True)
-			(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			(ws / 'ꘖ').mkdir(parents=True)
+			(ws / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 			r11, r20 = (prim / 'rules/11-code.md', prim / 'apps/magento/rules/20-magento.md')
 			r11.write_text(self._rule_md('model_decision', 200), encoding='utf-8', newline='\n')
 			r20.write_text(self._rule_md('model_decision', 200), encoding='utf-8', newline='\n')

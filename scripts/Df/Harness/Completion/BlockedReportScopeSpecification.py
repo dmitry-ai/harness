@@ -11,13 +11,13 @@ from Df.Harness.Completion.PrimaryDeliverableCheckpoint import PrimaryDeliverabl
 from Df.Harness.lib.issue_turn import dfh_issue_evidence_files, dfh_workspace_repo_slugs
 from Df.Harness.lib.shell import dfh_extract_issue_urls, dfh_parse_issue_url
 class BlockedReportScopeSpecification:
-	FORBIDDEN_CONVERGENCE_RE = re.compile(r'(?i)(?:\b(?:hard_blocked|hard_max_rounds|user_adr_required|recovery_subtask_required)\b|arch-auditor[^\n]{0,40}(?:round\s+(?:cap|limit|ceiling)|max\s+rounds|\u043b\u0438\u043c\u0438\u0442\w*\s+\u0440\u0430\u0443\u043d\u0434\w*|\u043f\u043e\u0442\u043e\u043b\u043e\u043a\w*\s+\u0440\u0430\u0443\u043d\u0434\w*)|(?:round\s+(?:cap|limit|ceiling)|max\s+rounds|\u043b\u0438\u043c\u0438\u0442\w*\s+\u0440\u0430\u0443\u043d\u0434\w*|\u043f\u043e\u0442\u043e\u043b\u043e\u043a\w*\s+\u0440\u0430\u0443\u043d\u0434\w*)[^\n]{0,40}arch-auditor)')
+	FORBIDDEN_CONVERGENCE_RE = re.compile(r'(?i)(?:\b(?:hard_blocked|hard_max_rounds|user_adr_required|recovery_subtask_required)\b|arch-auditor[^\n]{0,40}(?:round\s+(?:cap|limit|ceiling)|max\s+rounds|лимит\w*\s+раунд\w*|потолок\w*\s+раунд\w*)|(?:round\s+(?:cap|limit|ceiling)|max\s+rounds|лимит\w*\s+раунд\w*|потолок\w*\s+раунд\w*)[^\n]{0,40}arch-auditor)')
 	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
 	PIVOT_ESCALATION_RE = re.compile(r'(?i)\b(?:pivot_escalation_ready|true_norm_conflict)\b')
 	PREMATURE_PIVOT_RE = re.compile(r'(?i)\b(?:strategic_pivot_required|pivot_builder_required)\b')
 	__JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
 	__LANDED_UNPUSHED_TOKENS = ('ahead of', 'daily tag', 'missing pushed', 'not been pushed', 'not pushed', 'pushed to upstream', 'repo-tag', 'unpushed')
-	__WORKTREE_MARKER_RE = re.compile(r'(?i)(?:\ua616/data/worktrees/|::wt:)')
+	__WORKTREE_MARKER_RE = re.compile(r'(?i)(?:ꘖ/data/worktrees/|::wt:)')
 	# @used-by :meth:`BlockedReportScopeSpecification.unblocked_turn_issue_error()`
 	@staticmethod
 	def __candidate_turn_issues(root: Path, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
@@ -185,7 +185,7 @@ class BlockedReportScopeSpecification:
 		# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 		# https://github.com/dmitry-ai/harness/issues/1165
 		rel = f"{slug.replace('/', '__')}/issue-{num}.json"
-		ev_f = next((c for c in (root / '\ua616/KB/Evidence/GitHub' / rel, root / '_/\ua616/KB/Evidence/GitHub' / rel) if c.is_file()), None) or next(iter(dfh_issue_evidence_files(root, slug, num, include_global=False)), None)
+		ev_f = next((c for c in (root / 'ꘖ/KB/Evidence/GitHub' / rel, root / '_/ꘖ/KB/Evidence/GitHub' / rel) if c.is_file()), None) or next(iter(dfh_issue_evidence_files(root, slug, num, include_global=False)), None)
 		raw = BlockedReportScopeSpecification.__read_json_map(ev_f) if None is not ev_f else {}
 		iss = raw.get('issue') if isinstance(raw.get('issue'), Mapping) else raw
 		if iss:
@@ -323,7 +323,7 @@ class BlockedReportScopeSpecification:
 		elif None is trig and BlockedReportScopeSpecification.PREMATURE_PIVOT_RE.search(blob):
 			r = 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited in STRATEGIC_PIVOT_REQUIRED or PIVOT_BUILDER_REQUIRED; run the autonomous Clean-Slate CEGAR Pivot (arch-prepare-pivot -> arch-strategist -> arch-record-pivot -> --pivot-builder) instead'
 		elif None is trig and BlockedReportScopeSpecification.PIVOT_ESCALATION_RE.search(blob):
-			r = 'FILE-3 / ARCH-2 blocked-report: PIVOT_ESCALATION_READY / TRUE_NORM_CONFLICT escalation requires a verified PIVOT_ESCALATION_READY state (pivot_count >= 1 or recorded TRUE_NORM_CONFLICT) for the documented issue in \ua616/data/arch-reviews/index.json'
+			r = 'FILE-3 / ARCH-2 blocked-report: PIVOT_ESCALATION_READY / TRUE_NORM_CONFLICT escalation requires a verified PIVOT_ESCALATION_READY state (pivot_count >= 1 or recorded TRUE_NORM_CONFLICT) for the documented issue in ꘖ/data/arch-reviews/index.json'
 		else:
 			r = None
 		return r

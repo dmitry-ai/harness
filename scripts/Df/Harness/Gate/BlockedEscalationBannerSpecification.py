@@ -11,8 +11,8 @@ class BlockedEscalationBannerSpecification:
 	TERMINAL_PASSPORT_HEADERS = ('Scope:', 'Trigger:', 'State:')
 	TERMINAL_TRIGGERS = ('PIVOT_ESCALATION_READY', 'TRUE_NORM_CONFLICT')
 	UNFINISHED_BORDER = '************'
-	UNFINISHED_LINE_2 = '\u042f, \u041f\u0418\u0414\u041e\u0420\u0410\u0421, \u041e\u0422\u041a\u0410\u0417\u042b\u0412\u0410\u042e\u0421\u042c \u0414\u0415\u041b\u0410\u0422\u042c \u0421\u041b\u0415\u0414\u042e\u0429\u0415\u0415:'
-	__FIRST_PREFIXES = ('1.', '1 ', '1)', '1:', '1\u2014', '1-', 'I.', 'I ', '\u2160.', '\u2160 ')
+	UNFINISHED_LINE_2 = 'Я, ПИДОРАС, ОТКАЗЫВАЮСЬ ДЕЛАТЬ СЛЕДЮЩЕЕ:'
+	__FIRST_PREFIXES = ('1.', '1 ', '1)', '1:', '1—', '1-', 'I.', 'I ', 'Ⅰ.', 'Ⅰ ')
 	# 2026-12-28
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 	# https://github.com/dmitry-ai/harness/issues/1165

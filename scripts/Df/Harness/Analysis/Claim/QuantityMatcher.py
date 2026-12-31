@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 import json
 import re
 import unicodedata
-_UNIT_MAP = {'EUR': ('EUR', '\u20ac'), 'GBP': ('GBP', '\u00a3'), 'USD': ('USD', 'US$'), 'CAD': ('CAD', 'CA$', 'C$'), 'AUD': ('AUD', 'AU$', 'A$'), 'JPY': ('JPY', 'JP\u00a5'), 'CNY': ('CNY', 'CN\u00a5', 'RMB'), 'percent': ('percent', '%')}
+_UNIT_MAP = {'EUR': ('EUR', '€'), 'GBP': ('GBP', '£'), 'USD': ('USD', 'US$'), 'CAD': ('CAD', 'CA$', 'C$'), 'AUD': ('AUD', 'AU$', 'A$'), 'JPY': ('JPY', 'JP¥'), 'CNY': ('CNY', 'CN¥', 'RMB'), 'percent': ('percent', '%')}
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class QuantityMatcher:
 	# @used-by :func:`agent_tools.claims._quantity_matches()`
@@ -51,7 +51,7 @@ class QuantityMatcher:
 	def __check_text(self) -> bool:
 		if re.search('<\\s*/?\\s*[A-Za-z][^>]*>', self.__ref['quote']):
 			raise ValueError('Raw markup excerpts are ambiguous numeric provenance; use a complete signed quantity in parsed source text or a structured JSON value/unit object')
-		norm = lambda s: ' '.join(s.replace(',', '.').replace('\u2212', '-').split())
+		norm = lambda s: ' '.join(s.replace(',', '.').replace('−', '-').split())
 		quote = norm(self.__ref['quote'])
 		text = norm(self.__ctx if None is not self.__ctx else self.__ref['quote'])
 		excerpts = list(re.finditer(re.escape(quote), text))

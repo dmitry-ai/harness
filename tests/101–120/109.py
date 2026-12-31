@@ -91,7 +91,7 @@ class T109(unittest.TestCase):
 		pay['workspacePaths'] = [str(root), str(up_repo)]
 		ctx = {'actor_cid': pay['conversationId'], 'cmd_sha': hashlib.sha256(b'python build.py').hexdigest(), 'exec_cwd': root, 'platform': 'antigravity', 'primary_cid': pay['conversationId'], 'tool': 'run_command', 'turn_key': 'tk-3', 'turns_dir': turns}
 		seen: list[Path] = []
-		st_fn = lambda rr: (seen.append(rr), (True, b'' if 1 == len(seen) else '?? \ua616/data/tmp.py\x00?? notes.txt\x00?? scripts/gen.py\x00'.encode('utf-8')))[1]
+		st_fn = lambda rr: (seen.append(rr), (True, b'' if 1 == len(seen) else '?? ꘖ/data/tmp.py\x00?? notes.txt\x00?? scripts/gen.py\x00'.encode('utf-8')))[1]
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}):
 			IssueFirstPostToolReceipt.capture_pre_call_snapshot({'CommandLine': 'python build.py'}, pay, ctx, status_fn=st_fn)
 			(v2_code / 'scripts').mkdir()
@@ -243,12 +243,12 @@ class T109(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
 		root, turns, _ = self._case('v2_tracked')
-		v2_code = root / '\u2c0f/\u227b/\u2655/\u26ef'
+		v2_code = root / 'Ⰿ/≻/♕/⛯'
 		self._seed_git(v2_code, 'acme/core')
 		pay = self._pay(root, '11111111-1111-1111-1111-111111111211', 'tk-11', ('tc-v2t', 5))
 		ctx = {'actor_cid': pay['conversationId'], 'cmd_sha': hashlib.sha256(b'python build.py').hexdigest(), 'exec_cwd': root, 'platform': 'antigravity', 'primary_cid': pay['conversationId'], 'tool': 'run_command', 'turn_key': 'tk-11', 'turns_dir': turns}
 		seen: list[Path] = []
-		st_fn = lambda rr: (seen.append(rr), (True, b'' if 1 == len(seen) else '?? \ua616/data/tmp.py\x00?? notes.txt\x00?? scripts/gen.py\x00'.encode('utf-8')))[1]
+		st_fn = lambda rr: (seen.append(rr), (True, b'' if 1 == len(seen) else '?? ꘖ/data/tmp.py\x00?? notes.txt\x00?? scripts/gen.py\x00'.encode('utf-8')))[1]
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}):
 			IssueFirstPostToolReceipt.capture_pre_call_snapshot({'CommandLine': 'python build.py'}, pay, ctx, status_fn=st_fn)
 			(v2_code / 'scripts').mkdir()
@@ -363,7 +363,7 @@ class T109(unittest.TestCase):
 	@classmethod
 	def _case(cls, name: str) -> tuple[Path, Path, Path]:
 		root = cls._TMP_ROOT / name
-		turns, repo = (root / '\ua616/data/turns', root / 'repo')
+		turns, repo = (root / 'ꘖ/data/turns', root / 'repo')
 		turns.mkdir(parents=True, exist_ok=True)
 		cls._seed_git(repo, 'acme/m2')
 		return (root, turns, repo)
@@ -392,7 +392,7 @@ class T109(unittest.TestCase):
 	# @used-by :meth:`T109.t9()`
 	@staticmethod
 	def _pay(root: Path, cid: str, tk: str, call: tuple[str, int] | None=None) -> dict:
-		turns, be = (root / '\ua616/data/turns', root / 'ag')
+		turns, be = (root / 'ꘖ/data/turns', root / 'ag')
 		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
 		db.parent.mkdir(parents=True, exist_ok=True)
 		db.write_bytes(b'')

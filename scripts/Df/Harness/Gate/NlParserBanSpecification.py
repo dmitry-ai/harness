@@ -11,7 +11,7 @@ import re
 class NlParserBanSpecification:
 	__BANNED_NLP_LIBS = frozenset({'flair', 'gensim', 'jieba', 'langdetect', 'natasha', 'nltk', 'pattern', 'polyglot', 'pymorphy2', 'pymorphy3', 'pystemmer', 'razdel', 'snowballstemmer', 'spacy', 'stanza', 'stemmer', 'textblob'})
 	__BRANCH_SPLIT_RE = re.compile(r'[|()]+|\\s[+*?]?|\s+')
-	__CYR_WORD_RE = re.compile(r'[\u0410-\u044f\u0401\u0451]{3,}')
+	__CYR_WORD_RE = re.compile(r'[А-яЁё]{3,}')
 	__EN_INTENT_TOKENS = ('all\\s+gates', 'approve\\s+', 'bypass\\s+', 'confirm\\s+', 'disable\\s+', 'do\\s+not\\s+', "don'?t\\s+", 'go\\s+ahead', 'ignore\\s+', 'just\\s+do', 'no\\s+journal', 'opt[- ]?out', 'override\\s+', 'please\\s+', 'skip\\s+', 'stop\\s+asking', 'turn\\s+off', 'waive\\s+', 'without\\s+')
 	__EN_PHRASE_WORDS = ('all gates', 'bypass', 'disable', 'do not', "don't", 'go ahead', 'ignore', 'just do', 'no journal', 'opt out', 'opt-out', 'override', 'please', 'proceed', 'skip', 'turn off', 'waive', 'without')
 	__GROUP_PREFIX_RE = re.compile(r'\(\?(?:P<[^>]+>|[aiLmsux-]+:|[aiLmsux-]+\)|:|<=|<!|=|!)')

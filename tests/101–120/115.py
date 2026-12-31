@@ -99,10 +99,10 @@ class T115(unittest.TestCase):
 		self.assertFalse(DesignProxyEvaluator._DesignProxyEvaluator__symbol_matches('CdpSession.missing()', {'CdpSession', 'enable_events'}))
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			pkg_dir = root / '\ua616/data/arch-reviews/packages'
+			pkg_dir = root / 'ꘖ/data/arch-reviews/packages'
 			pkg_dir.mkdir(parents=True)
 			(pkg_dir / 'd.json').write_text(json.dumps({'declared_participants': ['scripts/a/CdpSession.py', 'CdpSession.enable_events()'], 'spec_text': '- Participants: `CdpSession.enable_events()` in `scripts/a/CdpSession.py`'}), encoding='utf-8')
-			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/d.json'}}}
+			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/d.json'}}}
 			errs = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/CdpSession.py', 'symbols': {'CdpSession', 'enable_events'}, 'top_classes': {'CdpSession'}}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
 		self.assertEqual([], errs)
 	# 2026-12-30
@@ -112,11 +112,11 @@ class T115(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			pkg_dir = root / '\ua616/data/arch-reviews/packages'
+			pkg_dir = root / 'ꘖ/data/arch-reviews/packages'
 			pkg_dir.mkdir(parents=True)
 			decl = ['scripts/a/Php/prune_logs.php', 'scripts/a/xref_runner.py', 'scripts/a/MissingClass.py', 'MagentoDbPrivilegePreflight.PREFLIGHT_PHP']
 			(pkg_dir / 'p.json').write_text(json.dumps({'declared_participants': decl, 'spec_text': '- Participants: `scripts/a/Php/prune_logs.php`, `scripts/a/xref_runner.py`, `scripts/a/MissingClass.py`'}), encoding='utf-8')
-			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/p.json'}}}
+			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/p.json'}}}
 			ok_php = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/Php/prune_logs.php', 'symbols': set(), 'top_classes': set()}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
 			ok_py = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/xref_runner.py', 'symbols': {'main'}, 'top_classes': set()}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
 			bad_und = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/Php/rogue.php', 'symbols': set(), 'top_classes': set()}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
@@ -130,13 +130,13 @@ class T115(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			pkg_dir = root / '\ua616/data/arch-reviews/packages'
+			pkg_dir = root / 'ꘖ/data/arch-reviews/packages'
 			pkg_dir.mkdir(parents=True)
 			decl = ['scripts\\a\\Php\\prune_logs.php', 'root_helper.mjs', 'MagentoDbPrivilegePreflight.PREFLIGHT_PHP']
 			(pkg_dir / 'w.json').write_text(json.dumps({'declared_participants': decl, 'spec_text': '- Participants: `scripts\\a\\Php\\prune_logs.php`, `root_helper.mjs`'}), encoding='utf-8')
 			(pkg_dir / 's.json').write_text(json.dumps({'declared_participants': ['scripts/a/my_service.py', 'MyService'], 'spec_text': '- Participants: `scripts/a/my_service.py`, `MyService`'}), encoding='utf-8')
-			idx_w = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/w.json'}}}
-			idx_s = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/s.json'}}}
+			idx_w = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/w.json'}}}
+			idx_s = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/s.json'}}}
 			ok_win = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/Php/prune_logs.php', 'symbols': set(), 'top_classes': set()}], idx_w, [root], repo=root, diff_urls=[self._CHILD_URL])
 			ok_mjs = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'root_helper.mjs', 'symbols': set(), 'top_classes': set()}], idx_w, [root], repo=root, diff_urls=[self._CHILD_URL])
 			bad_single = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/my_service.py', 'symbols': set(), 'top_classes': set()}], idx_s, [root], repo=root, diff_urls=[self._CHILD_URL])
@@ -167,11 +167,11 @@ class T115(unittest.TestCase):
 	# @used-by :meth:`T115.t4()`
 	@classmethod
 	def _seed_design_approval(cls, root: Path, issue_url: str, *, child_num: int | None=None) -> None:
-		arch = root / '\ua616/data/arch-reviews'
+		arch = root / 'ꘖ/data/arch-reviews'
 		arch.mkdir(parents=True, exist_ok=True)
 		(arch / 'index.json').write_text(json.dumps({'approved_subjects': {'s1': {'issue_url': issue_url, 'kind': 'design'}}}), encoding='utf-8')
 		if None is not child_num:
-			ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+			ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
 			ev.mkdir(parents=True, exist_ok=True)
 			(ev / f'issue-{child_num}.json').write_text(json.dumps({'body': 'Parent: #200\n', 'html_url': cls._CHILD_URL, 'number': child_num, 'parent_number': 200, 'repo': 'dmitry-ai/demo-repo', 'state': 'open'}), encoding='utf-8')
 if '__main__' == __name__:

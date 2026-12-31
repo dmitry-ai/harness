@@ -208,7 +208,7 @@ class ModuleReleaseSpecification:
 	@classmethod
 	def __is_working_tree_clean(cls, repo: Path) -> bool:
 		proc = cls.__git_read(repo, '-c', 'core.quotePath=false', 'status', '--porcelain')
-		dirty = [ln[3:].strip() for ln in proc.stdout.splitlines() if 3 <= len(ln) and not ln[3:].strip().startswith(('\ua616/', '\ua66e/', '\ua616', '\ua66e'))] if 0 == proc.returncode else ['error']
+		dirty = [ln[3:].strip() for ln in proc.stdout.splitlines() if 3 <= len(ln) and not ln[3:].strip().startswith(('ꘖ/', 'ꙮ/', 'ꘖ', 'ꙮ'))] if 0 == proc.returncode else ['error']
 		return 0 == proc.returncode and (not dirty)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__evaluate_git_state()`

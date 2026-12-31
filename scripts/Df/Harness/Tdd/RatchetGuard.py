@@ -203,7 +203,7 @@ class RatchetGuard:
 		r: list[tuple[str, str]] = []
 		for m in RatchetGuard.RATCHET_OK_LINE_RE.finditer(body or ''):
 			rest = m.group(1).strip()
-			m_split = re.match(r'^([^\s\u2014:|]+?)\s*(?:\u2014|--|\||:|\s+[\u2013-]\s+)\s*(.+)$', rest)
+			m_split = re.match(r'^([^\s—:|]+?)\s*(?:—|--|\||:|\s+[–-]\s+)\s*(.+)$', rest)
 			if None is not m_split and (not RatchetGuard.is_wildcard_target(m_split.group(1))):
 				r.append((m_split.group(1).strip(), m_split.group(2).strip()))
 		return r
@@ -222,7 +222,7 @@ class RatchetGuard:
 	@staticmethod
 	def turn_receipt_dirs(project_root: Path) -> list[Path]:
 		from agent_tools.path_registry import project_paths
-		r = [Path(project_root) / '\ua616/data/turns', Path(project_root) / '_/\ua616/data/turns']
+		r = [Path(project_root) / 'ꘖ/data/turns', Path(project_root) / '_/ꘖ/data/turns']
 		try:
 			td = project_paths(project_root).turns_dir
 			if td not in r:

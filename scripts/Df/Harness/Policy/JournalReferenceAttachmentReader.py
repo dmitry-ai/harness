@@ -40,7 +40,7 @@ class JournalReferenceAttachmentReader:
 	@staticmethod
 	def __fallback_root(turns_dir: Path) -> Path | None:
 		r: Path | None = None
-		if ('\ua616', 'data', 'turns') == turns_dir.parts[-3:]:
+		if ('ꘖ', 'data', 'turns') == turns_dir.parts[-3:]:
 			cand = turns_dir.parent.parent.parent
 			r = cand.parent if '_' == cand.name and (cand.parent / 'code').is_dir() else cand
 		return r

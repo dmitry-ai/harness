@@ -21,7 +21,7 @@ class MagentoEmergencyRecoverer:
 	def __init__(self, project_root: Path | str, *, registry: EnvironmentRegistry | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None) -> None:
 		self.__project_root = Path(project_root).resolve()
 		self.__registry = registry if None is not registry else EnvironmentRegistry.load(self.__project_root)
-		self.__leases = DualEnvironmentLease(self.__project_root / '\ua616/data/deploy/leases')
+		self.__leases = DualEnvironmentLease(self.__project_root / 'ꘖ/data/deploy/leases')
 		self.__transport = transport if None is not transport else SshPosixTransport()
 		self.__verifier = verifier if None is not verifier else StorefrontVerifier()
 	# 2026-12-28

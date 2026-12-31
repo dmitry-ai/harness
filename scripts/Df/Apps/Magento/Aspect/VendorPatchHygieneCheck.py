@@ -89,7 +89,7 @@ class VendorPatchHygieneCheck:
 	# @used-by :meth:`VendorPatchHygieneCheck.__find_project_root()`
 	@staticmethod
 	def __has_magento_config(root: Path) -> bool:
-		return (root / '\ua616/apps/magento/config.json').is_file() or (root / '_/\ua616/apps/magento/config.json').is_file()
+		return (root / 'ꘖ/apps/magento/config.json').is_file() or (root / '_/ꘖ/apps/magento/config.json').is_file()
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`VendorPatchHygieneCheck.__blob_specs()`
 	@staticmethod
@@ -160,6 +160,6 @@ class VendorPatchHygieneCheck:
 	def audit_repository(cls, repo_root: Path | str, *, config: MagentoProjectConfig | None=None, project_root: Path | str | None=None, reference_provider: CleanCoreReferenceProvider | None=None) -> dict[str, Any]:
 		repo = Path(repo_root).resolve()
 		proj = Path(project_root).resolve() if None is not project_root else cls.__find_project_root(repo)
-		cfg = config if None is not config else (MagentoProjectConfig.load(proj) if None is not proj else MagentoProjectConfig(repo, repo / '\ua616/apps/magento/config.json', 'main', {}, {}))
+		cfg = config if None is not config else (MagentoProjectConfig.load(proj) if None is not proj else MagentoProjectConfig(repo, repo / 'ꘖ/apps/magento/config.json', 'main', {}, {}))
 		ref = reference_provider if None is not reference_provider else (cls.__get_ref_provider(proj, repo, cfg) if None is not proj else CleanCoreReferenceProvider(repo, config=cfg))
 		return CorePatchAnnotationSpecification(ref).audit_repository(repo, cfg)

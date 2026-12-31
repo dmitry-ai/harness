@@ -297,7 +297,7 @@ def dfh_validate_payload(request: str, response: str) -> None:
 			raise ValueError(f'Empty {label}')
 		text.encode('utf-8')
 		if '\ufffd' in text or '/?/KB/' in text or '/?/data/' in text or '\\?\\KB\\' in text or '\\?\\data\\' in text or re.search('(?:^|[\\s*#(])(?:\\?{2,}\\s+){2,}\\?{2,}', text):
-			raise ValueError(f'Corrupted UTF-8 {label} detected (PowerShell pipe OEM/ASCII "?" substitution or U+FFFD); write UTF-8 directly to \ua616/data/scratch/answer.md via write_file or UTF8Encoding($false) and pass --response-file <path> --consume-input')
+			raise ValueError(f'Corrupted UTF-8 {label} detected (PowerShell pipe OEM/ASCII "?" substitution or U+FFFD); write UTF-8 directly to ꘖ/data/scratch/answer.md via write_file or UTF8Encoding($false) and pass --response-file <path> --consume-input')
 # @used-by unused
 def dfh_validate_step(journal_dir: str | Path, step_num: int) -> bool:
 	errors = dfh_step_errors(Path(journal_dir), step_num)

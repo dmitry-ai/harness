@@ -12,7 +12,7 @@ class DesignIssueScopeResolver:
 	# @used-by :meth:`DesignIssueScopeResolver.active_turn_issue_urls()`
 	@staticmethod
 	def __collect_turn_urls_in_root(root: Path, cand_cids: Sequence[str], out: list[str]) -> None:
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		if tdir.is_dir():
 			for tf in sorted(tdir.glob('*.json')):
 				if '-' in tf.stem:

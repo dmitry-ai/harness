@@ -78,7 +78,7 @@ class T94(unittest.TestCase):
 		self.assertEqual(JvmMacroVerifier.DEFAULT_DF_IDEA_JAR, IdeaPhpInspectionRunner.DEFAULT_DF_IDEA_JAR)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			iso, plug, jar = (root / '\ua616/data/idea-inspect/m-latest', root / 'plugins', root / 'df-idea.jar')
+			iso, plug, jar = (root / 'ꘖ/data/idea-inspect/m-latest', root / 'plugins', root / 'df-idea.jar')
 			plug.mkdir(parents=True)
 			jar.write_bytes(b'x')
 			prop = IdeaPhpInspectionRunner.write_isolated_properties(iso, plug, jar)
@@ -363,7 +363,7 @@ class T94(unittest.TestCase):
 	@classmethod
 	def _seed_env(cls, root: Path, *, v2_unicode: bool=False) -> dict[str, Path]:
 		ml = root / 'm_latest'
-		rel_m = '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef' if v2_unicode else 'm'
+		rel_m = 'Ⰿ/≻/♕/⛯/𝐖/⛯' if v2_unicode else 'm'
 		(ml / '.idea/m-latest--1/.idea').mkdir(parents=True)
 		(ml / '.idea/.properties').write_text(f'df.m=../{rel_m}\n', encoding='utf-8')
 		ml_core = ml / rel_m / 'vendor/mage2pro/core'

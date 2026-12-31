@@ -182,7 +182,7 @@ def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> 
 		direct_ok = disk_ok and (sha == prep.get('response_sha256') or sha == prep.get('body_sha256'))
 		norm_ok = disk_ok and bool(prep_text) and (dfh_norm_journal_text(prep_text) == dfh_norm_journal_text(last_planner_text) or dfh_response_bodies_match(prep_text, last_planner_text, header_extractor=HeaderRenderer.extract_leading, norm_fn=dfh_norm_journal_text))
 		if not (direct_ok or norm_ok):
-			r = {'decision': 'continue', 'reason': 'FILE-3 Stop Gate: Final response text does not match the prepared response in \u227a/<range>/<N>.md (or legacy res/<N>.md). Read back the prepared response file and output its exact bytes without post-prepare edits.'}
+			r = {'decision': 'continue', 'reason': 'FILE-3 Stop Gate: Final response text does not match the prepared response in ≺/<range>/<N>.md (or legacy res/<N>.md). Read back the prepared response file and output its exact bytes without post-prepare edits.'}
 	return r
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_hook_context()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
@@ -360,7 +360,7 @@ def dfh_tracked_workspace(root: Path, *, projects_dirs=None) -> tuple[bool, Path
 	try:
 		r = dfh_is_tracked_workspace(root, projects_dirs=projects_dirs)
 	except Exception:
-		tracked = (root / '\ua616/project.json').is_file() or (root / '_/\ua66e').is_dir() or (root / '\ua66e').is_dir()
+		tracked = (root / 'ꘖ/project.json').is_file() or (root / '_/ꙮ').is_dir() or (root / 'ꙮ').is_dir()
 		r = (tracked, root)
 	return r
 # @used-by :meth:`Df.Harness.Hook.ContinuationGuard.ContinuationGuard.run()`

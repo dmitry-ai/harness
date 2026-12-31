@@ -7,7 +7,7 @@ from Df.Harness.Git.GitGlobalOptsScanner import GitGlobalOptsScanner
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class WorktreeCommandGuard:
 	__DELETE_EXES = frozenset({'del', 'erase', 'rd', 'remove-item', 'ri', 'rm', 'rmdir'})
-	__WT_MARKERS = ('.git/worktrees', '\ua616/data/worktrees')
+	__WT_MARKERS = ('.git/worktrees', 'ꘖ/data/worktrees')
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
 	def __init__(self, command_line: str) -> None:
@@ -41,7 +41,7 @@ class WorktreeCommandGuard:
 		r: list[str] = []
 		if 'delete' == mode:
 			if self.__has_managed_delete():
-				r.append('EXEC-5: Direct shell/Python deletion of managed worktrees under `\ua616/data/worktrees/` is prohibited; use `harness.py worktree-cleanup` so locked worktrees are diagnosed rather than silently suppressed.')
+				r.append('EXEC-5: Direct shell/Python deletion of managed worktrees under `ꘖ/data/worktrees/` is prohibited; use `harness.py worktree-cleanup` so locked worktrees are diagnosed rather than silently suppressed.')
 		elif self.__has_raw_wt_remove():
 			r.append('EXEC-5: Direct `git worktree remove` is prohibited; use `harness.py worktree-land` or `harness.py worktree-cleanup` so locked worktrees fail closed with lock-holder diagnostics.')
 		return r

@@ -42,7 +42,7 @@ class LinkLocalTargetCheck:
 	@classmethod
 	def __check_touched_markdown(cls, idx: Any, tf_str: str, grounding_cache: dict, out: list[str]) -> None:
 		tf_norm = '/' + tf_str.replace('\\', '/').lower().lstrip('/')
-		if tf_str and tf_norm.endswith('.md') and ('/req/' not in tf_norm) and ('/res/' not in tf_norm) and (not re.search('/\\ua66e/(?:[^/]+/)?[\\u227a\\u227b]/', tf_norm)) and ('/source/' not in tf_norm) and (not tf_norm.endswith('/source.md')) and (not dfh_is_normative_harness_doc(Path(tf_norm))):
+		if tf_str and tf_norm.endswith('.md') and ('/req/' not in tf_norm) and ('/res/' not in tf_norm) and (not re.search('/ꙮ/(?:[^/]+/)?[≺≻]/', tf_norm)) and ('/source/' not in tf_norm) and (not tf_norm.endswith('/source.md')) and (not dfh_is_normative_harness_doc(Path(tf_norm))):
 			try:
 				tf_path = Path(tf_str)
 				tf_path = tf_path.resolve() if tf_path.is_absolute() else (idx.root / tf_path).resolve()

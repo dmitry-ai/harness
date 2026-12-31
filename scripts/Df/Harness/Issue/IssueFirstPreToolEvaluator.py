@@ -78,7 +78,7 @@ class IssueFirstPreToolEvaluator:
 				hint = self.__args.get('Content') if 'write_file' == self.__name and isinstance(self.__args.get('Content'), str) else None
 				r = self.__is_non_governed_repo_write(full, repo_root, hint)
 			else:
-				r = any((part in ('\ua616', '\ua66e', '.git') for part in full.parts))
+				r = any((part in ('ꘖ', 'ꙮ', '.git') for part in full.parts))
 		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
 	def __check_pending_target(self, target_path: Path, info: dict, events: list[dict], requests: list[dict], base_eval: dict, next_step: int, t_path: Path | None, cmd_inits: Sequence[Mapping[str, Any]]=(), *, inherit_payload: dict | None=None) -> str | None:
@@ -151,13 +151,13 @@ class IssueFirstPreToolEvaluator:
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 	def __has_governed_project_repo(self, probe: Path) -> bool:
-		proj = next((anc for anc in (probe, *probe.parents) if (anc / '\ua616').is_dir() or (anc / '_/\ua616').is_dir()), None)
+		proj = next((anc for anc in (probe, *probe.parents) if (anc / 'ꘖ').is_dir() or (anc / '_/ꘖ').is_dir()), None)
 		r = False
 		if None is not proj:
 			rel = probe.relative_to(proj).as_posix()
 			if not (rel and '.' != rel and dfh_is_excluded_meta_rel(rel)):
 				store = ShellWriteTargetInspector.resolve_project_store(proj)
-				cands = [*([] if None is store else [store]), proj / 'store', proj / '\u2c0f/\u227b/\u2655/\u26ef']
+				cands = [*([] if None is store else [store]), proj / 'store', proj / 'Ⰿ/≻/♕/⛯']
 				r = any((None is not (rr := self.__find_git_repo_root(c)) and bool(RepoOwnershipSpecification.governed_origin_slug(rr)) for c in cands if c.exists()))
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017

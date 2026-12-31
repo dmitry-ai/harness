@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from agent_tools.path_registry import project_paths
 import os
-_SKIP_PREFIXES = ('.git/', '\ua616/', '\ua66e/', '_/', '\U0001f56e/', '\u2c0f/\u227a/', 'Artifacts/\u227a/')
+_SKIP_PREFIXES = ('.git/', 'ꘖ/', 'ꙮ/', '_/', '🕮/', 'Ⰿ/≺/', 'Artifacts/≺/')
 # 2026-12-29
 # "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
 # https://github.com/dmitry-ai/harness/issues/1209
@@ -59,7 +59,7 @@ class WorktreePathResolver:
 		r: tuple[Path, str] | None = None
 		parts = self.__path.parts
 		for idx in range(len(parts) - 3):
-			if ('\ua616', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
+			if ('ꘖ', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
 				# 2026-12-29
 				# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
 				# https://github.com/dmitry-ai/harness/issues/1209

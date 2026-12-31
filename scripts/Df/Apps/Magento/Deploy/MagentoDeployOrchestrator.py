@@ -326,7 +326,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._rollback()`
 	@override
 	def _rollback(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, run_id: str, context: dict[str, Any]) -> dict[str, Any]:
-		rb_dir = self._project_root / '\ua616/data/deploy/rollback-stage' / run_id
+		rb_dir = self._project_root / 'ꘖ/data/deploy/rollback-stage' / run_id
 		workspace.build_rollback_payload(run_id, rb_dir)
 		rb_ws = PayloadWorkspace.load(self._project_root, rb_dir)
 		if 'remote' != env_cfg['kind']:

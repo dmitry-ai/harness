@@ -14,7 +14,7 @@ import re
 class RepoLinkResolver:
 	GITHUB_BLOB_TREE_RE = re.compile(r'^https://github\.com/(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+)/(?P<kind>blob|tree)/(?P<ref>[^/?#]+)(?:/(?P<path>[^?#]*))?(?:\?[^#]*)?(?:#(?P<fragment>.*))?$', re.I)
 	__LINE_FRAG_RE = re.compile(r'^L(\d+)(?:-L?(\d+))?$')
-	__SKIP_STAGED_RE = re.compile(r'(?:^|/)(?:\ua66e|req|res|evidence|plans|scratch)/', re.I)
+	__SKIP_STAGED_RE = re.compile(r'(?:^|/)(?:ꙮ|req|res|evidence|plans|scratch)/', re.I)
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
 	# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__resolve_blob_cached()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`

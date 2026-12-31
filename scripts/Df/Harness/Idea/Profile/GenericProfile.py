@@ -15,14 +15,14 @@ class GenericProfile(BaseProfile):
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.detect()`
 	@override
 	def detect(self, ctx: ProjectContext) -> bool:
-		return (ctx.root / '\ua616').is_dir() or None is not ctx.software_repo
+		return (ctx.root / 'ꘖ').is_dir() or None is not ctx.software_repo
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_macros()`
 	# @used-by tests/41–60/48.py::T48::t5
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.macros()`
 	@override
 	def macros(self, ctx: ProjectContext) -> dict[str, str]:
-		return {'df.c': '../\u2c0f/\u227b/\u2655/\u26ef'} if None is not ctx.software_repo else {}
+		return {'df.c': '../Ⰿ/≻/♕/⛯'} if None is not ctx.software_repo else {}
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_module_specs()`
 	# @used-by tests/41–60/48.py::T48::t9
@@ -36,7 +36,7 @@ class GenericProfile(BaseProfile):
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.root_excludes()`
 	@override
 	def root_excludes(self, ctx: ProjectContext) -> list[str]:
-		return ['\u2c0f/\u227b/\u2655/\u26ef'] if None is not ctx.software_repo else []
+		return ['Ⰿ/≻/♕/⛯'] if None is not ctx.software_repo else []
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_vcs_roots()`
 	# @used-by tests/41–60/48.py::T48::t5

@@ -9,7 +9,7 @@ ESC_DOLLAR = '\x00HARNESS_DOLLAR_LBRACE\x00'
 ESC_PERCENT = '\x00HARNESS_PERCENT\x00'
 EXCLUDED_PROJECT_IDS = frozenset(('outside-of-project', 'default-cli-project'))
 INITIAL_HOME = Path.home().as_posix().rstrip('/')
-JOURNAL_BUCKET_DIR_RE = re.compile('^(\\d+)[-\\u2013](\\d+)$')
+JOURNAL_BUCKET_DIR_RE = re.compile('^(\\d+)[-–](\\d+)$')
 SIMILAR_GROUP_ID_RE = re.compile('^[A-Za-z0-9_.-]+$')
 TOKEN_RE = re.compile('\\$\\$\\{|%%|\\$\\{([^}]*)\\}|%([A-Za-z_][A-Za-z0-9_]*)%')
 URI_SCHEME_RE = re.compile('^[A-Za-z][A-Za-z0-9+.-]*://')
@@ -104,7 +104,7 @@ def _substitute_template(template: str, variables: dict[str, str], env: dict[str
 # @used-by :func:`Df.Harness.lib.path_schema._is_non_canonical_bucket()`
 def dfh_canonical_journal_bucket(step: int, bucket_size: int=20) -> str:
 	start = ((step - 1) // bucket_size) * bucket_size + 1
-	return f'{start}\u2013{start + bucket_size - 1}'
+	return f'{start}–{start + bucket_size - 1}'
 # @used-by :func:`Df.Harness.lib.path_resolve._registry_fast_key()`
 def dfh_env_fingerprint(env: dict[str, str] | None) -> tuple:
 	if None is env:
@@ -181,7 +181,7 @@ def dfh_glob_parent_stat(pattern: str) -> tuple:
 	return r
 # @used-by :meth:`Df.Harness.Path.Registry.Registry.__anchor_overrides()`
 def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
-	if '\u26ef' == anchor_code.name and 4 <= len(anchor_code.parents) and (anchor_code.parent.name, anchor_code.parents[1].name, anchor_code.parents[2].name) in (('\u2655', '\u227b', '\u2c0f'), ('Deliverables', '\u227b', 'Artifacts')):
+	if '⛯' == anchor_code.name and 4 <= len(anchor_code.parents) and (anchor_code.parent.name, anchor_code.parents[1].name, anchor_code.parents[2].name) in (('♕', '≻', 'Ⰿ'), ('Deliverables', '≻', 'Artifacts')):
 		root = anchor_code.parents[3].resolve()
 		r = (root, root, 2)
 	else:

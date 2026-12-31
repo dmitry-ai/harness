@@ -10,7 +10,7 @@ import json
 import os
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_LEGACY_OVERLAY_VALS = ('${JOURNAL_ROOT_DIR}/1 - Analysis', '${JOURNAL_ROOT_DIR}/1 - \u0410\u043d\u0430\u043b\u0438\u0437', '\ua66e/1 - Analysis', '\ua66e/1 - \u0410\u043d\u0430\u043b\u0438\u0437')
+_LEGACY_OVERLAY_VALS = ('${JOURNAL_ROOT_DIR}/1 - Analysis', '${JOURNAL_ROOT_DIR}/1 - Анализ', 'ꙮ/1 - Analysis', 'ꙮ/1 - Анализ')
 # @used-by :func:`_execute_upgrade()`
 def _apply_upgrade_moves(plans: list[tuple]) -> None:
 	for _, _, _, _, src_f, dst_f, raw in plans:
@@ -38,7 +38,7 @@ def _assert_not_linked_tree(path: Path) -> None:
 def _build_upgrade_plans(units: list[tuple[Path, Path]]) -> list[tuple[Path, Path, str, int, Path, Path, bytes]]:
 	plans: list[tuple[Path, Path, str, int, Path, Path, bytes]] = []
 	for src_u, dst_u in units:
-		for side_label, src_names, dst_name in (('req', ('req', '\u227b'), '\u227b'), ('res', ('res', '\u227a'), '\u227a')):
+		for side_label, src_names, dst_name in (('req', ('req', '≻'), '≻'), ('res', ('res', '≺'), '≺')):
 			for st, src_f in _collect_side_sources(src_u, src_names):
 				dst_f = dst_u / dst_name / dfh_journal_bucket_name(st) / f'{st}.md'
 				raw = src_f.read_bytes()
@@ -104,8 +104,8 @@ def _execute_upgrade(j_root: Path, proj_root: Path | None, data_root: Path, dry_
 def _finalize_upgraded_units(units: list[tuple[Path, Path]], data_root: Path) -> tuple[bool, bool]:
 	readme_upd = state_mig = False
 	for src_u, dst_u in units:
-		(dst_u / '\u227b').mkdir(parents=True, exist_ok=True)
-		(dst_u / '\u227a').mkdir(parents=True, exist_ok=True)
+		(dst_u / '≻').mkdir(parents=True, exist_ok=True)
+		(dst_u / '≺').mkdir(parents=True, exist_ok=True)
 		_prune_legacy_side_dirs(src_u, dst_u)
 		if src_u.resolve() != dst_u.resolve() and src_u.is_dir() and (not any(src_u.iterdir())):
 			src_u.rmdir()
@@ -195,9 +195,9 @@ def _rewrite_journal_readme(readme_path: Path) -> bool:
 	r = False
 	if readme_path.is_file():
 		orig = readme_path.read_text(encoding='utf-8')
-		updated = orig.replace('{req,res}', '{\u227b,\u227a}')
-		updated = re.sub('\\((?:req|\\u227b)/(\\d+)\\.md\\)', lambda m: f'(\u227b/{dfh_journal_bucket_name(int(m.group(1)))}/{int(m.group(1))}.md)', updated)
-		updated = re.sub('\\((?:res|\\u227a)/(\\d+)\\.md\\)', lambda m: f'(\u227a/{dfh_journal_bucket_name(int(m.group(1)))}/{int(m.group(1))}.md)', updated)
+		updated = orig.replace('{req,res}', '{≻,≺}')
+		updated = re.sub('\\((?:req|≻)/(\\d+)\\.md\\)', lambda m: f'(≻/{dfh_journal_bucket_name(int(m.group(1)))}/{int(m.group(1))}.md)', updated)
+		updated = re.sub('\\((?:res|≺)/(\\d+)\\.md\\)', lambda m: f'(≺/{dfh_journal_bucket_name(int(m.group(1)))}/{int(m.group(1))}.md)', updated)
 		if updated != orig:
 			dfh_replace_bytes(readme_path, updated.encode('utf-8'))
 			r = True
@@ -227,7 +227,7 @@ def _sync_overlay_journal_slot(project_root: Path, dst_jdir: Path) -> bool:
 # @used-by :func:`dfh_upgrade_journal()`
 def _unit_needs_upgrade(src_jdir: Path, dst_jdir: Path) -> bool:
 	readme = dst_jdir / 'README.md'
-	readme_old = readme.is_file() and ('{req,res}' in (txt := readme.read_text(encoding='utf-8', errors='replace')) or bool(re.search('\\((?:req|res|\\u227b|\\u227a)/\\d+\\.md\\)', txt)))
+	readme_old = readme.is_file() and ('{req,res}' in (txt := readme.read_text(encoding='utf-8', errors='replace')) or bool(re.search('\\((?:req|res|≻|≺)/\\d+\\.md\\)', txt)))
 	return src_jdir.resolve() != dst_jdir.resolve() or (dst_jdir / 'req').is_dir() or (dst_jdir / 'res').is_dir() or 3 > dfh_detect_journal_version(dst_jdir) or readme_old
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_record_emergency_locked()`
@@ -245,9 +245,9 @@ def dfh_ensure_project_journal_upgraded(root: str | Path, *, selected: str | Pat
 		sel_str = pp.expand(str(selected)) if '${' in str(selected) else str(selected)
 		sel_raw = pp.root / sel_str
 		sel_p = sel_raw.resolve()
-		if '\ua66e' == sel_p.name and sel_p.exists():
+		if 'ꙮ' == sel_p.name and sel_p.exists():
 			r = dfh_upgrade_journal(sel_raw, project_root=pp.root)
-		elif '\ua66e' == sel_p.parent.name and sel_p.name in _LEGACY_ANALYSIS_NAMES and sel_p.parent.exists():
+		elif 'ꙮ' == sel_p.parent.name and sel_p.name in _LEGACY_ANALYSIS_NAMES and sel_p.parent.exists():
 			r = dfh_upgrade_journal(sel_raw.parent, project_root=pp.root)
 		else:
 			ver = dfh_detect_journal_version(sel_p)

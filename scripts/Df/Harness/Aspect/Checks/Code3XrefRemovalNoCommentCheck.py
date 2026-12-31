@@ -87,7 +87,7 @@ class Code3XrefRemovalNoCommentCheck:
 	def is_target_rel(rel: str, *, content: str | None=None) -> bool:
 		parts = Path(str(rel or '').replace('\\', '/')).parts
 		r = False
-		if rel and (not any((p.casefold() in ('\ua616', '\ua66e', '.git') for p in parts))):
+		if rel and (not any((p.casefold() in ('ꘖ', 'ꙮ', '.git') for p in parts))):
 			if IssueCommentScanner.is_governed_rel(rel):
 				r = True
 			else:

@@ -45,7 +45,7 @@ class T72(unittest.TestCase):
 		db_p = Path(spec_l['policy_grant']['backend']) / 'conversations' / f"{spec_l['policy_grant']['cid']}.db"
 		with sqlite3.connect(db_p) as conn:
 			row = conn.execute('SELECT idx, step_type, status FROM steps').fetchone()
-		self.assertEqual(('large', (0, 14, 3), True), (spec_l['mode'], row, (Path(spec_l['repo']) / '\ua616/KB/Evidence/GitHub/example__canary/issue-1.json').is_file()))
+		self.assertEqual(('large', (0, 14, 3), True), (spec_l['mode'], row, (Path(spec_l['repo']) / 'ꘖ/KB/Evidence/GitHub/example__canary/issue-1.json').is_file()))
 		self.assertEqual([], IssueCommentChecker('src/m_next.py', spec_l['code_payload']['toolCall']['args']['Content'], baseline_source=None, require_new_symbol_comment=True).check())
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :mod:`unittest`
@@ -53,7 +53,7 @@ class T72(unittest.TestCase):
 		base = self._tmp_dir('t2')
 		bdr = CanaryWorkspaceBuilder(base)
 		spec_h = bdr.build_hook_spec_scenario(base / 'stg')
-		tstate = Path(spec_h['proj']) / '\ua616/data/turns' / f"{spec_h['turn_key']}.json"
+		tstate = Path(spec_h['proj']) / 'ꘖ/data/turns' / f"{spec_h['turn_key']}.json"
 		self.assertEqual(('hook_spec', True, True), (spec_h['mode'], Path(spec_h['log']).is_file(), tstate.is_file()))
 		self.assertEqual('open', json.loads(tstate.read_text(encoding='utf-8'))['status'])
 		spec_v = bdr.build_release_validation_spec(base / 'stg', base / 'canon', ('check_stop_gate.py',))

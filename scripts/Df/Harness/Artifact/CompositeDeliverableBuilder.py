@@ -20,7 +20,7 @@ _EXPLICIT_ID_RE = re.compile(r'\s*\{#([^\s}]+)\}\s*$')
 _INTERNAL_ANCHOR_RE = re.compile(r'(\]\()(#[^)\s]+)(\))')
 _MD_LINK_DEST_RE = re.compile(r'(\]\()(<[^>\r\n]+>|[^)\s]+)(\))')
 _ROMAN_VALS = (('M', 1000), ('CM', 900), ('D', 500), ('CD', 400), ('C', 100), ('XC', 90), ('L', 50), ('XL', 40), ('X', 10), ('IX', 9), ('V', 5), ('IV', 4), ('I', 1))
-_UNI_ROMAN_CHARS = {'C': '\u216d', 'D': '\u216e', 'I': '\u2160', 'L': '\u216c', 'M': '\u216f', 'V': '\u2164', 'X': '\u2169'}
+_UNI_ROMAN_CHARS = {'C': 'Ⅽ', 'D': 'Ⅾ', 'I': 'Ⅰ', 'L': 'Ⅼ', 'M': 'Ⅿ', 'V': 'Ⅴ', 'X': 'Ⅹ'}
 class CompositeDeliverableBuilder:
 	# @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.build()`
 	def __init__(self, chat_body: str, artifacts: Sequence[TurnArtifactDescriptor], *, backfilled: bool=False) -> None:

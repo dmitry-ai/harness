@@ -89,7 +89,7 @@ class T25(unittest.TestCase):
 		self.assertEqual([], DfAnalysisValidator('# Unnumbered\nSome text.\n', mode='auto', turn_context={'aspect_policy': TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.heading_numbering': ['chat_reply']}}, 'policy_sha256': 's-obj'})}).validate())
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			tdir, cid, tk = (root / '\ua616/data/turns', '88500000-1111-4222-8333-444444444444', 'tk-885')
+			tdir, cid, tk = (root / 'ꘖ/data/turns', '88500000-1111-4222-8333-444444444444', 'tk-885')
 			tdir.mkdir(parents=True)
 			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
 			TurnPolicyRepository.write_policy(tdir, tk, {'effective': {'grants': {'doc4.heading_numbering': ['chat_reply']}}, 'policy_sha256': 's-disk'}, conversation_id=cid)
@@ -111,7 +111,7 @@ class T25(unittest.TestCase):
 		self.assertTrue({'BACKTICKED_COMMIT_SHA', 'BACKTICKED_URL'}.issubset(codes_both))
 		codes_between = {e['code'] for e in linter.lint('Inline `` ``` `` mention, then **Commit:** `64c99e48` and `HTTPS://Example.com/x`, then `` ``` ``.\n', check_structure_policy=False)}
 		self.assertTrue({'BACKTICKED_COMMIT_SHA', 'BACKTICKED_URL'}.issubset(codes_between))
-		for sample in ('- Commit: `290cd2998b14aaaa9978742ab83041fb830ea321`\n\u041a\u043e\u043c\u043c\u0438\u0442 `abcdef1` \u0441\u043b\u043e\u043c\u0430\u043b.\n', 'See commit SHA `abcdef1`.\n', 'Commits `64c99e48` and `abcdef1`.\n'):
+		for sample in ('- Commit: `290cd2998b14aaaa9978742ab83041fb830ea321`\nКоммит `abcdef1` сломал.\n', 'See commit SHA `abcdef1`.\n', 'Commits `64c99e48` and `abcdef1`.\n'):
 			self.assertIn('BACKTICKED_COMMIT_SHA', {e['code'] for e in linter.lint(sample, check_structure_policy=False)}, sample)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`

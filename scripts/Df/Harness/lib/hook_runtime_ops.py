@@ -25,19 +25,19 @@ ABBR_RE = re.compile(ABBREVIATIONS, re.IGNORECASE)
 # "Implement FreestyleOverrideStore policy preset and CLI":
 # https://github.com/dmitry-ai/harness/issues/1283
 AUX_TURN_SUFFIXES = ('-recovery.json', '-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json', 'pending-sync.json', '-trace-index.json', '-budget.json', '-lite-override.json', '-emergency.json', '-freestyle.json', '-stall.json', '-active-context.json', '-tdd-checkpoint.json', '-issue-first-checkpoint.json', '-repo-touches.json', '-unresolved-actions.json')
-MULTI_SENT_RE = re.compile('(?:[\\u0410-\\u044f\\u0401\\u0451A-Za-z0-9\\u00ab\\u00bb"(),:-]+\\s+){2,}[\\u0410-\\u044f\\u0401\\u0451A-Za-z0-9]+[.!?]\\s+[\\u0410-\\u042f\\u0401A-Z][a-z\\u0430-\\u044f\\u0451A-Za-z0-9]')
+MULTI_SENT_RE = re.compile('(?:[А-яЁёA-Za-z0-9«»"(),:-]+\\s+){2,}[А-яЁёA-Za-z0-9]+[.!?]\\s+[А-ЯЁA-Z][a-zа-яёA-Za-z0-9]')
 # 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 _ANCHOR_LINE_RE = re.compile("^<a\\s+name=['\"][^'\"]+['\"]>\\s*</a>$")
 _FENCE_RE = re.compile('^(`{3,}|~{3,})')
 _WF_BOLD_BULLET_RE = re.compile('^[-*]\\s+\\*\\*[^*]+\\*\\*')
-_WF_BOLD_SENT_RE = re.compile('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451]{3,}[.!?]\\s+[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{2,}\\s+\\S+.*[.!?]\\s*$')
-_WF_PROSE_SENT_RE = re.compile('(?:[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9\\u00ab\\u00bb"(),:-]+\\s+){3,}[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z]{3,}[.!?]\\s+[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{2,}\\s+[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9]+\\s+[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451A-Za-z0-9]+')
+_WF_BOLD_SENT_RE = re.compile('[A-Za-zА-Яа-яЁё]{3,}[.!?]\\s+[A-ZА-ЯЁ][a-zа-яё]{2,}\\s+\\S+.*[.!?]\\s*$')
+_WF_PROSE_SENT_RE = re.compile('(?:[А-Яа-яЁёA-Za-z0-9«»"(),:-]+\\s+){3,}[А-Яа-яЁёA-Za-z]{3,}[.!?]\\s+[A-ZА-ЯЁ][a-zа-яё]{2,}\\s+[А-Яа-яЁёA-Za-z0-9]+\\s+[А-Яа-яЁёA-Za-z0-9]+')
 # @used-by :func:`_scan_hook_line()`
 # @used-by :func:`_scan_workflow_line()`
 def _clean_doc4_line(text: str, *, ignore_case: bool) -> str:
 	cleaned = re.sub('`[^`]*`', 'code', text)
 	cleaned = re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cleaned)
-	cleaned = re.sub('\\u00ab[^\\u00bb]*\\u00bb', '\u00abquote\u00bb', cleaned)
+	cleaned = re.sub('«[^»]*»', '«quote»', cleaned)
 	return re.sub(ABBREVIATIONS, 'abbr', cleaned, flags=re.IGNORECASE if ignore_case else 0)
 # @used-by :func:`dfh_scan_doc4_sentence_issues()`
 def _dispatch_doc4_line(mode: str, idx: int, line: str, stripped: str, lines: list[str], issues: list[str]) -> None:

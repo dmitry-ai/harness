@@ -131,7 +131,7 @@ class ExecutionReceiptRepository:
 		r: Path | None = None
 		parts = start.parts
 		for idx in range(len(parts) - 3):
-			if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
 				cand = Path(*parts[:idx + 2]) / 'turns'
 				if cand.is_dir():
 					r = cand.resolve()

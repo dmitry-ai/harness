@@ -313,7 +313,7 @@ class EvidenceQuerier:
 	# @used-by :meth:`EvidenceQuerier.query()`
 	@staticmethod
 	def __collect_obs_files(pp) -> list[Path]:
-		http_dirs = [d for d in (pp.evidence_dir / 'HTTP', pp.root / '_/\ua616/KB/Evidence/HTTP', pp.root / '\ua616/KB/Evidence/HTTP') if d.is_dir()]
+		http_dirs = [d for d in (pp.evidence_dir / 'HTTP', pp.root / '_/ꘖ/KB/Evidence/HTTP', pp.root / 'ꘖ/KB/Evidence/HTTP') if d.is_dir()]
 		seen_dirs: set[Path] = set()
 		obs_files: list[Path] = []
 		for hd in http_dirs:

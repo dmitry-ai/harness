@@ -11,8 +11,8 @@ class EpistemicRegimeSpecification:
 	__MIN_SWITCH_LEN = 25
 	__MIN_WHY_LEN = 25
 	__MIN_WINNING_LEN = 10
-	__OPTIONS_REQ_RE = re.compile(r'(?i)(?:\b(?:\u0441\u0440\u0430\u0432\u043d\w*|\u043f\u0440\u0435\u0434\u043b\u043e\u0436\w*|\u0440\u0430\u0441\u0441\u043c\u043e\u0442\u0440\w*|\u043e\u0446\u0435\u043d\w*|\u043f\u043e\u043a\u0430\u0436\w*)\s+(?:\u043d\u0435\u0441\u043a\u043e\u043b\u044c\u043a\u043e\s+)?(?:\u0432\u0430\u0440\u0438\u0430\u043d\u0442\w*|\u0441\u043f\u043e\u0441\u043e\u0431\w*|\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\w*|\u043f\u043e\u0434\u0445\u043e\u0434\w*)|\b\u043a\u0430\u043a\u0438\u0435\s+\u0435\u0441\u0442\u044c\s+(?:\u0432\u0430\u0440\u0438\u0430\u043d\u0442\w*|\u0441\u043f\u043e\u0441\u043e\u0431\w*|\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\w*)|\b(?:compare|evaluate|propose|list|weigh)\s+(?:the\s+|multiple\s+|different\s+)?(?:options?|alternatives?|approaches?|trade-?offs?)\b|\bpros\s+and\s+cons\b)')
-	__VIOLATED_INV_RE = re.compile(r'(?i)(?:violated\s+invariant|\u043d\u0430\u0440\u0443\u0448\u0435\u043d\u043d\u044b\u0439\s+\u0438\u043d\u0432\u0430\u0440\u0438\u0430\u043d\u0442|(?:violates?|\u043d\u0430\u0440\u0443\u0448\u0430\u0435\u0442)\s+`?(?:source_of_truth_boundary|external_spec_conformance|producer_consumer_roundtrip|liveness_no_self_lock|runtime_budget))')
+	__OPTIONS_REQ_RE = re.compile(r'(?i)(?:\b(?:сравн\w*|предлож\w*|рассмотр\w*|оцен\w*|покаж\w*)\s+(?:несколько\s+)?(?:вариант\w*|способ\w*|альтернатив\w*|подход\w*)|\bкакие\s+есть\s+(?:вариант\w*|способ\w*|альтернатив\w*)|\b(?:compare|evaluate|propose|list|weigh)\s+(?:the\s+|multiple\s+|different\s+)?(?:options?|alternatives?|approaches?|trade-?offs?)\b|\bpros\s+and\s+cons\b)')
+	__VIOLATED_INV_RE = re.compile(r'(?i)(?:violated\s+invariant|нарушенный\s+инвариант|(?:violates?|нарушает)\s+`?(?:source_of_truth_boundary|external_spec_conformance|producer_consumer_roundtrip|liveness_no_self_lock|runtime_budget))')
 	# @used-by :meth:`EpistemicRegimeSpecification.__evaluate_method_groups()`
 	@staticmethod
 	def __extract_paradigm_blocks(section_body: str) -> tuple[str, str]:

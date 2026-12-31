@@ -7,7 +7,7 @@ import re
 class Doc5VerbatimDescCheck:
 	ASPECT_ID = 'doc5.verbatim_desc'
 	RULE_REF = 'DOC-5'
-	__VERBATIM_RE = re.compile(r'```|^\s*>\s*\S|\u00ab[^\u00bb]{4,}\u00bb|"[^"\n]{4,}"|`[^`\n]{3,}`', re.M)
+	__VERBATIM_RE = re.compile(r'```|^\s*>\s*\S|«[^»]{4,}»|"[^"\n]{4,}"|`[^`\n]{3,}`', re.M)
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		ht = ctx.heading_tree()

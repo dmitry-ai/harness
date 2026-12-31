@@ -15,8 +15,8 @@ class DiagnosticRepoScopeSpecification:
 	__CLI_PY_CMD_RE = re.compile(r'(?i)\b(?:harness|df_github_issue)\.py\s+[a-z][a-z0-9-]+')
 	__DIAG_MARKER_RE = re.compile(r'(?m)(?:^|\s|`|\*\*)(?:C|H|M)-[1-9]\d*\b')
 	__M_MARKER_RE = re.compile(r'(?m)(?:^|\s|`|\*\*)M-[1-9]\d*\b')
-	__REL_PY_RE = re.compile(r'(?<![A-Za-z0-9_./\\:\u2c0f\u227b\u2655\u26ef+-])([A-Za-z0-9_.\u2c0f\u227b\u2655\u26ef-]+(?:[/\\][A-Za-z0-9_.\u2c0f\u227b\u2655\u26ef-]+)+\.py)\b')
-	__SKIP_WALK_DIRS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', '\ua616', '\ua66e'})
+	__REL_PY_RE = re.compile(r'(?<![A-Za-z0-9_./\\:Ⰿ≻♕⛯+-])([A-Za-z0-9_.Ⰿ≻♕⛯-]+(?:[/\\][A-Za-z0-9_.Ⰿ≻♕⛯-]+)+\.py)\b')
+	__SKIP_WALK_DIRS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', 'ꘖ', 'ꙮ'})
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__match_unstructured_repos()`
 	def __init__(self, ws_repo: Path, ws_slug: str, *, ws_root: Path | None=None) -> None:
 		self.__ws_repo = ws_repo

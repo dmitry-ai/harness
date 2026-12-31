@@ -20,7 +20,7 @@ _DISCLOSE_WT_RE = re.compile(r'(?i)(?:worktree|permission\s+denied|failed\s+to\s
 _PYTEST_NOISE_RE = re.compile(r'(?i)(?:^|\n)\s*(?:Ran\s+\d+\s+tests?|={3,}\s*(?:test session|FAILURES|ERRORS)|\bFAILED\s+\S+::)')
 _STILL_ACTIVE = 259
 _WT_ERR_RE = re.compile(r"(?:error:\s+failed\s+to\s+delete\s+'[^']*(?:worktrees|ꘖ/data/worktrees)[^']*':\s*Permission\s+denied|fatal:[^\r\n]*worktree[^\r\n]*remove[^\r\n]*(?:denied|failed))", re.IGNORECASE)
-_WT_PATH_RE = re.compile(r'(?:^|/)(?:\ua616/data/worktrees|\.git/worktrees)/', re.IGNORECASE)
+_WT_PATH_RE = re.compile(r'(?:^|/)(?:ꘖ/data/worktrees|\.git/worktrees)/', re.IGNORECASE)
 # @used-by :func:`_registry_runtime_files()`
 # @used-by :func:`_runtime_issues_from_data()`
 # @used-by :func:`dfh_is_live_runtime_data_file()`

@@ -146,7 +146,7 @@ class T73(unittest.TestCase):
 		runner = lambda argv, input_text=None: SimpleNamespace(returncode=0, stderr='', stdout=json.dumps(fetched))
 		res = GitHubReleaseService(gh_runner=runner, issue_number=42).create(repo='dmitry-ai/mod', tag='1.0.0', title='1.0.0', body='Notes', project_root=root)
 		self.assertEqual((42, 'https://github.com/dmitry-ai/mod/issues/42'), (res['issue_number'], res['issue_url']))
-		saved = json.loads((root / '\ua616/KB/Evidence/GitHub/dmitry-ai__mod/release-1.0.0.json').read_text(encoding='utf-8'))
+		saved = json.loads((root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__mod/release-1.0.0.json').read_text(encoding='utf-8'))
 		self.assertEqual((42, 'https://github.com/dmitry-ai/mod/issues/42', True), (saved['issue_number'], saved['issue_url'], saved['verified']))
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :mod:`unittest`
@@ -178,7 +178,7 @@ class T73(unittest.TestCase):
 		root = self._case_dir('close_ver_rel')
 		sha = 'e' * 40
 		repo = self._make_git_repo('close_ver_repo', 'dmitry-ai/mod', sha)
-		ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__mod'
+		ev_dir = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__mod'
 		ev_dir.mkdir(parents=True, exist_ok=True)
 		rel_p = ev_dir / 'release-1.0.0.json'
 		rel_p.write_text(json.dumps({'draft': False, 'html_url': 'https://github.com/dmitry-ai/mod/releases/tag/1.0.0', 'issue_number': 7, 'issue_url': 'https://github.com/dmitry-ai/mod/issues/7', 'kind': 'release', 'repo': 'dmitry-ai/mod', 'tag_name': '1.0.0', 'target_commitish': sha, 'verified': True}), encoding='utf-8')
@@ -254,13 +254,13 @@ class T73(unittest.TestCase):
 	def t13(self) -> None:
 		root, sha = (self._case_dir('f4_f5_ver'), 'c' * 40)
 		repo = self._make_git_repo('f4_f5_repo', 'dmitry-ai/mod', sha)
-		legacy_dir, custom_dir = (root / '\ua616/KB/Evidence/GitHub/dmitry-ai__mod', root / 'custom_ev/GitHub/dmitry-ai__mod')
+		legacy_dir, custom_dir = (root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__mod', root / 'custom_ev/GitHub/dmitry-ai__mod')
 		for d in (legacy_dir, custom_dir):
 			d.mkdir(parents=True, exist_ok=True)
 		fake_cache = SimpleNamespace(dirty_referencing_issue=lambda *a, **k: [], find_commit_for_issue=lambda *a, **k: None)
 		ver = IssueCloseVerifier(SimpleNamespace(root=repo))
 		base_rel = {'html_url': 'https://github.com/dmitry-ai/mod/releases/tag/1.0.0', 'issue_number': 9, 'kind': 'release', 'repo': 'dmitry-ai/mod', 'tag_name': '1.0.0', 'target_commitish': sha}
-		fake_pp = SimpleNamespace(agent_dir=root / '\ua616', evidence_dir=root / 'custom_ev', fs_version=2, has_overlay=True, root=root, turns_dir=root / '\ua616/data/turns')
+		fake_pp = SimpleNamespace(agent_dir=root / 'ꘖ', evidence_dir=root / 'custom_ev', fs_version=2, has_overlay=True, root=root, turns_dir=root / 'ꘖ/data/turns')
 		with mock.patch.object(path_registry, 'project_paths', return_value=fake_pp), mock.patch.object(path_registry, 'workspace_override', return_value=None):
 			for bad in ({**base_rel, 'draft': False}, {**base_rel, 'verified': True}, {**base_rel, 'draft': 0, 'verified': 1}):
 				(legacy_dir / 'release-1.0.0.json').write_text(json.dumps(bad), encoding='utf-8')
@@ -348,7 +348,7 @@ class T73(unittest.TestCase):
 	# @used-by :meth:`T73.t15()`
 	@staticmethod
 	def _ev_files(*args: object) -> list[Path]:
-		p = Path(str(args[1])) / '\ua616/KB/Evidence/GitHub' / str(args[2]).replace('/', '__') / str(args[3])
+		p = Path(str(args[1])) / 'ꘖ/KB/Evidence/GitHub' / str(args[2]).replace('/', '__') / str(args[3])
 		return [p] if p.is_file() else []
 	# 2026-12-27
 	# "Close orphan open issue blind spot in touched repositories":
@@ -359,7 +359,7 @@ class T73(unittest.TestCase):
 	# @used-by :meth:`T73.t9()`
 	@staticmethod
 	def _fast_pp(root: Path) -> SimpleNamespace:
-		return SimpleNamespace(agent_dir=root / '\ua616', code_repos=(), evidence_dir=root / '\ua616/KB/Evidence', fs_version=2, grounding_cache_json=root / '\ua616/data/grounding-cache.json', has_overlay=False, journal_dir=root / '\ua66e', kb_dir=root / '\ua616/KB', root=root, turns_dir=root / '\ua616/data/turns')
+		return SimpleNamespace(agent_dir=root / 'ꘖ', code_repos=(), evidence_dir=root / 'ꘖ/KB/Evidence', fs_version=2, grounding_cache_json=root / 'ꘖ/data/grounding-cache.json', has_overlay=False, journal_dir=root / 'ꙮ', kb_dir=root / 'ꘖ/KB', root=root, turns_dir=root / 'ꘖ/data/turns')
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`T73.t11()`
 	# @used-by :meth:`T73.t13()`
@@ -386,7 +386,7 @@ class T73(unittest.TestCase):
 	# @used-by :meth:`T73.t3()`
 	@staticmethod
 	def _write_issue_ev(root: Path, slug: str, num: int, extra: dict | None=None) -> Path:
-		ev_dir = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__')
+		ev_dir = root / 'ꘖ/KB/Evidence/GitHub' / slug.replace('/', '__')
 		ev_dir.mkdir(parents=True, exist_ok=True)
 		rec = {'body': '# Problem\n\nUntouched repo issue.\n', 'html_url': f'https://github.com/{slug}/issues/{num}', 'issue_number': num, 'number': num, 'repo': slug, 'state': 'open', 'title': f'Issue {num}', **(extra or {})}
 		p = ev_dir / f'issue-{num}.json'

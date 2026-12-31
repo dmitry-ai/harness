@@ -49,7 +49,7 @@ class BudgetEvaluator:
 		cont_low = pp.continuation_md.as_posix().lower()
 		kb_prefix = pp.kb_dir.as_posix().lower().rstrip('/') + '/'
 		touched = [str(x).replace('\\', '/').lower() for x in (self.__turn.get('touched_files') or ())]
-		continuation_saved = any((x.endswith('/data/continuation.md') or x.endswith('\ua616/data/continuation.md') or x == cont_low for x in touched))
-		kb_saved = any(('/\ua616/kb/' in x or x.endswith('/kb/analysis.md') or x.endswith('/kb/analysis.json') or x.startswith(kb_prefix) for x in touched))
+		continuation_saved = any((x.endswith('/data/continuation.md') or x.endswith('ꘖ/data/continuation.md') or x == cont_low for x in touched))
+		kb_saved = any(('/ꘖ/kb/' in x or x.endswith('/kb/analysis.md') or x.endswith('/kb/analysis.json') or x.startswith(kb_prefix) for x in touched))
 		# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 		return {'verified': True, 'checkpoint_count': cp_count, 'max_checkpoints': None, 'tool_step_count': tool_steps, 'max_tool_steps': None, 'window_5h_tool_steps': window_5h_steps, 'max_window_5h_tool_steps': None, 'client_artifacts_scoped': is_client_proj, 'graceful_checkpoint_required': False, 'continuation_saved': continuation_saved, 'kb_saved': kb_saved}

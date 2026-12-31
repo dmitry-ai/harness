@@ -15,7 +15,7 @@ class ArchPrepareCommandParser:
 	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 	__FLAG_MAP = {'--issue': 'issue_url', '--kind': 'kind', '--parent': 'parent_id', '--pivot-builder': 'pivot_builder', '--remediation-log': 'remediation_log', '--repo': 'repo', '--spec-file': 'spec_file'}
 	__LIST_FLAGS = {'--file': 'files', '--remediation': 'remediations'}
-	__PKG_REF_RE = re.compile(r'((?:[^\s"\'`]*[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\][A-Za-z0-9._-]+\.json)')
+	__PKG_REF_RE = re.compile(r'((?:[^\s"\'`]*[/\\])?ꘖ[/\\]data[/\\]arch-reviews[/\\]packages[/\\][A-Za-z0-9._-]+\.json)')
 	# @used-by :meth:`ArchPrepareCommandParser.__parse_tokens()`
 	@staticmethod
 	def __consume_opt(tokens: list[str], idx: int) -> tuple[str | None, str | None, int]:

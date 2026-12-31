@@ -57,8 +57,8 @@ class T28(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = clone_template_git_repo(Path(td).resolve() / 'r')
 			events = [
-				EventsExtractor.build_file_write_event(1, root / 'tests/21\u201340/28.py', non_executable=False),
-				EventsExtractor.build_command_event(2, 'php vendor/bin/phpunit --stop-on-failure tests/21\u201340/28.py', ['Command exited with code 1.\nFAILURES!'], cwd=root),
+				EventsExtractor.build_file_write_event(1, root / 'tests/21–40/28.py', non_executable=False),
+				EventsExtractor.build_command_event(2, 'php vendor/bin/phpunit --stop-on-failure tests/21–40/28.py', ['Command exited with code 1.\nFAILURES!'], cwd=root),
 				EventsExtractor.build_file_write_event(3, root / 'scripts/Df/Harness/Tdd/CommandInspector.py', non_executable=False),
 				EventsExtractor.build_command_event(4, 'php vendor/bin/phpunit --stop-on-failure tests', ['Command exited with code 0.\nOK (1 test, 4 assertions)'], cwd=root),
 			]
@@ -82,7 +82,7 @@ class T28(unittest.TestCase):
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		xml_sample = '<pdf2xml><page number="1"><fontspec id="0" size="12" family="Helvetica"/><fontspec id="1" size="16" family="Helvetica-Bold"/><text top="40" left="50" height="18" font="1">Phase 1: Overview</text><text top="80" left="50" height="14" font="0">\u2022</text><text top="80" left="70" height="14" font="1">Goal:</text><text top="80" left="115" height="14" font="0">Fix <a href="https://example.org/checkout">checkout</a> server-</text><text top="98" left="70" height="14" font="0">side pipeline.</text></page></pdf2xml>'
+		xml_sample = '<pdf2xml><page number="1"><fontspec id="0" size="12" family="Helvetica"/><fontspec id="1" size="16" family="Helvetica-Bold"/><text top="40" left="50" height="18" font="1">Phase 1: Overview</text><text top="80" left="50" height="14" font="0">•</text><text top="80" left="70" height="14" font="1">Goal:</text><text top="80" left="115" height="14" font="0">Fix <a href="https://example.org/checkout">checkout</a> server-</text><text top="98" left="70" height="14" font="0">side pipeline.</text></page></pdf2xml>'
 		with patch.object(PdfMarkdownExtractor, '_run_poppler', return_value=xml_sample):
 			md_xml = PdfMarkdownExtractor(b'%PDF-1.4').extract()
 		self.assertIn('## Phase 1: Overview', md_xml)
@@ -104,9 +104,9 @@ class T28(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			self.assertFalse(dfh_is_client_deliverable_path(base / '\u2c0f/\u227b/\u2655/\u26ef/app/Foo.php', base))
+			self.assertFalse(dfh_is_client_deliverable_path(base / 'Ⰿ/≻/♕/⛯/app/Foo.php', base))
 			self.assertTrue(dfh_is_client_deliverable_path(base / 'letters/reply.md', base))
-			self.assertTrue(dfh_is_client_deliverable_path(base / '\u2c0f/\u227b/\u2655/draft.md', base))
+			self.assertTrue(dfh_is_client_deliverable_path(base / 'Ⰿ/≻/♕/draft.md', base))
 			self.assertTrue(dfh_is_excluded_meta_rel('.git') and dfh_is_excluded_meta_rel('sub/.git') and dfh_is_excluded_meta_rel('.git/HEAD'))
 			self.assertFalse(dfh_is_excluded_meta_rel('.gitignore') or dfh_is_excluded_meta_rel('app/Foo.php'))
 			bound_cmd = f'$dst = "{base.as_posix()}"; foreach ($f in @("a.txt")) {{ Copy-Item -Force a.txt "$dst/$f" }}'

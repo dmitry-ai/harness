@@ -10,7 +10,7 @@ _ALLOWED_CONSTANTS = frozenset({'100', '1000', '1024', '60', '24', '3600'})
 _APPROX_REL_TOL = Decimal('0.05')
 _HYPHEN_RANGE_RE = re.compile(r'^\d+-\d+$')
 _NUM_EXPR_TOK = '-?\\d+(?:[ \\u00a0\\u202f]\\d{3})*(?:[.,]\\d+)*'
-_INLINE_EQ_RE = re.compile('(?<![A-Za-z0-9_./])' + f'((?:\\(\\s*)*{_NUM_EXPR_TOK}(?:\\s*\\))*(?:\\s*[+\\-*/\\u2212\\u00d7\\u00f7]\\s*(?:\\(\\s*)*{_NUM_EXPR_TOK}(?:\\s*\\))*)+)' + '\\s*(=|\\u2248|~=|\\u2245)\\s*' + f'({_NUM_EXPR_TOK})(\\s*%)?')
+_INLINE_EQ_RE = re.compile('(?<![A-Za-z0-9_./])' + f'((?:\\(\\s*)*{_NUM_EXPR_TOK}(?:\\s*\\))*(?:\\s*[+\\-*/\\u2212\\u00d7\\u00f7]\\s*(?:\\(\\s*)*{_NUM_EXPR_TOK}(?:\\s*\\))*)+)' + '\\s*(=|≈|~=|≅)\\s*' + f'({_NUM_EXPR_TOK})(\\s*%)?')
 _UNIT_FACTORS: dict[str, tuple[int, ...]] = {'day': (86400,), 'days': (86400,), 'g': (1000000000,), 'gb': (1000000000, 1073741824), 'gib': (1073741824,), 'h': (3600,), 'hour': (3600,), 'hours': (3600,), 'hr': (3600,), 'hrs': (3600,), 'k': (1000,), 'kb': (1000, 1024), 'kib': (1024,), 'm': (1000000,), 'mb': (1000000, 1048576), 'mib': (1048576,), 'min': (60,), 'mins': (60,), 'minute': (60,), 'minutes': (60,), 's': (1000,), 'sec': (1000,), 'second': (1000,), 'seconds': (1000,), 'tb': (1000000000000, 1099511627776), 'tib': (1099511627776,)}
 _UNIT_TOK_RE = re.compile(r'^\s*([A-Za-z]{1,8})\b')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380

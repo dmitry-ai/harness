@@ -177,16 +177,16 @@ class T54(unittest.TestCase):
 		root = self._tmp_root('t11')
 		tdir, jdir = self._seed_dirs(root)
 		for st in (1, 3):
-			(jdir / f'\u227b/1\u201320/{st}.md').write_bytes(b'q')
-			(jdir / f'\u227a/1\u201320/{st}.md').write_bytes(b'a')
+			(jdir / f'≻/1–20/{st}.md').write_bytes(b'q')
+			(jdir / f'≺/1–20/{st}.md').write_bytes(b'a')
 		(tdir / 'k_live.json').write_text(json.dumps({'conversation_id': self._OTHER, 'journal': str(jdir), 'key': 'k_live', 'native_start_step': 0, 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
 		pp = SimpleNamespace(journal_dir=jdir, rel_to_root=lambda p: Path(p).as_posix(), root=root)
-		with patch('Df.Harness.lib.journal_core.dfh_journal_data_dir_for', return_value=root / '\ua616/data'), patch('Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity', return_value=jdir):
+		with patch('Df.Harness.lib.journal_core.dfh_journal_data_dir_for', return_value=root / 'ꘖ/data'), patch('Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity', return_value=jdir):
 			self._write_res(jdir, {'k_live': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [2]}})
 			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='running_live'):
 				self.assertEqual([], dfh_check_project_journal_problems(pp))
-				(jdir / '\u227b/1\u201320/5.md').write_bytes(b'q')
-				(jdir / '\u227a/1\u201320/5.md').write_bytes(b'a')
+				(jdir / '≻/1–20/5.md').write_bytes(b'q')
+				(jdir / '≺/1–20/5.md').write_bytes(b'a')
 				probs = dfh_check_project_journal_problems(pp)
 			self.assertTrue(['journal.step_gap'] == [p['code'] for p in probs] and ': 4 (' in probs[0]['message'] and '2' not in probs[0]['message'])
 			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='idle_no_completed_turns'):
@@ -199,17 +199,17 @@ class T54(unittest.TestCase):
 		root = self._tmp_root('t12')
 		tdir, jdir = self._seed_dirs(root)
 		for st in (1, 3):
-			(jdir / f'\u227b/1\u201320/{st}.md').write_bytes(b'q')
-			(jdir / f'\u227a/1\u201320/{st}.md').write_bytes(b'a')
+			(jdir / f'≻/1–20/{st}.md').write_bytes(b'q')
+			(jdir / f'≺/1–20/{st}.md').write_bytes(b'a')
 		for tk in ('k_live', 'k_hi'):
 			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._OTHER, 'journal': str(jdir), 'key': tk, 'native_start_step': 0, 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
 		pp = SimpleNamespace(journal_dir=jdir, rel_to_root=lambda p: Path(p).as_posix(), root=root)
 		# @used-by :meth:`T54.t12()`
 		def _commit_5(*_a):
-			(jdir / '\u227b/1\u201320/5.md').write_bytes(b'q')
-			(jdir / '\u227a/1\u201320/5.md').write_bytes(b'a')
+			(jdir / '≻/1–20/5.md').write_bytes(b'q')
+			(jdir / '≺/1–20/5.md').write_bytes(b'a')
 			return 'running_live'
-		with patch('Df.Harness.lib.journal_core.dfh_journal_data_dir_for', return_value=root / '\ua616/data'), patch('Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity', return_value=jdir):
+		with patch('Df.Harness.lib.journal_core.dfh_journal_data_dir_for', return_value=root / 'ꘖ/data'), patch('Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity', return_value=jdir):
 			self._write_res(jdir, {'k_live': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [2]}, 'k_hi': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-2'], 'steps': [4]}})
 			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='summary_db_unavailable'):
 				probs_u = dfh_check_project_journal_problems(pp)
@@ -270,10 +270,10 @@ class T54(unittest.TestCase):
 	# @used-by :meth:`T54.t8()`
 	@staticmethod
 	def _seed_dirs(root: Path) -> tuple[Path, Path]:
-		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
+		tdir, jdir = (root / 'ꘖ/data/turns', root / 'ꙮ')
 		tdir.mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
+		(jdir / '≻/1–20').mkdir(parents=True, exist_ok=True)
+		(jdir / '≺/1–20').mkdir(parents=True, exist_ok=True)
 		return (tdir, jdir)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by tests/41–60/54.py

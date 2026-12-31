@@ -225,7 +225,7 @@ class T111(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1193
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		root = 'C:/work/m/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef/2/latest'
+		root = 'C:/work/m/Ⰿ/≻/♕/⛯/𝐖/⛯/2/latest'
 		out = f'Initialized empty Git repository in {root}/.git/\n'
 		evs = _warm_rie(221, 'git -C $store init -b main', (out,), cwd=self._TMP_ROOT).extract()
 		self.assertEqual(1, len(evs))
@@ -276,7 +276,7 @@ class T111(unittest.TestCase):
 	@classmethod
 	def _seed_live(cls, name: str, cid: str, tk: str, call: tuple[str, int]) -> tuple[Path, Path, Path, dict]:
 		root = cls._TMP_ROOT / name
-		turns, repo, be = (root / '\ua616/data/turns', root / 'repo', root / 'ag')
+		turns, repo, be = (root / 'ꘖ/data/turns', root / 'repo', root / 'ag')
 		turns.mkdir(parents=True, exist_ok=True)
 		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
 		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')

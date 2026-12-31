@@ -186,7 +186,7 @@ class IdeaPhpInspectionRunner:
 			r = self.__empty_result([f"No target PHP files (.php/.phtml) found in inspection scope: {Path(ctx['scope_dir']).as_posix()}"], min_severity=sev)
 		else:
 			paths, perrs = self.__resolve_tool_paths(bool(ctx['idea_macros']))
-			r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__run_locked(ctx['workspace_root'] / '\ua616/data/idea-inspect' / ctx['workspace_root'].name, paths, ctx, (sev, timeout))
+			r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__run_locked(ctx['workspace_root'] / 'ꘖ/data/idea-inspect' / ctx['workspace_root'].name, paths, ctx, (sev, timeout))
 		return r
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":

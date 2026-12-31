@@ -17,7 +17,7 @@ class MagentoHelper:
 	# "Remove contradictory Magento var sourceFolder from IDEA module IML":
 	# https://github.com/dmitry-ai/harness/issues/1440
 	DEFAULT_SOURCES: tuple[tuple[str, bool], ...] = ()
-	SLOT1_SUFFIX = '\u26ef \U0001d40c'
+	SLOT1_SUFFIX = '⛯ 𝐌'
 	__APACHE_DOCROOT_RE = re.compile(r'''(?im)^\s*DocumentRoot\s+(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s;#\r\n]+))''')
 	__NGINX_MAGE_RE = re.compile(r'''(?im)^\s*set\s+\$MAGE_ROOT\s+(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^;\s\r\n]+))\s*;''')
 	__NGINX_ROOT_RE = re.compile(r'''(?im)^\s*root\s+(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^;\s\r\n]+))\s*;''')
@@ -223,12 +223,12 @@ class MagentoHelper:
 		if roots:
 			apps = ctx.project_config.get('apps') if isinstance(ctx.project_config, dict) else None
 			if not isinstance(apps, list) or 'magento' not in apps:
-				warnings.append('Missing "apps": ["magento"] in \ua616/project.json')
+				warnings.append('Missing "apps": ["magento"] in ꘖ/project.json')
 			if not ctx.app_config('magento').get('owned_modules'):
-				warnings.append('Missing owned_modules in \ua616/apps/magento/config.json')
+				warnings.append('Missing owned_modules in ꘖ/apps/magento/config.json')
 			envs = ctx.environments.get('environments') if isinstance(ctx.environments, dict) else None
 			if not isinstance(envs, dict) or not (envs.get('local') or {}).get('url'):
-				warnings.append('Missing environments.local.url in \ua616/environments.json')
+				warnings.append('Missing environments.local.url in ꘖ/environments.json')
 			MagentoHelper.__audit_vhosts(ctx, roots[0], errors)
 		return (errors, warnings)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008

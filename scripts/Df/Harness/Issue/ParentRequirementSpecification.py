@@ -13,7 +13,7 @@ from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.shell import dfh_extract_issue_urls, dfh_parse_issue_url
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class ParentRequirementSpecification:
-	__REPLACE_REF_RE = re.compile(r'\b(?:replac(?:e|es|ed|ing|ement(?:\s+for)?)|supersed(?:e|es|ed|ing)|unblock(?:s|ed|ing)?|follow(?:-|\s*)up(?:\s+(?:to|for|from))?|retry(?:ing)?|re-?implement(?:s|ed|ing)?|continuation\s+of|\u0437\u0430\u043c\u0435\u043d(?:\u0430|\u044f\u0435\u0442|\u0438\u0442\u044c|\u044f\u044e\u0449\u0438\u0439)|\u043f\u0435\u0440\u0435\u043e\u0442\u043a\u0440\u044b\u0432(?:\u0430\u0435\u0442|\u0430\u0442\u044c)|\u0440\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432(?:\u043a\u0430|\u0430\u0442\u044c))\b[^.\n]{0,80}?(?:https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)|#(\d+)\b)', re.I)
+	__REPLACE_REF_RE = re.compile(r'\b(?:replac(?:e|es|ed|ing|ement(?:\s+for)?)|supersed(?:e|es|ed|ing)|unblock(?:s|ed|ing)?|follow(?:-|\s*)up(?:\s+(?:to|for|from))?|retry(?:ing)?|re-?implement(?:s|ed|ing)?|continuation\s+of|замен(?:а|яет|ить|яющий)|переоткрыв(?:ает|ать)|разблокиров(?:ка|ать))\b[^.\n]{0,80}?(?:https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)|#(\d+)\b)', re.I)
 	# @used-by :meth:`ParentRequirementSpecification.check_commit_requires_parent()`
 	@classmethod
 	def __active_turn_issue_actions(cls, turns_dir: Path, proj_roots: Sequence[Path], repo_root: Path, slug: str) -> tuple[set[int], dict[int, dict[str, Any]], str | None]:
@@ -216,9 +216,9 @@ class ParentRequirementSpecification:
 	def __resolve_turn_roots(repo_root: Path, project_root: Path | None) -> tuple[Path, list[Path]]:
 		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 		eff_proj = Path(project_root).resolve() if None is not project_root else Path(repo_root).resolve()
-		turns_dir = ExecutionReceiptRepository.resolve_turns_dir(target_path=repo_root) or (eff_proj / '\ua616/data/turns')
+		turns_dir = ExecutionReceiptRepository.resolve_turns_dir(target_path=repo_root) or (eff_proj / 'ꘖ/data/turns')
 		proj_roots = [eff_proj]
-		if ('\ua616', 'data', 'turns') == (turns_dir.parent.parent.name, turns_dir.parent.name, turns_dir.name) and turns_dir.parent.parent.parent not in proj_roots:
+		if ('ꘖ', 'data', 'turns') == (turns_dir.parent.parent.name, turns_dir.parent.name, turns_dir.name) and turns_dir.parent.parent.parent not in proj_roots:
 			proj_roots.append(turns_dir.parent.parent.parent)
 		return (turns_dir, proj_roots)
 	# @used-by :meth:`ParentRequirementSpecification.__check_replacement_refs()`

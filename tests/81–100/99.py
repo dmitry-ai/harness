@@ -111,7 +111,7 @@ class T99(unittest.TestCase):
 		dfh_clear_in_process_trace_cache()
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td)
-			(root / '\ua616/data/turns').mkdir(parents=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True)
 			tx = root / 'transcript_full.jsonl'
 			l1 = (json.dumps({'content': self._TRICKY, 'step_index': 1, 'type': 'USER_INPUT'}, ensure_ascii=False) + '\n').encode('utf-8')
 			l2 = (json.dumps({'content': 'done', 'step_index': 2, 'type': 'PLANNER_RESPONSE'}, ensure_ascii=False) + '\n').encode('utf-8')
@@ -119,7 +119,7 @@ class T99(unittest.TestCase):
 			rows1 = TraceEventCache(tx, cwd=root).run()
 			self.assertEqual([1], [r['step_index'] for r in rows1])
 			self.assertEqual(0, len(MEM_CACHE))
-			idx_files = list((root / '\ua616/data/turns').glob('*-trace-index.json'))
+			idx_files = list((root / 'ꘖ/data/turns').glob('*-trace-index.json'))
 			self.assertEqual(len(l1), dfh_load_disk_index(idx_files[0])['offset'])
 			tx.write_bytes(l1 + l2)
 			rows2 = TraceEventCache(tx, cwd=root).run()
@@ -133,7 +133,7 @@ class T99(unittest.TestCase):
 		dfh_clear_in_process_trace_cache()
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td)
-			(root / '\ua616/data/turns').mkdir(parents=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True)
 			corrupt = root / 'corrupt.jsonl'
 			corrupt.write_bytes(b'{bad}\n{"step_index":2}\n')
 			rows, hit, parsed, trunc = dfh_read_from_disk(corrupt, str(corrupt), corrupt.stat().st_size, None)
@@ -207,7 +207,7 @@ class T99(unittest.TestCase):
 			loaded = dfh_load_turn_rows({'source_file': str(tx)}, {'start_step': 0})
 			self.assertEqual(2, len(loaded))
 			self.assertEqual(self._TRICKY, loaded[1]['content'])
-			inc_f = root / '\ua616/data/telemetry/turn-incidents.jsonl'
+			inc_f = root / 'ꘖ/data/telemetry/turn-incidents.jsonl'
 			inc_f.parent.mkdir(parents=True)
 			inc_f.write_bytes((json.dumps({'detail': self._TRICKY, 'kind': 'exit_nonzero', 'turn_key': 'tk1'}, ensure_ascii=False) + '\n{bad}\n').encode('utf-8'))
 			fails = CommandHygieneAuditSpecification.detect_cli_failures({'root': str(root), 'turn_state': {'key': 'tk1'}})

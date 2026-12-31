@@ -14,7 +14,7 @@ import symtable
 class PythonIntegrity:
 	# 2026-11-28 "Allow Python 3.15 PEP 649 annotation globals in PythonIntegrity": https://github.com/dmitry-ai/harness/issues/432
 	__BUILTIN_NAMES = frozenset(dir(builtins)) | frozenset({'__all__', '__annotate__', '__annotate_func__', '__annotations__', '__builtins__', '__cached__', '__class__', '__conditional_annotations__', '__doc__', '__file__', '__loader__', '__module__', '__name__', '__package__', '__path__', '__qualname__', '__spec__', '__warningregistry__'})
-	__SKIP_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e'})
+	__SKIP_PARTS = frozenset({'.git', '__pycache__', 'node_modules', 'ꘖ', 'ꙮ'})
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
@@ -173,7 +173,7 @@ class PythonIntegrity:
 		repo = Path(repo_root).resolve()
 		chk_size, chk_params = PythonIntegrity.__code_size_flags(repo, policy)
 		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
-		py_rels = [rel for rel in sorted(rel_paths or ()) if rel.lower().endswith('.py') and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')))]
+		py_rels = [rel for rel in sorted(rel_paths or ()) if rel.lower().endswith('.py') and (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')))]
 		Enforcement.prewarm_staged(repo, py_rels, use_index=False)
 		errs: list[str] = []
 		for rel in py_rels:
@@ -196,7 +196,7 @@ class PythonIntegrity:
 		chk_size, chk_params = PythonIntegrity.__code_size_flags(wt, policy)
 		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 		raw = df_git_read_text(wt, 'diff', '--name-only', '--diff-filter=ACMR', '-z', f'{target_branch}..HEAD') or ''
-		py_rels = sorted({ln.strip() for ln in raw.split('\x00') if ln.strip() and ln.strip().lower().endswith('.py') and (not ln.strip().casefold().startswith(('\ua616/', '\ua66e/', '.git/')))})
+		py_rels = sorted({ln.strip() for ln in raw.split('\x00') if ln.strip() and ln.strip().lower().endswith('.py') and (not ln.strip().casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')))})
 		base_map = GitBatchBlobReader.read_batch_text(wt, [f'{target_branch}:{rel}' for rel in py_rels]) if py_rels else {}
 		errs: list[str] = []
 		for rel in py_rels:

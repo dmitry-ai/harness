@@ -22,7 +22,7 @@ class Syncer:
 	PHP_SUFFIXES = frozenset({'.php', '.phtml'})
 	__ATTR_OVERRIDE_RE = re.compile(r'#\[[^\]]*\bOverride\b')
 	__SELF_CALL_RE = re.compile(r'\bself::([A-Za-z_]\w*)\s*\(')
-	__SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'generated', 'node_modules', 'out', 'pub', 'target', 'var', 'vendor', 'venv', '\ua616', '\ua66e'})
+	__SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'generated', 'node_modules', 'out', 'pub', 'target', 'var', 'vendor', 'venv', 'ꘖ', 'ꙮ'})
 	__STRIP_RE = re.compile(r'/\*.*?\*/|//[^\n]*|#(?!\[)[^\n]*|\'(?:\\.|[^\'\\])*\'|"(?:\\.|[^"\\])*"', re.S)
 	__STRIP_USED_BY_RE = re.compile(r'(?:^|\s)@used-by\s+[^\n@]+?(?=\s+@[A-Za-z_-]+|\s*$)')
 	__TAG_OVERRIDE_RE = re.compile(r'(?:^|\s)@override\b')

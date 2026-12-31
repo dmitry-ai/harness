@@ -202,7 +202,7 @@ class IssueCloseVerifier:
 	@staticmethod
 	def __evidence_dirs_for_root(rt: Path, safe: str) -> list[Path]:
 		from agent_tools.path_registry import project_paths
-		cands = [rt / '_/\ua616/KB/Evidence/GitHub' / safe, rt / '\ua616/KB/Evidence/GitHub' / safe]
+		cands = [rt / '_/ꘖ/KB/Evidence/GitHub' / safe, rt / 'ꘖ/KB/Evidence/GitHub' / safe]
 		try:
 			cands.insert(0, project_paths(rt).evidence_dir / 'GitHub' / safe)
 		except (OSError, ValueError):

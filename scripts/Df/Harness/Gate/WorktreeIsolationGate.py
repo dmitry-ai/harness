@@ -19,10 +19,10 @@ class WorktreeIsolationGate:
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	__CALLER_ID_KEYS = ('conversationId', 'conversation_id', 'sessionId', 'session_id')
 	# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
-	__INTERMEDIARY_PREFIXES = tuple((tuple((s.casefold() for s in p)) for p in (('\u2c0f', '\u227b', '\u2659'), ('Artifacts', '\u227b', 'Intermediary'))))
-	__META_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e', '\U0001f56e'})
+	__INTERMEDIARY_PREFIXES = tuple((tuple((s.casefold() for s in p)) for p in (('Ⰿ', '≻', '♙'), ('Artifacts', '≻', 'Intermediary'))))
+	__META_PARTS = frozenset({'.git', '__pycache__', 'node_modules', 'ꘖ', 'ꙮ', '🕮'})
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-	__SERVER_OVERLAY_RELS = ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json')
+	__SERVER_OVERLAY_RELS = ('ꘖ/paths.json', '.agents/paths.json', '_/ꘖ/paths.json')
 	__SERVER_SITE_PREFIXES = ('apache/conf/sites/', 'nginx/conf/sites/')
 	__SERVER_SITE_VARS = ('${APACHE_SITES_DIR}', '${NGINX_SITES_DIR}')
 	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
@@ -97,7 +97,7 @@ class WorktreeIsolationGate:
 		found, seen = ([], set())
 		for base in roots:
 			for anc in (base, *base.parents)[:7]:
-				for rel in ('\ua616/data/turns', '_/\ua616/data/turns'):
+				for rel in ('ꘖ/data/turns', '_/ꘖ/data/turns'):
 					cand = anc / rel
 					key = str(cand).casefold()
 					if key not in seen and cand.is_dir():

@@ -63,7 +63,7 @@ class ProseLinter:
 		if 1 < len(found) and (not lead):
 			self.__findings.append(Finding('error', 'SENT-SPLIT', line.no, f'{len(found)} sentences on one line (DOC-4): one sentence — one line', found[1][:60]))
 		for sentence in found:
-			words = re.findall("[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u04510-9][\\w'’-]*", sentence)
+			words = re.findall("[A-Za-zА-Яа-яЁё0-9][\\w'’-]*", sentence)
 			if len(words) > THRESHOLDS['sentence_words']:
 				self.__findings.append(Finding('warning', 'SENT-LONG', line.no, f'{len(words)} words in one sentence', sentence[:60] + '…'))
 			parens = sentence.count('(')

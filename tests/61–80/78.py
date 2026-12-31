@@ -204,9 +204,9 @@ class T78(unittest.TestCase):
 			wt = Path(td).resolve()
 			with patch.object(RepoGate, 'run_read', side_effect=AssertionError('must not spawn git')):
 				self.assertFalse(WorktreeDiffBaseSpecification(wt, 'main').probe_merge_tree()[0])
-			self._write_mods(wt, {'scripts/pkg/a.py': '# @used-by tests/1\u201320/1.py::T1::t1\ndef fn():\n\treturn 1\n', 'tests/1\u201320/1.py': 'import unittest\n'})
+			self._write_mods(wt, {'scripts/pkg/a.py': '# @used-by tests/1–20/1.py::T1::t1\ndef fn():\n\treturn 1\n', 'tests/1–20/1.py': 'import unittest\n'})
 			hits, closed = XrefCallerSelector(wt).walk_xref_callers(wt / 'tests', {'scripts/pkg/a.py': [{'name': 'fn', 'start_line': 2}]}, max_tests=4)
-			self.assertTrue(closed and [(wt / 'tests/1\u201320/1.py').resolve()] == hits)
+			self.assertTrue(closed and [(wt / 'tests/1–20/1.py').resolve()] == hits)
 	# 2026-12-29
 	# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
 	# https://github.com/dmitry-ai/harness/issues/1270
@@ -218,8 +218,8 @@ class T78(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			(tdir / '1\u201320').mkdir(parents=True)
-			(tdir / '1\u201320/1.py').write_text('import unittest\n', encoding='utf-8')
+			(tdir / '1–20').mkdir(parents=True)
+			(tdir / '1–20/1.py').write_text('import unittest\n', encoding='utf-8')
 			seen_w: list[int | None] = []
 			with patch('Df.Harness.Git.WorktreeRebaseVerifier.os.cpu_count', return_value=12):
 				v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=None)
@@ -235,12 +235,12 @@ class T78(unittest.TestCase):
 			wt = Path(td).resolve()
 			self._write_mods(wt, {
 				'scripts/pkg/a.py': '# @used-by :func:`pkg.b.caller()`\ndef fn():\n\treturn 1\n',
-				'scripts/pkg/b.py': '# @used-by :func:`local_entry()`\ndef caller():\n\treturn 1\n# @used-by tests/1\u201320/1.py::T1::t1\ndef local_entry():\n\treturn 1\n',
-				'tests/1\u201320/1.py': 'import unittest\n',
+				'scripts/pkg/b.py': '# @used-by :func:`local_entry()`\ndef caller():\n\treturn 1\n# @used-by tests/1–20/1.py::T1::t1\ndef local_entry():\n\treturn 1\n',
+				'tests/1–20/1.py': 'import unittest\n',
 			})
 			with patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules', return_value=[]):
 				hits, closed = XrefCallerSelector(wt).select_preflight_tests(wt / 'tests', {'scripts/pkg/a.py': [{'name': 'fn', 'start_line': 2}]}, 'main', 8)
-			self.assertTrue(closed and [(wt / 'tests/1\u201320/1.py').resolve()] == hits)
+			self.assertTrue(closed and [(wt / 'tests/1–20/1.py').resolve()] == hits)
 	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 	# @used-by :meth:`T78.t1()`
 	# @used-by :meth:`T78.t11()`

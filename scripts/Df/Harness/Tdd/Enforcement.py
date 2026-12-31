@@ -150,7 +150,7 @@ class Enforcement:
 		if None is not sc_state and sc_state.get('state') in ('RED_VERIFIED', 'GREEN_IMPLEMENTING', 'REBASE_CONFLICT'):
 			r = None
 		elif None is not sc_state and 'TEST_WRITTEN' == sc_state.get('state'):
-			r = f'EXEC-2 TDD-RED-GATE: Cannot write/edit production code "{target_path.name}" yet \u2014 test file(s) were edited, but no failing (RED) test run has been observed after the test edit. Run the test first and observe it fail before writing production code.'
+			r = f'EXEC-2 TDD-RED-GATE: Cannot write/edit production code "{target_path.name}" yet — test file(s) were edited, but no failing (RED) test run has been observed after the test edit. Run the test first and observe it fail before writing production code.'
 		else:
 			r = f'EXEC-2 TDD-RED-GATE: Cannot write/edit production code "{target_path.name}" before writing a failing test. Strict TDD applies to all code: write a behavioral test first, run it to observe failure (RED), and only then implement production code.'
 		return r

@@ -214,7 +214,7 @@ class T102(unittest.TestCase):
 		)
 		for src in good:
 			self.assertEqual([], JsonlSplitlinesBanSpecification.evaluate_source(src, rel_path=rel), src)
-		for rel_x in ('scripts/Df/Harness/Codec/JsonlLineCodec.py', 'scripts/Df/Harness/Gate/JsonlSplitlinesBanSpecification.py', 'tests/101\u2013120/102.py'):
+		for rel_x in ('scripts/Df/Harness/Codec/JsonlLineCodec.py', 'scripts/Df/Harness/Gate/JsonlSplitlinesBanSpecification.py', 'tests/101–120/102.py'):
 			self.assertEqual([], JsonlSplitlinesBanSpecification.evaluate_source(bad[0], rel_path=rel_x), rel_x)
 	# 2026-12-28
 	# "Add JsonlSplitlinesBanSpecification static AST guard":

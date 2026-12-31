@@ -32,7 +32,7 @@ class GraphAuditor:
 	# @used-by :meth:`GraphAuditor.__check_part2()`
 	def __check_conditional_line(self, section: Section, line: Line) -> None:
 		visible = dfh_author_text(line.raw).strip()
-		if re.match('^(?:If|\\u0415\\u0441\\u043b\\u0438|\\u0412 \\u0441\\u043b\\u0443\\u0447\\u0430\\u0435 \\u0435\\u0441\\u043b\\u0438)\\b', visible, re.I):
+		if re.match('^(?:If|Если|В случае если)\\b', visible, re.I):
 			targets = [m.group(2).removeprefix('§') for m in ANCHOR_LINK.finditer(visible.split('→', 1)[0])]
 			has_part2 = any((t.startswith('II.') or (t in self.__by_key and 'II' == self.__by_key[t].part) for t in targets))
 			has_part1 = any((t.startswith('I.') or (t in self.__by_key and 'I' == self.__by_key[t].part) for t in targets))

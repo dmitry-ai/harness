@@ -24,12 +24,12 @@ class T49(unittest.TestCase):
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 		root = self._tmp_root('m-latest')
 		m_root = self._seed_magento(root)
-		(root / '\ua616/apps/magento').mkdir(parents=True)
-		(root / '\ua616/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
+		(root / 'ꘖ/apps/magento').mkdir(parents=True)
+		(root / 'ꘖ/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
 		ctx, prof = (ProjectContext.scan(root), MagentoProfile())
 		self.assertTrue(prof.detect(ctx))
-		self.assertEqual(('\u26ef \U0001d40c', ['\u2c0f/\u227b/\u2655/\u26ef/\U0001d416']), (prof.slot1_suffix, prof.root_excludes(ctx)))
-		self.assertEqual({'df.m': '../\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'}, prof.macros(ctx))
+		self.assertEqual(('⛯ 𝐌', ['Ⰿ/≻/♕/⛯/𝐖']), (prof.slot1_suffix, prof.root_excludes(ctx)))
+		self.assertEqual({'df.m': '../Ⰿ/≻/♕/⛯/𝐖/⛯'}, prof.macros(ctx))
 		files = prof.instance_files(ctx, 1, prof.macros(ctx))
 		self.assertIn('php_language_level="8.3"', files['.idea/php.xml'])
 		self.assertIn('$df.m$/dev/tests/unit/phpunit.xml.dist', files['.idea/php.xml'])
@@ -44,7 +44,7 @@ class T49(unittest.TestCase):
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 		root = self._tmp_root('shop')
 		m_root = self._seed_magento(root, dated=True)
-		(root / '\ua616/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2266/"}}}', encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2266/"}}}', encoding='utf-8')
 		ctx = ProjectContext.scan(root)
 		prof = MagentoProfile()
 		self.assertIn('vendor/mage2pro/core/composer.json', prof.instance_files(ctx, 1, prof.macros(ctx))['.idea/jsonSchemas.xml'])
@@ -83,10 +83,10 @@ class T49(unittest.TestCase):
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 		root = self._tmp_root('t4')
 		old_root = root / '_.iml'
-		old_root.write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$/\ua616/data" /><excludeFolder url="file://$MODULE_DIR$/.git" /><sourceFolder url="file://$MODULE_DIR$/custom" isTestSource="true" /></content></component></module>', encoding='utf-8')
-		root_iml = InstanceXmlBuilder.render_root_iml(['\u2c0f/\u227b/\u2655/\u26ef/\U0001d416'], existing_iml=old_root)
+		old_root.write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$/ꘖ/data" /><excludeFolder url="file://$MODULE_DIR$/.git" /><sourceFolder url="file://$MODULE_DIR$/custom" isTestSource="true" /></content></component></module>', encoding='utf-8')
+		root_iml = InstanceXmlBuilder.render_root_iml(['Ⰿ/≻/♕/⛯/𝐖'], existing_iml=old_root)
 		self.assertEqual(31, len(ET.fromstring(root_iml).findall('.//excludePattern')))
-		self.assertNotIn('\ua616/data', root_iml)
+		self.assertNotIn('ꘖ/data', root_iml)
 		self.assertIn('file://$MODULE_DIR$/custom', root_iml)
 		mod_iml = InstanceXmlBuilder.render_module_iml({'name': 'Magento', 'macro': 'df.m', 'excludes': ['var'], 'sources': [('var', False)]})
 		self.assertEqual(31, len(ET.fromstring(mod_iml).findall('.//excludePattern')))
@@ -107,7 +107,7 @@ class T49(unittest.TestCase):
 		self.assertNotIn('default="true"', fresh_misc)
 		self.assertIn('$df.c$', InstanceXmlBuilder.render_vcs_xml(['$df.c$'], include_root_git=False))
 		self.assertIn('$PROJECT_DIR$/../..', InstanceXmlBuilder.render_vcs_xml([], include_root_git=True))
-		self.assertEqual('ML \u26ef \U0001d40c', InstanceXmlBuilder.render_name_file('ML', 1, '\u26ef \U0001d40c'))
+		self.assertEqual('ML ⛯ 𝐌', InstanceXmlBuilder.render_name_file('ML', 1, '⛯ 𝐌'))
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
@@ -137,7 +137,7 @@ class T49(unittest.TestCase):
 		rep = det.detect(root)
 		self.assertEqual(['magento'], rep['profiles'])
 		self.assertEqual('FV', rep['detected_title_prefix'])
-		self.assertEqual('\u26ef \U0001d40c', rep['slot1_suffix'])
+		self.assertEqual('⛯ 𝐌', rep['slot1_suffix'])
 		ctx = det.detect_context(root)
 		profs = det.detect_profiles(ctx)
 		self.assertEqual(([], []), V2LayoutAuditor.audit(ctx, profs))
@@ -178,7 +178,7 @@ class T49(unittest.TestCase):
 		self.assertEqual('7.4', MagentoHelper.detect_php_version(m_root))
 		nginx_c = root / 'nginx.conf'
 		nginx_c.write_text(f"set $MAGE_ROOT '{m_root.as_posix()}';\nroot $MAGE_ROOT/pub;\n", encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'paths': {'nginx_vhost_conf': nginx_c.as_posix()}}), encoding='utf-8')
+		(root / 'ꘖ/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'paths': {'nginx_vhost_conf': nginx_c.as_posix()}}), encoding='utf-8')
 		ctx = ProjectContext.scan(root)
 		det = ProjectDetector()
 		self.assertEqual(['magento'], [p.profile_id for p in det.detect_profiles(ctx, requested=('auto',))])
@@ -234,15 +234,15 @@ class T49(unittest.TestCase):
 		apache_c, nginx_c = (root / 'apache.conf', root / 'nginx.conf')
 		apache_c.write_text(f'DocumentRoot "{m_root.as_posix()}/pub"\n', encoding='utf-8')
 		nginx_c.write_text(f'root "{m_root.as_posix()}/pub";\n', encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'paths': {'apache_vhost_conf': apache_c.as_posix(), 'nginx_vhost_conf': nginx_c.as_posix()}}), encoding='utf-8')
-		(root / '\ua616/project.json').write_text('{"apps":["magento"]}', encoding='utf-8')
-		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
-		(root / '\ua616/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2190/"}}}', encoding='utf-8')
+		(root / 'ꘖ/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'paths': {'apache_vhost_conf': apache_c.as_posix(), 'nginx_vhost_conf': nginx_c.as_posix()}}), encoding='utf-8')
+		(root / 'ꘖ/project.json').write_text('{"apps":["magento"]}', encoding='utf-8')
+		(root / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2190/"}}}', encoding='utf-8')
 		(root / '.agents/context.json').write_text('{}', encoding='utf-8')
 		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
 		(root / '.idea/full-v2--1/.idea').mkdir(parents=True, exist_ok=True)
-		(root / '.idea/full-v2--1/.idea/.name').write_text('FV \u26ef \U0001d40c', encoding='utf-8')
+		(root / '.idea/full-v2--1/.idea/.name').write_text('FV ⛯ 𝐌', encoding='utf-8')
 		return (apache_c, nginx_c)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`T49.t1()`
@@ -256,9 +256,9 @@ class T49(unittest.TestCase):
 	# @used-by :meth:`T49.t9()`
 	@staticmethod
 	def _seed_magento(root: Path, *, dated: bool=False) -> Path:
-		for rel in ('\ua616/data', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '.agents/rules'):
+		for rel in ('ꘖ/data', 'ꙮ/≻', 'ꙮ/≺', '🕮', '.agents/rules'):
 			(root / rel).mkdir(parents=True, exist_ok=True)
-		m_root = root / ('\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/shop.test/2026-05-01/\u26ef' if dated else '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef')
+		m_root = root / ('Ⰿ/≻/♕/⛯/𝐖/shop.test/2026-05-01/⛯' if dated else 'Ⰿ/≻/♕/⛯/𝐖/⛯')
 		for rel in ('app/etc', 'app/code/Acme/Demo', 'vendor/mage2pro/core', 'dev/tests/unit'):
 			(m_root / rel).mkdir(parents=True, exist_ok=True)
 		(m_root / 'app/etc/di.xml').write_text('<config/>', encoding='utf-8')

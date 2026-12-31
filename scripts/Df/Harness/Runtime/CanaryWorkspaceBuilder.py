@@ -12,10 +12,10 @@ import subprocess
 class CanaryWorkspaceBuilder:
 	CANARY_CID = '11111111-2222-4333-8444-555555555555'
 	CANARY_SEED_TEST_SOURCE = '# 2026-12-25 "Canary": https://github.com/example/canary/issues/1\nimport unittest\nclass T1(unittest.TestCase):\n\t# 2026-12-25 "Canary": https://github.com/example/canary/issues/1\n\tdef t1(self):\n\t\tself.assertEqual(1, 1)\n'
-	CANARY_TEST_REL = 'tests/1\u201320/1.py'
+	CANARY_TEST_REL = 'tests/1–20/1.py'
 	CANARY_TEST_SOURCE = '# 2026-12-25 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\n# 2026-12-25 "Canary": https://github.com/example/canary/issues/1\nclass T2(unittest.TestCase):\n\t# 2026-12-25 "Canary": https://github.com/example/canary/issues/1\n\tdef t1(self):\n\t\tself.assertEqual(1, len(str(1)))\n'
 	CANARY_TURN_KEY = 'table'
-	CANARY_WRITE_TEST_REL = 'tests/1\u201320/2.py'
+	CANARY_WRITE_TEST_REL = 'tests/1–20/2.py'
 	LARGE_PROD_SOURCE = 'VAL = 0\n' + ('# ballast ' + ('a' * 90) + '\n') * 12
 	NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	TABLE_ALLOW_POLICY: dict[str, Any] = {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'canary-table'}
@@ -78,7 +78,7 @@ class CanaryWorkspaceBuilder:
 	# @used-by :meth:`CanaryWorkspaceBuilder.build_small_scenario()`
 	def __init_canary_repo(self, name: str, config_extra: str) -> tuple[Path, Path, Path]:
 		repo = self.__base / name
-		tdir = repo / '\ua616/data/turns'
+		tdir = repo / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		self.__git(repo, 'init', '-b', 'main')
 		self.__append_git_config(repo, config_extra)
@@ -93,7 +93,7 @@ class CanaryWorkspaceBuilder:
 	def build_hook_spec_scenario(self, staging: Path) -> dict[str, Any]:
 		cid = self.CANARY_CID
 		proj = self.__base / 'canary_proj'
-		tdir = proj / '\ua616/data/turns'
+		tdir = proj / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		backend = self.__base / 'ag_backend'
 		log = self.__seed_antigravity_dbs(backend, cid, include_summaries=True)
@@ -109,7 +109,7 @@ class CanaryWorkspaceBuilder:
 	# @used-by tests/61–80/72.py::T72::t8
 	def build_large_scenario(self, staging: Path, budget: Mapping[str, Any], *, runs: int=3, target_bytes: int=2_500_000) -> dict[str, Any]:
 		repo, tdir, test_f = self.__init_canary_repo('canary_repo', '[user]\n\temail = c@example.com\n\tname = Canary\n[remote "origin"]\n\turl = https://github.com/example/canary.git\n')
-		ev = repo / '\ua616/KB/Evidence/GitHub/example__canary/issue-1.json'
+		ev = repo / 'ꘖ/KB/Evidence/GitHub/example__canary/issue-1.json'
 		ev.parent.mkdir(parents=True, exist_ok=True)
 		ev.write_text(json.dumps({'number': 1, 'repo': 'example/canary', 'state': 'open', 'title': 'Canary', 'url': 'https://github.com/example/canary/issues/1'}), encoding='utf-8')
 		prod_f = repo / 'src/m_00.py'
@@ -178,7 +178,7 @@ class CanaryWorkspaceBuilder:
 		code_src = '# 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# 2026-12-25 "Canary": https://github.com/example/canary/issues/1\n# @used-by :mod:`m_next`\ndef value() -> int:\n\treturn 1\n'
 		table_md = '# 1. Table\n\nSummary.  \n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'
 		grant = {'allow_policy': dict(cls.TABLE_ALLOW_POLICY), 'backend': str(backend), 'cid': cls.CANARY_CID, 'empty_policy': dict(cls.TABLE_EMPTY_POLICY), 'repo': str(repo), 'turn_key': cls.CANARY_TURN_KEY, 'turns_dir': str(tdir), 'tx': str(tx)}
-		return {'code_payload': {**common, 'toolCall': {'args': {'Content': code_src, 'Path': str(repo / 'src/m_next.py')}, 'name': 'write_file'}}, 'policy_grant': grant, 'scratch_payload': {**common, 'toolCall': {'args': {'Content': 'Answer.  \n', 'Path': str(repo / '\ua616/data/scratch/answer-canary.md')}, 'name': 'write_file'}}, 'table_payload': {**common, 'toolCall': {'args': {'Content': table_md, 'Path': str(repo / '\ua616/data/scratch/answer-table.md')}, 'name': 'write_file'}}}
+		return {'code_payload': {**common, 'toolCall': {'args': {'Content': code_src, 'Path': str(repo / 'src/m_next.py')}, 'name': 'write_file'}}, 'policy_grant': grant, 'scratch_payload': {**common, 'toolCall': {'args': {'Content': 'Answer.  \n', 'Path': str(repo / 'ꘖ/data/scratch/answer-canary.md')}, 'name': 'write_file'}}, 'table_payload': {**common, 'toolCall': {'args': {'Content': table_md, 'Path': str(repo / 'ꘖ/data/scratch/answer-table.md')}, 'name': 'write_file'}}}
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :meth:`CanaryWorkspaceBuilder.__build_large_rows()`
 	@staticmethod
@@ -235,7 +235,7 @@ class CanaryWorkspaceBuilder:
 	@classmethod
 	def __small_payloads(cls, repo: Path, tx: Path) -> dict[str, Any]:
 		code = [{'cwd': str(repo), 'toolCall': {'args': {'Content': cls.CANARY_TEST_SOURCE, 'Path': str(repo / cls.CANARY_WRITE_TEST_REL)}, 'name': 'write_file'}, 'transcriptPath': str(tx)}, {'cwd': str(repo), 'toolCall': {'args': {'Content': 'X = 1\n', 'Path': str(repo / 'src/m_next.py')}, 'name': 'write_file'}, 'transcriptPath': str(tx)}]
-		scratch = [{'cwd': str(repo), 'toolCall': {'args': {'Content': 'Answer.  \n', 'Path': str(repo / '\ua616/data/scratch/answer-canary.md')}, 'name': 'write_file'}, 'transcriptPath': str(tx)}, {'cwd': str(repo), 'toolCall': {'args': {'CommandLine': 'python scripts/harness.py answer-prepare . --response-file x.md'}, 'name': 'run_command'}, 'transcriptPath': str(tx)}]
+		scratch = [{'cwd': str(repo), 'toolCall': {'args': {'Content': 'Answer.  \n', 'Path': str(repo / 'ꘖ/data/scratch/answer-canary.md')}, 'name': 'write_file'}, 'transcriptPath': str(tx)}, {'cwd': str(repo), 'toolCall': {'args': {'CommandLine': 'python scripts/harness.py answer-prepare . --response-file x.md'}, 'name': 'run_command'}, 'transcriptPath': str(tx)}]
 		return {'code_payloads': code, 'scratch_payloads': scratch}
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`

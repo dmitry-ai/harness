@@ -80,7 +80,7 @@ class ClaimMapValidator:
 			qualification = item.get('qualification')
 			if not dfh_text_nonempty(qualification) or qualification not in block['prose']:
 				issues.append(dfh_text_issue('text.qualification', 'A limited claim needs its exact visible qualification', key=item['key'], claim_id=ident))
-			elif re.search('^(?:if|whether|when|unless|\\u0435\\u0441\\u043b\\u0438|\\u043f\\u0440\\u0438 \\u0443\\u0441\\u043b\\u043e\\u0432\\u0438\\u0438|\\u0432 \\u0441\\u043b\\u0443\\u0447\\u0430\\u0435)\\b', qualification.strip(), re.I):
+			elif re.search('^(?:if|whether|when|unless|если|при условии|в случае)\\b', qualification.strip(), re.I):
 				issues.append(dfh_text_issue('text.qualification_lazy', 'A conditional conjunction is not a valid claim qualification; name the technical boundary or operational access restriction', key=item['key'], claim_id=ident))
 		if not (ident in used and 'inference' != item.get('role')):
 			used[ident] = item['key']

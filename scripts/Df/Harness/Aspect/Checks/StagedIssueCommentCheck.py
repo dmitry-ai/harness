@@ -19,7 +19,7 @@ class StagedIssueCommentCheck:
 	# @used-by tests/1–20/3.py::T3::t8
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		rel = StagedGates.norm_rel(ctx.target.path)
-		ok_target = df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')))
+		ok_target = df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES and (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')))
 		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 		raw_root = str(getattr(ctx.target, 'repo_root', '') or '').strip()
 		# 2026-12-29

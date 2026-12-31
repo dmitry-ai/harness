@@ -268,8 +268,8 @@ class T119(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1151
 		for name in ('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13', 't14'):
 			base = cls._TMP / name
-			cli, cli_t = (base / 'client', base / 'client/\ua616/data/turns')
-			har_t, wt = (base / 'harness/\ua616/data/turns', base / 'harness/\ua616/data/worktrees/wt-fix')
+			cli, cli_t = (base / 'client', base / 'client/ꘖ/data/turns')
+			har_t, wt = (base / 'harness/ꘖ/data/turns', base / 'harness/ꘖ/data/worktrees/wt-fix')
 			for d in (cli_t, har_t, wt / 'scripts', wt / 'tests'):
 				d.mkdir(parents=True, exist_ok=True)
 			if name in ('t5', 't6', 't7', 't8', 't9', 't10', 't11', 't13', 't14'):

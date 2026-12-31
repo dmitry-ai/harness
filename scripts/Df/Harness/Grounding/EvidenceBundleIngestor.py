@@ -22,10 +22,10 @@ class EvidenceBundleIngestor:
 		pp_ev = project_paths(self.__auditor.root, exact_root=True).evidence_dir
 		if pp_ev.is_dir():
 			ev_dirs.append(pp_ev.resolve())
-		elif (self.__auditor.root / '_/\ua616/KB/Evidence').is_dir():
-			ev_dirs.append((self.__auditor.root / '_/\ua616/KB/Evidence').resolve())
-		elif (self.__auditor.root / '\ua616/KB/Evidence').is_dir():
-			ev_dirs.append((self.__auditor.root / '\ua616/KB/Evidence').resolve())
+		elif (self.__auditor.root / '_/ꘖ/KB/Evidence').is_dir():
+			ev_dirs.append((self.__auditor.root / '_/ꘖ/KB/Evidence').resolve())
+		elif (self.__auditor.root / 'ꘖ/KB/Evidence').is_dir():
+			ev_dirs.append((self.__auditor.root / 'ꘖ/KB/Evidence').resolve())
 		return ev_dirs
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`EvidenceBundleIngestor.__expand_non_www_aliases()`

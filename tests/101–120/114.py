@@ -133,13 +133,13 @@ class T114(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			self._seed_parent(root, approved=True)
-			idx_p = root / '\ua616/data/arch-reviews/index.json'
+			idx_p = root / 'ꘖ/data/arch-reviews/index.json'
 			idx = json.loads(idx_p.read_text(encoding='utf-8'))
 			idx['not_planned_replacements'] = {self._PARENT_URL: [{'modules': ['scripts/foo_bar.py']}]}
 			idx_p.write_text(json.dumps(idx), encoding='utf-8')
 			err = ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Update scripts/foo_bar.py', root, None)
 			self.assertEqual(100, (err or {}).get('required_parent'))
-			(root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo/issue-100.json').unlink()
+			(root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo/issue-100.json').unlink()
 			triage_rec = {'body': 'Status: `triage_only`\n', 'html_url': self._PARENT_URL, 'number': 100, 'state': 'open'}
 			svc = Service(api_fn=lambda *_a, **_k: triage_rec, linter=Linter(), workspace=EvidenceWorkspace())
 			with self._iso(root):
@@ -181,9 +181,9 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t6()`
 	@staticmethod
 	def _iso(root: Path, *, policy: TurnAspectPolicy | None=None) -> ExitStack:
-		tgts = [(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')]
+		tgts = [(root / 'ꘖ/KB/Evidence/GitHub', root / 'ꘖ/data/turns')]
 		pol = TurnAspectPolicy.empty() if None is policy else policy
-		sc = {'allow_disk_write': False, 'backend': None, 'code_repo': None, 'conversation_id': None, 'instance': None, 'platform': None, 'policy': pol, 'project_root': root, 'repo_root': None, 'turn_key': None, 'turns_dir': root / '\ua616/data/turns'}
+		sc = {'allow_disk_write': False, 'backend': None, 'code_repo': None, 'conversation_id': None, 'instance': None, 'platform': None, 'policy': pol, 'project_root': root, 'repo_root': None, 'turn_key': None, 'turns_dir': root / 'ꘖ/data/turns'}
 		st = ExitStack()
 		st.enter_context(patch.dict(os.environ, {}, clear=True))
 		st.enter_context(patch.object(Service, '_Service__dump_fn', lambda _d: None))
@@ -202,16 +202,16 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t6()`
 	@classmethod
 	def _seed_parent(cls, root: Path, *, approved: bool=False, body: str | None=None, open_sibling: int | None=None) -> None:
-		ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+		ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
 		ev.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		pbody = cls._EPIC_BODY if None is body else body
 		(ev / 'issue-100.json').write_text(json.dumps({'body': pbody, 'html_url': cls._PARENT_URL, 'number': 100, 'repo': cls._REPO, 'state': 'open'}), encoding='utf-8')
 		if None is not open_sibling:
 			(ev / f'issue-{open_sibling}.json').write_text(json.dumps({'body': cls._CHILD_S1, 'html_url': f'https://github.com/{cls._REPO}/issues/{open_sibling}', 'number': open_sibling, 'parent_number': 100, 'repo': cls._REPO, 'state': 'open'}), encoding='utf-8')
-		arch = root / '\ua616/data/arch-reviews'
+		arch = root / 'ꘖ/data/arch-reviews'
 		arch.mkdir(parents=True, exist_ok=True)
-		subs = {'s1': {'issue_url': cls._PARENT_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/p1.json'}} if approved else {}
+		subs = {'s1': {'issue_url': cls._PARENT_URL, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/p1.json'}} if approved else {}
 		if approved:
 			pkg = arch / 'packages/p1.json'
 			pkg.parent.mkdir(parents=True, exist_ok=True)

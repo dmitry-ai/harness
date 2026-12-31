@@ -174,9 +174,9 @@ def dfh_stage_command_shadow_copies(src_project: Path, src_launcher: Path | None
 	shadow_daily = shadow_root / 'proposals/daily' if None is not daily else None
 	shadow_project = shadow_daily / src_project.relative_to(daily) if None is not shadow_daily and None is not daily else shadow_root / 'projects' / src_project.name
 	WorkspaceCloner(src_project, shadow_project, hardlink_evidence=True).run()
-	if None is not daily and None is not shadow_daily and (daily / '\ua616/data/projects.json').is_file():
-		(shadow_daily / '\ua616/data').mkdir(parents=True, exist_ok=True)
-		shutil.copy2(daily / '\ua616/data/projects.json', shadow_daily / '\ua616/data/projects.json')
+	if None is not daily and None is not shadow_daily and (daily / 'ꘖ/data/projects.json').is_file():
+		(shadow_daily / 'ꘖ/data').mkdir(parents=True, exist_ok=True)
+		shutil.copy2(daily / 'ꘖ/data/projects.json', shadow_daily / 'ꘖ/data/projects.json')
 	old_states = {'project': resolve_state_fn(src_project)}
 	relocations = {src_project: shadow_project}
 	shadow_launcher, l_relocs, l_states = _stage_shadow_launcher(src_launcher, shadow_root, None is not shadow_daily, resolve_state_fn)

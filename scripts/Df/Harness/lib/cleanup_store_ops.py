@@ -29,7 +29,7 @@ def _check_legacy_manifests(agents: Path, manifests: list[Path]) -> bool:
 	return r
 # @used-by :func:`dfh_candidates()`
 def _evaluate_candidate(root: Path, daily: Path, config: dict, now: datetime) -> dict | None:
-	marker = root / '\ua616/project.json'
+	marker = root / 'ꘖ/project.json'
 	if dfh_linked(marker) or (not root.resolve().is_relative_to(daily)):
 		raise ValueError('Linked or escaped archive entry preserved')
 	state = dfh_read_store_json(marker) if marker.exists() else dfh_legacy_initialization(root)
@@ -45,7 +45,7 @@ def _extract_legacy_job_id(rule: Path, kb: Path) -> str:
 		raise ValueError('Linked legacy initialization evidence preserved')
 	pattern = 'https?://(?:www\\.)?upwork\\.com/jobs/[^\\s`"<>]*?(~[A-Za-z0-9]+)'
 	ids = set(re.findall(pattern, rule.read_text(encoding='utf-8-sig')))
-	current = re.search('^#\\s*2\\.\\s*(?:Current Client Project|\\u0422\\u0435\\u043a\\u0443\\u0449\\u0438\\u0439 \\u043f\\u0440\\u043e\\u0435\\u043a\\u0442 \\u043a\\u043b\\u0438\\u0435\\u043d\\u0442\\u0430)[^\\n]*\\n(.*?)(?=^#\\s|\\Z)', kb.read_text(encoding='utf-8-sig'), re.M | re.S)
+	current = re.search('^#\\s*2\\.\\s*(?:Current Client Project|Текущий проект клиента)[^\\n]*\\n(.*?)(?=^#\\s|\\Z)', kb.read_text(encoding='utf-8-sig'), re.M | re.S)
 	current_ids = re.findall(pattern, current.group(1)) if current else []
 	if 1 != len(ids) or (not current_ids) or current_ids[0] not in ids:
 		raise ValueError('Legacy project rule and current-job KB do not establish one job ID')
@@ -149,7 +149,7 @@ def dfh_antigravity_projects(directory: Path, root) -> list[dict]:
 		matched = _match_ag_project_file(path, target_key)
 		if None is not matched:
 			r.append(matched)
-	pending_file = directory / '\ua616/data/cleanup-pending.json'
+	pending_file = directory / 'ꘖ/data/cleanup-pending.json'
 	pending = dfh_read_store_json(pending_file) if pending_file.exists() else {}
 	for saved in pending.get(target_key, {}).get('projects', []):
 		parsed = _parse_pending_ag_entry(directory, target_key, saved, r)
@@ -239,7 +239,7 @@ def dfh_guard_history_db(database: Path) -> None:
 def dfh_legacy_initialization(root: Path) -> dict | None:
 	agents = root / '.agents'
 	rule = agents / 'rules/90-project.md'
-	kb = next((p for p in (root / '\U0001f56e/Project.md', root / 'KB/Project.md') if p.is_file()), root / 'KB/Project.md')
+	kb = next((p for p in (root / '🕮/Project.md', root / 'KB/Project.md') if p.is_file()), root / 'KB/Project.md')
 	manifests = [agents / (kind + '.json') for kind in ('rules', 'skills', 'agents')]
 	r: dict | None = None
 	if all((p.is_file() for p in [rule, kb, *manifests])) and _check_legacy_manifests(agents, manifests):

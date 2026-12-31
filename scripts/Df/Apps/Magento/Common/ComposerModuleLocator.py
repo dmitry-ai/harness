@@ -30,7 +30,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`ComposerModuleLocator.__collect_candidates()`
 	@classmethod
 	def __collect_project_repos(cls, target: Path, out: list[Path]) -> None:
-		if (target / '\ua616/paths.json').is_file() or (target / '_/\ua616/paths.json').is_file():
+		if (target / 'ꘖ/paths.json').is_file() or (target / '_/ꘖ/paths.json').is_file():
 			from agent_tools.path_registry import project_paths
 			try:
 				pp = project_paths(target)
@@ -116,7 +116,7 @@ class ComposerModuleLocator:
 	@staticmethod
 	def is_programming_path(rel_path: str) -> bool:
 		clean = str(rel_path or '').replace('\\', '/').lstrip('./')
-		if not clean or '\ua616' == clean or clean.startswith('\ua616/') or '.git/' in clean:
+		if not clean or 'ꘖ' == clean or clean.startswith('ꘖ/') or '.git/' in clean:
 			r = False
 		else:
 			name, suf = (Path(clean).name.lower(), Path(clean).suffix.lower())

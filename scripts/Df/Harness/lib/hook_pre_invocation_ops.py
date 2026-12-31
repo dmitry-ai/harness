@@ -309,7 +309,7 @@ def dfh_scratch_answer_path(canon_root: Path, turn_key: str) -> str:
 	try:
 		r = (dfh_project_paths(canon_root, exact_root=True).scratch_dir / f'answer-{turn_key}.md').as_posix()
 	except Exception:
-		r = (canon_root / '\ua616/data/scratch' / f'answer-{turn_key}.md').as_posix()
+		r = (canon_root / 'ꘖ/data/scratch' / f'answer-{turn_key}.md').as_posix()
 	return r
 # @used-by :func:`check_pre_invocation._summary_primary_status()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_pre_invocation_tracked()`

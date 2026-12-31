@@ -57,7 +57,7 @@ def dfh_check_markdown_content(content, path=None, *, baseline: str | None=None,
 def dfh_infer_project_root(target: Path) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_resolve_project_root
 	resolved = dfh_resolve_project_root(target)
-	markers = ('\ua616', '_/\ua616', '\ua66e', '\U0001f56e')
+	markers = ('ꘖ', '_/ꘖ', 'ꙮ', '🕮')
 	if resolved != target.resolve().parent or any(((resolved / m).is_dir() for m in markers)):
 		r = resolved
 	else:
@@ -73,7 +73,7 @@ def dfh_is_abbreviation_end(text: str) -> bool:
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.__should_skip()`
 # @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.check_violation()`
 def dfh_is_request_journal_file(norm_p: str) -> bool:
-	return '/req/' in norm_p or bool(re.search('(?:^|/)\\ua66e/(?:[^/]+/)?\\u227b/', norm_p))
+	return '/req/' in norm_p or bool(re.search('(?:^|/)ꙮ/(?:[^/]+/)?≻/', norm_p))
 # @used-by :func:`dfh_check_markdown_content()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Link6RepoBlobCheck.Link6RepoBlobCheck.__collect_file_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.__should_skip()`

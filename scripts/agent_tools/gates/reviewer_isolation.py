@@ -26,7 +26,7 @@ def _ctx_is_candidate(data: object) -> bool:
 def _find_ctx_file(cwd: str, cid: str) -> Path | None:
 	start = Path(cwd)
 	names = (f'{cid.lower()}-active-context.json', f'{cid}-active-context.json')
-	cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('\ua616/data/turns', '_/\ua616/data/turns') for nm in names)
+	cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('ꘖ/data/turns', '_/ꘖ/data/turns') for nm in names)
 	return next((fp for fp in cands if fp.is_file()), None)
 # @used-by :func:`check()`
 def _is_candidate_child_context(payload: dict) -> bool:

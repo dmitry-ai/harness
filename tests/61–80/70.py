@@ -179,10 +179,10 @@ class T70(unittest.TestCase):
 		root = self._case_dir('waiver_strict')
 		self._write_issue_ev(root, 99010, state='open', parent_number=None)
 		self._write_issue_ev(root, 99011, state='open', parent_number=888)
-		ov_dir = root / '_/\ua616/KB/Evidence/GitHub/dmitry-ai__harness'
+		ov_dir = root / '_/ꘖ/KB/Evidence/GitHub/dmitry-ai__harness'
 		ov_dir.mkdir(parents=True, exist_ok=True)
 		(ov_dir / 'issue-99012.json').write_text(json.dumps({'issue': {'number': 99012, 'parent_number': 99010, 'state': 'open'}}), encoding='utf-8')
-		other_dir = root / '\ua616/KB/Evidence/GitHub/other__repo'
+		other_dir = root / 'ꘖ/KB/Evidence/GitHub/other__repo'
 		other_dir.mkdir(parents=True, exist_ok=True)
 		(other_dir / 'issue-99013.json').write_text(json.dumps({'number': 99013, 'parent_number': 99010, 'state': 'open'}), encoding='utf-8')
 		shrunk = self._spec(('Kept',), ('Crit kept',))
@@ -342,7 +342,7 @@ class T70(unittest.TestCase):
 	@staticmethod
 	def _write_issue_ev(root: Path, num: int, *, state: str='open', parent_number: int | None=999) -> Path:
 		slug = 'dmitry-ai/harness'
-		ev_dir = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__')
+		ev_dir = root / 'ꘖ/KB/Evidence/GitHub' / slug.replace('/', '__')
 		ev_dir.mkdir(parents=True, exist_ok=True)
 		body = f'Parent: [Issue #{parent_number}](https://github.com/{slug}/issues/{parent_number})\n\n# Problem\n\nSplit item.\n' if None is not parent_number else '# Problem\n\nRoot item.\n'
 		p = ev_dir / f'issue-{num}.json'

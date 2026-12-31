@@ -7,7 +7,7 @@ import re
 class Catalog:
 	__CACHE: dict[str, dict] = {}
 	__PAREN_RE = re.compile(r'\(([^()]+)\)')
-	__STRIP_MD_RE = re.compile(r'[*_`"\'\u00ab\u00bb]+')
+	__STRIP_MD_RE = re.compile(r'[*_`"\'«»]+')
 	# @used-by :func:`agent_tools.arch.catalog.lookup_pattern()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_idiom_spec()`
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_pattern_spec()`
@@ -48,7 +48,7 @@ class Catalog:
 		without_paren = Catalog.__PAREN_RE.sub('', base).strip()
 		candidates = [base, without_paren, *Catalog.__PAREN_RE.findall(base)]
 		for item in list(candidates):
-			for sep in ('/', '\u2014', '\u2013', ','):
+			for sep in ('/', '—', '–', ','):
 				if sep in item:
 					candidates.extend(item.split(sep))
 		for cand in candidates:

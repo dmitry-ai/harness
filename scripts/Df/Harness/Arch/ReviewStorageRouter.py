@@ -20,7 +20,7 @@ import json
 import re
 class ReviewStorageRouter:
 	__ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+', re.I)
-	__PKG_MARKERS = ('/_/\ua616/data/arch-reviews/packages/', '/\ua616/data/arch-reviews/packages/')
+	__PKG_MARKERS = ('/_/ꘖ/data/arch-reviews/packages/', '/ꘖ/data/arch-reviews/packages/')
 	__REPO_SCOPED_KINDS = frozenset({'adr_precedent', 'code_diff', 'design'})
 	# @used-by :meth:`ReviewStorageRouter.resolve_prepare_roots()`
 	@classmethod
@@ -131,7 +131,7 @@ class ReviewStorageRouter:
 	@classmethod
 	def __resolve_harness_repo(cls, session_root: Path | None) -> Path | None:
 		h_root = RepoReceiptSpecification.harness_arch_root()
-		cands = (h_root / '\u2c0f/\u227b/\u2655/\u26ef', h_root / 'code', h_root) if None is not h_root and cls.__is_temp_compatible(session_root, h_root) else ()
+		cands = (h_root / 'Ⰿ/≻/♕/⛯', h_root / 'code', h_root) if None is not h_root and cls.__is_temp_compatible(session_root, h_root) else ()
 		return next((c.resolve() for c in cands if c.is_dir()), None)
 	# @used-by :meth:`ReviewStorageRouter.__select_default_or_slug()`
 	@classmethod

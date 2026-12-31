@@ -39,7 +39,7 @@ class T22(unittest.TestCase):
 			'scripts/Df/Harness/Codec/PathUriCodec.py',
 			'scripts/Df/Harness/Codec/ShellArgCodec.py',
 			'scripts/Df/Harness/Gate/SingleCodecAstVisitor.py',
-			'tests/21\u201340/22.py',
+			'tests/21–40/22.py',
 			'rules/00-scope.md',
 		)
 		for rel in exempt:

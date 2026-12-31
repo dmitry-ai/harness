@@ -213,7 +213,7 @@ class EnvironmentRegistry:
 		if None is not explicit:
 			r = Path(explicit).resolve()
 		else:
-			cands = (root / '\ua616/environments.json', root / '_/\ua616/environments.json')
+			cands = (root / 'ꘖ/environments.json', root / '_/ꘖ/environments.json')
 			r = next((p for p in cands if p.is_file()), cands[0])
 		if not r.is_file():
 			raise FileNotFoundError(f'Missing environments.json: {r}')

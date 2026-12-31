@@ -15,13 +15,13 @@ class JournalWriteGate:
 	TOOLS = frozenset({'run_command', 'write_file', 'edit_file'})
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	__CD_EXES = frozenset({'cd', 'chdir', 'push-location', 'pushd', 'set-location', 'sl'})
-	__DIR_KINDS = frozenset({'req', 'res', '\u227a', '\u227b'})
+	__DIR_KINDS = frozenset({'req', 'res', '≺', '≻'})
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
 	__DYN_REDIR_CHARS = '$%`*?[{'
 	__HARNESS_SCRIPTS_DIR = Path(__file__).resolve().parents[3]
-	__JOURNAL_ROOTS = frozenset({'\ua66e', '\ua66em'})
+	__JOURNAL_ROOTS = frozenset({'ꙮ', 'ꙮm'})
 	# 2026-12-30
 	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
 	# https://github.com/dmitry-ai/harness/issues/1429
@@ -51,14 +51,14 @@ class JournalWriteGate:
 		cwd_raw = str((payload or {}).get('cwd') or '')
 		if name in ('write_file', 'edit_file'):
 			if JournalWriteGate.__file_targets_journal(safe_args, cwd_raw):
-				r = 'FILE-3 / FILE-4: Direct write_file or edit_file to journal req/res (or \u227b/\u227a) files is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
+				r = 'FILE-3 / FILE-4: Direct write_file or edit_file to journal req/res (or ≻/≺) files is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
 		elif 'run_command' == name:
 			cmd = str(safe_args.get('CommandLine') or safe_args.get('command', ''))
 			if JournalWriteGate.__runs_record_step(cmd):
 				r = 'FILE-3 / FILE-4: Executing record_step.py is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
 			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 			elif JournalWriteGate.__shell_mutates_journal(cmd, cwd_raw):
-				r = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting journal (\ua66e / \ua66eM) req/res (or \u227b/\u227a) files are prohibited; use harness.py answer-prepare.'
+				r = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting journal (ꙮ / ꙮM) req/res (or ≻/≺) files are prohibited; use harness.py answer-prepare.'
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 		if None is not r and JournalWriteGate.__policy_allows_journal(name, safe_args, payload):
 			r = None
@@ -185,7 +185,7 @@ class JournalWriteGate:
 	# @used-by :meth:`JournalWriteGate.__is_journal_path()`
 	@staticmethod
 	def __is_bucket(seg: str) -> bool:
-		parts = seg.replace('\u2013', '-').split('-')
+		parts = seg.replace('–', '-').split('-')
 		return 2 == len(parts) and all((p.isdigit() for p in parts))
 	# @used-by :meth:`JournalWriteGate.__file_targets_journal()`
 	# @used-by :meth:`JournalWriteGate.__is_journal_target()`
@@ -301,7 +301,7 @@ class JournalWriteGate:
 			blob = f'{raw} {exp} {cwd_raw}'.lower()
 		else:
 			blob = JournalWriteGate.__extract_path_blob(args, cwd_raw).lower()
-		return '\ua616' in blob or '\\ua616' in blob
+		return 'ꘖ' in blob or '\\ua616' in blob
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__file_targets_journal()`
 	# @used-by :meth:`JournalWriteGate.__is_journal_path()`
@@ -388,7 +388,7 @@ class JournalWriteGate:
 		# 2026-12-30
 		# "Harden read-only journal and turn-state shell and Python AST inspection":
 		# https://github.com/dmitry-ai/harness/issues/1407
-		return ('\ua66e' in blob or '\\ua66e' in blob) and JournalWriteGate.__pipelines_mutate_journal(exp, cwd_raw)
+		return ('ꙮ' in blob or '\\ua66e' in blob) and JournalWriteGate.__pipelines_mutate_journal(exp, cwd_raw)
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__text_mentions_journal()`
 	@staticmethod
@@ -420,11 +420,11 @@ class JournalWriteGate:
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
 	def __text_mentions_journal(raw: str, *, split_spaces: bool=True) -> bool:
-		decoded = str(raw or '').replace('\\ua66e', '\ua66e').replace('\\uA66E', '\ua66e').replace('\\u227a', '\u227a').replace('\\u227A', '\u227a').replace('\\u227b', '\u227b').replace('\\u227B', '\u227b')
+		decoded = str(raw or '').replace('\\ua66e', 'ꙮ').replace('\\uA66E', 'ꙮ').replace('\\u227a', '≺').replace('\\u227A', '≺').replace('\\u227b', '≻').replace('\\u227B', '≻')
 		# 2026-12-30
 		# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
 		# https://github.com/dmitry-ai/harness/issues/1429
-		return '\ua66e' in decoded and any((JournalWriteGate.__is_journal_target(c) for c in JournalWriteGate.__split_candidates(decoded, split_spaces=split_spaces)))
+		return 'ꙮ' in decoded and any((JournalWriteGate.__is_journal_target(c) for c in JournalWriteGate.__split_candidates(decoded, split_spaces=split_spaces)))
 	# 2026-12-30
 	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
 	# https://github.com/dmitry-ai/harness/issues/1429

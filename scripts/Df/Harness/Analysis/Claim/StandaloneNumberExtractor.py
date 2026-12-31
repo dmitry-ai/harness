@@ -24,7 +24,7 @@ class StandaloneNumberExtractor:
 			cleaned = re.sub('\\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\\b', ' ', cleaned)
 			cleaned = re.sub('(?m)^\\s*#{1,6}\\s+\\d+(?:\\.\\d+)*\\.?\\b', ' ', cleaned)
 			cleaned = re.sub('(?m)^\\s*\\d+(?:\\.\\d+)*[.)]\\s+', ' ', cleaned)
-			cleaned = re.sub('\u00a7+\\s*\\d+(?:\\.\\d+)*', ' ', cleaned)
+			cleaned = re.sub('§+\\s*\\d+(?:\\.\\d+)*', ' ', cleaned)
 			# 2026-12-03 "Fix LocalSourceAuditor numeric grounding and add cross-gate regression tests": https://github.com/dmitry-ai/harness/issues/526
 			cleaned = re.sub('(?<![A-Za-z0-9_./~+-])(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+(?:[.,]\\d+)?)(?![A-Za-z0-9_/~+-]|\\.\\d)', lambda m: re.sub('[ \\u00a0\\u202f]', '', m.group(1)), cleaned)
 			tokens = re.findall('(?<![A-Za-z0-9_./~+-])\\d+(?:[.,]\\d+)*(?![A-Za-z0-9_./~+-])', cleaned)

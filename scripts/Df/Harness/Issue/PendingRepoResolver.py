@@ -8,7 +8,7 @@ from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.lib.issue import dfh_is_excluded_meta_rel
 from Df.Harness.lib.worktree import dfh_git_config_file
 class PendingRepoResolver:
-	__V2_CODE_TAILS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef'))
+	__V2_CODE_TAILS = (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯'))
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	def __init__(self, repo_inits: Sequence[Mapping[str, Any]]=()) -> None:

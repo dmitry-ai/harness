@@ -102,8 +102,8 @@ class ProjectInitializer:
 		default_daily = Path(self.__default_daily_root).resolve() if None is not self.__default_daily_root else (Path(settings()['workspace_root']).resolve() / settings()['daily_root'])
 		daily = Path(self.__daily_root).resolve() if None is not self.__daily_root else default_daily
 		root = ProjectDirResolver(job_id, label, day.isoformat(), daily, default_daily_root=default_daily).resolve_or_create() if None is self.__resolve_dir_fn else self.__resolve_dir_fn(job_id, label, day.isoformat(), daily)
-		(root / '\ua616/data').mkdir(parents=True, exist_ok=True)
-		with locked(root / '\ua616/data/init.lock'):
+		(root / 'ꘖ/data').mkdir(parents=True, exist_ok=True)
+		with locked(root / 'ꘖ/data/init.lock'):
 			state, snapshot = self.__init_locked_state(root, job_id, day, data, label_kind, platform)
 		info = self.__maybe_register(root, state['request_date'], platform, daily, default_daily)
 		handoffs = self.__maybe_handoff(root, job_id)
@@ -116,14 +116,14 @@ class ProjectInitializer:
 	# @used-by :meth:`ProjectInitializer.__init_locked_state()`
 	@staticmethod
 	def __load_and_prepare_fs(root: Path, job_id: str) -> dict:
-		state_file = root / '\ua616/project.json'
+		state_file = root / 'ꘖ/project.json'
 		existing = json.loads(state_file.read_text(encoding='utf-8')) if state_file.exists() else None
 		state = existing if None is not existing else {'job_id': job_id, 'initialized': False, 'created_by': 'upwork-init', 'created_at': datetime.now(timezone.utc).isoformat()}
 		if state['job_id'] != job_id:
 			raise ValueError('Project identity mismatch')
-		is_v1 = (isinstance(existing, dict) and 1 == existing.get('fs_version')) or ((root / 'KB/Project.md').is_file() and not (root / '\U0001f56e').is_dir() and not (root / '\u2c0f').is_dir())
+		is_v1 = (isinstance(existing, dict) and 1 == existing.get('fs_version')) or ((root / 'KB/Project.md').is_file() and not (root / '🕮').is_dir() and not (root / 'Ⰿ').is_dir())
 		if not is_v1:
-			for v2_dir in (root / '\U0001f56e', root / '\u2c0f/\u227b', root / '\u2c0f/\u227a'):
+			for v2_dir in (root / '🕮', root / 'Ⰿ/≻', root / 'Ⰿ/≺'):
 				v2_dir.mkdir(parents=True, exist_ok=True)
 			state['fs_version'] = 2
 			state.setdefault('journal_version', 3)

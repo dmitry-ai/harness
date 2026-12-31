@@ -19,7 +19,7 @@ class HeadingTreeProvider:
 	__CODE_CTX_RE = re.compile(r'(?i)(?:\.(?:py|js|ts|jsx|tsx|php|java|go|rs|cpp|c|h|ps1|sh)\b|scripts/|tests/|traceback|assertionerror|exit\s+code|pretooluse|posttooluse|stopchecksgate|pytest|unittest|\b(?:validator|parser|hook|gate|class\s+[A-Z]\w*|def\s+\w+)\b)')
 	__JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
 	__META_KEYS = frozenset({'evidence_index', 'heading_tree', 'mode', 'requests', 'turn_context'})
-	__PROB_HEAD_RE = re.compile(r'(?i)(?:\u043f\u0440\u043e\u0431\u043b\u0435\u043c|problem|defect|\u0441\u0431\u043e|\u043e\u0448\u0438\u0431\u043a|bug|failure|\u043c\u0435\u0442\u0430-?\u0434\u0430\u043d\u043d|metadata)')
+	__PROB_HEAD_RE = re.compile(r'(?i)(?:проблем|problem|defect|сбо|ошибк|bug|failure|мета-?данн|metadata)')
 	# @used-by :meth:`HeadingTreeProvider.build_from_context()`
 	def __init__(self, response: str, *, requests: list | tuple=(), mode: str='auto', turn_context: dict[str, Any] | None=None) -> None:
 		from agent_tools.metadata import strip_leading_metadata_header

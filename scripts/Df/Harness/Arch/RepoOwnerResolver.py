@@ -9,7 +9,7 @@ import sys
 import tempfile
 class RepoOwnerResolver:
 	__MSYS_DRIVE_RE = re.compile(r'^/([a-zA-Z])/(.*)$')
-	__V2_TAIL_SEGS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef'))
+	__V2_TAIL_SEGS = (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯'))
 	# @used-by :meth:`RepoOwnerResolver.__parse_gitdir_target()`
 	@staticmethod
 	def __commondir_main_repo(gdir: Path) -> Path | None:
@@ -72,7 +72,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`RepoOwnerResolver.__walk_owner_ancestors()`
 	@classmethod
 	def __owner_at_ancestor(cls, anc: Path) -> Path | None:
-		if (anc / '\ua616').is_dir():
+		if (anc / 'ꘖ').is_dir():
 			r: Path | None = anc.parent if '_' == anc.name and 0 < len(anc.parents) else anc
 		elif cls.is_dual_repo_root(anc):
 			r = anc
@@ -159,7 +159,7 @@ class RepoOwnerResolver:
 	def __walk_owner_ancestors(cls, ancestors: list[Path]) -> tuple[int | None, Path | None]:
 		r: tuple[int | None, Path | None] = (None, None)
 		for idx, anc in enumerate(ancestors):
-			if '\ua616' == anc.name:
+			if 'ꘖ' == anc.name:
 				continue
 			hit = cls.__owner_at_ancestor(anc)
 			if None is not hit:
@@ -171,7 +171,7 @@ class RepoOwnerResolver:
 	def __worktree_dir_owner(cls, res: Path) -> Path | None:
 		r: Path | None = None
 		for anc in cls.__temp_bounded_ancestors(res):
-			if 3 <= len(anc.parents) and 'worktrees' == anc.parent.name and 'data' == anc.parents[1].name and '\ua616' == anc.parents[2].name:
+			if 3 <= len(anc.parents) and 'worktrees' == anc.parent.name and 'data' == anc.parents[1].name and 'ꘖ' == anc.parents[2].name:
 				r = anc.parents[4] if 4 <= len(anc.parents) and '_' == anc.parents[3].name else anc.parents[3]
 				break
 		return r
@@ -180,7 +180,7 @@ class RepoOwnerResolver:
 	@classmethod
 	def arch_dir(cls, owner: Path | str) -> Path:
 		res = Path(owner).resolve()
-		rel = '_/\ua616/data/arch-reviews' if cls.is_dual_repo_root(res) else '\ua616/data/arch-reviews'
+		rel = '_/ꘖ/data/arch-reviews' if cls.is_dual_repo_root(res) else 'ꘖ/data/arch-reviews'
 		return res / rel
 	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
 	@classmethod
@@ -209,7 +209,7 @@ class RepoOwnerResolver:
 		res = Path(root).resolve()
 		primary = cls.arch_dir(res) / 'index.json'
 		out = [primary]
-		alt = res / ('\ua616/data/arch-reviews/index.json' if cls.is_dual_repo_root(res) else '_/\ua616/data/arch-reviews/index.json')
+		alt = res / ('ꘖ/data/arch-reviews/index.json' if cls.is_dual_repo_root(res) else '_/ꘖ/data/arch-reviews/index.json')
 		if alt != primary and (res / '_').is_dir():
 			out.append(alt)
 		return out
@@ -219,10 +219,10 @@ class RepoOwnerResolver:
 	@staticmethod
 	def is_dual_repo_root(owner: Path | str) -> bool:
 		res = Path(owner).resolve()
-		if (res / '\ua616').is_dir() and (not (res / '_/\ua616').is_dir()):
+		if (res / 'ꘖ').is_dir() and (not (res / '_/ꘖ').is_dir()):
 			r = False
 		else:
-			r = (res / '_/\ua616').is_dir() or ((res / '_').is_dir() and ((res / 'code').is_dir() or (res / '_/\ua66e').is_dir()))
+			r = (res / '_/ꘖ').is_dir() or ((res / '_').is_dir() and ((res / 'code').is_dir() or (res / '_/ꙮ').is_dir()))
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__can_walk_parent_db()`

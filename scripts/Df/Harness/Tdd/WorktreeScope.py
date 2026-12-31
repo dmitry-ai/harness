@@ -98,7 +98,7 @@ class WorktreeScope:
 	# @used-by :meth:`WorktreeScope.scope_matches_worktree()`
 	@staticmethod
 	def __worktree_project_prefix(wt_s: str) -> str:
-		marker = '/\ua616/data/worktrees/'
+		marker = '/ꘖ/data/worktrees/'
 		return wt_s.split(marker, 1)[0] if marker in wt_s else ''
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`WorktreeScope.match_worktree_violations()`
@@ -173,7 +173,7 @@ class WorktreeScope:
 				cand = Path(str(cwd)) / cand
 			parts = cand.parts
 			for idx in range(len(parts) - 3):
-				if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) and parts[idx + 3].strip():
+				if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) and parts[idx + 3].strip():
 					r = Path(*parts[:idx + 4]).resolve()
 					break
 		return r
@@ -198,7 +198,7 @@ class WorktreeScope:
 		if path:
 			parts = Path(str(path)).parts
 			for idx in range(len(parts) - 3):
-				if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) and parts[idx + 3].strip():
+				if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) and parts[idx + 3].strip():
 					r = parts[idx + 3].strip()
 					break
 		return r

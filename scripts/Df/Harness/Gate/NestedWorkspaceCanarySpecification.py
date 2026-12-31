@@ -83,7 +83,7 @@ class NestedWorkspaceCanarySpecification:
 		raw_paths['variables']['HARNESS_SCRIPTS_DIR'] = (staging / 'scripts').as_posix()
 		raw_paths['relocations'] = {}
 		raw_paths['similar_projects'] = []
-		cands = raw_paths.get('project_overlays', {}).get('candidates', ['.agents/paths.json', '_/\ua616/paths.json', '\ua616/paths.json'])
+		cands = raw_paths.get('project_overlays', {}).get('candidates', ['.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json'])
 		raw_paths['project_overlays'] = {'candidates': cands, 'discovery_globs': [], 'discovery_roots': []}
 		paths_file = hc / 'paths.json'
 		paths_file.write_text(json.dumps(raw_paths, indent='\t'), encoding='utf-8')
@@ -107,7 +107,7 @@ class NestedWorkspaceCanarySpecification:
 	@staticmethod
 	def __snapshot_ancestor_files(ancestor: Path) -> set[str]:
 		found: set[str] = set()
-		for sub in ('\ua616', '\ua66e'):
+		for sub in ('ꘖ', 'ꙮ'):
 			root = ancestor / sub
 			if root.is_dir():
 				for item in root.rglob('*'):
@@ -159,8 +159,8 @@ class NestedWorkspaceCanarySpecification:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			ancestor = base / 'ancestor'
-			(ancestor / '\ua616/data/turns').mkdir(parents=True)
-			(ancestor / '\ua66e').mkdir(parents=True)
+			(ancestor / 'ꘖ/data/turns').mkdir(parents=True)
+			(ancestor / 'ꙮ').mkdir(parents=True)
 			child = ancestor / 'vendor/app'
 			child.mkdir(parents=True)
 			(child / '.md').write_text('', encoding='utf-8')

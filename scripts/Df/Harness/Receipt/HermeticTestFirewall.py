@@ -312,7 +312,7 @@ class HermeticTestFirewall:
 			gdir = (repo / first[0].strip()[7:].strip()).resolve()
 			cfile = gdir / 'commondir'
 			roots.append(((gdir / cfile.read_text(encoding='utf-8').strip()).resolve() if cfile.is_file() else gdir).parent)
-		tags = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('\ua616', 'data', 'worktrees'))
+		tags = (('Ⰿ', '≻', '♕', '⛯'), ('ꘖ', 'data', 'worktrees'))
 		return [str(p) for c in roots for p in ((c, c.parents[3]) if 4 <= len(c.parts) and (tags[0] == c.parts[-4:] or tags[1] == c.parts[-4:-1]) else (c,))]
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :meth:`HermeticTestFirewall.__check_sqlite_connect()`

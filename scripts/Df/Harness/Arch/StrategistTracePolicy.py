@@ -11,7 +11,7 @@ class StrategistTracePolicy:
 	ROLE_AA = 'AA'
 	ROLE_ARCH = 'ARCH'
 	ROLE_STRATEGIST = 'STRATEGIST'
-	__BARE_PIVOT_REF_RE = re.compile(r'^(?:\ua616|_/\ua616)[/\\]data[/\\]arch-reviews[/\\]packages[/\\]pivot-[A-Za-z0-9._-]+\.json$', re.I)
+	__BARE_PIVOT_REF_RE = re.compile(r'^(?:ꘖ|_/ꘖ)[/\\]data[/\\]arch-reviews[/\\]packages[/\\]pivot-[A-Za-z0-9._-]+\.json$', re.I)
 	__PIVOT_RECEIPT_START_RE = re.compile(r'\{\s*"arch_pivot_input"\s*:')
 	__SYS_MSG_RE = re.compile(r'^(?:The following is a <SYSTEM_MESSAGE>[^\r\n]*\r?\n\s*)?<SYSTEM_MESSAGE>\s*\[Message\][^\r\n]*?\bcontent=(.*?)\r?\n?</SYSTEM_MESSAGE>\s*$', re.S)
 	__USER_REQ_RE = re.compile(r'^\s*<USER_REQUEST>\r?\n(.*?)\r?\n</USER_REQUEST>\s*$', re.S)

@@ -40,11 +40,11 @@ class T7(unittest.TestCase):
 		self.assertEqual(('local', 'production', 'staging'), reg.env_names())
 		self.assertEqual(('local', 'staging'), reg.upstream_chain('production'))
 		bad_cyc = {'environments': {'a': {'kind': 'remote', 'requires_receipt_from': ['b'], 'root_dir': '/x'}, 'b': {'kind': 'remote', 'requires_receipt_from': ['a'], 'root_dir': '/x'}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(bad_cyc), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(bad_cyc), encoding='utf-8')
 		with self.assertRaises(ValueError):
 			EnvironmentRegistry.load(root)
 		bad_esc = {'environments': {'p': {'confinement_prefix': '/srv/site1', 'kind': 'remote', 'root_dir': '/srv/site2/html'}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(bad_esc), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(bad_esc), encoding='utf-8')
 		with self.assertRaises(ValueError):
 			EnvironmentRegistry.load(root)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
@@ -195,10 +195,10 @@ class T7(unittest.TestCase):
 		# 2026-12-30 "Pre-warm CodeSizeChecker with shared temp root in T21":
 		# https://github.com/dmitry-ai/harness/issues/1294
 		root, pdir = self._seed_project(T7._dir('t9'))
-		envs = json.loads((root / '\ua616/environments.json').read_text(encoding='utf-8'))
+		envs = json.loads((root / 'ꘖ/environments.json').read_text(encoding='utf-8'))
 		envs['environments']['local']['store_domain'] = 'loc.test'
 		envs['environments']['staging']['post_deploy_commands'] = ['echo warmed']
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		reg = EnvironmentRegistry.load(root)
 		self.assertEqual('loc.test', reg.get('local')['extra']['store_domain'])
 		heads, ssh_cmds = ({'store': '9' * 40}, [])
@@ -216,10 +216,10 @@ class T7(unittest.TestCase):
 		# 2026-12-30 "Pre-warm CodeSizeChecker with shared temp root in T21":
 		# https://github.com/dmitry-ai/harness/issues/1294
 		root, pdir = self._seed_project(T7._dir('t10'))
-		envs = json.loads((root / '\ua616/environments.json').read_text(encoding='utf-8'))
+		envs = json.loads((root / 'ꘖ/environments.json').read_text(encoding='utf-8'))
 		envs['environments']['staging']['url'] = ''
 		envs['environments']['staging']['verify_urls'] = []
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		heads, p_sha = ({'store': 'a' * 40}, PayloadWorkspace.load(root, pdir).payload_sha256())
 		orch = self._make_orchestrator(root, exec_res={'exit_code': 0, 'ok': True, 'timed_out': False}, rb_res={'ok': False, 'timed_out': True})
 		orch.receipts.save('local', repo_heads=heads, payload_sha256=p_sha, valid=True, checks=[{'ok': True}])
@@ -242,9 +242,9 @@ class T7(unittest.TestCase):
 		# 2026-12-30 "Pre-warm CodeSizeChecker with shared temp root in T21":
 		# https://github.com/dmitry-ai/harness/issues/1294
 		root = T7._dir('t11')
-		(root / '\ua616').mkdir(exist_ok=True)
+		(root / 'ꘖ').mkdir(exist_ok=True)
 		for bad in ({'p': {'confinement_prefix': '/', 'kind': 'remote', 'root_dir': '/srv/a'}}, {'p': {'kind': 'remote', 'root_dir': ''}}):
-			(root / '\ua616/environments.json').write_text(json.dumps({'environments': bad, 'schema_version': 1}), encoding='utf-8')
+			(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': bad, 'schema_version': 1}), encoding='utf-8')
 			with self.assertRaises(ValueError):
 				EnvironmentRegistry.load(root)
 		with self.assertRaises(ValueError):
@@ -267,9 +267,9 @@ class T7(unittest.TestCase):
 		# 2026-12-30 "Pre-warm CodeSizeChecker with shared temp root in T21":
 		# https://github.com/dmitry-ai/harness/issues/1294
 		root, pdir = self._seed_project(T7._dir('t13'))
-		envs = json.loads((root / '\ua616/environments.json').read_text(encoding='utf-8'))
+		envs = json.loads((root / 'ꘖ/environments.json').read_text(encoding='utf-8'))
 		envs['environments']['staging']['post_deploy_commands'] = ['cmd1', 'cmd2']
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		seen, rbs = ([], [])
 		tr_to = lambda _a, **_kw: (seen.append(str(_kw.get('input_text') or '')) or (_ for _ in ()).throw(TimeoutError('hung')))
 		orch = self._make_orchestrator(root, exec_res={'exit_code': 0, 'ok': True, 'timed_out': False}, rollbacks=rbs, tr_runner=tr_to)
@@ -278,7 +278,7 @@ class T7(unittest.TestCase):
 		res = orch.deploy('staging', payload_dir=pdir, repo_heads=heads)
 		self.assertTrue(res['quarantined'] and 1 == len(seen) and 0 == len(rbs))
 		envs['environments']['staging']['confinement_prefix'] = '//'
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		with self.assertRaises(ValueError):
 			EnvironmentRegistry.load(root)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
@@ -388,9 +388,9 @@ class T7(unittest.TestCase):
 	# @used-by :meth:`T7.t9()`
 	@staticmethod
 	def _seed_project(root: Path) -> tuple[Path, Path]:
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'site').as_posix(), 'url': 'https://localhost:2269/'}, 'staging': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@stg', 'url': 'https://stg.example/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['staging'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/'}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs, indent='\t'), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs, indent='\t'), encoding='utf-8')
 		pdir = root / 'stage-run'
 		(pdir / 'files').mkdir(parents=True, exist_ok=True)
 		(pdir / 'files/a.txt').write_bytes(b'new-a\r\n')

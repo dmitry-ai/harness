@@ -63,7 +63,7 @@ class T75(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1079
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__harness'
+			ev_dir = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__harness'
 			ev_dir.mkdir(parents=True)
 			(ev_dir / 'issue-202.json').write_text(json.dumps({'body': 'Parent: #100\nSlice: `WT-2`\n', 'number': 202, 'parent_number': 100}), encoding='utf-8')
 			ctx = {'active_urls': ('https://github.com/dmitry-ai/harness/issues/202',), 'design_issue_url': 'https://github.com/dmitry-ai/harness/issues/100', 'roots': (root,)}
@@ -99,7 +99,7 @@ class T75(unittest.TestCase):
 			# 2026-12-27
 			# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
 			# https://github.com/dmitry-ai/harness/issues/1079
-			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / '\ua616/KB/Evidence/GitHub'), patch.object(WorktreeAuditPolicy, 'load_tracked_files', return_value={'scripts/Df/Harness/Arch/Alpha.py'}), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / 'ꘖ/KB/Evidence/GitHub'), patch.object(WorktreeAuditPolicy, 'load_tracked_files', return_value={'scripts/Df/Harness/Arch/Alpha.py'}), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				st_ok, err_ok = DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Beta.py', None, src_b, {'triggered': True}, idx, [root], repo=wt, conversation_id=None)
 				st_bad, err_bad = DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Gamma.py', None, src_g, {'triggered': True}, idx, [root], repo=wt, conversation_id=None)
 			self.assertEqual(('matched', None), (st_ok, err_ok))
@@ -120,13 +120,13 @@ class T75(unittest.TestCase):
 			(repo / a_rel).write_text(a_src, encoding='utf-8')
 			(repo / g_rel).write_text(g_src, encoding='utf-8')
 			idx['approved_modules'] = {a_rel: {'sha256': hashlib.sha256(a_src.encode('utf-8')).hexdigest()}, g_rel: {'sha256': hashlib.sha256(g_src.encode('utf-8')).hexdigest()}}
-			idx_p = root / '\ua616/data/arch-reviews/index.json'
+			idx_p = root / 'ꘖ/data/arch-reviews/index.json'
 			idx_p.parent.mkdir(parents=True, exist_ok=True)
 			idx_p.write_text(json.dumps(idx), encoding='utf-8')
 			# 2026-12-27
 			# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
 			# https://github.com/dmitry-ai/harness/issues/1079
-			with patch.object(Enforcement, 'arch_index_paths', return_value=[idx_p]), patch.object(Enforcement, '_Enforcement__with_overlay_owner_paths', return_value=[idx_p]), patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / '\ua616/KB/Evidence/GitHub'), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			with patch.object(Enforcement, 'arch_index_paths', return_value=[idx_p]), patch.object(Enforcement, '_Enforcement__with_overlay_owner_paths', return_value=[idx_p]), patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / 'ꘖ/KB/Evidence/GitHub'), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				errs = Enforcement().verify_staged(repo, [a_rel, g_rel], use_index=False, strict=True)
 			self.assertTrue(any(('CROSS_SLICE_BUNDLING_DETECTED' in e for e in errs)), errs)
 	# 2026-12-27
@@ -137,11 +137,11 @@ class T75(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			url = 'https://github.com/dmitry-ai/harness/issues/100'
-			pkg_p = root / '\ua616/data/arch-reviews/packages/design-func.json'
+			pkg_p = root / 'ꘖ/data/arch-reviews/packages/design-func.json'
 			pkg_p.parent.mkdir(parents=True, exist_ok=True)
 			pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'Alpha', 'is_blind_reference_line', 'scripts/Df/Harness/lib/demo_ops.py', 'scripts/agent_tools/gates/demo_gate.py', 'scripts/Df/Harness/lib/bound_ops.py', 'bound_ops.required_fn'], 'issue_url': url, 'spec_text': ''}
 			pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
-			idx = {'approved_modules': {}, 'approved_subjects': {'sub2': {'issue_url': url, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/design-func.json'}}, 'open_findings': [], 'review_owners': {}}
+			idx = {'approved_modules': {}, 'approved_subjects': {'sub2': {'issue_url': url, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/design-func.json'}}, 'open_findings': [], 'review_owners': {}}
 			gate_src = f'# {url}\ndef check(name: str) -> None:\n\treturn None\n'
 			lib_src = f'# {url}\ndef _helper() -> int:\n\treturn 1\n'
 			wash_cls = f'# {url}\nclass WrongName:\n\tdef run(self) -> int:\n\t\treturn 1\n'
@@ -157,11 +157,11 @@ class T75(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root, url = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/100')
-			pkg_p = root / '\ua616/data/arch-reviews/packages/design-func2.json'
+			pkg_p = root / 'ꘖ/data/arch-reviews/packages/design-func2.json'
 			pkg_p.parent.mkdir(parents=True, exist_ok=True)
 			pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'Alpha', 'is_blind_reference_line', 'scripts/Df/Harness/lib/demo_ops.py', 'demo_ops', 'scripts/Df/Harness/lib/bound_ops.py', 'bound_ops.required_fn'], 'issue_url': url, 'spec_text': ''}
 			pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
-			idx = {'approved_modules': {}, 'approved_subjects': {'sub3': {'issue_url': url, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/design-func2.json'}}, 'open_findings': [], 'review_owners': {}}
+			idx = {'approved_modules': {}, 'approved_subjects': {'sub3': {'issue_url': url, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/design-func2.json'}}, 'open_findings': [], 'review_owners': {}}
 			ok_cases = (('scripts/Df/Harness/lib/demo_ops.py', f'# {url}\ndef _helper() -> int:\n\treturn 1\n'), ('scripts/Df/Harness/lib/bound_ops.py', f'# {url}\ndef required_fn() -> int:\n\treturn 1\n'))
 			bad_cases = (('scripts/Df/Harness/lib/demo_ops.py', f'# {url}\nclass WrongName:\n\tdef is_blind_reference_line(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/lib/demo_ops.py', f'# {url}\nclass _WrongName:\n\tdef run(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/lib/bound_ops.py', f'# {url}\ndef is_blind_reference_line() -> int:\n\treturn 1\n'))
 			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
@@ -176,11 +176,11 @@ class T75(unittest.TestCase):
 	def t8(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root, url = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/100')
-			pkg_p = root / '\ua616/data/arch-reviews/packages/design-cls.json'
+			pkg_p = root / 'ꘖ/data/arch-reviews/packages/design-cls.json'
 			pkg_p.parent.mkdir(parents=True, exist_ok=True)
 			pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Codec/JsonlLineCodec.py', 'split_lines', 'parse_bytes_prefix', 'scripts/Df/Harness/Hook/TraceEventCache.py', 'scripts/Df/Harness/Hook/BoundMod.py', 'BoundMod.required_method'], 'issue_url': url, 'spec_text': '- **Pattern:** Adapter\n- **Category:** Structural\n- **Participants:** `scripts/Df/Harness/Codec/JsonlLineCodec.py` (`split_lines`, `parse_bytes_prefix`), `scripts/Df/Harness/Hook/TraceEventCache.py`, `scripts/Df/Harness/Hook/BoundMod.py` (`BoundMod.required_method`).\n'}
 			pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
-			idx = {'approved_modules': {}, 'approved_subjects': {'sub4': {'issue_url': url, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/design-cls.json'}}, 'open_findings': [], 'review_owners': {}}
+			idx = {'approved_modules': {}, 'approved_subjects': {'sub4': {'issue_url': url, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/design-cls.json'}}, 'open_findings': [], 'review_owners': {}}
 			ok_cases = (('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass TraceEventCache:\n\tclass Nested:\n\t\tpass\n\tdef run(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/Hook/BoundMod.py', f'# {url}\nclass BoundMod:\n\tdef required_method(self) -> int:\n\t\treturn 1\n'))
 			bad_cases = (('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass WrongName:\n\tdef split_lines(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\ndef TraceEventCache() -> int:\n\treturn 1\n'), ('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass TraceEventCache:\n\tpass\nclass wrong_helper:\n\tpass\n'), ('scripts/Df/Harness/Codec/JsonlLineCodec.py', f'# {url}\nclass JsonlLineCodec:\n\tdef other(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/Hook/BoundMod.py', f'# {url}\nclass BoundMod:\n\tdef other_method(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/Hook/Other.py', f'# {url}\nclass Other:\n\tdef run(self) -> int:\n\t\treturn 1\n'))
 			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
@@ -196,11 +196,11 @@ class T75(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root, u1, u2 = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/101', 'https://github.com/dmitry-ai/harness/issues/102')
 			for name, pkg in (('single.json', {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Foo.py', 'req_fn'], 'issue_url': u1, 'spec_text': ''}), ('dup.json', {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Evaluator.py', 'Evaluator.evaluate_response', 'scripts/Df/Harness/Tdd/Evaluator.py'], 'issue_url': u2, 'spec_text': ''})):
-				p = root / '\ua616/data/arch-reviews/packages' / name
+				p = root / 'ꘖ/data/arch-reviews/packages' / name
 				p.parent.mkdir(parents=True, exist_ok=True)
 				p.write_text(json.dumps(pkg), encoding='utf-8')
-			idx1 = {'approved_modules': {}, 'approved_subjects': {'s1': {'issue_url': u1, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/single.json'}}, 'open_findings': [], 'review_owners': {}}
-			idx2 = {'approved_modules': {}, 'approved_subjects': {'s2': {'issue_url': u2, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/dup.json'}}, 'open_findings': [], 'review_owners': {}}
+			idx1 = {'approved_modules': {}, 'approved_subjects': {'s1': {'issue_url': u1, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/single.json'}}, 'open_findings': [], 'review_owners': {}}
+			idx2 = {'approved_modules': {}, 'approved_subjects': {'s2': {'issue_url': u2, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/dup.json'}}, 'open_findings': [], 'review_owners': {}}
 			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				with patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=u1):
 					self.assertEqual('design_mismatch', DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Foo.py', None, f'# {u1}\nclass Foo:\n\tdef other(self) -> int:\n\t\treturn 1\n', {'triggered': True}, idx1, [root], repo=root, conversation_id=None)[0])
@@ -214,10 +214,10 @@ class T75(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root, url = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/103')
 			spec = '- **Pattern:** Adapter\n- **Category:** Structural\n- **Participants:** `scripts/Df/Harness/Codec/JsonlLineCodec.py` (`split_lines()`, `parse_bytes_prefix()`), `scripts/Df/Harness/Hook/TraceEventCache.py` (GoF `Client` reading `state.json` via `Other.run` and `HARNESS_FLAG`), `scripts/Df/Harness/lib/code_size_ops.py` (`code_size_ops`), `scripts/Df/Harness/Hook/BoundMod.py`, `BoundMod.py` (`BoundMod.required_method`), `scripts/Df/Harness/Arch/Unclosed.py` (' + 'a' * 40 + ' (nested (deep))\n'
-			pkg_p = root / '\ua616/data/arch-reviews/packages/edge.json'
+			pkg_p = root / 'ꘖ/data/arch-reviews/packages/edge.json'
 			pkg_p.parent.mkdir(parents=True, exist_ok=True)
 			pkg_p.write_text(json.dumps({'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Codec/JsonlLineCodec.py', 'split_lines', 'scripts/Df/Harness/Hook/TraceEventCache.py', 'scripts/Df/Harness/lib/code_size_ops.py', 'scripts/Df/Harness/Hook/BoundMod.py', 'BoundMod.py', 'BoundMod.required_method'], 'issue_url': url, 'spec_text': spec}), encoding='utf-8')
-			idx = {'approved_modules': {}, 'approved_subjects': {'s': {'issue_url': url, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/edge.json'}}, 'open_findings': [], 'review_owners': {}}
+			idx = {'approved_modules': {}, 'approved_subjects': {'s': {'issue_url': url, 'kind': 'design', 'package': 'ꘖ/data/arch-reviews/packages/edge.json'}}, 'open_findings': [], 'review_owners': {}}
 			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
 				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Hook/TraceEventCache.py', None, f'# {url}\nclass TraceEventCache:\n\tpass\n', {'triggered': True}, idx, [root], repo=root, conversation_id=None))
 				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/lib/code_size_ops.py', None, f'# {url}\ndef check() -> int:\n\treturn 1\n', {'triggered': True}, idx, [root], repo=root, conversation_id=None))
@@ -319,7 +319,7 @@ class T75(unittest.TestCase):
 	# @used-by :meth:`T75.t5()`
 	@staticmethod
 	def _fake_pp(rt: Path) -> SimpleNamespace:
-		return SimpleNamespace(evidence_dir=Path(rt) / '\ua616/KB/Evidence')
+		return SimpleNamespace(evidence_dir=Path(rt) / 'ꘖ/KB/Evidence')
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`T75.t12()`
 	# @used-by :meth:`T75.t14()`

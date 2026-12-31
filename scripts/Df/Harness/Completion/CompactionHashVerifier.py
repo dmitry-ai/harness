@@ -42,7 +42,7 @@ class CompactionHashVerifier:
 		for depth, anc in enumerate((base, *base.parents)):
 			if 6 < depth:
 				break
-			for rel in ('\ua616/data/turns', '_/\ua616/data/turns'):
+			for rel in ('ꘖ/data/turns', '_/ꘖ/data/turns'):
 				cand = anc / rel
 				if cand.is_dir():
 					r = (anc.resolve(), cand.resolve())

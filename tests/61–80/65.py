@@ -166,7 +166,7 @@ class T65(unittest.TestCase):
 	# @used-by :meth:`T65.t8()`
 	@staticmethod
 	def _write_env(root: Path, provider: str='sucuri_waf') -> None:
-		cfg_dir = root / '\ua616'
+		cfg_dir = root / 'ꘖ'
 		cfg_dir.mkdir(parents=True, exist_ok=True)
 		doc = {'environments': {'production': {'confinement_prefix': '/var/www', 'edge_cache': {'api_key_env': 'TEST_SUCURI_K', 'api_secret_env': 'TEST_SUCURI_S', 'provider': provider}, 'kind': 'remote', 'root_dir': '/var/www'}}, 'schema_version': 1}
 		(cfg_dir / 'environments.json').write_text(json.dumps(doc), encoding='utf-8')

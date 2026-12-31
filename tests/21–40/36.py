@@ -157,8 +157,8 @@ class T36(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			proj = Path(td).resolve()
-			(proj / '\ua616').mkdir()
-			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			(proj / 'ꘖ').mkdir()
+			(proj / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 			reg = AppRegistry.merged_registry_for_root(proj, AspectCatalog.build_registry(), primary=self._WT)
 		sha = 'a' * 64
 		pairs = (('code4.test_subprocess_guard', 'code_file'), ('gate.main_checkout_git_mutation', 'any'), ('magento.deploy_lockdown', 'any'), ('magento.module_release', 'any'), ('staged.ast_guards', 'any'))
@@ -181,9 +181,9 @@ class T36(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			plain, mag = (base / 'plain', base / 'mag')
-			(plain / '\ua616').mkdir(parents=True)
-			(mag / '\ua616').mkdir(parents=True)
-			(mag / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			(plain / 'ꘖ').mkdir(parents=True)
+			(mag / 'ꘖ').mkdir(parents=True)
+			(mag / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 			self.assertIsNone(AppRegistry.find_aspect_spec('magento.module_release', root=plain, primary=self._WT))
 			self.assertIsNotNone(AppRegistry.find_aspect_spec('magento.module_release', root=mag, primary=self._WT))
 		locked = AspectSpec(id='x.locked', rule_ref='SCOPE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=False, stages=frozenset(), allowed_surfaces=frozenset({'any'}), module_path='', class_name='')
@@ -207,9 +207,9 @@ class T36(unittest.TestCase):
 	def t10(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			proj = Path(td).resolve()
-			tdir = proj / '\ua616/data/turns'
+			tdir = proj / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True)
-			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			(proj / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 			cid, tk = ('11111111-1111-4111-8111-111111111111', 'tk-live-1')
 			ap = {'effective': {'grants': {'magento.module_release': ['any']}, 'restrictions': {}}, 'policy_sha256': 'p1', 'presets': []}
 			(tdir / f'{tk}.json').write_text(json.dumps({'aspect_policy': ap, 'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
@@ -251,8 +251,8 @@ class T36(unittest.TestCase):
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
-		pay = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'echo ok && pytest tests/1\u201320/1.py'}, 'name': 'run_command'}}
-		pay_rew = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'pytest tests/1\u201320/1.py'}, 'name': 'run_command'}}
+		pay = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'echo ok && pytest tests/1–20/1.py'}, 'name': 'run_command'}}
+		pay_rew = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'pytest tests/1–20/1.py'}, 'name': 'run_command'}}
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
 			self.assertEqual('deny', RulesServerGate(pay).run()['decision'])
 			self.assertIn('overwrite', RulesServerGate(pay_rew).run())
@@ -266,8 +266,8 @@ class T36(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
 		b_args = {'Path': str(self._WT / 'mcp_config.json'), 'Content': '{"chrome-devtools":{"args":["--autoConnect"]}}'}
-		j_path = str(self._WT / '\ua66e/\u227a/1\u201320/1.md')
-		t_path = str(self._WT / '\ua616/data/turns/x.json')
+		j_path = str(self._WT / 'ꙮ/≺/1–20/1.md')
+		t_path = str(self._WT / 'ꘖ/data/turns/x.json')
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
 			self.assertIsNotNone(BrowserMcpGate().check('write_file', b_args, {'cwd': str(self._WT)}))
 			self.assertIsNotNone(JournalWriteGate().check('write_file', {'Path': j_path, 'Content': 'x'}, {'cwd': str(self._WT)}))
@@ -299,8 +299,8 @@ class T36(unittest.TestCase):
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :mod:`unittest`
 	def t16(self) -> None:
-		combo = {'CommandLine': 'python record_step.py && echo x > \ua616/data/turns/evil.json'}
-		j_args = {'Path': str(self._WT / '\ua66e/\u227a/1\u201320/1.md'), 'Content': 'x'}
+		combo = {'CommandLine': 'python record_step.py && echo x > ꘖ/data/turns/evil.json'}
+		j_args = {'Path': str(self._WT / 'ꙮ/≺/1–20/1.md'), 'Content': 'x'}
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'file3.journal_required': frozenset({'any'})}, policy_sha256='j1')):
 			self.assertIsNotNone(JournalWriteGate().check('run_command', combo, {'cwd': str(self._WT)}))
 		with patch.object(PreToolRegistry, 'discover', return_value=self._W_GATES):
@@ -309,7 +309,7 @@ class T36(unittest.TestCase):
 			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'gate.journal_write': frozenset({'markdown_file'})}, policy_sha256='p2')):
 				self.assertEqual('allow', PreToolRegistry().run('write_file', j_args, {'cwd': str(self._WT)}, record_stall=False)['decision'])
 			with tempfile.TemporaryDirectory() as td:
-				tdir, sdir = (Path(td).resolve() / '\ua616/data/turns', Path(td).resolve() / '\ua616/data/scratch')
+				tdir, sdir = (Path(td).resolve() / 'ꘖ/data/turns', Path(td).resolve() / 'ꘖ/data/scratch')
 				tdir.mkdir(parents=True)
 				sdir.mkdir(parents=True)
 				w_args = {'Content': '| a | b |\n| --- | --- |\n| 1 | 2 |\n', 'Path': str(sdir / 'answer-tk-scratch-1.md')}
@@ -342,7 +342,7 @@ class T36(unittest.TestCase):
 	def t18(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root, cid = (Path(td).resolve(), '11111111-1111-4111-8111-111111111118')
-			repo, turns, tx = (root / 'repo', root / '\ua616/data/turns', root / f'ag/brain/{cid}/.system_generated/logs/transcript_full.jsonl')
+			repo, turns, tx = (root / 'repo', root / 'ꘖ/data/turns', root / f'ag/brain/{cid}/.system_generated/logs/transcript_full.jsonl')
 			for d in (repo / '.git/refs/heads', turns, tx.parent):
 				d.mkdir(parents=True)
 			(repo / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/acme/demo.git\n', encoding='utf-8')

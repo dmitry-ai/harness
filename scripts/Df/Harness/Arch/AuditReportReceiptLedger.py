@@ -26,18 +26,18 @@ import re
 # https://github.com/dmitry-ai/harness/issues/1159
 class AuditReportReceiptLedger:
 	__ATX_HEAD_RE = re.compile(r'^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*$')
-	__FORBIDDEN_HEAD_TOKENS = ('implementation plan', 'paradigm matrix', 'proposed architecture', 'solution method', 'system design', 'target architecture', '\u043c\u0435\u0442\u043e\u0434\u044b \u0440\u0435\u0448\u0435\u043d\u0438\u044f', '\u043f\u043b\u0430\u043d \u0440\u0435\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u0438', '\u043f\u0440\u0435\u0434\u043b\u0430\u0433\u0430\u0435\u043c\u0430\u044f \u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430', '\u0446\u0435\u043b\u0435\u0432\u0430\u044f \u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430')
-	__FORBIDDEN_PROSE_TOKENS = ('architecture_change', 'paradigm matrix', 'proposed architecture', 'target architecture', '\u0446\u0435\u043b\u0435\u0432\u0430\u044f \u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430')
+	__FORBIDDEN_HEAD_TOKENS = ('implementation plan', 'paradigm matrix', 'proposed architecture', 'solution method', 'system design', 'target architecture', 'методы решения', 'план реализации', 'предлагаемая архитектура', 'целевая архитектура')
+	__FORBIDDEN_PROSE_TOKENS = ('architecture_change', 'paradigm matrix', 'proposed architecture', 'target architecture', 'целевая архитектура')
 	__GITHUB_BLOB_RE = re.compile(r'^https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/blob/[^/\s]+/(.+)$', re.I)
-	__INNER_TITLES = ('arch-auditor', 'architecture audit', 'architecture falsifier', 'architecture review', 'audit disclosure', 'audit report', 'audit round', 'audit summary', 'audit verdict', 'disclosure', 'finding', 'issue #', 'round ', 'scope', 'summary', 'verdict', '\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0439 \u0430\u0443\u0434\u0438\u0442', '\u0432\u0435\u0440\u0434\u0438\u043a\u0442', '\u0437\u0430\u043c\u0435\u0447\u0430\u043d', '\u0438\u0442\u043e\u0433', '\u043d\u0430\u0445\u043e\u0434\u043a', '\u0440\u0430\u0443\u043d\u0434 ', '\u0441\u0432\u043e\u0434\u043a')
+	__INNER_TITLES = ('arch-auditor', 'architecture audit', 'architecture falsifier', 'architecture review', 'audit disclosure', 'audit report', 'audit round', 'audit summary', 'audit verdict', 'disclosure', 'finding', 'issue #', 'round ', 'scope', 'summary', 'verdict', 'архитектурный аудит', 'вердикт', 'замечан', 'итог', 'находк', 'раунд ', 'сводк')
 	__MD_PARSER: Any = None
 	__M_ID_RE = re.compile(r'(?i)\bM-\d+\b')
-	__OUTER_TITLES = ('arch-auditor', 'architecture audit', 'architecture falsifier', 'architecture review', 'audit disclosure', 'audit report', 'audit round', 'audit summary', '\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0439 \u0430\u0443\u0434\u0438\u0442', '\u0430\u0443\u0434\u0438\u0442 \u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u044b', '\u0440\u0430\u0441\u043a\u0440\u044b\u0442\u0438\u0435 \u0440\u0430\u0443\u043d\u0434\u043e\u0432 \u0430\u0443\u0434\u0438\u0442\u0430', '\u0440\u0430\u0443\u043d\u0434 \u0430\u0443\u0434\u0438\u0442\u0430', '\u0440\u0430\u0443\u043d\u0434\u044b \u0430\u0443\u0434\u0438\u0442\u0430')
-	__PATH_TOK_RE = re.compile(r'https?://[^\s<>)\]`"\']+|(?:[A-Za-z]:[\\/])?(?:[A-Za-z0-9_./\\-]|(?<=\d)\u2013(?=\d)|%[0-9A-Fa-f]{2})+')
+	__OUTER_TITLES = ('arch-auditor', 'architecture audit', 'architecture falsifier', 'architecture review', 'audit disclosure', 'audit report', 'audit round', 'audit summary', 'архитектурный аудит', 'аудит архитектуры', 'раскрытие раундов аудита', 'раунд аудита', 'раунды аудита')
+	__PATH_TOK_RE = re.compile(r'https?://[^\s<>)\]`"\']+|(?:[A-Za-z]:[\\/])?(?:[A-Za-z0-9_./\\-]|(?<=\d)–(?=\d)|%[0-9A-Fa-f]{2})+')
 	__PKG_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
 	__RAW_HTML_HEAD_RE = re.compile(r'(?i)<h[1-6](?:\s|>|/)')
 	__SPACE_RE = re.compile(r'\s+')
-	__WORKTREE_PFX_RE = re.compile(r'^\ua616/data/worktrees/[^/]+/')
+	__WORKTREE_PFX_RE = re.compile(r'^ꘖ/data/worktrees/[^/]+/')
 	__WS_CODE_RE = re.compile(r'^(?:' + '|'.join((re.escape(f'{p}/') for p in ('code', *V2_CODE_RELS))) + ')')
 	# 2026-12-28
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":

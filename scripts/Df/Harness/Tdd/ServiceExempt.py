@@ -48,6 +48,6 @@ class ServiceExempt:
 		norm = raw_path.strip().replace('\\', '/')
 		low = norm.lower()
 		parts = [p for p in low.split('/') if p]
-		is_cont = '\ua616/data/continuation.md' == low or low.endswith('/\ua616/data/continuation.md')
-		is_scratch = low.endswith('.md') and 4 <= len(parts) and ('\ua616', 'data', 'scratch') == tuple(parts[-4:-1])
+		is_cont = 'ꘖ/data/continuation.md' == low or low.endswith('/ꘖ/data/continuation.md')
+		is_scratch = low.endswith('.md') and 4 <= len(parts) and ('ꘖ', 'data', 'scratch') == tuple(parts[-4:-1])
 		return bool(norm) and ('..' not in Path(norm).parts) and (is_cont or is_scratch)

@@ -244,7 +244,7 @@ def dfh_analysis_root(file: str | Path) -> Path:
 	file_p = Path(file).resolve()
 	r = file_p.parent
 	for parent in file_p.parents:
-		if '\ua616' == parent.name:
+		if 'ꘖ' == parent.name:
 			r = dfh_canonicalize_root_dir(parent.parent, dfh_load_registry())
 			break
 	return r

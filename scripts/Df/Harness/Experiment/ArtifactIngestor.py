@@ -83,7 +83,7 @@ class ArtifactIngestor:
 	@staticmethod
 	def collector_artifact(root, item: dict) -> tuple[dict, bytes]:
 		meta = load_observation(root, item['observation'])
-		source = inside(Path(root) / '\ua616/KB', item['observation'])
+		source = inside(Path(root) / 'ꘖ/KB', item['observation'])
 		raw = (source.parent / 'response.bin').read_bytes()
 		artifact = {'id': item['id'], 'role': item.get('role', 'observation'), 'source_observation': item['observation'], 'source_observation_sha256': df_sha256(source.read_bytes()), 'observation_kind': meta.get('kind'), 'observation_capabilities': sorted(observation_capabilities(meta)), 'source_url': meta.get('url'), 'observed_at': meta.get('observed_at')}
 		if 'geolocation' == artifact['role'] and NativeGeoExtractor.is_geo_url(meta.get('url', '')) and ('content' in artifact['observation_capabilities']):

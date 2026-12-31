@@ -72,7 +72,7 @@ def _resolve_relocated_target(root: Path, target: Path) -> Path | None:
 	for anc in target.parents:
 		if _path_key(anc) in reg.relocations and same_project_root(anc, root, registry=reg):
 			tail = target.relative_to(anc)
-			if 2 <= len(tail.parts) and '_' == tail.parts[0] and '\ua616' == tail.parts[1] and (not (root / '_').exists()):
+			if 2 <= len(tail.parts) and '_' == tail.parts[0] and 'ꘖ' == tail.parts[1] and (not (root / '_').exists()):
 				tail = Path(*tail.parts[1:])
 			mapped = (root / tail).resolve()
 			if mapped.is_relative_to(root):

@@ -171,7 +171,7 @@ class CliRunner:
 			'review-record': lambda: ReviewRecorder(args.project, args.report, parent_id=args.parent, reviewer_id=args.reviewer, native_evidence=args.native_evidence).record(),
 			'review-status': lambda: ReviewAuthorizer(args.project, args.check).authorize(),
 			'source-check': lambda: SourceReceiptStore(args.project, read_input_text(args.candidate), read_input_json(args.spec)).save(),
-			'sources': lambda: dfh_check_claim_sources(args.project, args.claim, reference=args.registry or '\ua616/KB/TextClaims.json'),
+			'sources': lambda: dfh_check_claim_sources(args.project, args.claim, reference=args.registry or 'ꘖ/KB/TextClaims.json'),
 		}
 	# @used-by :meth:`CliRunner.__handle_source_or_render()`
 	@staticmethod

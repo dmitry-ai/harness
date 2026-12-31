@@ -11,7 +11,7 @@ class OnDemandRuleReadGate:
 	TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
 	__DIR_ARG_KEYS = ('Cwd', 'DirectoryPath', 'workdir')
 	__MARKUP_SUFFIXES = frozenset({'.htm', '.html', '.ini', '.json', '.less', '.phtml', '.xml'})
-	__META_DIR_SEGMENTS = frozenset({'.agents', '.codex', '.gemini', '.git', '\ua616', '\ua66e'})
+	__META_DIR_SEGMENTS = frozenset({'.agents', '.codex', '.gemini', '.git', 'ꘖ', 'ꙮ'})
 	__PATCH_FILE_PREFIXES = ('*** Add File:', '*** Delete File:', '*** Move to:', '*** Update File:')
 	__PATCH_KEYS = ('diff', 'input', 'patch', 'patchText')
 	__SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
@@ -196,7 +196,7 @@ class OnDemandRuleReadGate:
 		parts = path.parts
 		r = parts
 		for idx in range(len(parts) - 3):
-			if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
 				r = parts[idx + 4:]
 				break
 		return r

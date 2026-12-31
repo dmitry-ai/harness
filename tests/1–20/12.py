@@ -29,7 +29,7 @@ class T12(unittest.TestCase):
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			cfg_dir = root / '\ua616/apps/magento'
+			cfg_dir = root / 'ꘖ/apps/magento'
 			cfg_dir.mkdir(parents=True)
 			doc = {'default_branch': 'master', 'owned_modules': {'innomuebles/core': {'scope': 'dedicated'}, 'mage2pro/alignet': {'scope': 'dedicated'}, 'mage2pro/core': {'scope': 'shared'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT', 'official_git_repo': 'https://github.com/magento/magento2.git'}, 'schema_version': 1}
 			(cfg_dir / 'config.json').write_text(json.dumps(doc), encoding='utf-8')
@@ -251,7 +251,7 @@ class T12(unittest.TestCase):
 	def t15(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			cfg_f = root / '\ua616/apps/magento/config.json'
+			cfg_f = root / 'ꘖ/apps/magento/config.json'
 			cfg_f.parent.mkdir(parents=True)
 			for bad in ({'default_branch': 'main', 'schema_version': 0}, {'default_branch': 'main', 'schema_version': False}, {'default_branch': '', 'schema_version': 1}):
 				cfg_f.write_text(json.dumps(bad), encoding='utf-8')

@@ -20,7 +20,7 @@ class AttachmentAuditor:
 		if not inv['source_by_sha'].get(sha):
 			out.append(Diagnostics().problem('attachment.source_missing', f'source/{fname}', f'Attached file {fname} must be saved in the root source/ folder (§2.1); run sync-attachments', file=ev_path))
 		kind = AttachmentExtractor.classify(fname, payload)
-		markers = (f'Description in `{fname}`', f'\u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435 \u0432 `{fname}`')
+		markers = (f'Description in `{fname}`', f'Описание в `{fname}`')
 		if 'document' == kind:
 			doc_markdowns.append(AttachmentExtractor.extract_markdown(ev_path, payload))
 			for label, target_file, target_text in targets:
@@ -54,7 +54,7 @@ class AttachmentAuditor:
 		if None is not snap:
 			inv = AttachmentInventory(self.__root).scan(snap.get('asset_evidence'))
 			for f, sha in inv['missing_evidence']:
-				r.append(Diagnostics().problem('attachment.evidence_missing', f'source/{f.name}', f'Attached file in source/{f.name} is not synced to \ua616/KB/Evidence/Attachments/{sha}/{f.name}; run sync-attachments', file=f))
+				r.append(Diagnostics().problem('attachment.evidence_missing', f'source/{f.name}', f'Attached file in source/{f.name} is not synced to ꘖ/KB/Evidence/Attachments/{sha}/{f.name}; run sync-attachments', file=f))
 			targets = self.__kb_targets()
 			doc_markdowns: list = []
 			for att in inv['attachments']:
@@ -82,5 +82,5 @@ class AttachmentAuditor:
 			for label, target_file, target_text in targets:
 				if heading not in target_text:
 					out.append(Diagnostics().problem('attachment.video_missing', label, f'Client video ({heading}) must be transcribed in {label} (§2.3)', file=target_file))
-				elif '# Full Audio Transcript:' not in target_text and '# \u041f\u043e\u043b\u043d\u0430\u044f \u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043e\u0432\u043a\u0430 \u0430\u0443\u0434\u0438\u043e\u0437\u0430\u043f\u0438\u0441\u0438:' not in target_text or not re.search('\\[\\d{2}:\\d{2}\\]', target_text):
+				elif '# Full Audio Transcript:' not in target_text and '# Полная расшифровка аудиозаписи:' not in target_text or not re.search('\\[\\d{2}:\\d{2}\\]', target_text):
 					out.append(Diagnostics().problem('attachment.video_incomplete', label, f'Client video ({heading}) in {label} requires # Video:, # Key Spoken Commentary Points..., and # Full Audio Transcript: with [MM:SS] timestamps (§2.3)', file=target_file))

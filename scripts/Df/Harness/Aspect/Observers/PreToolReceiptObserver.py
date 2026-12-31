@@ -29,8 +29,8 @@ class PreToolReceiptObserver:
 	def __record_issue_first_receipt(name: str, target: TargetDescriptor, ctx: StageContext, decision: dict[str, Any]) -> None:
 		is_shell = name in PreToolReceiptObserver.__SHELL_TOOLS
 		parts = Path(target.path).parts if target.path else ()
-		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
-		if is_shell or (name in PreToolReceiptObserver.__WRITE_CLASS_TOOLS and target.path and (not any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:])))):
+		wt = next((i + 4 for i in range(len(parts) - 3) if ('ꘖ', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+		if is_shell or (name in PreToolReceiptObserver.__WRITE_CLASS_TOOLS and target.path and (not any((p in ('ꘖ', 'ꙮ', '.git') for p in parts[wt:])))):
 			from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
 			IssueFirstPreToolReceipt.record_allowed_call(name, ctx.tool_args, ctx.payload, decision)
 	# @used-by :meth:`PreToolReceiptObserver.on_decision()`

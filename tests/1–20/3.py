@@ -68,11 +68,11 @@ class T3(unittest.TestCase):
 		self.assertEqual(8, TEST_MCCABE_LIMIT)
 		body = ''.join((f'\t\tx{i} = {i}\n' for i in range(20)))
 		long_test = f'import unittest\nclass T9(unittest.TestCase):\n\tdef t1(self) -> None:\n{body}'
-		errs = CodeSizeChecker('tests/1\u201320/9.py', long_test).check()
+		errs = CodeSizeChecker('tests/1–20/9.py', long_test).check()
 		self.assertTrue(any(('exceeding limit (20)' in e for e in errs)), errs)
 		branches = ''.join((f'\t\tif x == {i}:\n\t\t\tpass\n' for i in range(8)))
 		complex_test = f'import unittest\nclass T9(unittest.TestCase):\n\tdef t1(self, x: int) -> None:\n{branches}'
-		errs_mc = CodeSizeChecker('tests/1\u201320/9.py', complex_test).check()
+		errs_mc = CodeSizeChecker('tests/1–20/9.py', complex_test).check()
 		self.assertTrue(any(('McCabe complexity' in e and '(8)' in e for e in errs_mc)), errs_mc)
 		semi = 'def f():\n\ta = 1; b = 2\n\treturn a + b\n'
 		self.assertTrue(any(('semicolon' in e for e in CodeSizeChecker('scripts/x.py', semi).check())))

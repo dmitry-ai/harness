@@ -25,7 +25,7 @@ class IssueCommentStagedGate:
 		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 		req_new = RepoGate(self.__repo).is_issue_tracked()
 		for rel in self.__staged_paths:
-			if df_path_suffix(rel) not in IssueCommentScanner.SUPPORTED_SUFFIXES or rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
+			if df_path_suffix(rel) not in IssueCommentScanner.SUPPORTED_SUFFIXES or rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')):
 				continue
 			fpath = self.__repo / rel
 			text = Enforcement.git_index_text(self.__repo, rel) if self.__use_index else (fpath.read_text(encoding='utf-8', errors='replace') if fpath.is_file() else None)

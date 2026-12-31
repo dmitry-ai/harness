@@ -30,7 +30,7 @@ _TEMP_DIR_RESOLVED = Path(tempfile.gettempdir()).resolve()
 def _fast_sig(pp: Any, reg: Any) -> tuple:
 	j_root, j_dir, j_req = (pp.journal_root_dir, pp.journal_dir, pp.path('journal_req_dir'))
 	j_dir_sig = _stat_mtime(j_dir) if j_dir != j_root else None
-	return (_stat_mtime(pp.root), _stat_mtime(j_root), j_dir_sig, _stat_mtime(j_req) if None is not j_req else 0, _stat_mtime(pp.agent_dir), df_stat_sig(pp.project_json) or (0, 0), _stat_mtime(pp.root / '\u2c0f/\u227b/\u2655/\u26ef/.git'), _overlay_candidates_sig(pp.root, reg))
+	return (_stat_mtime(pp.root), _stat_mtime(j_root), j_dir_sig, _stat_mtime(j_req) if None is not j_req else 0, _stat_mtime(pp.agent_dir), df_stat_sig(pp.project_json) or (0, 0), _stat_mtime(pp.root / 'Ⰿ/≻/♕/⛯/.git'), _overlay_candidates_sig(pp.root, reg))
 # @used-by :func:`_fast_sig()`
 def _overlay_candidates_sig(root: Path, reg: Any) -> tuple:
 	root_posix = root.as_posix()

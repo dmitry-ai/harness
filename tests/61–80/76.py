@@ -110,7 +110,7 @@ class T76(unittest.TestCase):
 	# @used-by :meth:`T76.t6()`
 	@staticmethod
 	def _write_issue(root: Path, num: int, body: str, parent_num: int | None=None) -> Path:
-		ev_dir = root / '\ua616' / 'KB' / 'Evidence' / 'github' / 'acme__demo'
+		ev_dir = root / 'ꘖ' / 'KB' / 'Evidence' / 'github' / 'acme__demo'
 		ev_dir.mkdir(parents=True, exist_ok=True)
 		ev_p = ev_dir / f'issue-{num}.json'
 		rec = {'issue': {'body': body, 'number': num, 'parent_number': parent_num, 'state': 'open'}, 'number': num, 'parent_number': parent_num, 'state': 'open'}

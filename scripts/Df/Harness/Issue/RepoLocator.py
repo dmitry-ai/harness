@@ -11,8 +11,8 @@ import time
 _GITHUB_SLUG_RE = re.compile(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?(?:\s|$)', re.IGNORECASE)
 _GLOBAL_INDEX_TTL_S = 30.0
 _MAX_WALK_DEPTH = 8
-_PRUNE_DIRS = frozenset({'.git', '.venv', '__pycache__', 'node_modules', 'venv', '\ua616', '\ua66e'})
-V2_CODE_RELS = ('\u2c0f/\u227b/\u2655/\u26ef', 'Artifacts/\u227b/Deliverables/\u26ef')
+_PRUNE_DIRS = frozenset({'.git', '.venv', '__pycache__', 'node_modules', 'venv', 'ꘖ', 'ꙮ'})
+V2_CODE_RELS = ('Ⰿ/≻/♕/⛯', 'Artifacts/≻/Deliverables/⛯')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class RepoLocator:
 	__global_cache: dict[str, Any] = {'expires_at': 0.0, 'key': None, 'slug_map': {}}

@@ -14,17 +14,17 @@ class AdrPrecedentStore:
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	NORMATIVE_CLASSES = frozenset({'missing_pattern', 'overengineering', 'strawman_alternative', 'suboptimal_paradigm'})
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
-	__ABBREV_RE = re.compile(r'(?:^|[\s(\[\u00ab"\'/])(?:(?i:(?:[A-Za-z\u0400-\u04ff]\.){2,})|[a-z\u0430-\u044f\u0451]\.|(?i:(?:approx|cf|dr|eg|etc|fig|ie|inc|jr|ltd|mr|mrs|ms|no|prof|ref|sec|sr|st|vs|\u0433\u043b|\u0434\u0440|\u043d\u0430\u043f\u0440|\u043f\u0440|\u0440\u0438\u0441|\u0441\u043c|\u0441\u0440|\u0441\u0442|\u0441\u0442\u0440|\u0442\u0430\u0431\u043b))\.)$')
-	__ADR_TOPIC_RE = re.compile(r'(?i)(?:\badr\b|\bprecedent\b|\barchitectur\w*\s+(?:decision|choice|tradeoff)\b|\u043f\u0440\u0435\u0446\u0435\u0434\u0435\u043d\u0442|\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\w*\s+(?:\u0440\u0435\u0448\u0435\u043d|\u0432\u044b\u0431\u043e\u0440))')
-	__AFFIRMATIVE_RE = re.compile(r'(?i)(?:\b(?:yes|ok|okay|agreed|confirmed|approve[ds]?|accept(?:ed)?|record|choose|adopt|override)\b|(?<![\w-])(?:\u0434\u0430|\u043e\u043a|\u0441\u043e\u0433\u043b\u0430\u0441\w*|\u043e\u0434\u043e\u0431\u0440\w*|\u043f\u0440\u0438\u043d\u044f\u0442\w*|\u043f\u0440\u0438\u043d\u0438\u043c\w*|\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\w*|\u0443\u0442\u0432\u0435\u0440\u0436\u0434\w*|\u0432\u044b\u0431\u0438\u0440\u0430\w*)(?![\w-]))')
+	__ABBREV_RE = re.compile(r'(?:^|[\s(\[«"\'/])(?:(?i:(?:[A-Za-zЀ-ӿ]\.){2,})|[a-zа-яё]\.|(?i:(?:approx|cf|dr|eg|etc|fig|ie|inc|jr|ltd|mr|mrs|ms|no|prof|ref|sec|sr|st|vs|гл|др|напр|пр|рис|см|ср|ст|стр|табл))\.)$')
+	__ADR_TOPIC_RE = re.compile(r'(?i)(?:\badr\b|\bprecedent\b|\barchitectur\w*\s+(?:decision|choice|tradeoff)\b|прецедент|архитектур\w*\s+(?:решен|выбор))')
+	__AFFIRMATIVE_RE = re.compile(r'(?i)(?:\b(?:yes|ok|okay|agreed|confirmed|approve[ds]?|accept(?:ed)?|record|choose|adopt|override)\b|(?<![\w-])(?:да|ок|соглас\w*|одобр\w*|принят\w*|приним\w*|зафиксир\w*|утвержд\w*|выбира\w*)(?![\w-]))')
 	__ANS_HEADER_RE = re.compile(r'^\s*(A\d+):\s*(.*)$', re.I)
 	__ANS_IDX_RE = re.compile(r'^A(\d+)$', re.I)
 	__BLOCKING_SEVERITIES = frozenset({'critical', 'significant'})
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	__PARA_SPLIT_RE = re.compile(r'\r?\n[ \t]*\r?\n+')
-	__REFUSAL_RE = re.compile(r"(?im)(?:\b(?:no|nope|reject(?:ed)?|decline[ds]?|deny|denied|cancel|refuse|do\s+not|don't|dont|never|not\s+approved)\b|(?<![\w-])(?:\u043d\u0435\u0442|\u043e\u0442\u043a\u043b\u043e\u043d\w*|\u043e\u0442\u043a\u0430\u0437\w*|\u043e\u0442\u043c\u0435\u043d\w*|\u043d\u0435\s+(?:\u043e\u0434\u043e\u0431\u0440\w*|\u043f\u0440\u0438\u043d\u0438\u043c\w*|\u0444\u0438\u043a\u0441\u0438\u0440\w*|\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\w*))(?![\w-]))")
+	__REFUSAL_RE = re.compile(r"(?im)(?:\b(?:no|nope|reject(?:ed)?|decline[ds]?|deny|denied|cancel|refuse|do\s+not|don't|dont|never|not\s+approved)\b|(?<![\w-])(?:нет|отклон\w*|отказ\w*|отмен\w*|не\s+(?:одобр\w*|приним\w*|фиксир\w*|зафиксир\w*))(?![\w-]))")
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
-	__SENT_END_RE = re.compile(r'([.!?])["\'\)\]\u00bb]*(?=\s+|$)')
+	__SENT_END_RE = re.compile(r'([.!?])["\'\)\]»]*(?=\s+|$)')
 	# @used-by :meth:`AdrPrecedentStore.verify_user_adr_consent()`
 	@classmethod
 	def __collect_events(cls, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None) -> list[tuple[int, int, str, Any]]:

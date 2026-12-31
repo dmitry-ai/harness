@@ -63,8 +63,8 @@ def _find_turns_dir(cwd: Path | None) -> Path | None:
 	if None is not cwd:
 		cur = Path(cwd).resolve()
 		for anc in (cur, *cur.parents):
-			v2_data = anc / '\ua616' / 'data'
-			v1_data = anc / '_' / '\ua616' / 'data'
+			v2_data = anc / 'ꘖ' / 'data'
+			v1_data = anc / '_' / 'ꘖ' / 'data'
 			if v2_data.is_dir():
 				r = v2_data / 'turns'
 				break

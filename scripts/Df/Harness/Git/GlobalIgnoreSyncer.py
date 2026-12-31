@@ -17,7 +17,7 @@ GIT_IGNORE_START = '# >>> harness:ephemeral-ignore:start >>>'
 # 2026-12-29
 # "Replace legacy deploy staging ignore pattern in GlobalIgnoreSyncer":
 # https://github.com/dmitry-ai/harness/issues/1298
-HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', '\ua616/data/.test-impact-staged-*.json', '\ua616/data/arch-reviews/backups/', '\ua616/data/arch-reviews/blobs/', '\ua616/data/arch-reviews/packages/', '\ua616/data/arch-reviews/worktree-edits/', '\ua616/data/browser-locks/', '\ua616/data/deploy/dry-run-stage/', '\ua616/data/deploy/rollback-blobs/', '\ua616/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/', '\ua616/data/land-attempts/', '\ua616/data/land-cache/', '\ua616/data/repo-leases/', '\ua616/data/runtime-snapshots/', '\ua616/data/scratch/', '\ua616/data/test-impact/', '\ua616/data/test-impact-index.json', '\ua616/data/test-worker-slots/', '\ua616/data/turns/*-recovery/', '\ua616/data/turns/*-trace-index.journal.jsonl', '\ua616/data/turns/*-trace-index.json', '\ua616/data/turns/*.tmp', '\ua616/data/turns/.*', '\ua616/data/turns/subagent-concurrency/', '\ua616/data/worktrees/')
+HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', 'ꘖ/data/.test-impact-staged-*.json', 'ꘖ/data/arch-reviews/backups/', 'ꘖ/data/arch-reviews/blobs/', 'ꘖ/data/arch-reviews/packages/', 'ꘖ/data/arch-reviews/worktree-edits/', 'ꘖ/data/browser-locks/', 'ꘖ/data/deploy/dry-run-stage/', 'ꘖ/data/deploy/rollback-blobs/', 'ꘖ/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/', 'ꘖ/data/land-attempts/', 'ꘖ/data/land-cache/', 'ꘖ/data/repo-leases/', 'ꘖ/data/runtime-snapshots/', 'ꘖ/data/scratch/', 'ꘖ/data/test-impact/', 'ꘖ/data/test-impact-index.json', 'ꘖ/data/test-worker-slots/', 'ꘖ/data/turns/*-recovery/', 'ꘖ/data/turns/*-trace-index.journal.jsonl', 'ꘖ/data/turns/*-trace-index.json', 'ꘖ/data/turns/*.tmp', 'ꘖ/data/turns/.*', 'ꘖ/data/turns/subagent-concurrency/', 'ꘖ/data/worktrees/')
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
@@ -175,10 +175,10 @@ class GlobalIgnoreSyncer:
 	@staticmethod
 	def __resolve_project_git_root(project_root: Path) -> tuple[Path, str] | None:
 		meta = project_root / '_'
-		if (meta / '.git').exists() and (meta / '\ua616').exists():
+		if (meta / '.git').exists() and (meta / 'ꘖ').exists():
 			r: tuple[Path, str] | None = (meta, '')
 		elif (project_root / '.git').exists():
-			pfx = '_/' if (meta / '\ua616').is_dir() and (not (project_root / '\ua616').is_dir()) else ''
+			pfx = '_/' if (meta / 'ꘖ').is_dir() and (not (project_root / 'ꘖ').is_dir()) else ''
 			r = (project_root, pfx)
 		else:
 			r = None
@@ -253,7 +253,7 @@ class GlobalIgnoreSyncer:
 			r = {'valid': True, 'skipped': True, 'reason': 'not_git_repo', 'path': None, 'changed': False, 'patterns': list(patterns), 'issues': []}
 		else:
 			git_root, pfx = found
-			eff = tuple((f'{pfx}{p}' if pfx and p.startswith('\ua616/') else p for p in patterns))
+			eff = tuple((f'{pfx}{p}' if pfx and p.startswith('ꘖ/') else p for p in patterns))
 			r = cls(check=check, ignore_path=git_root / '.gitignore', patterns=eff, strip_raw_duplicates=True).sync()
 		return r
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974

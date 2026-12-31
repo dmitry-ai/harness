@@ -43,7 +43,7 @@ class IssueFirstPostToolReceipt:
 		from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification
 		cands: list[Path] = []
 		for seed in IssueFirstPostToolReceipt.__norm_seed_paths(payload, ctx):
-			cands.extend((p for p in (IssueFirstPostToolReceipt.__find_git_root(seed), seed / '\u2c0f/\u227b/\u2655/\u26ef', seed / 'store', seed / 'code', ShellWriteTargetInspector.resolve_project_store(seed) if (seed / '\ua616').is_dir() else None) if None is not p and (p / '.git').exists()))
+			cands.extend((p for p in (IssueFirstPostToolReceipt.__find_git_root(seed), seed / 'Ⰿ/≻/♕/⛯', seed / 'store', seed / 'code', ShellWriteTargetInspector.resolve_project_store(seed) if (seed / 'ꘖ').is_dir() else None) if None is not p and (p / '.git').exists()))
 		seen, out, trunc = (set(), [], False)
 		for rr in (c.resolve() for c in cands):
 			if (key := rr.as_posix().lower()) not in seen and (slug := RepoOwnershipSpecification.governed_origin_slug(rr)):

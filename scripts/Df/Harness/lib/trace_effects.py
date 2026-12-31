@@ -11,7 +11,7 @@ import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 _ACCUMULATOR_INTERNAL_KEYS = ('checkpoint_steps', 'tool_steps', 'subagent_steps', 'aa_subagent_steps', 'aa_partial_read_violations', 'af_subagent_steps', 'kb_persistence_steps', 'completion_service_steps', 'inspection_steps', 'transcript_read_steps', 'tool_records', 'file_reads', 'file_writes', 'unmapped_code_writes')
-_KB_PATH_TOKENS = ('\ua616/KB', '\ua616\\KB', '\\ua616/KB', '\\ua616\\\\KB')
+_KB_PATH_TOKENS = ('ꘖ/KB', 'ꘖ\\KB', '\\ua616/KB', '\\ua616\\\\KB')
 _TOKEN_FIELDS = ('input_tokens', 'cache_read_tokens', 'output_tokens')
 # @used-by :func:`dfh_summarize_turn_activity()`
 def _compute_evicted_unreread(pre_cp_reads: list[str], post_cp_reads: list[str], allow_step_output_recovery: bool) -> list[str]:

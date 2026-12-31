@@ -65,7 +65,7 @@ class T132(unittest.TestCase):
 	def t3(self) -> None:
 		root, tdir = self._tmp_turns('handoff_same_turn_revoke')
 		cid, tgt = ('30303030-3030-3030-3030-303030303030', root / 'tgt')
-		(tgt / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(tgt / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		(tdir / 'tk_ho.json').write_text(json.dumps({'conversation_id': cid, 'handed_off_to': {'project_root': str(tgt)}, 'key': 'tk_ho', 'native_start_step': 1, 'status': 'handed_off'}), encoding='utf-8')
 		EmergencyOverrideStore.enable(tdir, cid, reason='User /df--emergency', options={'activated_step': 1, 'trigger_source': 'slash_command'})
 		EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200', revoked_step=1)
@@ -89,7 +89,7 @@ class T132(unittest.TestCase):
 		hit = StopChecksGate().run(st, turns_dir=tdir)
 		self.assertIsNotNone(hit)
 		self.assertIn('EMERGENCY-REPORT', hit['reason'])
-		rf.write_text('\U0001d5d8 Activated Emergency Mode to recover production HTTP 503.', encoding='utf-8')
+		rf.write_text('𝗘 Activated Emergency Mode to recover production HTTP 503.', encoding='utf-8')
 		self.assertIsNone(StopChecksGate().run(st, turns_dir=tdir))
 	# 2026-12-29
 	# "Cover same-turn emergency-disable StopGate lifecycle in unit tests":
@@ -116,7 +116,7 @@ class T132(unittest.TestCase):
 	# @used-by :meth:`T132.t5()`
 	@staticmethod
 	def _seed_stop(root: Path, cid: str, step: int, reply: str) -> tuple[dict, Path]:
-		(root / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
+		(root / 'ꘖ/project.json').write_text('{"name":"demo"}', encoding='utf-8')
 		be = root / 'ag_be'
 		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
 		log_p.parent.mkdir(parents=True, exist_ok=True)
@@ -137,7 +137,7 @@ class T132(unittest.TestCase):
 			cls._td = tempfile.TemporaryDirectory()
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		return (root, tdir)
 if '__main__' == __name__:

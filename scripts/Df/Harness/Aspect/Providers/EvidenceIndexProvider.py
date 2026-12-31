@@ -98,7 +98,7 @@ class EvidenceIndexProvider:
 				job_ids.add(jid)
 	# @used-by :meth:`EvidenceIndexProvider.__extract_inline_block_refs()`
 	def __record_single_ext_quotes(self, ext_url: str, content: str) -> None:
-		for gq in re.findall('\u00ab([^\u00bb]{25,})\u00bb', content):
+		for gq in re.findall('«([^»]{25,})»', content):
 			self.attributed_quotes.append((ext_url, gq))
 		for bq in re.findall('`"([^"\\n]{25,})"`', content):
 			self.attributed_quotes.append((ext_url, bq))
@@ -106,13 +106,13 @@ class EvidenceIndexProvider:
 	def __record_text_urls(self, seg, ext_in_block: list[str], in_g: bool, in_d: bool) -> tuple[bool, bool]:
 		if 'text' == seg[1].type:
 			for raw_u in dfh_bare_urls(seg[2]):
-				u = raw_u.rstrip('\u00bb')
+				u = raw_u.rstrip('»')
 				if u.startswith(('http://', 'https://')):
 					self.authored_urls.append(u)
 					ext_in_block.append(u)
 			clean, in_g, in_d = UserUrlPolicy.strip_inline_quotes(seg[2], in_g, in_d)
 			for raw_u in dfh_bare_urls(clean):
-				u = raw_u.rstrip('\u00bb')
+				u = raw_u.rstrip('»')
 				if u.startswith(('http://', 'https://')):
 					self.user_facing_urls.append(u)
 		return (in_g, in_d)
@@ -235,15 +235,15 @@ class EvidenceIndexProvider:
 			if text.lower() in (host, f'www.{host}'):
 				r = False
 			else:
-				words = re.findall('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u04510-9]{2,}', text)
+				words = re.findall('[A-Za-zА-Яа-яЁё0-9]{2,}', text)
 				r = not (len(text.split()) < 3 or len(words) < 3 or len(text) < 15)
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.titles_compatible()`
 	@staticmethod
 	def titles_compatible(claimed: str, observed: str) -> bool:
-		c_tokens = [w for w in re.findall('[a-z\\u0430-\\u044f\\u04510-9]+', claimed.lower()) if 3 <= len(w)]
-		o_tokens = [w for w in re.findall('[a-z\\u0430-\\u044f\\u04510-9]+', observed.lower()) if 3 <= len(w)]
+		c_tokens = [w for w in re.findall('[a-zа-яё0-9]+', claimed.lower()) if 3 <= len(w)]
+		o_tokens = [w for w in re.findall('[a-zа-яё0-9]+', observed.lower()) if 3 <= len(w)]
 		if not c_tokens or not o_tokens:
 			r = True
 		elif ' '.join(c_tokens) in ' '.join(o_tokens) or ' '.join(o_tokens) in ' '.join(c_tokens):

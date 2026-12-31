@@ -103,7 +103,7 @@ class T210(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		root, be, cid = (self._TMP / 't5_proj', self._TMP / 't5_be', '55555555-5555-4555-8555-555555555555')
-		tdir, cdir = (root / '\ua616/data/turns', be / 'conversations')
+		tdir, cdir = (root / 'ꘖ/data/turns', be / 'conversations')
 		tdir.mkdir(parents=True, exist_ok=True)
 		cdir.mkdir(parents=True, exist_ok=True)
 		self._seed_ag_dbs(be, cid, 2)
@@ -133,7 +133,7 @@ class T210(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		root = self._TMP / 't8_proj'
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		AdvisoryBus.publish(tdir, 'tk8', 'RULE-GATE', 'Gate drain hint')
 		ag_ctx = {'backend': self._TMP / 'be8', 'brain_dir': self._TMP, 'canon_root': root, 'conversation_id': 'cid8', 'conversations_dir': self._TMP, 'platform': 'opencode', 't_path': None}

@@ -294,7 +294,7 @@ class EvidenceWorkspace:
 		roots = [Path(root).resolve()] + [Path(rep).resolve() for rep in candidate_repos] + [Path(rep).resolve().parent for rep in candidate_repos]
 		ev_files: list[Path] = []
 		for rt in roots:
-			cands = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub']
+			cands = [rt / '_/ꘖ/KB/Evidence/GitHub', rt / 'ꘖ/KB/Evidence/GitHub']
 			try:
 				cands.insert(0, project_paths(rt).evidence_dir / 'GitHub')
 			except (OSError, ValueError):
@@ -359,10 +359,10 @@ class EvidenceWorkspace:
 		except (OSError, ValueError):
 			pass
 		if None is r:
-			if (target_path / '_/\ua616').is_dir() or (target_path / '_').is_dir():
-				r = (target_path / '_/\ua616/KB/Evidence/GitHub', target_path / '_/\ua616/data/turns')
-			elif (target_path / '\ua616').is_dir():
-				r = (target_path / '\ua616/KB/Evidence/GitHub', target_path / '\ua616/data/turns')
+			if (target_path / '_/ꘖ').is_dir() or (target_path / '_').is_dir():
+				r = (target_path / '_/ꘖ/KB/Evidence/GitHub', target_path / '_/ꘖ/data/turns')
+			elif (target_path / 'ꘖ').is_dir():
+				r = (target_path / 'ꘖ/KB/Evidence/GitHub', target_path / 'ꘖ/data/turns')
 		return r
 	# @used-by :func:`agent_tools.github_issue._meta_dir_for_project_root()`
 	@staticmethod
@@ -376,7 +376,7 @@ class EvidenceWorkspace:
 		except (OSError, ValueError):
 			pass
 		if None is r:
-			r = proj_root / '_/\ua616' if (proj_root / '_/\ua616').is_dir() or (proj_root / '_').is_dir() else proj_root / '\ua616' if (proj_root / '\ua616').is_dir() else None
+			r = proj_root / '_/ꘖ' if (proj_root / '_/ꘖ').is_dir() or (proj_root / '_').is_dir() else proj_root / 'ꘖ' if (proj_root / 'ꘖ').is_dir() else None
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_live_runtime_data_files()`
 	# @used-by :func:`agent_tools.issue_lifecycle.origin_repo_slug()`

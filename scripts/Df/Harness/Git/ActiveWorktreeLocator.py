@@ -12,7 +12,7 @@ class ActiveWorktreeLocator:
 		for depth, anc in enumerate((base, *base.parents)):
 			if 6 < depth:
 				break
-			for rel in ('\ua616/data/worktrees', '_/\ua616/data/worktrees'):
+			for rel in ('ꘖ/data/worktrees', '_/ꘖ/data/worktrees'):
 				cand = anc / rel
 				if cand.is_dir():
 					key = cand.resolve().as_posix().lower()

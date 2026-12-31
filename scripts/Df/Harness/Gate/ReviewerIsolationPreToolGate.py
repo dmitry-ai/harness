@@ -93,7 +93,7 @@ class ReviewerIsolationPreToolGate:
 	def __find_context_file(cwd_raw: str, cid: str) -> Path | None:
 		start = Path(cwd_raw).resolve()
 		names = tuple(dict.fromkeys((f'{cid.lower()}-active-context.json', f'{cid}-active-context.json')))
-		cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('\ua616/data/turns', '_/\ua616/data/turns') for nm in names)
+		cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('ꘖ/data/turns', '_/ꘖ/data/turns') for nm in names)
 		return next((fp for fp in cands if fp.is_file()), None)
 	# 2026-12-30
 	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":

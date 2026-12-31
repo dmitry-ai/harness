@@ -18,7 +18,7 @@ class SymbolContractVerifier:
 	__GOF_ROLE_LABELS = frozenset({'Adaptee', 'Adapter', 'Bridge', 'Builder', 'Client', 'Command', 'Component', 'Composite', 'ConcreteComponent', 'ConcreteDecorator', 'ConcreteHandler', 'ConcreteStrategy', 'Context', 'Decorator', 'Director', 'Facade', 'Factory', 'Flyweight', 'Handler', 'Interpreter', 'Invoker', 'Iterator', 'Mediator', 'Memento', 'Observer', 'Owner', 'Prototype', 'Proxy', 'RealSubject', 'Receiver', 'Repository', 'Singleton', 'Specification', 'State', 'Strategy', 'Subject', 'Subsystem', 'Target', 'Template', 'Visitor'})
 	__PAREN_AFTER_PATH_RE = re.compile(r'(?:`([^`\r\n]+\.py)`|\[[^\]\r\n]+\]\(<?https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/[^/\s#)]+/([^#\s)>]+\.py)(?:#[^)\s>]*)?>?\))\s*\(((?:`[^`\r\n]+`|[^()`\r\n]|\([^()\r\n]*\))+)\)', re.I)
 	__PY_TOKEN_RE = re.compile(r'`([^`\r\n]+\.py)`')
-	__SEP_ONLY_RE = re.compile(r'^(?:[\s,;/&+\u2013\u2014-]|\band\b|\bor\b)*$', re.I)
+	__SEP_ONLY_RE = re.compile(r'^(?:[\s,;/&+–—-]|\band\b|\bor\b)*$', re.I)
 	# @used-by :meth:`SymbolContractVerifier.__readonly_class_map()`
 	@staticmethod
 	def __class_members_in_file(fpath: Path) -> dict[str, set[str]]:

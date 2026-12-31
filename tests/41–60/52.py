@@ -31,10 +31,10 @@ class T52(unittest.TestCase):
 	def t3(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td)
-			(root / '\ua616/KB').mkdir(parents=True, exist_ok=True)
-			(root / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
-			(root / '\U0001f56e').mkdir(parents=True, exist_ok=True)
-			(root / '\U0001f56e/note.md').write_text('Ref [https://account.adobe.com][1]\nS3 https://[bucket].s3.eu-central-1.amazonaws.com/[prefix]/tmp/phpLjGmHf\nGood https://www.example.com/docs\n', encoding='utf-8')
+			(root / 'ꘖ/KB').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/project.json').write_text('{"name":"demo"}', encoding='utf-8')
+			(root / '🕮').mkdir(parents=True, exist_ok=True)
+			(root / '🕮/note.md').write_text('Ref [https://account.adobe.com][1]\nS3 https://[bucket].s3.eu-central-1.amazonaws.com/[prefix]/tmp/phpLjGmHf\nGood https://www.example.com/docs\n', encoding='utf-8')
 			idx = EvidenceIndexProvider(root, 'Check https://example.com/docs')
 			res = idx.kb_membership_index()
 			self.assertIsNotNone(res)

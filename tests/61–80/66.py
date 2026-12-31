@@ -104,7 +104,7 @@ class T66(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
 		root = self._tmp_root('t6')
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		self._seed_denial(root)
 		rf = root / 'resp.md'
 		rf.write_text('# 1. Итог\nВсё готово.  \n', encoding='utf-8')
@@ -127,7 +127,7 @@ class T66(unittest.TestCase):
 		self.assertIn('unfinished_work_banner', AnswerPrepareReceipt.CANONICAL_GATES)
 		self.assertEqual(('file6.refusal_banner',), HarnessGateSpecs.aspect_ids_for_answer('unfinished_work_banner'))
 		root = self._tmp_root('t7')
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		self._seed_denial(root)
 		(tdir / 'tk66-lite-override.json').write_text(json.dumps({'conversation_id': self._CID, 'mode': 'lite', 'schema_version': 1, 'status': 'active', 'turn_key': 'tk66'}), encoding='utf-8')
 		issues_l, _ = AnswerChecksGate().run(self._ctx(root, '# 1. Итог\nГотово.  \n', TurnAspectPolicy.empty()))
@@ -146,7 +146,7 @@ class T66(unittest.TestCase):
 		issues, checks = AnswerChecksGate().run(ctx)
 		self.assertEqual([], issues)
 		self.assertTrue(checks['unfinished_work_banner'] and ctx['value']['unfinished_work_banner_check'].get('superseded_by_blocked_report'))
-		tdir2 = root / 'clean/\ua616/data/turns'
+		tdir2 = root / 'clean/ꘖ/data/turns'
 		ext = self._fake_extractor(True, ['Manual C:/server edit'])
 		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'completion_refusal_extractor': ext, 'folder': lambda _r: tdir2, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'native': lambda *_a, **_k: {'active_turn_id': 't1', 'conversation_id': self._CID, 'platform': 'antigravity', 'primary': True, 'turns': [{'aborted': False, 'completed': False, 'owned': True, 'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Edit'}], 'start_step': 1, 'turn_id': 't1'}]}, 'state': lambda *_a, **_k: (tdir2 / 'tk66.json', self._turn_state(root)), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
 		res = completion_commands.dfh_check_answer(root, '# 1. Итог\nПоправьте вручную.  \n', self._CID, ops=ops)
@@ -185,7 +185,7 @@ class T66(unittest.TestCase):
 			os.utime(fp, (time.time() - 120.0, time.time() - 120.0))
 		self._seed_denial(root, 'pub/static/frontend/Magento/luma/en_US/Df_Core/my/uniform.js', gate='EXEC-2-TDD-GATE')
 		self._seed_denial(root, 'app/code/My/Mod/foo.js', gate='EXEC-2-TDD-GATE')
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))
 		for fp in (gen, src):
 			os.utime(fp, (time.time() + 120.0, time.time() + 120.0))
@@ -195,10 +195,10 @@ class T66(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
 		root = self._tmp_root('t12')
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		bind = {'session_id': self._CID, 'turn_key': 'tk66', 'turns_dir': tdir}
-		f3_deny = {'decision': 'deny', 'reason': 'REJECTED (FILE-3-JOURNAL-GATE): Unsanctioned shell mutations targeting \ua616/data/turns/**'}
+		f3_deny = {'decision': 'deny', 'reason': 'REJECTED (FILE-3-JOURNAL-GATE): Unsanctioned shell mutations targeting ꘖ/data/turns/**'}
 		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value=bind):
 			UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': 'python -c "x"'}, {'cwd': str(root)}, f3_deny)
 		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))
@@ -219,7 +219,7 @@ class T66(unittest.TestCase):
 			fp.write_text('x', encoding='utf-8')
 			self._seed_denial(root, rel, gate='EXEC-2-TDD-GATE')
 			os.utime(fp, (time.time() + 120.0, time.time() + 120.0))
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		self.assertEqual(3, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))
 		gen = root / 'pub/static/frontend/a.js'
 		gen.parent.mkdir(parents=True, exist_ok=True)
@@ -234,7 +234,7 @@ class T66(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
 		root = self._tmp_root('t14')
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		bind = {'session_id': self._CID, 'turn_key': 'tk66', 'turns_dir': tdir}
 		ri_deny = {'decision': 'deny', 'reason': 'REJECTED (REVIEWER-ISOLATION-GATE): Disk-writing command blocked inside read-only arch-auditor'}
@@ -274,7 +274,7 @@ class T66(unittest.TestCase):
 	@classmethod
 	def _ctx(cls, root: Path, resp: str, pol: TurnAspectPolicy, extra: dict | None=None) -> dict:
 		ok = {'verified': True}
-		base = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'heading_numbering_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'native': {'conversation_id': cls._CID, 'platform': 'antigravity'}, 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'turn': {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, 'turn_key': 'tk66', 'turns_dir': root / '\ua616/data/turns', 'value': {'conversation_id': cls._CID, 'key': 'tk66'}, 'verification_observability_chk': ok, 'wf_errs': []}
+		base = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'heading_numbering_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'native': {'conversation_id': cls._CID, 'platform': 'antigravity'}, 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'turn': {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, 'turn_key': 'tk66', 'turns_dir': root / 'ꘖ/data/turns', 'value': {'conversation_id': cls._CID, 'key': 'tk66'}, 'verification_observability_chk': ok, 'wf_errs': []}
 		if extra:
 			base.update(extra)
 		return base
@@ -293,7 +293,7 @@ class T66(unittest.TestCase):
 	# @used-by :meth:`T66.t5()`
 	@classmethod
 	def _mk_preparer(cls, root: Path, resp: str, val: dict, extra_ops: dict | None=None) -> AnswerPreparer:
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		rf = root / 'prepared.md'
 		rf.write_text(resp, encoding='utf-8')
@@ -318,7 +318,7 @@ class T66(unittest.TestCase):
 	# @used-by :meth:`T66.t8()`
 	@classmethod
 	def _seed_denial(cls, root: Path, rel: str='server/apache/conf/sites/12190-m-latest.conf', decision: str='deny', gate: str='EXEC-5-WORKTREE-GATE') -> str:
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		path = (root / rel).as_posix()
 		dec = {'decision': decision, 'gate': gate, 'reason': f'REJECTED ({gate}): blocked server edit'} if 'deny' == decision else {'decision': 'allow'}
@@ -353,7 +353,7 @@ class T66(unittest.TestCase):
 	# @used-by :meth:`T66.t8()`
 	@classmethod
 	def _turn_state(cls, root: Path, ap: dict | None=None) -> dict:
-		base = {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk66', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
+		base = {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / 'ꙮ'), 'key': 'tk66', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
 		if None is not ap:
 			base['aspect_policy'] = ap
 		return base

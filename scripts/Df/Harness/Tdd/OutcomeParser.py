@@ -34,12 +34,12 @@ class OutcomeParser:
 		r'|\bcollected\s+0\s+items\b'
 		r'|\bno\s+tests\s+ran\b'
 		r'|\b0\s+tests?\s+passed,\s*0\s+failed\b'
-		r'|[\u2139i]\s+tests\s+0\b)'
+		r'|[ℹi]\s+tests\s+0\b)'
 	)
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	__COL0_BRACE_RE = re.compile(r'(?m)^\{')
 	__FAIL_LOG_RE = re.compile(r'(?m:^FAILED(?:\s*\(|\s+\S)|^FAIL\b)|(?i:\btest result:\s*FAILED\b|\bFAILURES!\b|\bERRORS!\b|\bFailed!\s*-\s*Failed:\s*[1-9]|=+\s+[^=\n]*\b[1-9]\d*\s+(?:failed|errors?)\b[^=\n]*=+)')
-	__NODE_FAIL_LOG_RE = re.compile(r'[\u2139i]\s+fail\s+[1-9]\d*\b')
+	__NODE_FAIL_LOG_RE = re.compile(r'[ℹi]\s+fail\s+[1-9]\d*\b')
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# 2026-12-14 "Detect git rebase conflicts in compound PowerShell commands with exit code 0 in OutcomeParser": https://github.com/dmitry-ai/harness/issues/727
 	__REBASE_CONFLICT_RE = re.compile(r'(?im)^(?:CONFLICT\s*\(|error:\s*could not apply\b|Merge conflict in\b|[^\n:]+:\s*needs merge\b)|(?i:Resolve all conflicts manually|fix conflicts and then run "git rebase --continue"|already a rebase-(?:merge|apply) directory|You must edit all merge conflicts|Committing is not possible because you have unmerged files)')
@@ -239,7 +239,7 @@ class OutcomeParser:
 			(re.search(r'(?m)^Ran\s+\d+\s+tests?\s+in\s+\d', text) and re.search(r'(?m)^OK(?:\s|\(|$)', text))
 			or re.search(r'(?i)\btest result:\s*ok\.\s*[1-9]\d*\s+passed;\s*0\s+failed\b|\bPassed!\s*-\s*Failed:\s*0,\s*Passed:\s*[1-9]|\bOK\s*\(\d+\s+tests?', text)
 			or (re.search(r'(?m)^(?:=+\s+[^=\n]*\b)?[1-9]\d*\s+passed\b', text) and (not re.search(r'(?i)\b[1-9]\d*\s+(?:failed|errors?)\b', text)))
-			or (re.search(r'[\u2139i]\s+fail\s+0\b', text) and re.search(r'[\u2139i]\s+tests\s+[1-9]\d*\b', text))
+			or (re.search(r'[ℹi]\s+fail\s+0\b', text) and re.search(r'[ℹi]\s+tests\s+[1-9]\d*\b', text))
 		)
 	# @used-by :func:`agent_tools.tdd.outcomes.extract_bg_task_ids()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__scan_bg_calls()`

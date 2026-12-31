@@ -9,7 +9,7 @@ from Df.Harness.Xref.Java.EnumConstScanner import EnumConstScanner
 from Df.Harness.Xref.Java.Lexer import Lexer
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Model:
-	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', '\ua616', '\ua66e'})
+	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', 'ꘖ', 'ꙮ'})
 	__JAVA_MODS = frozenset({'abstract', 'default', 'final', 'native', 'non-sealed', 'private', 'protected', 'public', 'sealed', 'static', 'strictfp', 'synchronized', 'transient', 'volatile'})
 	__TYPE_KW = frozenset({'class', 'enum', 'interface', 'record'})
 	# @used-by :func:`agent_tools.xref.java_model.build_java_repo_index()`

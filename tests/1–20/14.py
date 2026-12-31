@@ -100,7 +100,7 @@ class T14(unittest.TestCase):
 		self.assertEqual((), chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/ngp/core/A.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php')))
 		self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='pub/get.php', repo_root=ext.as_posix()), raw_text='<?php'))))
 		self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='vendor/third/pkg/B.php', repo_root=ext.as_posix()), raw_text='<?php'))))
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'CUSTOM_M2_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'CUSTOM_M2_ROOT'}, 'schema_version': 1}), encoding='utf-8')
 		self.assertEqual(1, len(chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(ext / 'vendor/third/pkg/B.php').as_posix(), tool_name='write_file', repo_root=ext.as_posix()), raw_text='<?php'))))
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
@@ -329,11 +329,11 @@ class T14(unittest.TestCase):
 	def _seed_store(root: Path) -> tuple[Path, str]:
 		store = root / 'store'
 		m2v = root / 'm2v'
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg', m2v / '2.4.7-p4/pub'):
+		for d in (root / 'ꘖ/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg', m2v / '2.4.7-p4/pub'):
 			d.mkdir(parents=True, exist_ok=True)
 		cfg = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg), encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps(cfg), encoding='utf-8')
+		(root / 'ꘖ/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
 		(m2v / '2.4.7-p4/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
@@ -357,10 +357,10 @@ class T14(unittest.TestCase):
 _t14_b = T14._tmp_root('t14')
 _t14_r, _t14_e = (_t14_b / 'proj', _t14_b / 'ext_store')
 T14._seed_store(_t14_r)
-_t14_w = _t14_r / '\ua616/data/worktrees/wt1'
+_t14_w = _t14_r / 'ꘖ/data/worktrees/wt1'
 for _d in (_t14_w / 'app/etc', _t14_w / 'vendor/third/pkg', _t14_w / 'vendor/ngp/core', _t14_e / 'app/etc', _t14_e / 'vendor/third/pkg'):
 	_d.mkdir(parents=True, exist_ok=True)
-(_t14_r / '\ua616/paths.json').write_text(json.dumps({'code_repos': [_t14_e.as_posix()], 'paths': {'client_code_dir': _t14_e.as_posix()}, 'version': 1}), encoding='utf-8')
+(_t14_r / 'ꘖ/paths.json').write_text(json.dumps({'code_repos': [_t14_e.as_posix()], 'paths': {'client_code_dir': _t14_e.as_posix()}, 'version': 1}), encoding='utf-8')
 (_t14_e / '.gitignore').write_text('*\n!*/\n!pub/get.php\n! /pub/other.php\n', encoding='utf-8', newline='\n')
 project_paths(_t14_r)
 T14._T14_FIX = (_t14_r, _t14_e, _t14_w)

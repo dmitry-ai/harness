@@ -86,9 +86,9 @@ class WorktreeLandParityChecker:
 			r = project_paths(self.__main_repo).root.resolve()
 			parts = self.__wt_path.parts
 			for idx in range(len(parts) - 3):
-				if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+				if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
 					cand = Path(*parts[:idx]).resolve()
-					if (cand / '\ua616/data/turns').is_dir():
+					if (cand / 'ꘖ/data/turns').is_dir():
 						r = HookWorkspaceLocator.unwrap_project_root(cand) or cand
 						break
 		return r

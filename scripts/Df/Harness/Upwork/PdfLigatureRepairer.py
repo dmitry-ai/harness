@@ -4,7 +4,7 @@ import re
 import zlib
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class PdfLigatureRepairer:
-	LIGATURE_MAP = str.maketrans({'\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl', '\ufb03': 'ffi', '\ufb04': 'ffl', '\ufb05': 'st', '\ufb06': 'st'})
+	LIGATURE_MAP = str.maketrans({'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st'})
 	# @used-by :meth:`PdfLigatureRepairer.discover_repairs()`
 	@classmethod
 	def __collect_stream_repairs(cls, dec: str, cid_to_uni: dict[int, str], full_map: dict[int, str], out: dict[str, str]) -> None:
@@ -17,19 +17,19 @@ class PdfLigatureRepairer:
 					s_full.append(full_map.get(c, ' '))
 					s_broken.append(cid_to_uni.get(c, '\ufffd'))
 		full_text, broken_text = (''.join(s_full), ''.join(s_broken))
-		for m in re.finditer('[A-Za-z\\ufb00-\\ufb06]+', full_text):
+		for m in re.finditer('[A-Za-zﬀ-ﬆ]+', full_text):
 			b = broken_text[m.start():m.end()]
 			if '\ufffd' in b:
 				clean_w = m.group(0).translate(cls.LIGATURE_MAP)
 				out[b.replace('\ufffd', ' ').translate(cls.LIGATURE_MAP)] = clean_w
-				out[b.replace('\ufffd', '\u01af').translate(cls.LIGATURE_MAP)] = clean_w
+				out[b.replace('\ufffd', 'Ư').translate(cls.LIGATURE_MAP)] = clean_w
 	# @used-by :meth:`PdfLigatureRepairer.parse_streams()`
 	@staticmethod
 	def __infer_unmapped(cid_to_uni: dict[int, str]) -> dict[int, str]:
 		r: dict[int, str] = {}
 		for cid, ch in list(cid_to_uni.items()):
-			if '\ufb01' == ch and '\ufb02' == cid_to_uni.get(cid + 1):
-				for offset, lig_char in ((-2, '\ufb00'), (-1, '\ufb03'), (2, '\ufb04')):
+			if 'ﬁ' == ch and 'ﬂ' == cid_to_uni.get(cid + 1):
+				for offset, lig_char in ((-2, 'ﬀ'), (-1, 'ﬃ'), (2, 'ﬄ')):
 					if cid + offset not in cid_to_uni:
 						r[cid + offset] = lig_char
 		return r
@@ -54,7 +54,7 @@ class PdfLigatureRepairer:
 		if repairs:
 			for bad, good in repairs.items():
 				out = out.replace(bad, good)
-		return re.sub('(?<=[A-Za-z])\\u01af(?=[A-Za-z])', 'ff', out)
+		return re.sub('(?<=[A-Za-z])Ư(?=[A-Za-z])', 'ff', out)
 	# @used-by :func:`agent_tools.upwork_data._parse_pdf_streams()`
 	# @used-by :meth:`Df.Harness.Upwork.PdfExtractor.PdfExtractor.__extract_from_raw_streams()`
 	# @used-by :meth:`PdfLigatureRepairer.discover_repairs()`

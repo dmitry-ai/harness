@@ -246,7 +246,7 @@ class RepoGate:
 			except (OSError, ValueError):
 				r = False
 			if not r:
-				v2_tail = resolved.parts[-4:] in (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef')) and any(((resolved.parents[3] / d).is_dir() for d in ('\ua616', '\U0001f56e', '.agents')))
+				v2_tail = resolved.parts[-4:] in (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯')) and any(((resolved.parents[3] / d).is_dir() for d in ('ꘖ', '🕮', '.agents')))
 				r = v2_tail or ('code' == resolved.name and ((resolved.parent / '_').is_dir() or (resolved.parent / '.agents').is_dir()))
 			# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 			if r:
@@ -365,13 +365,13 @@ class RepoGate:
 		r = main_r
 		try:
 			pp = project_paths(main_r)
-			if pp.root != main_r and (pp.root / '\ua616').is_dir():
+			if pp.root != main_r and (pp.root / 'ꘖ').is_dir():
 				r = pp.root
 		except (OSError, ValueError):
 			pass
 		if r == main_r:
 			for anc in (main_r, *main_r.parents[:4]):
-				if (anc / '\ua616').is_dir():
+				if (anc / 'ꘖ').is_dir():
 					r = anc
 					break
 		return r

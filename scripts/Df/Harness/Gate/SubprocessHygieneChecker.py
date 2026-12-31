@@ -125,4 +125,4 @@ class SubprocessHygieneChecker:
 	def is_target(path: str | Path) -> bool:
 		rel = Path(str(path)).as_posix()
 		low = rel.casefold()
-		return low.endswith('.py') and (not low.startswith(('\ua616/', '\ua66e/', '.git/'))) and (CodeClassifier.is_test_file(rel) or bool(SubprocessHygieneChecker.__LAUNCHER_NAME_RE.search(Path(rel).name)))
+		return low.endswith('.py') and (not low.startswith(('ꘖ/', 'ꙮ/', '.git/'))) and (CodeClassifier.is_test_file(rel) or bool(SubprocessHygieneChecker.__LAUNCHER_NAME_RE.search(Path(rel).name)))

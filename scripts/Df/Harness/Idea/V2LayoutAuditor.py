@@ -11,7 +11,7 @@ class V2LayoutAuditor:
 	__BOOK_JOURNAL_REF_RE = re.compile(r'🕮/(ꙮ(?: - (?:Manual|Legacy)|[^\s`,;)}\]/"\'«»]*))')
 	__DEPRECATED_DIRS = ('ꙮ - Manual', 'ꙮ - Legacy', '🕮/ꙮ - Manual', '🕮/ꙮ - Legacy', '🕮/Legacy/ꙮ')
 	__DEPRECATED_RULE_TOKENS = ('ꙮ - Manual', 'ꙮ - Legacy', '🕮/Legacy/ꙮ')
-	__REQUIRED_DIRS = ('\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '\u2c0f')
+	__REQUIRED_DIRS = ('ꙮ/≻', 'ꙮ/≺', '🕮', 'Ⰿ')
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`V2LayoutAuditor.audit()`
 	@staticmethod
@@ -24,8 +24,8 @@ class V2LayoutAuditor:
 			gi = ctx.root / '.gitignore'
 			if not gi.is_file():
 				warnings.append('Root Git repository is missing .gitignore')
-			elif '\ua616/data' not in gi.read_text(encoding='utf-8-sig', errors='replace'):
-				warnings.append('Root .gitignore does not mention \ua616/data ephemeral state')
+			elif 'ꘖ/data' not in gi.read_text(encoding='utf-8-sig', errors='replace'):
+				warnings.append('Root .gitignore does not mention ꘖ/data ephemeral state')
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`V2LayoutAuditor.audit()`
 	@staticmethod
@@ -33,7 +33,7 @@ class V2LayoutAuditor:
 		sink = errors if is_v2 else warnings
 		for rel in V2LayoutAuditor.__REQUIRED_DIRS:
 			if not (ctx.root / rel).is_dir():
-				sink.append(f'Missing required \ua668 (V2) directory: {rel}')
+				sink.append(f'Missing required Ꙩ (V2) directory: {rel}')
 	# 2026-12-30
 	# "Reject deprecated legacy manual journal paths in V2LayoutAuditor":
 	# https://github.com/dmitry-ai/harness/issues/1406
@@ -52,15 +52,15 @@ class V2LayoutAuditor:
 	def __audit_paths_overlay(ctx: ProjectContext, errors: list[str], warnings: list[str]) -> bool:
 		is_v2 = False
 		if not ctx.paths_overlay:
-			warnings.append('Missing \ua616/paths.json V2 overlay')
+			warnings.append('Missing ꘖ/paths.json V2 overlay')
 		else:
 			fs_v = ctx.paths_overlay.get('fs_version')
 			j_v = ctx.paths_overlay.get('journal_version')
 			is_v2 = 2 == fs_v or 'v2' in str(ctx.paths_overlay.get('profile') or '')
 			if None is not fs_v and 2 != fs_v:
-				errors.append(f'\ua616/paths.json fs_version={fs_v} (expected 2 for \ua668)')
+				errors.append(f'ꘖ/paths.json fs_version={fs_v} (expected 2 for Ꙩ)')
 			if None is not j_v and 3 != j_v:
-				errors.append(f'\ua616/paths.json journal_version={j_v} (expected 3 for \ua668)')
+				errors.append(f'ꘖ/paths.json journal_version={j_v} (expected 3 for Ꙩ)')
 		return is_v2
 	# 2026-12-30
 	# "Reject deprecated legacy manual journal paths in V2LayoutAuditor":

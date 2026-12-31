@@ -30,7 +30,7 @@ class BulkSourceReadGate:
 			streak.clear()
 		elif cname in ('write_file', 'edit_file'):
 			wpath = (cargs.get('Path') or '').replace('\\', '/').lower()
-			if wpath.endswith('/kb/analysis.md') or '/\ua616/kb/' in wpath:
+			if wpath.endswith('/kb/analysis.md') or '/ꘖ/kb/' in wpath:
 				streak.clear()
 		elif 'read_file' == cname:
 			rpath = (cargs.get('Path') or '').replace('\\', '/').lower()

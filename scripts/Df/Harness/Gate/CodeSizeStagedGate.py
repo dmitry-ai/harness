@@ -39,7 +39,7 @@ class CodeSizeStagedGate:
 		chk_size, chk_params = self.__policy_flags()
 		violations: list[str] = []
 		for rel in self.__staged_paths:
-			if not rel.lower().endswith('.py') or rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
+			if not rel.lower().endswith('.py') or rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')):
 				continue
 			fpath = self.__repo / rel
 			text = Enforcement.git_index_text(self.__repo, rel) if self.__use_index else (fpath.read_text(encoding='utf-8', errors='replace') if fpath.is_file() else None)

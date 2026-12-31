@@ -10,7 +10,7 @@ import re
 _LEASE_SCHEMA = 1
 _LEASE_STATUSES = frozenset({'active', 'consumed', 'prepared_for_delivery', 'revoked'})
 _SAFE_KEY_RE = re.compile(r'^[A-Za-z0-9._-]+$')
-_V2_CODE_TAILS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef'))
+_V2_CODE_TAILS = (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯'))
 # 2026-12-27
 # "Implement core Emergency Mode store and PreToolUse filter bypass":
 # https://github.com/dmitry-ai/harness/issues/1134
@@ -105,7 +105,7 @@ def dfh_canonical_workspace_root(project_root: Path | str) -> Path:
 		r = res.parents[4] if 4 < len(res.parents) and '_' == res.parents[3].name else res.parents[3]
 	elif 4 <= len(res.parts) and res.parts[-4:] in _V2_CODE_TAILS:
 		r = res.parents[3]
-	elif '\ua616' == res.name and 1 <= len(res.parents):
+	elif 'ꘖ' == res.name and 1 <= len(res.parents):
 		r = res.parents[1] if 2 <= len(res.parents) and '_' == res.parent.name else res.parent
 	else:
 		r = res

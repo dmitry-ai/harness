@@ -316,10 +316,10 @@ class T104(unittest.TestCase):
 	def _seed(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, Path, MagentoProjectConfig]:
 		store, ref_root = (root / 'store', root / 'm2v')
 		ref_v = ref_root / core_ver
-		for d in (root / '\ua616/apps/magento', store / 'lib/web', store / 'pub', store / 'vendor/magento/module-email', store / 'vendor/magento/module-catalog', ref_v / 'lib/web', ref_v / 'pub', ref_v / 'vendor/magento/module-email', ref_v / 'vendor/magento/module-catalog'):
+		for d in (root / 'ꘖ/apps/magento', store / 'lib/web', store / 'pub', store / 'vendor/magento/module-email', store / 'vendor/magento/module-catalog', ref_v / 'lib/web', ref_v / 'pub', ref_v / 'vendor/magento/module-email', ref_v / 'vendor/magento/module-catalog'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
 		s_lock = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}, {'name': 'magento/module-catalog', 'version': '104.0.9'}]}
 		r_lock = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}, {'name': 'magento/module-catalog', 'version': '104.0.0'}]}
 		(store / 'composer.lock').write_text(json.dumps(s_lock), encoding='utf-8')

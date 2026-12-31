@@ -50,7 +50,7 @@ class PolyglotTestRunner:
 	def __sandbox_root(self) -> Path:
 		r: Path | None = None
 		for anc in (self.__main_repo, *self.__main_repo.parents[:4]):
-			cand = anc / '\ua616/data'
+			cand = anc / 'ꘖ/data'
 			if cand.is_dir():
 				r = cand
 				break

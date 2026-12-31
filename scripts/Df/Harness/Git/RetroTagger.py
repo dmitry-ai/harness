@@ -53,7 +53,7 @@ class RetroTagger:
 			n = len(commits)
 			for idx, (_, _, subj) in enumerate(commits):
 				clean = subj.strip()
-				if clean and '\u2800' != clean and (not _ISSUE_URL_RE.search(clean)) and (idx + 1 == n or commits[idx + 1][2].strip() != clean):
+				if clean and '⠀' != clean and (not _ISSUE_URL_RE.search(clean)) and (idx + 1 == n or commits[idx + 1][2].strip() != clean):
 					reasons.setdefault(idx, 'task_group')
 		return reasons
 	# @used-by :meth:`RetroTagger.__plan()`

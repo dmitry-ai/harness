@@ -9,12 +9,12 @@ import re
 # 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
 _SLOT_LABELS = {1: 'Metadata (Метаданные)', 2: 'Description (Описание)', 3: 'Causes (Причины)', 4: 'Culprit (Виновник)', 5: 'Solutions (Способы устранения)', 6: 'Recommended Plan (Рекомендуемый план устранения)'}
 _SLOT_PATTERNS = (
-	(1, re.compile(r'(?i)(?:\u043c\u0435\u0442\u0430-?\u0434\u0430\u043d\u043d|metadata)')),
-	(2, re.compile(r'(?i)(?:\u043e\u043f\u0438\u0441\u0430\u043d|description|\u0441\u0438\u043c\u043f\u0442\u043e\u043c|symptom)')),
-	(3, re.compile(r'(?i)(?:\u043f\u0440\u0438\u0447\u0438\u043d|root\s+cause|\bcauses?\b)')),
-	(4, re.compile(r'(?i)(?:\u0432\u0438\u043d\u043e\u0432\u043d\u0438\u043a|culprit|\u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0436\u0434\u0435\u043d|provenance)')),
-	(6, re.compile(r'(?i)(?:\u043f\u043b\u0430\u043d|\bplan\b)')),
-	(5, re.compile(r'(?i)(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|\u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d|solution|remediation)')),
+	(1, re.compile(r'(?i)(?:мета-?данн|metadata)')),
+	(2, re.compile(r'(?i)(?:описан|description|симптом|symptom)')),
+	(3, re.compile(r'(?i)(?:причин|root\s+cause|\bcauses?\b)')),
+	(4, re.compile(r'(?i)(?:виновник|culprit|происхожден|provenance)')),
+	(6, re.compile(r'(?i)(?:план|\bplan\b)')),
+	(5, re.compile(r'(?i)(?:способ|метод|устранен|solution|remediation)')),
 )
 # @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate()`
@@ -39,7 +39,7 @@ class MixedTurnProblemSchema:
 				if None is not comp:
 					blocks.append(comp)
 				else:
-					errs.append(f'DOC-5 / df-analysis: Companion section "# {node.title}" must use one-line verified_clean closure when clean or full problem subsections under "# \U0001d678\U0001d678. Новые проблемы"')
+					errs.append(f'DOC-5 / df-analysis: Companion section "# {node.title}" must use one-line verified_clean closure when clean or full problem subsections under "# 𝙸𝙸. Новые проблемы"')
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
@@ -104,9 +104,9 @@ class MixedTurnProblemSchema:
 			if 2 == part:
 				part2_nodes.append(node)
 			elif 1 != part and None is CommandHygieneAuditSpecification.classify_companion_track(node.title):
-				errs.append(f'DOC-5 / df-analysis: Extra top-level H1 heading "# {node.title}" is forbidden in mixed-turn reports; keep only "# \U0001d678. Что сделано" and "# \U0001d678\U0001d678. Новые проблемы" at level 1')
+				errs.append(f'DOC-5 / df-analysis: Extra top-level H1 heading "# {node.title}" is forbidden in mixed-turn reports; keep only "# 𝙸. Что сделано" and "# 𝙸𝙸. Новые проблемы" at level 1')
 		if 1 < len(part2_nodes):
-			errs.append('DOC-5 / df-analysis: Mixed-turn report must contain only one "# \U0001d678\U0001d678. Новые проблемы" top-level section')
+			errs.append('DOC-5 / df-analysis: Mixed-turn report must contain only one "# 𝙸𝙸. Новые проблемы" top-level section')
 		return part2_nodes
 	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -134,9 +134,9 @@ class MixedTurnProblemSchema:
 		if p2_nodes:
 			p_nodes = [ch for ch in p2_nodes[0].children if 2 == ch.level]
 			for bad in [ch for ch in p2_nodes[0].children if 2 != ch.level]:
-				errs.append(f'DOC-5 / df-analysis: Problem heading "{bad.title}" under "# \U0001d678\U0001d678. Новые проблемы" must be level-2 (## N.), found H{bad.level}')
+				errs.append(f'DOC-5 / df-analysis: Problem heading "{bad.title}" under "# 𝙸𝙸. Новые проблемы" must be level-2 (## N.), found H{bad.level}')
 			if not p_nodes:
-				errs.append('DOC-5 / df-analysis: "# \U0001d678\U0001d678. Новые проблемы" must contain at least one level-2 problem block (## 1. ...)')
+				errs.append('DOC-5 / df-analysis: "# 𝙸𝙸. Новые проблемы" must contain at least one level-2 problem block (## 1. ...)')
 			for idx, pnode in enumerate(p_nodes, 1):
 				blocks.append(self.__extract_problem(idx, pnode, errs, method_bodies))
 		# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808

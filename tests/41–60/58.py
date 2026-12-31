@@ -231,7 +231,7 @@ class T58(unittest.TestCase):
 	# @used-by :meth:`T58.t8()`
 	@classmethod
 	def _opencode_ctx(cls) -> ExitStack:
-		ok_sh, pp_fn, dd_fn = ({'issues': [], 'removed': [], 'valid': True, 'written': []}, lambda r, **_k: SimpleNamespace(agents_config_dir=Path(r) / '.agents', codex_config_toml=Path(r) / '.codex/config.toml'), lambda r: Path(r) / '\ua616/data')
+		ok_sh, pp_fn, dd_fn = ({'issues': [], 'removed': [], 'valid': True, 'written': []}, lambda r, **_k: SimpleNamespace(agents_config_dir=Path(r) / '.agents', codex_config_toml=Path(r) / '.codex/config.toml'), lambda r: Path(r) / 'ꘖ/data')
 		st = ExitStack()
 		for tgt, val in (('Df.Harness.lib.native_codex_plan.dfh_build_shared_native', ok_sh), ('Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs', {}), ('Df.Harness.lib.native_ag_plan.dfh_legacy_project_projection_paths', []), ('Df.Harness.Config.NativeBuilder.dfh_is_linked_path', False), ('Df.Harness.Config.WorkspaceManifestSyncer.dfh_is_linked_path', False), ('Df.Harness.Config.WorkspaceManifestSyncer.dfh_relocated_harness_code_dirs', []), ('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', []), ('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', None), ('Df.Harness.Config.WorkspaceManifestSyncer.dfh_has_linked_ancestor', None)):
 			st.enter_context(patch(tgt, return_value=val))
@@ -246,7 +246,7 @@ class T58(unittest.TestCase):
 	# @used-by :meth:`T58.t5()`
 	@classmethod
 	def _run_builder(cls, prim: Path, proj: Path, *, check: bool, seed_first: bool=False) -> dict:
-		rt, pp, dd = (json.loads((prim / 'runtime.json').read_text(encoding='utf-8')), SimpleNamespace(agents_config_dir=proj / '.agents', codex_config_toml=proj / '.codex/config.toml'), proj / '\ua616/data')
+		rt, pp, dd = (json.loads((prim / 'runtime.json').read_text(encoding='utf-8')), SimpleNamespace(agents_config_dir=proj / '.agents', codex_config_toml=proj / '.codex/config.toml'), proj / 'ꘖ/data')
 		specs = (('Df.Harness.Config.NativeBuilder.dfh_project_paths', pp), ('Df.Harness.lib.config_codex.dfh_project_paths', pp), ('Df.Harness.Config.ProjectionPublisher.dfh_project_paths', pp), ('Df.Harness.lib.config_blocks.dfh_is_linked_path', False), ('Df.Harness.Config.NativeBuilder.dfh_is_linked_path', False), ('Df.Harness.Config.WorkspaceManifestSyncer.dfh_is_linked_path', False), ('Df.Harness.Config.NativeProfile.Applier.dfh_is_linked_path', False), ('Df.Harness.Config.WorkspaceManifestSyncer.dfh_has_linked_ancestor', None), ('Df.Harness.Config.WorkspaceManifestSyncer.dfh_relocated_harness_code_dirs', []), ('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', []), ('Df.Harness.lib.config_codex.dfh_var_value', str(prim)), ('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', False), ('Df.Harness.Config.NativeProfile.Applier.dfh_has_linked_ancestor', False), ('Df.Harness.lib.native_ag_plan.dfh_has_linked_ancestor', False), ('Df.Harness.lib.native_ag_plan.dfh_legacy_project_projection_paths', []), ('Df.Harness.lib.native_opencode_plan.dfh_has_linked_ancestor', False), ('Df.Harness.lib.native_ag_plan.dfh_relocated_primaries', ()), ('Df.Harness.lib.native_opencode_plan.dfh_relocated_primaries', ()), ('Df.Harness.lib.native_codex_roles.dfh_relocated_primaries', ()), ('Df.Harness.lib.config_blocks.dfh_data_dir_for', dd), ('Df.Harness.Config.ProjectionPublisher.dfh_data_dir_for', dd), ('Df.Harness.lib.native_codex_plan.dfh_data_dir_for', dd), ('Df.Harness.lib.native_links.dfh_data_dir_for', dd), ('Df.Harness.Config.NativeProfile.Applier.dfh_data_dir_for', dd))
 		with ExitStack() as st:
 			for tgt, val in specs:
@@ -267,10 +267,10 @@ class T58(unittest.TestCase):
 	@classmethod
 	def _seed_fixture(cls, base: Path) -> tuple[Path, Path, Path]:
 		_, prim, proj = cls._seed_rules(base, with_local=True, include_fe=False)
-		for d in (prim / 'platforms', prim / 'skills', proj / '\ua616/data'):
+		for d in (prim / 'platforms', prim / 'skills', proj / 'ꘖ/data'):
 			d.mkdir(parents=True, exist_ok=True)
 		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
-		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(proj / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 		(prim / 'platforms/codex.md').write_text('# Codex\n', encoding='utf-8', newline='\n')
 		(prim / 'platforms/opencode.md').write_text('# OpenCode\n', encoding='utf-8', newline='\n')
 		roles = {'BUILDER': {'agent': 'code-worker'}}
@@ -285,12 +285,12 @@ class T58(unittest.TestCase):
 	def _seed_opencode_only(cls, base: Path) -> tuple[Path, Path, Path]:
 		_, prim, proj = cls._seed_rules(base, with_local=True, include_fe=False)
 		empty = base / 'empty'
-		for d in (prim / 'platforms', prim / 'skills', proj / '\ua616/data', empty / '\ua616/data'):
+		for d in (prim / 'platforms', prim / 'skills', proj / 'ꘖ/data', empty / 'ꘖ/data'):
 			d.mkdir(parents=True, exist_ok=True)
 		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
 		(prim / 'platforms/opencode.md').write_text('# OpenCode\n', encoding='utf-8', newline='\n')
 		(prim / 'runtime.json').write_text('{}\n', encoding='utf-8')
-		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(proj / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 		return (prim, proj, empty)
 	# 2026-12-28
 	# "Hermetize tests/41–60/58.py with per-test fixtures":

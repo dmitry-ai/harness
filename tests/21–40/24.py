@@ -31,14 +31,14 @@ class T24(unittest.TestCase):
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		self.assertTrue(FindingScopeSpecification.target_matches('\ua616/data/worktrees/wt-547/scripts/Df/Harness/Arch/ReviewStore.py', 'scripts/Df/Harness/Arch/ReviewStore.py'))
-		self.assertTrue(FindingScopeSpecification.target_matches('_/\ua616/data/worktrees/wt-547/scripts/harness.py', 'scripts/harness.py'))
+		self.assertTrue(FindingScopeSpecification.target_matches('ꘖ/data/worktrees/wt-547/scripts/Df/Harness/Arch/ReviewStore.py', 'scripts/Df/Harness/Arch/ReviewStore.py'))
+		self.assertTrue(FindingScopeSpecification.target_matches('_/ꘖ/data/worktrees/wt-547/scripts/harness.py', 'scripts/harness.py'))
 		self.assertFalse(FindingScopeSpecification.target_matches('scripts/harness.py', 'other/harness.py'))
 		self.assertTrue(FindingScopeSpecification.target_matches('harness.py', 'other/harness.py'))
-		self.assertFalse(FindingScopeSpecification.target_matches('\ua616/data/scratch/runtime.json', 'runtime.json'))
+		self.assertFalse(FindingScopeSpecification.target_matches('ꘖ/data/scratch/runtime.json', 'runtime.json'))
 		self.assertFalse(FindingScopeSpecification.target_matches('.agents/runtime.json', 'runtime.json'))
-		self.assertTrue(FindingScopeSpecification.target_matches('\u2c0f/\u227b/\u2655/\u26ef/runtime.json', 'runtime.json'))
-		self.assertFalse(FindingScopeSpecification.target_matches('\u2c0f/\u227b/\u2655/\u26ef/runtime.json', 'sub/runtime.json'))
+		self.assertTrue(FindingScopeSpecification.target_matches('Ⰿ/≻/♕/⛯/runtime.json', 'runtime.json'))
+		self.assertFalse(FindingScopeSpecification.target_matches('Ⰿ/≻/♕/⛯/runtime.json', 'sub/runtime.json'))
 		self.assertTrue(FindingScopeSpecification.target_matches('Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package', 'scripts/Df/Harness/Arch/ReviewStore.py'))
 		self.assertTrue(FindingScopeSpecification.target_matches('Df.Harness.Arch.ReviewStore.prepare_package', 'scripts/Df/Harness/Arch/ReviewStore.py'))
 		for tok in ('e.g.', 'github.com', 'State.HALF_OPEN', 'index.html', '1.2.3', 'self.value', 'README.rst'):
@@ -51,7 +51,7 @@ class T24(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			f_mod = {'issue_url': T24._ISSUE_A, 'parent_id': T24._CONV_A, 'subject_kind': 'design', 'target': 'scripts/Df/Harness/Arch/DispatchAborter.py', 'target_repo': None}
-			f_wt = {'issue_url': T24._ISSUE_A, 'parent_id': T24._CONV_A, 'subject_kind': 'design', 'target': '\ua616/data/worktrees/wt-a/scripts/Df/Harness/Arch/DispatchAborter.py', 'target_repo': str(root / 'wt-a')}
+			f_wt = {'issue_url': T24._ISSUE_A, 'parent_id': T24._CONV_A, 'subject_kind': 'design', 'target': 'ꘖ/data/worktrees/wt-a/scripts/Df/Harness/Arch/DispatchAborter.py', 'target_repo': str(root / 'wt-a')}
 			f_empty = {'issue_url': T24._ISSUE_A, 'parent_id': T24._CONV_A, 'subject_kind': 'design', 'target': '', 'target_repo': None}
 			self.assertFalse(FindingScopeSpecification.applies_to_write(f_mod, T24._CONV_A, 'scripts/Df/Harness/Text/Browser/GuardedCdp.py', True, {}, repo_root=root / 'wt-b'))
 			self.assertTrue(FindingScopeSpecification.applies_to_write(f_mod, T24._CONV_A, 'scripts/Df/Harness/Arch/DispatchAborter.py', True, {}, repo_root=root / 'wt-b'))
@@ -65,8 +65,8 @@ class T24(unittest.TestCase):
 	def t3(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			t_launcher, target_proj = (root / '\ua616/data/turns', root / 'target-proj')
-			t_target = target_proj / '\ua616/data/turns'
+			t_launcher, target_proj = (root / 'ꘖ/data/turns', root / 'target-proj')
+			t_target = target_proj / 'ꘖ/data/turns'
 			T24._seed_turn_and_lease(t_launcher, T24._CONV_A, 'tk-old', status='open', start_step=1, updated_at='2026-12-05T01:00:00+00:00')
 			T24._seed_turn_and_lease(t_launcher, T24._CONV_A, 'tk-handed', status='handed_off', start_step=5, updated_at='2026-12-05T02:00:00+00:00', enable_lite=False, handoff=target_proj)
 			T24._seed_turn_and_lease(t_target, T24._CONV_A, 'tk-open', status='open', start_step=5, updated_at='2026-12-05T02:01:00+00:00')
@@ -86,7 +86,7 @@ class T24(unittest.TestCase):
 	def t4(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			wt_old, wt_new = ((base / '\ua616/data/worktrees/wt-old').as_posix(), (base / '\ua616/data/worktrees/wt-new').as_posix())
+			wt_old, wt_new = ((base / 'ꘖ/data/worktrees/wt-old').as_posix(), (base / 'ꘖ/data/worktrees/wt-new').as_posix())
 			f_mod = T24._finding(wt_old, 'scripts/Df/Harness/Completion/CompactionHashVerifier.py')
 			f_rev = T24._finding(wt_old, 'scripts/Df/Harness/Gate/BulkSourceReadGate.py')
 			idx = {'approved_subjects': {'abc123': {'issue_url': T24._ISSUE_B, 'kind': 'code_diff', 'parent_id': T24._PARENT, 'recorded_at': '2026-12-22T02:00:00+00:00', 'target_repo': wt_new, 'unified_design': True}}, 'open_findings': [f_mod, f_rev]}
@@ -105,9 +105,9 @@ class T24(unittest.TestCase):
 	def t5(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			wt_live = base / '\ua616/data/worktrees/wt-live'
+			wt_live = base / 'ꘖ/data/worktrees/wt-live'
 			wt_live.mkdir(parents=True)
-			wt_dead, wt_new = ((base / '\ua616/data/worktrees/wt-dead').as_posix(), (base / '\ua616/data/worktrees/wt-new').as_posix())
+			wt_dead, wt_new = ((base / 'ꘖ/data/worktrees/wt-dead').as_posix(), (base / 'ꘖ/data/worktrees/wt-new').as_posix())
 			f_live = T24._finding(wt_live.as_posix(), 'scripts/a.py')
 			f_dead = T24._finding(wt_dead, 'scripts/a.py', recorded_at='2026-12-22T03:00:00+00:00')
 			f_main = T24._finding((base / 'main_repo').as_posix(), 'scripts/a.py')
@@ -125,14 +125,14 @@ class T24(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			wt_old, wt_new = ((base / '\ua616/data/worktrees/wt-old').as_posix(), (base / '\ua616/data/worktrees/wt-new').as_posix())
+			wt_old, wt_new = ((base / 'ꘖ/data/worktrees/wt-old').as_posix(), (base / 'ꘖ/data/worktrees/wt-new').as_posix())
 			idx_base = {'approved_subjects': {'s1': {'issue_url': T24._ISSUE_B, 'kind': 'code_diff', 'parent_id': T24._PARENT, 'recorded_at': '2026-12-22T04:00:00+00:00', 'target_repo': wt_new}}}
 			self.assertFalse(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx_base, T24._finding(wt_old, 'scripts/a.py', parent_id=None)))
 			self.assertFalse(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx_base, T24._finding(wt_old, 'scripts/a.py', recorded_at=None)))
 			f_leg = T24._finding(wt_old, 'scripts/a.py')
 			idx_leg = {'approved_subjects': {'s2': {'issue_url': T24._ISSUE_B, 'kind': 'code_diff', 'recorded_at': '2026-12-22T04:00:00+00:00', 'review_id': 'rev-1', 'target_repo': wt_new}}, 'reviews': [{'parent_id': T24._PARENT, 'review_id': 'rev-1'}]}
 			self.assertTrue(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx_leg, f_leg))
-			self.assertFalse(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx_base, T24._finding(f'{base.as_posix()}/\ua616/data/worktrees/wt-x/../../../escaped', 'scripts/a.py')))
+			self.assertFalse(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx_base, T24._finding(f'{base.as_posix()}/ꘖ/data/worktrees/wt-x/../../../escaped', 'scripts/a.py')))
 			with patch('Df.Harness.Arch.SiblingSupersessionSpecification.os.path.lexists', return_value=True):
 				self.assertFalse(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx_base, f_leg))
 			with patch('Df.Harness.Arch.SiblingSupersessionSpecification.dfh_is_linked', return_value=True):
@@ -153,7 +153,7 @@ class T24(unittest.TestCase):
 		self.assertTrue(tr_cls['triggered'] and 'PolicyEngine' in tr_cls['added_classes'] and 'agent_tools.runtime' in tr_cls['added_cross_imports'])
 		self.assertTrue(classify_code_change_trigger('scripts/agent_tools/gates/answer_checks.py', 'X = 1\n', 'X = 2\n')['triggered'])
 		self.assertTrue(classify_code_change_trigger('scripts/agent_tools/a.py', old_s, new_s, changed_prod_files=['scripts/agent_tools/a.py', 'scripts/agent_tools/b.py'])['triggered'])
-		self.assertFalse(classify_code_change_trigger('tests/21\u201340/24.py', None, new_cls)['triggered'])
+		self.assertFalse(classify_code_change_trigger('tests/21–40/24.py', None, new_cls)['triggered'])
 		syms = extract_code_symbols(new_cls, rel_path='scripts/agent_tools/policy.py')
 		self.assertTrue('PolicyEngine' in syms['classes'] and {'fetch', 'run'}.issubset(syms['functions']))
 		self.assertIn('WidgetProxy', extract_code_symbols('export class WidgetProxy { render() { return 1; } }\n', rel_path='web/proxy.js')['classes'])
@@ -164,7 +164,7 @@ class T24(unittest.TestCase):
 		res_en = validate_arch_spec_markdown(valid_en, require_full_fields=True)
 		self.assertTrue(res_en['valid'] and ['Strategy'] == res_en['patterns'])
 		self.assertIn('SpecValidator', extract_declared_participants(extract_arch_specs(valid_en)))
-		valid_ru = '- **\u041f\u0430\u0442\u0442\u0435\u0440\u043d:** \u041f\u043e\u0441\u0440\u0435\u0434\u043d\u0438\u043a (Mediator)\n- **\u041a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f:** Behavioral\n- **\u041d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435:** \u0418\u0437\u043e\u043b\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0430\u0433\u0435\u043d\u0442\u0430.\n- **\u0423\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u0438:** `ReviewStore`, `ArchAuditor`\n- **\u0412\u0437\u0430\u0438\u043c\u043e\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435:** \u0425\u0440\u0430\u043d\u0438\u043b\u0438\u0449\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u044c.\n- **\u041f\u043e\u0441\u043b\u0435\u0434\u0441\u0442\u0432\u0438\u044f:** \u0418\u0441\u043a\u043b\u044e\u0447\u0451\u043d \u0441\u0433\u043e\u0432\u043e\u0440.\n'
+		valid_ru = '- **Паттерн:** Посредник (Mediator)\n- **Категория:** Behavioral\n- **Назначение:** Изолировать агента.\n- **Участники:** `ReviewStore`, `ArchAuditor`\n- **Взаимодействие:** Хранилище проверяет подпись.\n- **Последствия:** Исключён сговор.\n'
 		res_ru = validate_arch_spec_markdown(valid_ru, require_full_fields=True)
 		self.assertTrue(res_ru['valid'] and ['Mediator'] == res_ru['patterns'])
 		valid_id = '- **idiom_exception:** Strategy\n- **Native Construct:** Python first-class callable functions in a dispatch dict\n- **Rationale:** Wrapping pure functions in single-method GoF Strategy classes adds boilerplate without polymorphic state.\n- **Participants:** `answer_checks.ANSWER_GATES`, `_architecture_messages`\n'

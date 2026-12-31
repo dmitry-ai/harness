@@ -186,7 +186,7 @@ class T27(unittest.TestCase):
 			def __str__(self) -> str:
 				return 'line1\nline2'
 		self.assertEqual('broken trace', Formatter.p(_BrokenTrace()))
-		self.assertEqual(('ok', 'hello', '\u00abhi\u00bb (str)'), (df_assert_stringable('ok', 'bad'), df_string('hello'), df_type('hi')))
+		self.assertEqual(('ok', 'hello', '«hi» (str)'), (df_assert_stringable('ok', 'bad'), df_string('hello'), df_type('hi')))
 		self.assertIn('\n\tline1', df_dump(_MultiStr()))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :meth:`T27.t4()`

@@ -65,13 +65,13 @@ class T39(unittest.TestCase):
 	def t3(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616').mkdir()
+			(root / 'ꘖ').mkdir()
 			env_doc = {'environments': {'production': {'confinement_prefix': '/html', 'kind': 'remote', 'private_repo_ssh_keys': {'Ngp/Core': '~/.ssh/ngp_core'}, 'root_dir': '/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}
-			(root / '\ua616/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
+			(root / 'ꘖ/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
 			reg = EnvironmentRegistry.load(root)
 			self.assertEqual({'ngp/core': '~/.ssh/ngp_core'}, reg.get('production')['private_repo_ssh_keys'])
 			env_doc['environments']['production']['private_repo_ssh_keys'] = ['bad']
-			(root / '\ua616/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
+			(root / 'ꘖ/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
 			with self.assertRaises(ValueError):
 				EnvironmentRegistry.load(root)
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
@@ -267,10 +267,10 @@ class T39(unittest.TestCase):
 	@staticmethod
 	def _seed_owned_store(root: Path) -> Path:
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc'):
+		for d in (root / 'ꘖ/apps/magento', store / 'vendor/ngp/core/etc'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost/'}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost/'}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
 		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.7'}), encoding='utf-8')
 		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
 		return store

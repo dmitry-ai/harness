@@ -22,11 +22,11 @@ class FindingScopeSpecification:
 	# 2026-12-29
 	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1263
-	__PATH_TOKEN_RE = re.compile(r'[A-Za-z0-9_.\-/\\\u2013\u2c0f\u227b\u2655\u26ef\ua616\ua66e\U0001f56e]+')
+	__PATH_TOKEN_RE = re.compile(r'[A-Za-z0-9_.\-/\\–Ⰿ≻♕⛯ꘖꙮ🕮]+')
 	__ROUND_KINDS = frozenset({'design', 'response'})
 	__SKIP_DIRS = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
 	__URL_RE = re.compile(r'https?://\S+', re.I)
-	__WT_PREFIX_RE = re.compile(r'^(?:_/)?\ua616/data/worktrees/[^/]+/')
+	__WT_PREFIX_RE = re.compile(r'^(?:_/)?ꘖ/data/worktrees/[^/]+/')
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__extract_target_groups()`
 	@staticmethod

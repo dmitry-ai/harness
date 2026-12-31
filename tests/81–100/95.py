@@ -94,10 +94,10 @@ class T95(unittest.TestCase):
 		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			root = self._tmp_root('t5')
 			store = root / 'store'
-			(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
 			store.mkdir(parents=True, exist_ok=True)
-			(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-			(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'staging': {'composer_no_dev': False, 'confinement_prefix': '/home/u/html', 'kind': 'remote', 'root_dir': '/home/u/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
+			(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+			(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'staging': {'composer_no_dev': False, 'confinement_prefix': '/home/u/html', 'kind': 'remote', 'root_dir': '/home/u/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
 			orch = MagentoDeployOrchestrator(root, store_root=store, config=MagentoProjectConfig.load(root), git_blob_fn=lambda _r, _p: None)
 			ws = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'st', {}))
 			pref = {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}

@@ -21,7 +21,7 @@ from agent_tools.tdd.enforcement import _compute_edited_content, _git_head_text,
 class Enforcement:
 	__AGG_PROD_FILES = 2
 	__AGG_SLOC_DELTA = 30
-	__SKIP_PARTS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', '\ua616', '\ua66e'})
+	__SKIP_PARTS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', 'ꘖ', 'ꙮ'})
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by tests/121–140/131.py::T131::t7
@@ -404,7 +404,7 @@ class Enforcement:
 		has_idx = any((p.is_file() for p in idx_paths))
 		has_rule = False
 		for cand in (repo, cwd):
-			if None is not cand and ((cand / 'rules/12-architecture.md').is_file() or (cand / '\u2c0f/\u227b/\u2655/\u26ef/rules/12-architecture.md').is_file()):
+			if None is not cand and ((cand / 'rules/12-architecture.md').is_file() or (cand / 'Ⰿ/≻/♕/⛯/rules/12-architecture.md').is_file()):
 				has_rule = True
 				break
 		return bool(strict or payload.get('enforce_arch_audit') or has_idx or has_rule or (None is not base and (not RepoOwnerResolver.is_in_tempdir(base))))

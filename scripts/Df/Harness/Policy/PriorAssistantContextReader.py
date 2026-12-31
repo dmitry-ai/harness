@@ -24,7 +24,7 @@ class PriorAssistantContextReader:
 		if '.md' == cand.suffix.lower() and cand.stem.isdigit():
 			st_num = int(cand.stem)
 			lo = ((st_num - 1) // 20) * 20 + 1
-			r = cand.parent / f'{lo}\u2013{lo + 19}' / cand.name
+			r = cand.parent / f'{lo}–{lo + 19}' / cand.name
 		return r
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :meth:`PriorAssistantContextReader.__extract_turn_requests()`
@@ -179,7 +179,7 @@ class PriorAssistantContextReader:
 		raw = str(st.get('project_root') or '').strip()
 		if raw:
 			r: Path | None = Path(raw)
-		elif 'turns' == turns_dir.name and 'data' == turns_dir.parent.name and '\ua616' == turns_dir.parent.parent.name:
+		elif 'turns' == turns_dir.name and 'data' == turns_dir.parent.name and 'ꘖ' == turns_dir.parent.parent.name:
 			r = turns_dir.parent.parent.parent
 		else:
 			r = None

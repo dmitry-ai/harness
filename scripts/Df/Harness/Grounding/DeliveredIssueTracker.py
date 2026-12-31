@@ -37,7 +37,7 @@ class DeliveredIssueTracker:
 		cands: list[Path] = []
 		if None is not self.__root:
 			self.__append_registry_turns_dir(cands)
-			for sub in ('_/\ua616/data/turns', '\ua616/data/turns'):
+			for sub in ('_/ꘖ/data/turns', 'ꘖ/data/turns'):
 				p = (self.__root / sub).resolve()
 				if p not in cands:
 					cands.append(p)
@@ -73,7 +73,7 @@ class DeliveredIssueTracker:
 			elif '.md' == cand.suffix.lower() and cand.stem.isdigit():
 				st = int(cand.stem)
 				lo = ((st - 1) // 20) * 20 + 1
-				migrated = cand.parent / f'{lo}\u2013{lo + 19}' / cand.name
+				migrated = cand.parent / f'{lo}–{lo + 19}' / cand.name
 				if migrated.is_file():
 					r = migrated.resolve()
 		return r

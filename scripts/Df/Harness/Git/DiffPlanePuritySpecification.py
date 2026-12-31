@@ -207,7 +207,7 @@ class DiffPlanePuritySpecification:
 			rel = str(raw or '').strip().replace('\\', '/')
 			while rel.startswith(('./', '/')):
 				rel = rel[2:] if rel.startswith('./') else rel[1:]
-			if rel and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))) and rel not in out:
+			if rel and (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/'))) and rel not in out:
 				out.append(rel)
 		return out
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053

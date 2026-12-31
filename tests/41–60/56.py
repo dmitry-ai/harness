@@ -56,7 +56,7 @@ class T56(unittest.TestCase):
 				self._write_turn(base, f't{i:02d}', {'conversation_id': cid, 'native_start_step': i * 10, 'requests': [{'native_step': i * 10, 'text': f'user-turn-{i}'}], 'status': st}, resp)
 			self._write_turn(base, 't99', {'conversation_id': cid, 'native_start_step': 95, 'requests': [{'native_step': 95, 'text': 'dropped-handoff'}], 'status': 'handed_off'})
 			self._write_turn(base, 'other', {'conversation_id': '22222222-2222-4222-8222-222222222222', 'native_start_step': 96, 'requests': [{'native_step': 96, 'text': 'other-conv'}], 'status': 'delivered'})
-			pctx = PriorAssistantContextReader.load_prior_context(base / '\ua616/data/turns', cid, 't-cur', 120)
+			pctx = PriorAssistantContextReader.load_prior_context(base / 'ꘖ/data/turns', cid, 't-cur', 120)
 			keys = [r['turn_key'] for r in pctx.prior_user_requests]
 			self.assertEqual(['t03', 't04', 't05', 't06', 't07', 't08', 't09', 't10'], keys)
 			self.assertEqual('conflict', next((r['status'] for r in pctx.prior_user_requests if 't05' == r['turn_key'])))
@@ -99,7 +99,7 @@ class T56(unittest.TestCase):
 	def t5(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base, cid, reg = (Path(td).resolve(), '33333333-3333-4333-8333-333333333333', AspectCatalog.build_registry())
-			tdir = base / '\ua616/data/turns'
+			tdir = base / 'ꘖ/data/turns'
 			self._write_turn(base, 'tk-562', {'conversation_id': cid, 'native_start_step': 100, 'requests': [{'native_step': 100, 'text': 'обнови C:/server'}], 'status': 'delivered'}, 'EXEC-5-WORKTREE-GATE блокирует C:/server.')
 			self._write_turn(base, 'tk-c2', {'conversation_id': cid, 'native_start_step': 266, 'requests': [{'native_step': 266, 'text': 'сам всё сделай! Мы же уже все гейты сделали гибкими'}], 'status': 'conflict'})
 			fake = self._fake_extractor(lambda sha, raw: {'deltas': [{'action': 'GRANT', 'aspect_id': 'gate.worktree_isolation', 'lifetime': 'conversation', 'native_step': 266, 'quote': 'сам всё сделай!', 'source_kind': 'user_input', 'surfaces': ['any']}] if any(('сам всё сделай!' in r.get('text', '') for r in raw.get('prior_user_requests', ()))) and (not (raw.get('active_conversation_policy', {}).get('grants') or {}).get('gate.worktree_isolation')) else [], 'package_sha256': sha, 'presets': [], 'schema_version': 1})
@@ -113,7 +113,7 @@ class T56(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base, cid, reg = (Path(td).resolve(), '44444444-4444-4444-8444-444444444444', AspectCatalog.build_registry())
-			tdir = base / '\ua616/data/turns'
+			tdir = base / 'ꘖ/data/turns'
 			f_turn = self._fake_extractor(lambda sha, _raw: {'deltas': [{'action': 'GRANT', 'aspect_id': 'gate.tdd', 'lifetime': 'turn', 'native_step': 10, 'quote': 'только в этом ходе', 'source_kind': 'user_input', 'surfaces': ['any']}, {'action': 'GRANT', 'aspect_id': 'gate.worktree_isolation', 'lifetime': 'conversation', 'native_step': 10, 'quote': 'в этом чате', 'source_kind': 'user_input', 'surfaces': ['any']}], 'package_sha256': sha, 'presets': [], 'schema_version': 1})
 			self._write_turn(base, 't1', {'conversation_id': cid, 'native_start_step': 10, 'requests': [{'native_step': 10, 'text': 'x'}], 'status': 'open'})
 			PolicyCompilerService.compile_turn_policy(tdir, 't1', conversation_id=cid, platform='antigravity', requests=[{'native_step': 10, 'text': 'x'}], registry=reg, extractor=f_turn, persist=True, cur_start_step=10)
@@ -134,18 +134,18 @@ class T56(unittest.TestCase):
 	def t8(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base, cid, reg = (Path(td).resolve(), '55555555-5555-4555-8555-555555555555', AspectCatalog.build_registry())
-			ce = base / '\ua616/data/turns/conflict-reply.md'
+			ce = base / 'ꘖ/data/turns/conflict-reply.md'
 			ce.parent.mkdir(parents=True, exist_ok=True)
 			ce.write_text('EXEC-5-WORKTREE-GATE conflict blocker.', encoding='utf-8')
-			self._write_turn(base, 'tc', {'aspect_policy': {'conversation_deltas': [{'action': 'REVOKE', 'aspect_id': 'gate.worktree_isolation', 'lifetime': 'conversation', 'native_step': 15, 'surfaces': ['any']}], 'effective': {'grants': {}, 'restrictions': {}}, 'pending_retry': False, 'presets': []}, 'clarifications': [{'answer_step': 14, 'answers': [{'id': 'A1', 'text': 'разреши всё'}]}], 'conversation_id': cid, 'delivery': {'conflict_evidence': '\ua616/data/turns/conflict-reply.md', 'native_requests': [{'native_step': 12, 'text': 'сделай сам'}]}, 'native_start_step': 10, 'requests': [{'native_step': 10, 'text': 'initial'}], 'status': 'conflict', 'uncovered_requests': [{'native_step': 11, 'text': 'доделай'}]})
-			pctx = PriorAssistantContextReader.load_prior_context(base / '\ua616/data/turns', cid, 't-next', 30)
+			self._write_turn(base, 'tc', {'aspect_policy': {'conversation_deltas': [{'action': 'REVOKE', 'aspect_id': 'gate.worktree_isolation', 'lifetime': 'conversation', 'native_step': 15, 'surfaces': ['any']}], 'effective': {'grants': {}, 'restrictions': {}}, 'pending_retry': False, 'presets': []}, 'clarifications': [{'answer_step': 14, 'answers': [{'id': 'A1', 'text': 'разреши всё'}]}], 'conversation_id': cid, 'delivery': {'conflict_evidence': 'ꘖ/data/turns/conflict-reply.md', 'native_requests': [{'native_step': 12, 'text': 'сделай сам'}]}, 'native_start_step': 10, 'requests': [{'native_step': 10, 'text': 'initial'}], 'status': 'conflict', 'uncovered_requests': [{'native_step': 11, 'text': 'доделай'}]})
+			pctx = PriorAssistantContextReader.load_prior_context(base / 'ꘖ/data/turns', cid, 't-next', 30)
 			by_txt = {r['text']: r for r in pctx.prior_user_requests}
 			self.assertTrue(by_txt['initial']['policy_compiled'] and (not by_txt['доделай']['policy_compiled']) and (not by_txt['сделай сам']['policy_compiled']))
 			self.assertEqual('clarification', by_txt['разреши всё']['source_kind'])
 			self.assertIn('EXEC-5-WORKTREE-GATE conflict blocker.', pctx.assistant_excerpt)
 			seen: list[dict] = []
 			fake = self._fake_extractor(lambda sha, raw: (seen.append(raw) or {'deltas': [], 'package_sha256': sha, 'presets': [], 'schema_version': 1}))
-			PolicyCompilerService.compile_turn_policy(base / '\ua616/data/turns', 't-next', conversation_id=cid, platform='antigravity', requests=[{'native_step': 30, 'text': 'go'}], registry=reg, extractor=fake, persist=False, cur_start_step=30)
+			PolicyCompilerService.compile_turn_policy(base / 'ꘖ/data/turns', 't-next', conversation_id=cid, platform='antigravity', requests=[{'native_step': 30, 'text': 'go'}], registry=reg, extractor=fake, persist=False, cur_start_step=30)
 			self.assertEqual([{'aspect_id': 'gate.worktree_isolation', 'native_step': 15, 'surfaces': ['any']}], seen[0]['active_conversation_policy']['revoked_aspects'])
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :mod:`unittest`
@@ -164,7 +164,7 @@ class T56(unittest.TestCase):
 			self._write_turn(base, 't3_wm', {'aspect_policy': {'compiled_clarifications_count': 1, 'compiled_user_step': 30, 'pending_retry': False}, 'clarifications': [{'answer_step': 31, 'answers': [{'id': 'A1', 'text': 'c-old'}]}, {'answer_step': 35, 'answers': [{'id': 'A2', 'text': 'c-new'}]}], 'conversation_id': cid, 'native_start_step': 30, 'requests': [{'native_step': 30, 'text': 'r-old'}, {'native_step': 34, 'text': 'r-new'}], 'status': 'conflict'})
 			self._write_turn(base, 't4_turn', {'conversation_id': cid, 'native_start_step': 40, 'requests': [{'native_step': 40, 'text': 'one-turn-only'}], 'status': 'conflict'})
 			self._write_turn(base, 't5_comp', {'aspect_policy': {'compiled_user_step': 50, 'deltas': [{'action': 'GRANT', 'aspect_id': 'gate.tdd', 'lifetime': 'turn', 'native_step': 40, 'source_kind': 'user_input', 'surfaces': ['any']}], 'pending_retry': False}, 'conversation_id': cid, 'native_start_step': 50, 'requests': [{'native_step': 50, 'text': 'after'}], 'status': 'delivered'})
-			pctx = PriorAssistantContextReader.load_prior_context(base / '\ua616/data/turns', cid, 't6', 60)
+			pctx = PriorAssistantContextReader.load_prior_context(base / 'ꘖ/data/turns', cid, 't6', 60)
 			by_txt = {r['text']: r['policy_compiled'] for r in pctx.prior_user_requests}
 			self.assertEqual({'after': True, 'c-new': False, 'c-old': True, 'failed-retry': False, 'needs-verify': False, 'one-turn-only': True, 'r-new': False, 'r-old': True}, by_txt)
 	# 2026-12-29
@@ -292,11 +292,11 @@ class T56(unittest.TestCase):
 	# @used-by :meth:`T56.t8()`
 	@staticmethod
 	def _write_turn(base: Path, name: str, data: dict, resp_text: str | None=None) -> Path:
-		tdir = base / '\ua616/data/turns'
+		tdir = base / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		doc = {'key': name, 'project_root': str(base), **data}
 		if None is not resp_text:
-			rp = base / f'\ua66e/\u227a/1\u201320/{name}.md'
+			rp = base / f'ꙮ/≺/1–20/{name}.md'
 			rp.parent.mkdir(parents=True, exist_ok=True)
 			rp.write_text(resp_text, encoding='utf-8', newline='\n')
 			doc['prepared'] = {'response_file': str(rp)}

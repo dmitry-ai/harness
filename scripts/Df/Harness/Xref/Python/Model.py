@@ -7,7 +7,7 @@ import os
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Model:
 	__COMPOUND_T = frozenset({ast.AsyncFor, ast.AsyncWith, ast.For, ast.If, ast.Try, ast.While, ast.With, getattr(ast, 'Match', ast.If), getattr(ast, 'TryStar', ast.Try)})
-	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', '\ua616', '\ua66e'})
+	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'venv', 'ꘖ', 'ꙮ'})
 	# @used-by :func:`agent_tools.xref.python_model.build_python_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`

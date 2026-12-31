@@ -66,7 +66,7 @@ class T33(unittest.TestCase):
 			root = Path(td).resolve()
 			saved: list[dict] = []
 			state = self._turn_state(root, {self._U949: {'actions': ['create', 'close'], 'number': 949, 'repo': 'dmitry-ai/harness', 'state': 'closed', 'state_reason': 'completed', 'url': self._U949}, self._U960: {'actions': ['create'], 'number': 960, 'repo': 'dmitry-ai/harness', 'state': 'open', 'url': self._U960}})
-			ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': False, 'violations': [f'{self._U960} remains open']}, 'folder': lambda r: Path(r) / '\ua616/data/turns', 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'now': lambda: '2026-12-26T01:00:00+00:00', 'persist': lambda _p, v: saved.append(dict(v)), 'state': lambda _r, _n, _t: (root / 'state.json', state), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
+			ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': False, 'violations': [f'{self._U960} remains open']}, 'folder': lambda r: Path(r) / 'ꘖ/data/turns', 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'now': lambda: '2026-12-26T01:00:00+00:00', 'persist': lambda _p, v: saved.append(dict(v)), 'state': lambda _r, _n, _t: (root / 'state.json', state), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
 			runner = AnswerPreparer(root, 'Done.', {'turn_key': 'tk978'}, {'conversation_id': '11111111-1111-4111-8111-111111111111'}, {'requests': [{'id': 'r1', 'text': 'go'}]}, _ops=ops)
 			with patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'), patch('agent_tools.scope_deferral.check_runner_scope_deferral'):
 				with self.assertRaises(ValueError):
@@ -80,7 +80,7 @@ class T33(unittest.TestCase):
 			root = Path(td).resolve()
 			state = self._turn_state(root, {self._U949: {'actions': ['create', 'close'], 'number': 949, 'repo': 'dmitry-ai/harness', 'state': 'closed', 'state_reason': 'completed', 'url': self._U949}})
 			PrimaryDeliverableCheckpoint.seal_turn_state(state, {}, sealed_at='2026-12-26T01:00:00+00:00')
-			ops = {'folder': lambda r: Path(r) / '\ua616/data/turns', 'now': lambda: '2026-12-26T01:01:00+00:00', 'persist': lambda _p, _v: None, 'state': lambda _r, _n, _t: (root / 'state.json', state)}
+			ops = {'folder': lambda r: Path(r) / 'ꘖ/data/turns', 'now': lambda: '2026-12-26T01:01:00+00:00', 'persist': lambda _p, _v: None, 'state': lambda _r, _n, _t: (root / 'state.json', state)}
 			runner = AnswerPreparer(root, 'Done.', {'turn_key': 'tk978'}, {'conversation_id': '11111111-1111-4111-8111-111111111111'}, {'requests': [{'id': 'r1', 'text': 'go'}]}, _ops=ops)
 			with patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'):
 				out = runner._AnswerPreparer__finalize_prepared_state()
@@ -108,7 +108,7 @@ class T33(unittest.TestCase):
 			c1 = PrimaryDeliverableCheckpoint.seal_turn_state(state, {}, sealed_at='2026-12-26T00:31:00+00:00')
 			c2 = PrimaryDeliverableCheckpoint.seal_turn_state(state, {}, sealed_at='2026-12-26T00:45:00+00:00')
 			self.assertEqual(c1['updated_at'], c2['updated_at'])
-			ops = {'folder': lambda r: Path(r) / '\ua616/data/turns', 'now': lambda: '2026-12-26T01:02:00+00:00', 'persist': lambda _p, v: saved.append(dict(v)), 'state': lambda _r, _n, _t: (root / 'state.json', state)}
+			ops = {'folder': lambda r: Path(r) / 'ꘖ/data/turns', 'now': lambda: '2026-12-26T01:02:00+00:00', 'persist': lambda _p, v: saved.append(dict(v)), 'state': lambda _r, _n, _t: (root / 'state.json', state)}
 			runner = AnswerPreparer(root, 'Done.', {'turn_key': 'tk978'}, {'conversation_id': '11111111-1111-4111-8111-111111111111'}, {'requests': [{'id': 'r1', 'text': 'go'}]}, _ops=ops)
 			with self.assertRaises(ValueError):
 				runner._fail_gate('code_lifecycle', 'auxiliary #960 open')
@@ -138,7 +138,7 @@ class T33(unittest.TestCase):
 			saved: list[dict] = []
 			state = self._turn_state(root, {self._U949: {'actions': ['create', 'close'], 'number': 949, 'repo': 'dmitry-ai/harness', 'state': 'closed', 'state_reason': 'completed', 'url': self._U949}, self._U960: {'actions': ['create'], 'number': 960, 'repo': 'dmitry-ai/harness', 'state': 'open', 'url': self._U960}})
 			state['prepared'] = None
-			ops = {'folder': lambda r: Path(r) / '\ua616/data/turns', 'now': lambda: '2026-12-26T01:05:00+00:00', 'persist': lambda _p, v: saved.append(dict(v)), 'state': lambda _r, _n, _t: (root / 'state.json', state)}
+			ops = {'folder': lambda r: Path(r) / 'ꘖ/data/turns', 'now': lambda: '2026-12-26T01:05:00+00:00', 'persist': lambda _p, v: saved.append(dict(v)), 'state': lambda _r, _n, _t: (root / 'state.json', state)}
 			resp = f'```json\n{{"Issue": "{self._U960}"}}\n```\n'
 			runner = AnswerPreparer(root, resp, {'turn_key': 'tk978'}, {'conversation_id': '11111111-1111-4111-8111-111111111111'}, {'requests': [{'id': 'r1', 'text': 'go'}]}, blocked_report=True, response_path=root / 'bad.md', _ops=ops)
 			with patch.object(BlockedReportInputSpecification, 'issue', return_value='early blocked input failure'):
@@ -156,7 +156,7 @@ class T33(unittest.TestCase):
 	def t9(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__alpha'
+			ev_dir = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__alpha'
 			ev_dir.mkdir(parents=True, exist_ok=True)
 			u1, u2, u3 = ('https://github.com/dmitry-ai/alpha/issues/1', 'https://github.com/dmitry-ai/alpha/issues/2', 'https://github.com/dmitry-ai/alpha/issues/3')
 			(ev_dir / 'issue-2.json').write_text(json.dumps({'body': '# Problem\n\nOrphan.\n', 'number': 2, 'repo': 'dmitry-ai/alpha', 'state': 'open'}), encoding='utf-8')
@@ -201,7 +201,7 @@ class T33(unittest.TestCase):
 				s1 = BlockedReportScopeSpecification.sealed_primary_summary(state, {}, response=resp)
 				fresh_lc = {'issues': [{'commit_and_push_verified': True, 'url': self._U960}], 'orphan_open_urls': [], 'verified': True, 'violations': []}
 				chk = _build_check_result('primary', 'tk978', 'sha', [], {}, {'lifecycle_chk': fresh_lc, 'turn': {}, 'value': state}, 'Done.')
-				ops = {'code_lifecycle_status': lambda *_a, **_k: dict(fresh_lc), 'folder': lambda r: Path(r) / '\ua616/data/turns', 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'now': lambda: '2026-12-27T12:00:00+00:00', 'persist': lambda _p, _v: None, 'state': lambda _r, _n, _t: (root / 'state.json', state), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
+				ops = {'code_lifecycle_status': lambda *_a, **_k: dict(fresh_lc), 'folder': lambda r: Path(r) / 'ꘖ/data/turns', 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'now': lambda: '2026-12-27T12:00:00+00:00', 'persist': lambda _p, _v: None, 'state': lambda _r, _n, _t: (root / 'state.json', state), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
 				runner = AnswerPreparer(root, 'Done.', {'turn_key': 'tk978'}, {'conversation_id': '11111111-1111-4111-8111-111111111111'}, {'requests': [{'id': 'r1', 'text': 'go'}]}, _ops=ops)
 				with patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'), patch('agent_tools.scope_deferral.check_runner_scope_deferral'), patch.object(AnswerPreparer, '_AnswerPreparer__check_unfinished_work_banner'):
 					runner._AnswerPreparer__check_turn_hygiene()
@@ -216,4 +216,4 @@ class T33(unittest.TestCase):
 	# @used-by :meth:`T33.t8()`
 	@staticmethod
 	def _turn_state(root: Path, issues: dict) -> dict:
-		return {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': '11111111-1111-4111-8111-111111111111', 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'github_issues': issues, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk978', 'prepared': {'body_sha256': 'b', 'journal_steps': [1], 'response_file': 'r.md', 'response_sha256': 's'}, 'readiness_check': {'verified': True}, 'status': 'open'}
+		return {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': '11111111-1111-4111-8111-111111111111', 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'github_issues': issues, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / 'ꙮ'), 'key': 'tk978', 'prepared': {'body_sha256': 'b', 'journal_steps': [1], 'response_file': 'r.md', 'response_sha256': 's'}, 'readiness_check': {'verified': True}, 'status': 'open'}

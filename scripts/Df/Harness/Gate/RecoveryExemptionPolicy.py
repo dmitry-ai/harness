@@ -4,9 +4,9 @@ from __future__ import annotations
 from typing import Any
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ShellLexer import ShellLexer
-_AGENT_DIRS = frozenset({'\ua616', '.agents'})
+_AGENT_DIRS = frozenset({'ꘖ', '.agents'})
 _SAFE_PYTHON_FLAGS = frozenset({'-B', '-E', '-I', '-O', '-OO', '-S', '-X', '-b', '-bb', '-s', '-u', '-v', '-x'})
-_SHELL_FORBIDDEN_CHARS = frozenset({'&', "'", ';', '<', '>', '^', '|', '\u2018', '\u2019', '\u201a', '\u201b', '\u201c', '\u201d', '\u201e'})
+_SHELL_FORBIDDEN_CHARS = frozenset({'&', "'", ';', '<', '>', '^', '|', '‘', '’', '‚', '‛', '“', '”', '„'})
 _SHELL_UNSAFE_SEQS = ('$(', "$'", '`', '\\"', "\\'")
 class RecoveryExemptionPolicy:
 	# @used-by :meth:`RecoveryExemptionPolicy.is_recovery_command()`

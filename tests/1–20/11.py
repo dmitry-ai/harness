@@ -22,7 +22,7 @@ class T11(unittest.TestCase):
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			tdir = root / '\ua616/data/turns'
+			tdir = root / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True, exist_ok=True)
 			p7 = T11._ag_payload(root, 'A7', '11111111-1111-1111-1111-111111111111')
 			p6 = T11._ag_payload(root, 'A6', '22222222-2222-2222-2222-222222222222')
@@ -38,7 +38,7 @@ class T11(unittest.TestCase):
 	def t2(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			q_mixed = T11._groups_quota(0.90, 0.90, 0.02, 0.01, reset_iso='2026-12-27T00:00:00Z')
 			p_gem = T11._ag_payload(root, 'A6', '33333333-3333-3333-3333-333333333333', model='gemini-4-neon')
 			gate = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798156800.0, quota_fn=lambda: q_mixed, running_fn=lambda _p, _c: 0)
@@ -54,7 +54,7 @@ class T11(unittest.TestCase):
 	def t3(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			cid, now_ts = ('55555555-5555-5555-5555-555555555555', 1798156800.0)
 			p7 = T11._ag_payload(root, 'A7', cid, model='gemini-4-neon')
 			q_paced = T11._groups_quota(0.80, 0.55, reset_iso='2026-12-31T00:00:00Z')
@@ -106,7 +106,7 @@ class T11(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			p7 = T11._ag_payload(root, 'A7', '88888888-8888-8888-8888-888888888888')
 			seen: dict = {}
 			with patch('Df.Harness.Platform.Antigravity.DaemonQuotaClient.DaemonQuotaClient') as mock_cli:
@@ -128,7 +128,7 @@ class T11(unittest.TestCase):
 		self.assertEqual('A0', QuotaCachePolicy.resolve_instance_key(transcript_path='C:/Users/alice/.gemini/antigravity/brain/11111111-1111-1111-1111-111111111111/.system_generated/logs/transcript_full.jsonl'))
 		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Platform.Antigravity.DaemonQuotaClient.DaemonQuotaClient') as mock_cli:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			gate = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329600.0, running_fn=lambda _p, _c: 0)
 			self.assertIsNone(gate.check('subagent', {'agent': 'code-worker'}, {'cwd': str(root), 'dbPath': str(root / 'OpenCode-A6/opencode.db'), 'sessionId': 'ses_abc123'}))
 			mock_cli.assert_not_called()
@@ -137,7 +137,7 @@ class T11(unittest.TestCase):
 	def t8(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root, cid, piv_ts, now_ts = (Path(td).resolve(), '99999999-9999-9999-9999-999999999999', '2026-12-26T00:00:00+00:00', 1798329600.0)
-			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			p7 = T11._ag_payload(root, 'A7', cid)
 			tx = Path(p7['transcriptPath'])
 			tx.parent.mkdir(parents=True, exist_ok=True)
@@ -160,7 +160,7 @@ class T11(unittest.TestCase):
 		self.assertEqual('opencode-A6', QuotaCachePolicy.resolve_instance_key(db_path='C:/Users/dfedi/AppData/Roaming/OpenCode-A6/opencode.db'))
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			cid, piv_ts, now_ts = ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-12-26T00:00:00+00:00', 1798329600.0)
 			p7 = T11._ag_payload(root, 'A7', cid, model='gemini-4-neon')
 			T11._seed_pivot_index(root, cid)
@@ -171,7 +171,7 @@ class T11(unittest.TestCase):
 			g_real = SubagentConcurrencyPreToolGate(now_fn=lambda: now_ts + 100.0, quota_fn=lambda: T11._groups_quota(0.05, 0.40), running_fn=lambda _p, _c: 0)
 			self.assertIsNotNone(g_real.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p7))
 			# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-			pb_fp = QuotaCachePolicy.pivot_breach_path(root / '\ua616/data/turns', cid)
+			pb_fp = QuotaCachePolicy.pivot_breach_path(root / 'ꘖ/data/turns', cid)
 			self.assertTrue(pb_fp.is_file())
 			T11._write_cache(root, 'A7', now_ts + 120.0, T11._groups_quota(0.95, 0.95, 0.01, 0.01))
 			with patch('time.time', return_value=now_ts + 130.0):
@@ -182,7 +182,7 @@ class T11(unittest.TestCase):
 	def t10(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			tdir = root / '\ua616/data/turns'
+			tdir = root / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True, exist_ok=True)
 			cid, piv_ts, now_ts = ('cccccccc-cccc-cccc-cccc-cccccccccccc', '2026-12-26T00:00:00+00:00', 1798329600.0)
 			entry = {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}
@@ -202,7 +202,7 @@ class T11(unittest.TestCase):
 	def t11(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			client, harness_rt = (Path(td).resolve() / 'client', Path(td).resolve() / 'harness')
-			(client / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			(client / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 			cid, other = ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')
 			T11._seed_pivot_index(harness_rt, cid)
 			p_own = T11._ag_payload(client, 'A6', cid, model='gemini-4-neon')
@@ -211,25 +211,25 @@ class T11(unittest.TestCase):
 			with patch.object(ActivePivotIndexReader, 'harness_root', return_value=harness_rt):
 				self.assertIsNone(gate.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p_own))
 				self.assertIsNotNone(gate.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p_oth))
-				self.assertIsNone(QuotaCachePolicy.active_pivot_recorded_at(client / '\ua616/data/turns', '', [{'TypeName': 'self'}]))
-			self.assertIsNone(QuotaCachePolicy.active_pivot_recorded_at(client / '\ua616/data/turns', cid, [{'TypeName': 'self'}]))
+				self.assertIsNone(QuotaCachePolicy.active_pivot_recorded_at(client / 'ꘖ/data/turns', '', [{'TypeName': 'self'}]))
+			self.assertIsNone(QuotaCachePolicy.active_pivot_recorded_at(client / 'ꘖ/data/turns', cid, [{'TypeName': 'self'}]))
 	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			client, harness_rt = (Path(td).resolve() / 'client', Path(td).resolve() / 'harness')
-			for d in (client / '\ua616/data/turns', harness_rt / '\ua616/data/turns'):
+			for d in (client / 'ꘖ/data/turns', harness_rt / 'ꘖ/data/turns'):
 				d.mkdir(parents=True, exist_ok=True)
-			idx_p = harness_rt / '\ua616/data/arch-reviews/index.json'
+			idx_p = harness_rt / 'ꘖ/data/arch-reviews/index.json'
 			idx_p.parent.mkdir(parents=True, exist_ok=True)
 			idx_p.write_text(json.dumps({'convergence_ledgers': {'k': {'pivot_recorded_at': '2026-12-27T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}}}), encoding='utf-8')
 			cid = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
 			with patch.object(ActivePivotIndexReader, 'harness_root', return_value=harness_rt):
-				self.assertIsNone(ActivePivotIndexReader.find_active_pivot(client / '\ua616/data/turns', cid))
+				self.assertIsNone(ActivePivotIndexReader.find_active_pivot(client / 'ꘖ/data/turns', cid))
 				with patch('json.loads', side_effect=AssertionError('must skip json.loads')) as m_loads:
-					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(client / '\ua616/data/turns', cid))
+					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(client / 'ꘖ/data/turns', cid))
 					idx_p.write_text('{"convergence_ledgers":{}}', encoding='utf-8')
-					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(harness_rt / '\ua616/data/turns', cid))
+					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(harness_rt / 'ꘖ/data/turns', cid))
 					m_loads.assert_not_called()
 			self.assertIsNotNone(ActivePivotIndexReader.harness_root())
 	# 2026-12-27
@@ -238,7 +238,7 @@ class T11(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
-			cli, hrn = (Path(td).resolve() / 'client/\ua616/data/turns', Path(td).resolve() / 'harness/\ua616/data/turns')
+			cli, hrn = (Path(td).resolve() / 'client/ꘖ/data/turns', Path(td).resolve() / 'harness/ꘖ/data/turns')
 			for d in (cli, hrn):
 				d.mkdir(parents=True)
 			cid, tk = ('99999999-1111-4111-8111-111111111111', 'a' * 40)
@@ -255,7 +255,7 @@ class T11(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
-			cli, hrn = (Path(td).resolve() / 'client/\ua616/data/turns', Path(td).resolve() / 'harness/\ua616/data/turns')
+			cli, hrn = (Path(td).resolve() / 'client/ꘖ/data/turns', Path(td).resolve() / 'harness/ꘖ/data/turns')
 			for d in (cli, hrn):
 				d.mkdir(parents=True)
 			cid, tk = ('88888888-1111-4111-8111-111111111111', 'b' * 40)
@@ -278,8 +278,8 @@ class T11(unittest.TestCase):
 	def t15(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			l_t, t_root, h_meta = (base / 'launch/\ua616/data/turns', base / 'target', base / 'hmeta')
-			t_t, h_t = (t_root / '\ua616/data/turns', h_meta / '\ua616/data/turns')
+			l_t, t_root, h_meta = (base / 'launch/ꘖ/data/turns', base / 'target', base / 'hmeta')
+			t_t, h_t = (t_root / 'ꘖ/data/turns', h_meta / 'ꘖ/data/turns')
 			for d in (l_t, t_t, h_t):
 				d.mkdir(parents=True)
 			cid, tk = ('77777777-1111-4111-8111-111111111111', 'c' * 40)
@@ -330,7 +330,7 @@ class T11(unittest.TestCase):
 	# @used-by :meth:`T11.t9()`
 	@staticmethod
 	def _seed_pivot_index(root: Path, parent_cid: str) -> None:
-		idx_p = root / '\ua616/data/arch-reviews/index.json'
+		idx_p = root / 'ꘖ/data/arch-reviews/index.json'
 		idx_p.parent.mkdir(parents=True, exist_ok=True)
 		doc = {'convergence_ledgers': {'code_diff:https://github.com/dmitry-ai/harness/issues/938': {'active_pivot_id': 'strat:1', 'pivot_recorded_at': '2026-12-26T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}}, 'packages': {'sha1': {'parent_id': parent_cid, 'subject_kind': 'pivot'}}, 'pivots': {'strat:1': {'package_sha256': 'sha1'}}}
 		idx_p.write_text(json.dumps(doc), encoding='utf-8')
@@ -342,7 +342,7 @@ class T11(unittest.TestCase):
 	# @used-by :meth:`T11.t9()`
 	@staticmethod
 	def _write_cache(root: Path, instance: str, fetched_at: float, data: dict) -> Path:
-		fp = root / f'\ua616/data/turns/subagent-concurrency/quota-cache-{instance}.json'
+		fp = root / f'ꘖ/data/turns/subagent-concurrency/quota-cache-{instance}.json'
 		fp.parent.mkdir(parents=True, exist_ok=True)
 		fp.write_text(json.dumps({'data': data, 'fetched_at': fetched_at}), encoding='utf-8')
 		return fp

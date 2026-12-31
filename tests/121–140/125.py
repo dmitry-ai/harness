@@ -369,11 +369,11 @@ class T125(unittest.TestCase):
 	def _mk_store(cls, name: str, ver: str='2.4.7-p4') -> tuple[Path, Path, Path, MagentoProjectConfig]:
 		root = cls._tmp(name)
 		proj, store, m2v = (root / 'proj', root / 'proj/store', root / 'm2v')
-		(proj / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+		(proj / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
 		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
 		(m2v / ver / 'app/etc').mkdir(parents=True, exist_ok=True)
-		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'mage2pro/core': {'scope': 'shared'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}}), encoding='utf-8')
-		(proj / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}}), encoding='utf-8')
+		(proj / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'mage2pro/core': {'scope': 'shared'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}}), encoding='utf-8')
+		(proj / 'ꘖ/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}}), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ver}]}), encoding='utf-8')
 		return (proj, store, m2v, MagentoProjectConfig.load(proj))
 	# 2026-12-28

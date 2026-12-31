@@ -403,7 +403,7 @@ class T106(unittest.TestCase):
 			cls._td = tempfile.TemporaryDirectory()
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		return (root, tdir)
 if '__main__' == __name__:

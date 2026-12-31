@@ -10,7 +10,7 @@ class FindingSignatureNormalizer:
 	__CODE_PREFIXES = tuple((f'{p}/' for p in (*V2_CODE_RELS, 'code')))
 	__NON_CODE_EXTS = frozenset({'html', 'json', 'md', 'rst', 'toml', 'txt', 'xml', 'yaml', 'yml'})
 	__WS_RE = re.compile(r'\s+')
-	__WT_PREFIX_RE = re.compile(r'^(?:_/)?\ua616/data/worktrees/[^/]+/')
+	__WT_PREFIX_RE = re.compile(r'^(?:_/)?ꘖ/data/worktrees/[^/]+/')
 	# @used-by :meth:`FindingSignatureNormalizer.__parse_target()`
 	@staticmethod
 	def __is_dotted_python(tok: str) -> bool:

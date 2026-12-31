@@ -55,7 +55,7 @@ class PrePrepareStaticGate:
 		if (not found) and 'response' != kind and None is not repo and spec_text:
 			repo_p = Path(repo).resolve()
 			for rel in SymbolContractVerifier.extract_code_paths(spec_text):
-				if rel and (not rel.startswith(('tests/', '\ua616/', '\ua66e/'))) and (repo_p / rel).is_file():
+				if rel and (not rel.startswith(('tests/', 'ꘖ/', 'ꙮ/'))) and (repo_p / rel).is_file():
 					found.add(rel)
 		return sorted(found)
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612

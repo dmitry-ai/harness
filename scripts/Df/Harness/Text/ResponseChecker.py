@@ -30,7 +30,7 @@ class ResponseChecker:
 		from agent_tools.journal import is_bucket_dir_name, iter_side_step_files, journal_pair_dirs
 		from agent_tools.metadata import strip_leading_metadata_header
 		parent = self.__path.parent
-		folder = journal_pair_dirs(Path(self.__journal))[1] if self.__journal else (parent if parent.name in ('res', '\u227a') else (parent.parent if is_bucket_dir_name(parent.name) and parent.parent.name in ('res', '\u227a') else None))
+		folder = journal_pair_dirs(Path(self.__journal))[1] if self.__journal else (parent if parent.name in ('res', '≺') else (parent.parent if is_bucket_dir_name(parent.name) and parent.parent.name in ('res', '≺') else None))
 		if None is not folder and folder.is_dir():
 			mine = dfh_normalized(text)
 			for _, other in iter_side_step_files(folder):

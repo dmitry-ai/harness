@@ -389,14 +389,14 @@ class T40(unittest.TestCase):
 	@staticmethod
 	def _seed(root: Path, *, hyva: bool=False, prod_extra: dict[str, Any] | None=None) -> tuple[Path, MagentoProjectConfig]:
 		store = root / 'store'
-		dirs = (root / '\ua616/apps/magento', store / 'app/design/frontend/Client/hyva/web/css', store / 'app/design/frontend/Client/hyva/web/tailwind', store / 'vendor/ngp/core/etc') if hyva else (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc')
+		dirs = (root / 'ꘖ/apps/magento', store / 'app/design/frontend/Client/hyva/web/css', store / 'app/design/frontend/Client/hyva/web/tailwind', store / 'vendor/ngp/core/etc') if hyva else (root / 'ꘖ/apps/magento', store / 'vendor/ngp/core/etc')
 		for d in dirs:
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
 		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}
 		prod.update(prod_extra or {})
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': prod}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
 		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')

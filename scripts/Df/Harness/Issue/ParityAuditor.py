@@ -116,7 +116,7 @@ class ParityAuditor:
 		from agent_tools.path_registry import project_paths
 		pp_peer = project_paths(peer_root, registry=registry)
 		out, seen = ([], set())
-		for cand in (*pp_peer.code_repos, pp_peer.root, pp_peer.root / 'code', pp_peer.root / '\u2c0f/\u227b/\u2655/\u26ef', pp_peer.root / 'Artifacts/\u227b/Deliverables/\u26ef'):
+		for cand in (*pp_peer.code_repos, pp_peer.root, pp_peer.root / 'code', pp_peer.root / 'Ⰿ/≻/♕/⛯', pp_peer.root / 'Artifacts/≻/Deliverables/⛯'):
 			try:
 				resolved = cand.resolve()
 			except OSError:

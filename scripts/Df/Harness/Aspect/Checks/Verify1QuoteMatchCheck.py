@@ -22,5 +22,5 @@ class Verify1QuoteMatchCheck:
 				obs_blob = ' '.join((dfh_norm_quote_text(t) for t in texts))
 				if not dfh_quote_segments_present(q_raw, obs_blob, 15):
 					preview = ' '.join(q_raw.split())[:80]
-					out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'VERIFY-1 / LINK-1: Verbatim quote \u00ab{preview}\u00bb attributed to {href} is absent from the saved observation in \ua616/KB/Evidence'))
+					out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'VERIFY-1 / LINK-1: Verbatim quote «{preview}» attributed to {href} is absent from the saved observation in ꘖ/KB/Evidence'))
 		return tuple(out)

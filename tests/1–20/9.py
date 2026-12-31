@@ -17,20 +17,20 @@ class T9(unittest.TestCase):
 	# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		for rel in ('.git/objects/00/abc', 'sub/.git/HEAD', 'pkg/__pycache__/a.pyc', '\ua616/data/worktrees/w1/f.py', '\ua616/data/runtime-snapshots/s1/a.json', '\ua616/data/land-cache/x.json', '\ua616/data/test-impact/i.json', '\ua616/data/test-worker-slots/s.json'):
+		for rel in ('.git/objects/00/abc', 'sub/.git/HEAD', 'pkg/__pycache__/a.pyc', 'ꘖ/data/worktrees/w1/f.py', 'ꘖ/data/runtime-snapshots/s1/a.json', 'ꘖ/data/land-cache/x.json', 'ꘖ/data/test-impact/i.json', 'ꘖ/data/test-worker-slots/s.json'):
 			self.assertTrue(dfh_is_skipped_rel(Path(rel)), rel)
-		self.assertFalse(dfh_is_skipped_rel(Path('\ua616/data/turns/turn1.json')))
+		self.assertFalse(dfh_is_skipped_rel(Path('ꘖ/data/turns/turn1.json')))
 		with tempfile.TemporaryDirectory() as td:
 			src, dst = (Path(td).resolve() / 'src', Path(td).resolve() / 'dst')
-			for rel in ('.git/objects/00/obj1', '\ua616/data/worktrees/wt1/a.py', '\ua616/data/turns/t1.json', 'readme.md'):
+			for rel in ('.git/objects/00/obj1', 'ꘖ/data/worktrees/wt1/a.py', 'ꘖ/data/turns/t1.json', 'readme.md'):
 				fp = src / rel
 				fp.parent.mkdir(parents=True, exist_ok=True)
 				fp.write_text('x', encoding='utf-8')
 			WorkspaceCloner(src, dst, hardlink_evidence=False).run()
-			self.assertTrue((dst / '\ua616/data/turns/t1.json').is_file())
+			self.assertTrue((dst / 'ꘖ/data/turns/t1.json').is_file())
 			self.assertTrue((dst / 'readme.md').is_file())
 			self.assertFalse((dst / '.git').exists())
-			self.assertFalse((dst / '\ua616/data/worktrees').exists())
+			self.assertFalse((dst / 'ꘖ/data/worktrees').exists())
 	# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -49,7 +49,7 @@ class T9(unittest.TestCase):
 	def t3(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve() / 'proj'
-			(root / '\ua616/data').mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/data').mkdir(parents=True, exist_ok=True)
 			rep = {'errors': [], 'stages_verified': ['turn_begin'], 'valid': True}
 			with patch('Df.Harness.lib.shadow_command._harness_repo_head', return_value='a' * 40):
 				self.assertIsNone(dfh_persist_shadow_replay_receipt(root, root, rep, exec_rename_domain=None, command=None))
@@ -65,7 +65,7 @@ class T9(unittest.TestCase):
 	# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		self.assertTrue(dfh_is_skipped_rel(Path('nested/\ua616/data/worktrees/w1/a.py')))
+		self.assertTrue(dfh_is_skipped_rel(Path('nested/ꘖ/data/worktrees/w1/a.py')))
 		with tempfile.TemporaryDirectory() as td:
 			src = Path(td).resolve() / 'src'
 			dst, ro = (src / 'inside-dst', src / 'ro.txt')

@@ -140,7 +140,7 @@ class T26(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			proj = Path(td).resolve() / 'proj'
-			turns_dir = proj / '\ua616/data/turns'
+			turns_dir = proj / 'ꘖ/data/turns'
 			turns_dir.mkdir(parents=True)
 			cid = '11111111-2222-4333-8444-555555555555'
 			(turns_dir / f'{cid}-trace-index.json').write_text(json.dumps({'offset': 10, 'rows': [{'step_index': 0, 'type': 'USER_INPUT'}]}), encoding='utf-8')
@@ -215,7 +215,7 @@ class T26(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
 		root = self._tmp_root('t12')
-		for fp in (root / '\ua616/data/worktrees/wt1/scripts/tracked.py', root / '\ua616/data/scratch/oneoff.py', root / '.agents/bad.sh'):
+		for fp in (root / 'ꘖ/data/worktrees/wt1/scripts/tracked.py', root / 'ꘖ/data/scratch/oneoff.py', root / '.agents/bad.sh'):
 			fp.parent.mkdir(parents=True, exist_ok=True)
 			fp.write_text('x = 1\n', encoding='utf-8')
 		issues: list[dict] = []
@@ -227,11 +227,11 @@ class T26(unittest.TestCase):
 	# @used-by :meth:`T26.t9()`
 	@staticmethod
 	def _answer_ops(root: Path, cid: str, resp: str) -> tuple[dict, dict]:
-		tdir = root / '\ua616/data/turns'
+		tdir = root / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		rf = root / 'prepared.md'
 		rf.write_text(resp, encoding='utf-8')
-		val = {'aspect_policy': {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'wt1'}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cid, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk26', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
+		val = {'aspect_policy': {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'wt1'}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cid, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / 'ꙮ'), 'key': 'tk26', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
 		turn = {'aborted': False, 'completed': False, 'owned': True, 'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Show summary table'}], 'start_step': 1, 'turn_id': 't1'}
 		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'folder': lambda _r: tdir, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'native': lambda *_a, **_k: {'active_turn_id': 't1', 'conversation_id': cid, 'platform': 'antigravity', 'primary': True, 'turns': [turn]}, 'now': lambda: '2026-12-27T00:00:00Z', 'persist': lambda _p, _v: None, 'record': lambda *_a, **_k: ({'body_sha256': 'a' * 64, 'group_file': str(root / 'g.json'), 'journal_steps': [1], 'response_file': str(rf), 'response_sha256': 'a' * 64}, {'verified': True}), 'state': lambda *_a, **_k: (tdir / 'tk26.json', val), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
 		return (ops, {'turn': turn, 'val': val})
@@ -247,7 +247,7 @@ class T26(unittest.TestCase):
 			cls._td = tempfile.TemporaryDirectory()
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / name
-		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		return root
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :meth:`T26._planner_payload()`

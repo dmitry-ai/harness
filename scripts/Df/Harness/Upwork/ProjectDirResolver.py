@@ -33,7 +33,7 @@ class ProjectDirResolver:
 		job_id, label, day = (JobUrlParser.normalize_job_id(self.__job_id), LabelValidator(self.__domain_or_topic).validate(kind='safe'), request_day(self.__date_str))
 		default_daily = Path(self.__default_daily_root).resolve() if None is not self.__default_daily_root else (Path(settings()['workspace_root']).resolve() / settings()['daily_root'])
 		daily = Path(self.__daily_root).resolve() if None is not self.__daily_root else default_daily
-		state = store_path('upwork_projects_dir') if daily == default_daily and (not (daily / '\ua616/data/projects.json').exists()) else daily / '\ua616/data'
+		state = store_path('upwork_projects_dir') if daily == default_daily and (not (daily / 'ꘖ/data/projects.json').exists()) else daily / 'ꘖ/data'
 		with locked(state / 'projects.lock'):
 			index_file = state / 'projects.json'
 			index = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
@@ -57,7 +57,7 @@ class ProjectDirResolver:
 	# @used-by :meth:`ProjectDirResolver.__find_existing()`
 	@staticmethod
 	def __matches_job(child: Path, job_id: str) -> bool:
-		state_path = child / '\ua616/project.json'
+		state_path = child / 'ꘖ/project.json'
 		matched_state = False
 		if state_path.is_file():
 			try:

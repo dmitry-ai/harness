@@ -29,7 +29,7 @@ class ServerProfile(BaseProfile):
 		entries = ServerProfile.__server_entries(ctx)
 		r: dict[str, str] = {}
 		if entries:
-			s_base = ctx.root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412'
+			s_base = ctx.root / 'Ⰿ/≻/♕/⛯/𝐒'
 			r['df.s'] = f'../{ctx.rel_posix(s_base)}'
 			for _, key, rel in entries:
 				if key:
@@ -53,7 +53,7 @@ class ServerProfile(BaseProfile):
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.root_excludes()`
 	@override
 	def root_excludes(self, ctx: ProjectContext) -> list[str]:
-		return ['\u2c0f/\u227b/\u2655/\u26ef/\U0001d412'] if ServerProfile.__active_servers(ctx) else []
+		return ['Ⰿ/≻/♕/⛯/𝐒'] if ServerProfile.__active_servers(ctx) else []
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_vcs_roots()`
 	# @used-by tests/41–60/48.py::T48::t4
@@ -95,7 +95,7 @@ class ServerProfile(BaseProfile):
 	# @used-by :meth:`ServerProfile.vcs_roots()`
 	@staticmethod
 	def __server_entries(ctx: ProjectContext) -> list[tuple[Path, str, str]]:
-		s_base = (ctx.root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d412').resolve()
+		s_base = (ctx.root / 'Ⰿ/≻/♕/⛯/𝐒').resolve()
 		used: set[str] = set()
 		entries: list[tuple[Path, str, str]] = []
 		for srv in ServerProfile.__active_servers(ctx):

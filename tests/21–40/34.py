@@ -25,7 +25,7 @@ class T34(unittest.TestCase):
 	def t2(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			repo = root / 'Software' / 'IntelliJ IDEA' / '\u2c0f' / '\u227b' / '\u2655' / '\u26ef' / '\U0001d40f'
+			repo = root / 'Software' / 'IntelliJ IDEA' / 'Ⰿ' / '≻' / '♕' / '⛯' / '𝐏'
 			(repo / '.git').mkdir(parents=True)
 			(repo / '.git' / 'config').write_text('[remote "origin"]\n\turl = https://github.com/dmitrii-fediuk/IntelliJ_IDEA.git\n', encoding='utf-8')
 			reg_file = root / 'paths.json'
@@ -50,9 +50,9 @@ class T34(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			proj = root / 'clients' / 'm' / 'latest'
-			(proj / '\ua616').mkdir(parents=True)
-			(proj / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'version': 1}), encoding='utf-8')
-			reg_data = {'harness_stores': {}, 'project_overlays': {'candidates': ['\ua616/paths.json'], 'discovery_globs': ['${DF_CLIENTS}m/*'], 'discovery_roots': []}, 'project_profiles': {'default': {'fs_version': 1, 'journal_version': 3, 'paths': {}}, 'v2': {'fs_version': 2, 'journal_version': 3, 'paths': {}}}, 'relocations': {}, 'tools': {}, 'variables': {'DF_CLIENTS': f"{(root / 'clients').as_posix()}/"}, 'version': 1}
+			(proj / 'ꘖ').mkdir(parents=True)
+			(proj / 'ꘖ/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'version': 1}), encoding='utf-8')
+			reg_data = {'harness_stores': {}, 'project_overlays': {'candidates': ['ꘖ/paths.json'], 'discovery_globs': ['${DF_CLIENTS}m/*'], 'discovery_roots': []}, 'project_profiles': {'default': {'fs_version': 1, 'journal_version': 3, 'paths': {}}, 'v2': {'fs_version': 2, 'journal_version': 3, 'paths': {}}}, 'relocations': {}, 'tools': {}, 'variables': {'DF_CLIENTS': f"{(root / 'clients').as_posix()}/"}, 'version': 1}
 			reg_file = root / 'paths.json'
 			reg_file.write_text(json.dumps(reg_data), encoding='utf-8')
 			reg = load_registry(reg_file)

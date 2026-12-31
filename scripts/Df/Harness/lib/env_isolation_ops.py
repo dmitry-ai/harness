@@ -12,12 +12,12 @@ HOST_PROFILE_ENV_VARS = ('ANTIGRAVITY_ACCOUNT', 'ANTIGRAVITY_APP_DATA_DIR', 'COD
 # 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 # 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 WORKTREE_LAND_GATE_CONTRACTS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
-	'run_parallel_tests': {'scaling_tests': (('1\u201320/5.py', 'T5.t6'),), 'timeout_tests': (('1\u201320/5.py', 'T5.t6'),)},
-	'run_polyglot_land_tests': {'timeout_tests': (('1\u201320/19.py', 'T19.t1'),)},
-	'run_repo_health_check': {'timeout_tests': (('1\u201320/19.py', 'T19.t2'),)},
-	'verify_worktree_answer_gate_corpus': {'timeout_tests': (('1\u201320/19.py', 'T19.t3'),)},
-	'verify_worktree_python_changes': {'scaling_tests': (('1\u201320/19.py', 'T19.t4'), ('1\u201320/6.py', 'T6.t4'))},
-	'verify_worktree_xref_changes': {'scaling_tests': (('1\u201320/19.py', 'T19.t5'), ('1\u201320/6.py', 'T6.t9'))},
+	'run_parallel_tests': {'scaling_tests': (('1–20/5.py', 'T5.t6'),), 'timeout_tests': (('1–20/5.py', 'T5.t6'),)},
+	'run_polyglot_land_tests': {'timeout_tests': (('1–20/19.py', 'T19.t1'),)},
+	'run_repo_health_check': {'timeout_tests': (('1–20/19.py', 'T19.t2'),)},
+	'verify_worktree_answer_gate_corpus': {'timeout_tests': (('1–20/19.py', 'T19.t3'),)},
+	'verify_worktree_python_changes': {'scaling_tests': (('1–20/19.py', 'T19.t4'), ('1–20/6.py', 'T6.t4'))},
+	'verify_worktree_xref_changes': {'scaling_tests': (('1–20/19.py', 'T19.t5'), ('1–20/6.py', 'T6.t9'))},
 }
 _ENV_AUDIT_TOKENS = ('answer-prepare', 'build_answer_metadata', 'build_github_issue_metadata', 'build_problem_metadata', 'cleanup-report', 'cleanup_report', 'format_answer_metadata_header', 'format_github_issue_metadata_header', 'format_problem_metadata_block', 'prepend_github_issue_metadata', 'problem-metadata', 'record_cleanup_answer')
 _METADATA_CLI_COMMANDS = frozenset({'answer-prepare', 'cleanup-report', 'problem-metadata'})

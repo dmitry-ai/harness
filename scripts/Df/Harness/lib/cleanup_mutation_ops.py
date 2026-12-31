@@ -56,7 +56,7 @@ def _restore_pending_folders(folders: Path, pending: dict, *, replace_bytes_fn) 
 	replace_bytes_fn(folders, json_data(value))
 # @used-by :func:`dfh_remove_antigravity()`
 def _save_pending_snapshot(directory: Path, root, original: dict, current: list[dict], *, replace_bytes_fn) -> dict:
-	pending_file = directory / '\ua616/data/cleanup-pending.json'
+	pending_file = directory / 'ꘖ/data/cleanup-pending.json'
 	pending = dfh_read_store_json(pending_file) if pending_file.exists() else {}
 	ancestry = dfh_collect_folder_ancestors({node['id']: node for node in original['folders']}, original['projectFolderMap'], (p['id'] for p in current), 'Invalid pending Folders ancestry')
 	snapshot = pending.setdefault(dfh_path_key(root), {'projects': [{'id': p['id'], 'payload': base64.b64encode(p['sha'] if None is not p['sha'] else p['restore']).decode('ascii')} for p in current], 'folders': [node for node in original['folders'] if node['id'] in ancestry], 'assignments': {p['id']: original['projectFolderMap'][p['id']] for p in current if p['id'] in original['projectFolderMap']}})
@@ -95,7 +95,7 @@ def dfh_collect_folder_ancestors(by_id, assignments, project_ids, error_msg) -> 
 # @used-by :func:`dfh_restore_antigravity()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__finalize_removal()`
 def dfh_finish_pending(directory: Path, root, *, replace_bytes_fn=dfh_replace_bytes) -> None:
-	path = directory / '\ua616/data/cleanup-pending.json'
+	path = directory / 'ꘖ/data/cleanup-pending.json'
 	if path.exists():
 		pending = dfh_read_store_json(path)
 		pending.pop(dfh_path_key(root), None)
@@ -124,7 +124,7 @@ def dfh_prune_folders(value: dict, removed_ids) -> list[str]:
 # @used-by :func:`agent_tools.cleanup.remove_antigravity()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__apply_ag_removal()`
 def dfh_remove_antigravity(root, directory: Path, folders: Path, expected: list[dict], check, *, replace_bytes_fn=dfh_replace_bytes) -> dict:
-	with dfh_locked(directory / '\ua616/data/registration.lock'):
+	with dfh_locked(directory / 'ꘖ/data/registration.lock'):
 		check()
 		current = dfh_antigravity_projects(directory, root)
 		if [(p['id'], p['sha']) for p in current] != [(p['id'], p['sha']) for p in expected]:
@@ -143,8 +143,8 @@ def dfh_remove_antigravity(root, directory: Path, folders: Path, expected: list[
 # @used-by :func:`agent_tools.cleanup.restore_antigravity()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__recover_ag()`
 def dfh_restore_antigravity(root, directory: Path, folders: Path, *, create_bytes_fn=dfh_create_bytes, replace_bytes_fn=dfh_replace_bytes) -> dict:
-	with dfh_locked(directory / '\ua616/data/registration.lock'):
-		path = directory / '\ua616/data/cleanup-pending.json'
+	with dfh_locked(directory / 'ꘖ/data/registration.lock'):
+		path = directory / 'ꘖ/data/cleanup-pending.json'
 		pending = dfh_read_store_json(path).get(dfh_path_key(root)) if path.exists() else None
 		if not pending:
 			r = {'complete': True, 'restored_projects': []}

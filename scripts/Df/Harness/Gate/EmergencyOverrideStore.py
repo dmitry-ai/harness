@@ -46,7 +46,7 @@ class EmergencyOverrideStore:
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			cid, raw_root, t_path, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
 			eff_cid = str(cid or norm.get('conversationId') or norm.get('sessionId') or '').strip().lower()
-			tdir = found[1] if None is not found else (raw_root / '\ua616/data/turns' if None is not raw_root and (raw_root / '\ua616/data/turns').is_dir() else None)
+			tdir = found[1] if None is not found else (raw_root / 'ꘖ/data/turns' if None is not raw_root and (raw_root / 'ꘖ/data/turns').is_dir() else None)
 			r = (tdir, eff_cid, t_path, norm)
 		return r
 	# 2026-12-29
@@ -119,7 +119,7 @@ class EmergencyOverrideStore:
 	def __is_trusted_harness_script(raw_target: str) -> bool:
 		norm = str(raw_target or '').strip().replace('\\', '/')
 		cf = norm.casefold()
-		tails = ('/\u2c0f/\u227b/\u2655/\u26ef/scripts/harness.py'.casefold(), '/artifacts/\u227b/deliverables/\u26ef/scripts/harness.py'.casefold())
+		tails = ('/Ⰿ/≻/♕/⛯/scripts/harness.py'.casefold(), '/artifacts/≻/deliverables/⛯/scripts/harness.py'.casefold())
 		trusted_suf = cf in ('harness.py', 'scripts/harness.py', './harness.py', './scripts/harness.py') or cf.endswith(tails) or (('/data/worktrees/' in cf or '/runtime-snapshots/' in cf) and cf.endswith('/scripts/harness.py'))
 		if trusted_suf:
 			r = True

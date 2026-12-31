@@ -108,7 +108,7 @@ class Scanner:
 		finish_fn = self.__op('finish_pending', dfh_finish_pending)
 		for store in self.__ag_stores.values():
 			if store['directory'].is_dir():
-				with dfh_locked(store['directory'] / '\ua616/data/registration.lock'):
+				with dfh_locked(store['directory'] / 'ꘖ/data/registration.lock'):
 					finish_fn(store['directory'], root)
 		entry['status'] = 'removed'
 		if self.__homes:

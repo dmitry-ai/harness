@@ -85,7 +85,7 @@ class T68(unittest.TestCase):
 		root, turns = self._case_dir('pull_snap')
 		store = root / 'store'
 		self._seed_git_repo(store, 'acme/m2')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
 		cmd = f'python harness.py magento-sync pull-snapshot "{root.as_posix()}" --env production --mode delta'
 		pay = self._pay(root, '11111111-1111-1111-1111-111111111103', 'tk-pull')
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), _warm_atp.scoped_turn_context(), self._db_ctx():
@@ -107,7 +107,7 @@ class T68(unittest.TestCase):
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), _warm_atp.scoped_turn_context(), self._db_ctx():
 			self.assertIsNone(IssueFirstPreToolReceipt.record_allowed_call('run_command', {'CommandLine': 'Get-Content mod.py'}, pay, {'decision': 'allow'}))
 			self.assertIsNone(IssueFirstPreToolReceipt.record_allowed_call('write_file', {'Content': 'x', 'Path': str(f_py)}, pay, {'decision': 'deny'}))
-			self.assertIsNone(IssueFirstPreToolReceipt.record_allowed_call('write_file', {'Content': 'x', 'Path': str(root / '\ua616/data/scratch/note.md')}, pay, {'decision': 'allow'}))
+			self.assertIsNone(IssueFirstPreToolReceipt.record_allowed_call('write_file', {'Content': 'x', 'Path': str(root / 'ꘖ/data/scratch/note.md')}, pay, {'decision': 'allow'}))
 			ctx = StageContext(payload=pay, stage=Stage.PRE_TOOL, target=TargetDescriptor(path=str(f_py), repo_root=str(repo), surface='file', tool_name='write_file'), tool_args={'Content': 'a = 1', 'Path': str(f_py)})
 			PreToolReceiptObserver().on_decision(Stage.PRE_TOOL, ctx.target, ctx, {'decision': 'allow'}, ())
 			rows = ExecutionReceiptRepository.query(kind='issue_first_pretool', conversation_id='11111111-1111-1111-1111-111111111104', turn_key='tk-obs')
@@ -243,7 +243,7 @@ class T68(unittest.TestCase):
 		# "Pre-seed module fixtures for remaining borderline duration tests":
 		# https://github.com/dmitry-ai/harness/issues/1138
 		root, turns, wt_repo, cid, pay = self._T12_FIX
-		wt_py, wt_meta = (wt_repo / 'scripts/mod.py', wt_repo / '\ua616/data/x.md')
+		wt_py, wt_meta = (wt_repo / 'scripts/mod.py', wt_repo / 'ꘖ/data/x.md')
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), mock.patch.object(PreToolRegistry, 'discover', return_value=[]), mock.patch.object(_warm_sa, 'resolve_policy_for_pre_tool', return_value=None), _warm_atp.scoped_turn_context(), self._db_ctx():
 			self.assertEqual('allow', PreToolRegistry().run('write_file', {'Content': 'a = 1', 'Path': str(wt_py)}, pay, record_stall=False)['decision'])
 			ctx = StageContext(payload=pay, stage=Stage.PRE_TOOL, target=TargetDescriptor(path=str(wt_py), repo_root=str(wt_repo), surface='file', tool_name='write_file'), tool_args={'Content': 'a = 1', 'Path': str(wt_py)})
@@ -309,7 +309,7 @@ class T68(unittest.TestCase):
 	@classmethod
 	def _case_dir(cls, name: str) -> tuple[Path, Path]:
 		root = cls._TMP_ROOT / name
-		turns = root / '\ua616/data/turns'
+		turns = root / 'ꘖ/data/turns'
 		turns.mkdir(parents=True, exist_ok=True)
 		return (root, turns)
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
@@ -346,7 +346,7 @@ class T68(unittest.TestCase):
 	# @used-by tests/61–80/68.py
 	@classmethod
 	def _pay(cls, root: Path, cid: str, tk: str, *, handoff_root: Path | None=None) -> dict:
-		turns, be = (root / '\ua616/data/turns', root / 'ag')
+		turns, be = (root / 'ꘖ/data/turns', root / 'ag')
 		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
 		db.parent.mkdir(parents=True, exist_ok=True)
 		db.write_bytes(b'')
@@ -381,7 +381,7 @@ T68._T6_FIX = (_t6_r, _t6_t, _t6_repo, _t6_repo / 'app.py', T68._pay(_t6_r, '111
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138
 _t12_r, _t12_t = T68._case_dir('wt_and_inits')
-_t12_wt, _t12_cid = (_t12_r / '\ua616/data/worktrees/my-wt', '11111111-1111-1111-1111-111111111112')
+_t12_wt, _t12_cid = (_t12_r / 'ꘖ/data/worktrees/my-wt', '11111111-1111-1111-1111-111111111112')
 T68._seed_git_repo(_t12_wt, 'acme/m2')
 T68._T12_FIX = (_t12_r, _t12_t, _t12_wt, _t12_cid, T68._pay(_t12_r, _t12_cid, 'tk-wt'))
 (_t13_pl, _t13_tl), (_t13_pt, _t13_tt) = (T68._case_dir('scope_l'), T68._case_dir('scope_t'))

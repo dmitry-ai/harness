@@ -46,9 +46,9 @@ class T83(unittest.TestCase):
 	def t2(self) -> None:
 		chk = TestStructureHeaderCheck()
 		ok = '# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\n# 2026-12-27\n# "Long test class header wrapped cleanly":\n# https://github.com/dmitry-ai/harness/issues/1059\nclass T9(unittest.TestCase):\n\t# 2026-12-27\n\t# "Long test method header wrapped cleanly":\n\t# https://github.com/dmitry-ai/harness/issues/1059\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, len("a"))\n'
-		self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('tests/1\u201320/9.py', ok, surface='code_file')[1]))
+		self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('tests/1–20/9.py', ok, surface='code_file')[1]))
 		bad = '# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://github.com/dmitry-ai/harness/issues/1059\nclass T9(unittest.TestCase):\n\t# 2026-12-27 "Ok": https://github.com/dmitry-ai/harness/issues/1059\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, len("a"))\n'
-		viols = chk.evaluate(StageAdapter.for_git_staged('tests/1\u201320/9.py', bad, surface='code_file')[1])
+		viols = chk.evaluate(StageAdapter.for_git_staged('tests/1–20/9.py', bad, surface='code_file')[1])
 		self.assertTrue(any(('cls_hdr:T9' == v.fingerprint for v in viols)), viols)
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :mod:`unittest`
@@ -130,12 +130,12 @@ class T83(unittest.TestCase):
 		sh_glob = 'echo /*\nurl="2026-12-27 long non-comment shell line over 115 chars https://github.com/o/r/issues/9 aaaaaaaaaaaaaaaaaaaaaaaaaa"\n'
 		ratchet = '# RATCHET-OK: long audited justification exceeding one hundred chars referencing https://github.com/o/r/issues/9 for test\nx = 1\n'
 		see_tag = '<?php\n/**\n * @see https://github.com/o/r/issues/9 long reference exceeding one hundred body characters for explanation\n */\n'
-		for rel, src in (('scripts/a.py', py_tqs), ('bin/a.sh', sh_glob), ('tests/1\u201320/9.py', ratchet), ('app/A.php', see_tag)):
+		for rel, src in (('scripts/a.py', py_tqs), ('bin/a.sh', sh_glob), ('tests/1–20/9.py', ratchet), ('app/A.php', see_tag)):
 			self.assertEqual((), wchk.evaluate(StageAdapter.for_git_staged(rel, src, surface='code_file')[1]), rel)
 		long_py = '# 2026-12-27 "Long single-line comment exceeding 100 body chars for PRE_TOOL path normalization test": https://github.com/o/r/issues/9\nx = 1\n'
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			_, ctx_int = StageAdapter.for_pre_tool({'cwd': str(root), 'toolCall': {'name': 'write_file', 'args': {'Path': str(root / '\ua616/data/scratch/tmp.py')}}}, raw_text=long_py, surface='code_file', allow_disk_baseline=False)
+			_, ctx_int = StageAdapter.for_pre_tool({'cwd': str(root), 'toolCall': {'name': 'write_file', 'args': {'Path': str(root / 'ꘖ/data/scratch/tmp.py')}}}, raw_text=long_py, surface='code_file', allow_disk_baseline=False)
 			self.assertEqual((), wchk.evaluate(ctx_int))
 			self.assertEqual((), bchk.evaluate(ctx_int))
 			_, ctx_rel = StageAdapter.for_pre_tool({'cwd': str(root), 'toolCall': {'name': 'write_file', 'args': {'Path': str(root / 'scripts/a.py')}}}, raw_text=long_py, surface='code_file', allow_disk_baseline=False)

@@ -8,12 +8,12 @@ import json
 import tempfile
 # 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 class ActivePivotIndexReader:
-	__INDEX_REL = '\ua616/data/arch-reviews/index.json'
+	__INDEX_REL = 'ꘖ/data/arch-reviews/index.json'
 	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 	# @used-by :meth:`ActivePivotIndexReader.__harness_index()`
 	@classmethod
 	def __chain_unlinked(cls, root: Path, idx_p: Path) -> bool:
-		chain = (root, root / '\ua616', root / '\ua616/data', idx_p.parent, idx_p)
+		chain = (root, root / 'ꘖ', root / 'ꘖ/data', idx_p.parent, idx_p)
 		return not any((cls.__is_link(p) for p in chain))
 	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 	# @used-by :meth:`ActivePivotIndexReader.find_active_pivot()`

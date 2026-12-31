@@ -233,7 +233,7 @@ def dfh_journal_validation_errors(jdir: Path, *, project_root: Path | None=None,
 		if missing:
 			nums = ', '.join((str(s) for s in missing))
 			r.append(f'Missing contiguous journal steps: {nums} (recover missing pairs or document {SEQUENCE_RECOVERY_FILE})')
-		inferred = project_root if None is not project_root else (eff.parent if (eff.parent / '\ua616/data/turns').is_dir() else None)
+		inferred = project_root if None is not project_root else (eff.parent if (eff.parent / 'ꘖ/data/turns').is_dir() else None)
 		r.extend(dfh_orphaned_reservation_issues(eff, project_root=inferred))
 	return r
 # @used-by :func:`dfh_check_project_journal_problems()`
@@ -332,7 +332,7 @@ def dfh_turn_index_for_project(project_root: Path | None) -> tuple[dict[str, dic
 	by_key: dict[str, dict] = {}
 	max_start: dict[str, int] = {}
 	if None is not project_root:
-		for sf, obj in _iter_turn_states(Path(project_root) / '\ua616/data/turns', df_json_dict_load):
+		for sf, obj in _iter_turn_states(Path(project_root) / 'ꘖ/data/turns', df_json_dict_load):
 			t_key = str(obj.get('key') or sf.stem)
 			by_key[t_key] = obj
 			cid = str(obj.get('conversation_id') or '').strip().lower()

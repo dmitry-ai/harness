@@ -28,7 +28,7 @@ class TestStructureHeaderCheck:
 			canon_rel = f'tests/{tail}'
 			parsed = TestLayoutSpecification.parse_numbered_rel(canon_rel) if None is not TestLayoutSpecification.classify_land_test_rel(canon_rel) else None
 			if None is parsed:
-				out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'CODE-3 ({rel}:1): invalid test path; expected Journal-mirrored tests/<A>\u2013<B>/<N>.py', line=1, fingerprint='bad_path'))
+				out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'CODE-3 ({rel}:1): invalid test path; expected Journal-mirrored tests/<A>–<B>/<N>.py', line=1, fingerprint='bad_path'))
 			elif None is not (tree := ctx.py_ast()):
 				out.extend(self.__check_tree(tree, TestLayoutSpecification.expected_class_name(parsed[1]), ctx.raw_text().splitlines(), rel))
 		return tuple(out)

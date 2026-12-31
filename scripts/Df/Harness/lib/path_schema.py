@@ -224,7 +224,7 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
 def dfh_canonicalize_root_dir(value: str | Path, reg: Any) -> Path:
 	rv = reg.resolved_variables
-	names = {'agent': rv.get('AGENT_DIR_NAME', '\ua616'), 'art': rv.get('ARTIFACTS_DIR_NAME', '\u2c0f'), 'art_out': rv.get('ARTIFACTS_OUT_DIR_NAME', '\u227b'), 'deliv': rv.get('DELIVERABLES_DIR_NAME', '\u2655'), 'meta': rv.get('META_DIR_NAME', '_'), 'srv': rv.get('SERVER_DIR_NAME', '\U0001d412'), 'sw': rv.get('SOFTWARE_DIR_NAME', '\u26ef'), 'web': rv.get('WEBSITE_DIR_NAME', '\U0001d416')}
+	names = {'agent': rv.get('AGENT_DIR_NAME', 'ꘖ'), 'art': rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ'), 'art_out': rv.get('ARTIFACTS_OUT_DIR_NAME', '≻'), 'deliv': rv.get('DELIVERABLES_DIR_NAME', '♕'), 'meta': rv.get('META_DIR_NAME', '_'), 'srv': rv.get('SERVER_DIR_NAME', '𝐒'), 'sw': rv.get('SOFTWARE_DIR_NAME', '⛯'), 'web': rv.get('WEBSITE_DIR_NAME', '𝐖')}
 	path = Path(value).resolve()
 	if path.name in ('code', names['meta']) and (path.parent / 'code').is_dir() and (path.parent / names['meta']).is_dir():
 		path = path.parent.resolve()
@@ -259,7 +259,7 @@ def dfh_discover_overlay_file(root: str | Path, reg: Any, *, _resolved_root: boo
 # @used-by :func:`dfh_infer_default_profile()`
 def dfh_has_v2_markers(root: Path, reg: Any) -> bool:
 	rv = reg.resolved_variables
-	book, art, art_out, art_in = (rv.get('BOOK_DIR_NAME', '\U0001f56e'), rv.get('ARTIFACTS_DIR_NAME', '\u2c0f'), rv.get('ARTIFACTS_OUT_DIR_NAME', '\u227b'), rv.get('ARTIFACTS_IN_DIR_NAME', '\u227a'))
+	book, art, art_out, art_in = (rv.get('BOOK_DIR_NAME', '🕮'), rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ'), rv.get('ARTIFACTS_OUT_DIR_NAME', '≻'), rv.get('ARTIFACTS_IN_DIR_NAME', '≺'))
 	return (root / book).is_dir() or (root / art / art_out).is_dir() or (root / art / art_in).is_dir() or (root / 'Artifacts' / art_out).is_dir() or (root / 'Artifacts' / art_in).is_dir()
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
@@ -267,7 +267,7 @@ def dfh_has_v2_markers(root: Path, reg: Any) -> bool:
 # @used-by tests/1–20/16.py::T16::t6
 def dfh_infer_default_profile(root: Path, overlay_file: Path | None, reg: Any, *, explicit_fs_version: int | None=None) -> str:
 	rv = reg.resolved_variables
-	meta, agent, j_name = (rv.get('META_DIR_NAME', '_'), rv.get('AGENT_DIR_NAME', '\ua616'), rv.get('JOURNAL_DIR_NAME', '\ua66e'))
+	meta, agent, j_name = (rv.get('META_DIR_NAME', '_'), rv.get('AGENT_DIR_NAME', 'ꘖ'), rv.get('JOURNAL_DIR_NAME', 'ꙮ'))
 	has_v2_sw = (dfh_v2_software_deliverable_dir(root, reg) / '.git').exists() and 'v2_software' in reg.project_profiles
 	if 2 == explicit_fs_version:
 		r = _v2_default_profile(root, agent, reg, has_v2_sw, 'default')
@@ -283,14 +283,14 @@ def dfh_infer_default_profile(root: Path, overlay_file: Path | None, reg: Any, *
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__resolve_effective_journal_dir()`
 def dfh_inspect_journal_dir_on_disk(j_dir: Path, reg: Any) -> tuple[int | None, tuple[str, str] | None]:
 	rv = reg.resolved_variables
-	j_out, j_in, b_raw = (rv.get('JOURNAL_OUT_DIR_NAME', '\u227b'), rv.get('JOURNAL_IN_DIR_NAME', '\u227a'), rv.get('JOURNAL_BUCKET_SIZE', '20'))
+	j_out, j_in, b_raw = (rv.get('JOURNAL_OUT_DIR_NAME', '≻'), rv.get('JOURNAL_IN_DIR_NAME', '≺'), rv.get('JOURNAL_BUCKET_SIZE', '20'))
 	b_size = int(b_raw) if str(b_raw).isdigit() and 0 < int(b_raw) else 20
 	has_v2 = (j_dir / j_out).is_dir() or (j_dir / j_in).is_dir()
 	has_v1 = (j_dir / 'req').is_dir() or (j_dir / 'res').is_dir()
 	if has_v2 and (not has_v1):
 		is_flat = any((_inspect_v2_journal_side(j_dir / s, b_size) for s in (j_out, j_in)))
 		r: tuple[int | None, tuple[str, str] | None] = (2 if is_flat else 3, (j_out, j_in))
-	elif has_v1 or j_dir.name in ('1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437'):
+	elif has_v1 or j_dir.name in ('1 - Analysis', '1 - Анализ'):
 		r = (1, ('req', 'res'))
 	else:
 		r = (None, None)
@@ -318,10 +318,10 @@ def dfh_is_app_only_project_json(pjson: Path) -> bool:
 # @used-by :func:`agent_tools.path_registry._journal_cache_sig()`
 def dfh_journal_cache_sig(root: Path, reg: Any) -> tuple:
 	rv = reg.resolved_variables
-	j_name, j_out, j_in, meta = (rv.get('JOURNAL_DIR_NAME', '\ua66e'), rv.get('JOURNAL_OUT_DIR_NAME', '\u227b'), rv.get('JOURNAL_IN_DIR_NAME', '\u227a'), rv.get('META_DIR_NAME', '_'))
+	j_name, j_out, j_in, meta = (rv.get('JOURNAL_DIR_NAME', 'ꙮ'), rv.get('JOURNAL_OUT_DIR_NAME', '≻'), rv.get('JOURNAL_IN_DIR_NAME', '≺'), rv.get('META_DIR_NAME', '_'))
 	sig: list[tuple] = []
 	for base in (root / j_name, root / meta / j_name):
-		for rel in ('', j_out, j_in, 'req', 'res', '1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437'):
+		for rel in ('', j_out, j_in, 'req', 'res', '1 - Analysis', '1 - Анализ'):
 			cand = base / rel if rel else base
 			try:
 				sig.append((rel, True, os.stat(cand).st_mtime_ns))
@@ -331,7 +331,7 @@ def dfh_journal_cache_sig(root: Path, reg: Any) -> tuple:
 # @used-by :func:`dfh_infer_default_profile()`
 def dfh_v2_software_deliverable_dir(root: Path, reg: Any) -> Path:
 	rv = reg.resolved_variables
-	art, art_out, deliv, sw = (rv.get('ARTIFACTS_DIR_NAME', '\u2c0f'), rv.get('ARTIFACTS_OUT_DIR_NAME', '\u227b'), rv.get('DELIVERABLES_DIR_NAME', '\u2655'), rv.get('SOFTWARE_DIR_NAME', '\u26ef'))
+	art, art_out, deliv, sw = (rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ'), rv.get('ARTIFACTS_OUT_DIR_NAME', '≻'), rv.get('DELIVERABLES_DIR_NAME', '♕'), rv.get('SOFTWARE_DIR_NAME', '⛯'))
 	cand = root / art / art_out / deliv / sw
 	alt = root / 'Artifacts' / art_out / 'Deliverables' / sw
 	return alt if (not cand.exists()) and alt.exists() else cand

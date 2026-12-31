@@ -34,7 +34,7 @@ class T63(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			tdir, pay, bind = self._seed_turn(base)
-			srv, scratch = (base / 'server/apache/12190.conf', base / '\ua616/data/scratch/tmp.md')
+			srv, scratch = (base / 'server/apache/12190.conf', base / 'ꘖ/data/scratch/tmp.md')
 			deny = {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-WORKTREE-GATE): blocked'}
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
 				UnresolvedActionLedger.record_outcome('edit_file', {'Path': str(srv)}, pay, deny)
@@ -185,14 +185,14 @@ class T63(unittest.TestCase):
 			(repo_b / '.git').mkdir(parents=True)
 			deny = {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-GATE): blocked'}
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
-				for ro_cmd in ('git --no-optional-locks status 2>$null', 'git status 2>/dev/null', f'echo ok > "{base / "\ua616/data/scratch/a.txt"}"'):
+				for ro_cmd in ('git --no-optional-locks status 2>$null', 'git status 2>/dev/null', f'echo ok > "{base / "ꘖ/data/scratch/a.txt"}"'):
 					UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': ro_cmd}, pay, deny)
 				self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk12'))
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{repo_b}" commit -m "bad"'}, pay, deny)
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{repo_b}" commit -m "https://github.com/o/r/issues/1"'}, pay, {'decision': 'allow'})
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': 'powershell.exe -c x'}, pay, deny)
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': 'pwsh -c x'}, pay, {'decision': 'allow'})
-				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'rm -rf "{base / "\ua616/data/worktrees/w1"}"'}, pay, deny)
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'rm -rf "{base / "ꘖ/data/worktrees/w1"}"'}, pay, deny)
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': 'python harness.py worktree-cleanup .'}, pay, {'decision': 'allow'})
 			self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk12'))
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
@@ -221,7 +221,7 @@ class T63(unittest.TestCase):
 			tdir, pay, bind = self._seed_turn(base, cid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', tk='tk14')
 			repo_b = base / 'repo_b'
 			(repo_b / '.git').mkdir(parents=True)
-			tdir_b = repo_b / '\ua616/data/turns'
+			tdir_b = repo_b / 'ꘖ/data/turns'
 			tdir_b.mkdir(parents=True)
 			fake_deny = [{'check': lambda _n, _a, _p: 'blocked', 'module': 'agent_tools.gates.worktree_isolation', 'name': 'EXEC-5-WORKTREE-GATE', 'priority': 10, 'tools': frozenset({'apply_patch', 'edit'})}]
 			reg = PreToolRegistry()
@@ -350,7 +350,7 @@ class T63(unittest.TestCase):
 	# @used-by :meth:`T63.t8()`
 	@staticmethod
 	def _seed_turn(base: Path, cid: str='11111111-1111-4111-8111-111111111111', tk: str='tk1') -> tuple[Path, dict, dict]:
-		tdir = base / '\ua616/data/turns'
+		tdir = base / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'project_root': str(base), 'status': 'open'}), encoding='utf-8')
 		return (tdir, {'conversationId': cid, 'cwd': str(base)}, {'session_id': cid, 'turn_key': tk, 'turns_dir': tdir})

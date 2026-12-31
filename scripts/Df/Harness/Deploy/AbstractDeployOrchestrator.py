@@ -33,7 +33,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/1–20/7.py::T7::_make_orchestrator
 	def __init__(self, project_root: Path | str, *, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None) -> None:
 		self._project_root = Path(project_root).resolve()
-		base_data = self._project_root / '\ua616/data/deploy'
+		base_data = self._project_root / 'ꘖ/data/deploy'
 		self.__registry = registry if None is not registry else EnvironmentRegistry.load(self._project_root)
 		self.__receipts = receipts if None is not receipts else DeployReceiptStore(base_data / 'receipts')
 		self.__leases = leases if None is not leases else DualEnvironmentLease(base_data / 'leases')
@@ -117,7 +117,7 @@ class AbstractDeployOrchestrator(ABC):
 		if cid:
 			env_root = str(os.environ.get(StageAdapter.POLICY_ROOT_ENV) or '').strip()
 			roots = [self._project_root, *([Path(env_root).resolve()] if env_root else []), Path.cwd().resolve()]
-			if any((None is not EmergencyOverrideStore.load_active(base / '\ua616/data/turns', cid) for base in roots)):
+			if any((None is not EmergencyOverrideStore.load_active(base / 'ꘖ/data/turns', cid) for base in roots)):
 				r = StageAdapter.resolve_live_policy(self._project_root, conversation_id=cid).is_emergency()
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948

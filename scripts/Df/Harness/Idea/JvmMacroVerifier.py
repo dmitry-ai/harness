@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 class JvmMacroVerifier:
-	DEFAULT_DF_IDEA_JAR = Path('C:/work/research/provision/code/Software/IntelliJ IDEA/\u2c0f/\u227b/\u2655/\u26ef/\U0001d40f/\u227b/df-idea.jar')
+	DEFAULT_DF_IDEA_JAR = Path('C:/work/research/provision/code/Software/IntelliJ IDEA/Ⰿ/≻/♕/⛯/𝐏/≻/df-idea.jar')
 	__JAVA_PROBE = (
 		'import java.net.URL;\n'
 		'import java.net.URLClassLoader;\n'

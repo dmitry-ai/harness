@@ -30,7 +30,7 @@ class T53(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			ws, ext = (base / 'harness', base / 'server')
-			tdir = ws / '\ua616/data/turns'
+			tdir = ws / 'ꘖ/data/turns'
 			(ext / '.git').mkdir(parents=True)
 			(ext / 'vhost.conf').write_text('DocumentRoot /\n', encoding='utf-8')
 			for idx in range(1, 4):
@@ -44,7 +44,7 @@ class T53(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			ws, ext = (base / 'harness', base / 'app-repo')
-			tdir = ws / '\ua616/data/turns'
+			tdir = ws / 'ꘖ/data/turns'
 			(ext / '.git').mkdir(parents=True)
 			(ext / 'app.py').write_text('x = 1\n', encoding='utf-8')
 			self._write_turn(tdir, 't1', {'conversation_id': 'c1', 'project_root': str(ws)})
@@ -110,7 +110,7 @@ class T53(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			srv, tdir = (base / 'custom-srv', base / 'custom-srv/\ua616/data/turns')
+			srv, tdir = (base / 'custom-srv', base / 'custom-srv/ꘖ/data/turns')
 			(srv / '.git').mkdir(parents=True)
 			site_f = srv / 'custom-sites/12190.conf'
 			site_f.parent.mkdir(parents=True)
@@ -149,8 +149,8 @@ class T53(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			ws, (srv, _) = (base / 'harness', self._seed_server(base))
-			tdir = ws / '\ua616/data/turns'
-			f_a, f_b, f_meta = (srv / 'apache/conf/sites/other.conf', srv / 'apache/conf/sites/12190-m-latest.conf', srv / '\ua616/note.txt')
+			tdir = ws / 'ꘖ/data/turns'
+			f_a, f_b, f_meta = (srv / 'apache/conf/sites/other.conf', srv / 'apache/conf/sites/12190-m-latest.conf', srv / 'ꘖ/note.txt')
 			f_meta.write_text('x\n', encoding='utf-8')
 			self._write_turn(tdir, 't1a', {'conversation_id': 'C1', 'project_root': str(ws)})
 			self._write_turn(tdir, 't1b', {'conversation_id': 'c1', 'project_root': str(ws)})
@@ -168,7 +168,7 @@ class T53(unittest.TestCase):
 	def t10(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			srv, tdir = (base / 'global-srv', base / 'global-srv/\ua616/data/turns')
+			srv, tdir = (base / 'global-srv', base / 'global-srv/ꘖ/data/turns')
 			(srv / '.git').mkdir(parents=True)
 			site = srv / 'apache/conf/sites/12190.conf'
 			site.parent.mkdir(parents=True)
@@ -187,10 +187,10 @@ class T53(unittest.TestCase):
 	# @used-by :meth:`T53.t9()`
 	@classmethod
 	def _seed_server(cls, base: Path) -> tuple[Path, Path]:
-		srv, tdir = (base / 'srv', base / 'srv/\ua616/data/turns')
+		srv, tdir = (base / 'srv', base / 'srv/ꘖ/data/turns')
 		(srv / '.git').mkdir(parents=True)
-		(srv / '\ua616').mkdir(parents=True)
-		(srv / '\ua616/paths.json').write_text(json.dumps({'profile': 'server', 'version': 1}), encoding='utf-8')
+		(srv / 'ꘖ').mkdir(parents=True)
+		(srv / 'ꘖ/paths.json').write_text(json.dumps({'profile': 'server', 'version': 1}), encoding='utf-8')
 		cls._write_turn(tdir, 't1', {'conversation_id': 'c1', 'project_root': str(srv)})
 		cls._write_turn(tdir, 't2', {'conversation_id': 'c2', 'project_root': str(srv)})
 		for rel in ('apache/conf/sites/12190-m-latest.conf', 'apache/conf/sites/other.conf', 'nginx/conf/sites/2190-m-latest.conf', 'cfg/httpd.conf'):

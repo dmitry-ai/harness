@@ -11,10 +11,10 @@ import re
 from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 class ImpactManifestBuilder:
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
-	__ALLOWED_IMP_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?Allowed Cross-Imports(?:\*\*|__)?\s*[:\u2014]\s*(.+?)\s*$', re.I | re.M)
+	__ALLOWED_IMP_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?Allowed Cross-Imports(?:\*\*|__)?\s*[:—]\s*(.+?)\s*$', re.I | re.M)
 	__DOTTED_TOK_RE = re.compile(r'`([A-Za-z_][A-Za-z0-9_.]*)`|\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)\b')
 	__SHARED_UTIL_ROOTS = ('Df.Core', 'Df.Harness.lib', 'agent_tools')
-	__SKIP_DIRS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'tests', 'venv', '\ua616', '\ua66e'})
+	__SKIP_DIRS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'tests', 'venv', 'ꘖ', 'ꙮ'})
 	__USED_BY_RE = re.compile(r'#\s*@used-by\s+:(?:class|func|meth|mod):`([^`]+)`')
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
 	def __init__(self, repo: Path) -> None:

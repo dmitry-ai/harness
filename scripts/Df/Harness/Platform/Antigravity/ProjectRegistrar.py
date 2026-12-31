@@ -76,7 +76,7 @@ class ProjectRegistrar:
 		root = Path(self.__project_dir).resolve()
 		day = self.__resolve_day(root)
 		name = f'{self.__domain_or_topic} - U.P.{day:%Y.%m.%d}'
-		with dfh_locked(projects_dir / '\ua616/data/registration.lock'):
+		with dfh_locked(projects_dir / 'ꘖ/data/registration.lock'):
 			folders = self.__resolve_folders(folders_json_path)
 			before = folders.read_bytes()
 			listing = json.loads(before.decode('utf-8-sig'))

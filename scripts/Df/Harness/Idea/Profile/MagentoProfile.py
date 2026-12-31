@@ -90,7 +90,7 @@ class MagentoProfile(BaseProfile):
 			r: list[str] = []
 		else:
 			raw_w = ctx.resolved_paths.get('website_deliverables_dir')
-			w_dir = Path(raw_w).resolve() if raw_w else (ctx.root / '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416').resolve()
+			w_dir = Path(raw_w).resolve() if raw_w else (ctx.root / 'Ⰿ/≻/♕/⛯/𝐖').resolve()
 			m_res = roots[0].resolve()
 			if m_res.is_relative_to(w_dir) and m_res != w_dir and w_dir.is_relative_to(ctx.root):
 				r = [ctx.rel_posix(w_dir)]

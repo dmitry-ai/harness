@@ -30,7 +30,7 @@ class Exemption:
 		parts = fpath.parts
 		r = ''
 		for idx in range(len(parts) - 3):
-			if ('\ua616', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
+			if ('ꘖ', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
 				r = Path(*parts[idx + 4:]).as_posix()
 				break
 		if not r:

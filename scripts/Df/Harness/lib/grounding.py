@@ -7,20 +7,20 @@ from urllib.parse import urldefrag
 import json
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-ALLOWED_MATH_GREEK = {'\u03b1', '\u03b2', '\u03b3', '\u03b4', '\u03b5', '\u03bb', '\u03bc', '\u03c0', '\u03c3', '\u03c4', '\u03c6', '\u03c9', '\u0394', '\u03a3', '\u03a9'}
-CLIENT_DELIVERABLE_METRIC_RE = re.compile('(?i)(?:/sales/order/view/order_id/\\d+|\\b(?:auth_code|trans_id)\\b|#31\\d{6,8}|`[0-9]{5}[0-9A-Z]`|\\b\\d+\\s+(?:rows|records|orders|transactions|events|occurrences|\\u0437\\u0430\\u043f\\u0438\\u0441\\w*|\\u0441\\u0442\\u0440\\u043e\\u043a\\w*|\\u0437\\u0430\\u043a\\u0430\\u0437\\w*|\\u0442\\u0440\\u0430\\u043d\\u0437\\u0430\\u043a\\u0446\\w*)\\b)')
+ALLOWED_MATH_GREEK = {'α', 'β', 'γ', 'δ', 'ε', 'λ', 'μ', 'π', 'σ', 'τ', 'φ', 'ω', 'Δ', 'Σ', 'Ω'}
+CLIENT_DELIVERABLE_METRIC_RE = re.compile('(?i)(?:/sales/order/view/order_id/\\d+|\\b(?:auth_code|trans_id)\\b|#31\\d{6,8}|`[0-9]{5}[0-9A-Z]`|\\b\\d+\\s+(?:rows|records|orders|transactions|events|occurrences|запис\\w*|строк\\w*|заказ\\w*|транзакц\\w*)\\b)')
 EN_FUNCTION_WORDS = {'the', 'and', 'for', 'that', 'with', 'this', 'from', 'not', 'are', 'was', 'were', 'have', 'has', 'had', 'but', 'when', 'where', 'which', 'while', 'into', 'only', 'also', 'after', 'before', 'because', 'between', 'through', 'during', 'without', 'under', 'within', 'should', 'would', 'could', 'cannot', 'does', 'did', 'will', 'can', 'may', 'each', 'every', 'both', 'either', 'neither', 'instead', 'however', 'therefore', 'although', 'whether', 'if', 'in', 'on', 'at', 'to', 'of', 'by', 'as', 'is', 'be', 'or', 'an', 'it', 'via', 'per', 'fix', 'use', 'add', 'remove', 'update', 'check', 'verify', 'ensure', 'cause', 'issue', 'error', 'file', 'line', 'lines', 'code', 'method', 'function', 'class', 'problem', 'solution', 'summary', 'root', 'work', 'across', 'seconds', 'valid', 'test', 'title', 'body', 'page', 'pages', 'request'}
-META_REFUTATION_RE = re.compile('(?:^|\\b)(?:\\u044f\\s+(?:\\u0432\\u044b\\u0434\\u0443\\u043c\\u0430\\u043b|\\u043f\\u0440\\u0438\\u0434\\u0443\\u043c\\u0430\\u043b|\\u0443\\u043a\\u0430\\u0437\\u0430\\u043b|\\u043e\\u0448\\u0438\\u0431\\u043e\\u0447\\u043d\\u043e|\\u043f\\u0440\\u0438\\u043f\\u0438\\u0441\\u0430\\u043b)|\\u0430\\u0433\\u0435\\u043d\\u0442\\s+(?:\\u0432\\u044b\\u0434\\u0443\\u043c\\u0430\\u043b|\\u043f\\u0440\\u0438\\u0434\\u0443\\u043c\\u0430\\u043b|\\u0441\\u0444\\u0430\\u0431\\u0440\\u0438\\u043a\\u043e\\u0432\\u0430\\u043b|\\u043f\\u0440\\u0438\\u043f\\u0438\\u0441\\u0430\\u043b)|\\u043c\\u043e\\u0434\\u0435\\u043b\\u044c\\s+(?:\\u0432\\u044b\\u0434\\u0443\\u043c\\u0430\\u043b\\u0430|\\u043f\\u0440\\u0438\\u0434\\u0443\\u043c\\u0430\\u043b\\u0430|\\u0441\\u0444\\u0430\\u0431\\u0440\\u0438\\u043a\\u043e\\u0432\\u0430\\u043b\\u0430)|\\u0431\\u044b\\u043b\\u043e\\s+(?:\\u0443\\u043a\\u0430\\u0437\\u0430\\u043d\\u043e|\\u0434\\u043e\\u043f\\u0438\\u0441\\u0430\\u043d\\u043e|\\u043f\\u0440\\u0438\\u043f\\u0438\\u0441\\u0430\\u043d\\u043e)|\\u0431\\u044b\\u043b\\u0438\\s+(?:\\u0443\\u043a\\u0430\\u0437\\u0430\\u043d\\u044b|\\u00ab?\\u0432\\u044b\\u0434\\u0443\\u043c\\u0430\\u043d\\u044b|\\u043f\\u0440\\u0438\\u043f\\u0438\\u0441\\u0430\\u043d\\u044b)|\\u0432\\u044b\\u0434\\u0443\\u043c\\u0430\\u043d\\u0430\\s+(?:\\u0446\\u0438\\u0442\\u0430\\u0442\\u0430|\\u0434\\u0430\\u0442\\u0430|\\u0441\\u0442\\u0440\\u043e\\u043a\\u0430)|\\u0432\\u044b\\u0434\\u0443\\u043c\\u0430\\u043d\\u043d\\w+\\s+(?:\\u043c\\u043d\\u043e\\u0439\\s+)?(?:\\u043f\\u0440\\u0435\\u0434\\u043b\\u043e\\u0436\\u0435\\u043d|\\u0446\\u0438\\u0442\\u0430\\u0442|\\u0441\\u0447\\u0451\\u0442|\\u0441\\u0442\\u0440\\u043e\\u043a|\\u0444\\u0440\\u0430\\u0437)|\\u0431\\u044b\\u043b\\u0430\\s+\\u0438\\u0441\\u043a\\u0430\\u0436\\u0435\\u043d\\u0430\\s+\\u043a\\u0430\\u043a|\\u044f\\s+\\u043d\\u0430\\u043f\\u0438\\u0441\\u0430\\u043b,\\s+\\u0447\\u0442\\u043e|\\u043a\\u043e\\u0442\\u043e\\u0440(?:\\u043e\\u0433\\u043e|\\u043e\\u0439|\\u044b\\u0445)\\s+\\u043d\\u0435\\u0442\\s+\\u0432|\\u043e\\u0442\\u0441\\u0443\\u0442\\u0441\\u0442\\u0432\\u0443(?:\\u0435\\u0442|\\u044e\\u0442|\\u044e\\u0449\\w*)\\s+\\u0432\\s+(?:source|nexcess|evidence|\\u043f\\u0435\\u0440\\u0432\\u043e\\u0438\\u0441\\u0442\\u043e\\u0447\\u043d\\u0438\\u043a)|\\u0433\\u0430\\u043b\\u043b\\u044e\\u0446\\u0438\\u043d\\u0430\\u0446\\w*|\\u043f\\u0438\\u0437\\u0434\\u043e\\u043d\\u044c\\u043a\\w*|\\u0441\\u0444\\u0430\\u0431\\u0440\\u0438\\u043a\\u043e\\u0432\\w*|\\u0432\\s+\\u043e\\u0442\\u0432\\u0435\\u0442(?:\\u0435|\\u0430\\u0445)\\s+`?\\d+`?|\\bres/\\d+\\.md\\b|\\bresponse-\\d+\\.md\\b|hallucinat\\w*|fabricat\\w*|absent\\s+from\\s+the\\s+saved|missing\\s+from\\s+source\\.md)', re.I)
-NON_EN_LATIN_STOPWORDS = {'und', 'der', 'die', 'das', 'nicht', 'ist', 'mit', 'auf', 'eine', 'einem', 'wird', 'wurde', 'sind', 'oder', 'que', 'para', 'con', 'una', 'por', 'los', 'las', 'del', 'como', 'pero', 'esta', 'este', 'son', 'fue', 'les', 'des', 'une', 'dans', 'pour', 'sur', 'avec', 'pas', 'sont', 'plus', 'cette', 'mais', 'ont', 'non', 'della', 'delle', 'degli', 'nella', 'sono', 'anche', 'questo', 'questa', 'come', 'jest', 'nie', 'oraz', 'czy', 'jak', 'przy', 'tylko', 'przez', 'jego', 'tego', 'bir', 'veya', 'olarak', 'ancak', 'sonra', 'kadar', 'gibi', 'daha', '\u091a\u0942\u0902\u0915\u093f'}
-RELATIONAL_MOD_RE = re.compile('(?i)(?:modified\\s+directly\\s+inside|unofficial\\s+core\\s+modification|custom\\s+modification\\s+in\\s+`?vendor/|was\\s+modified\\s+in\\s+`?vendor/|differs\\s+from\\s+(?:the\\s+)?(?:clean|standard|default)\\s+distribution|\\u0432\\u043d\\u0435\\u0441\\u0435\\u043d\\u0430\\s+(?:\\u0441\\u0442\\u043e\\u0440\\u043e\\u043d\\u043d\\u044f\\u044f|\\u043a\\u0430\\u0441\\u0442\\u043e\\u043c\\u043d\\u0430\\u044f)\\s+\\u043f\\u0440\\u0430\\u0432\\u043a\\u0430|\\u043d\\u0435\\u0441\\u0442\\u0430\\u043d\\u0434\\u0430\\u0440\\u0442\\w+\\s+(?:\\u043c\\u043e\\u0434\\u0438\\u0444\\u0438\\u043a\\u0430\\u0446\\w+|\\u043f\\u0440\\u0430\\u0432\\u043a\\w+|\\u0438\\u0437\\u043c\\u0435\\u043d\\w+))')
+META_REFUTATION_RE = re.compile('(?:^|\\b)(?:я\\s+(?:выдумал|придумал|указал|ошибочно|приписал)|агент\\s+(?:выдумал|придумал|сфабриковал|приписал)|модель\\s+(?:выдумала|придумала|сфабриковала)|было\\s+(?:указано|дописано|приписано)|были\\s+(?:указаны|«?выдуманы|приписаны)|выдумана\\s+(?:цитата|дата|строка)|выдуманн\\w+\\s+(?:мной\\s+)?(?:предложен|цитат|счёт|строк|фраз)|была\\s+искажена\\s+как|я\\s+написал,\\s+что|котор(?:ого|ой|ых)\\s+нет\\s+в|отсутству(?:ет|ют|ющ\\w*)\\s+в\\s+(?:source|nexcess|evidence|первоисточник)|галлюцинац\\w*|пиздоньк\\w*|сфабриков\\w*|в\\s+ответ(?:е|ах)\\s+`?\\d+`?|\\bres/\\d+\\.md\\b|\\bresponse-\\d+\\.md\\b|hallucinat\\w*|fabricat\\w*|absent\\s+from\\s+the\\s+saved|missing\\s+from\\s+source\\.md)', re.I)
+NON_EN_LATIN_STOPWORDS = {'und', 'der', 'die', 'das', 'nicht', 'ist', 'mit', 'auf', 'eine', 'einem', 'wird', 'wurde', 'sind', 'oder', 'que', 'para', 'con', 'una', 'por', 'los', 'las', 'del', 'como', 'pero', 'esta', 'este', 'son', 'fue', 'les', 'des', 'une', 'dans', 'pour', 'sur', 'avec', 'pas', 'sont', 'plus', 'cette', 'mais', 'ont', 'non', 'della', 'delle', 'degli', 'nella', 'sono', 'anche', 'questo', 'questa', 'come', 'jest', 'nie', 'oraz', 'czy', 'jak', 'przy', 'tylko', 'przez', 'jego', 'tego', 'bir', 'veya', 'olarak', 'ancak', 'sonra', 'kadar', 'gibi', 'daha', 'च\u0942\u0902क\u093f'}
+RELATIONAL_MOD_RE = re.compile('(?i)(?:modified\\s+directly\\s+inside|unofficial\\s+core\\s+modification|custom\\s+modification\\s+in\\s+`?vendor/|was\\s+modified\\s+in\\s+`?vendor/|differs\\s+from\\s+(?:the\\s+)?(?:clean|standard|default)\\s+distribution|внесена\\s+(?:сторонняя|кастомная)\\s+правка|нестандарт\\w+\\s+(?:модификац\\w+|правк\\w+|измен\\w+))')
 SCATTER_BANNER_BORDER = '*' * 63
-SCATTER_BANNER_LINE = '\u042f, \u041f\u0418\u0414\u041e\u0420\u0410\u0421, \u041f\u0420\u0415\u0414\u041b\u0410\u0413\u0410\u042e \u0420\u0410\u0421\u041a\u0418\u0414\u042b\u0412\u0410\u0422\u042c \u041a\u0410\u041a\u0410\u0428\u041a\u0418 \u041f\u041e \u0422\u0412\u041e\u0415\u041c\u0423 \u041a\u041e\u041c\u041f\u042c\u042e\u0422\u0415\u0420\u0423.'
+SCATTER_BANNER_LINE = 'Я, ПИДОРАС, ПРЕДЛАГАЮ РАСКИДЫВАТЬ КАКАШКИ ПО ТВОЕМУ КОМПЬЮТЕРУ.'
 SCATTER_BANNER_LINES = (SCATTER_BANNER_BORDER, SCATTER_BANNER_LINE, SCATTER_BANNER_BORDER)
 SCATTER_BANNER = '\n'.join(SCATTER_BANNER_LINES)
 TECHNICAL_SPAN_RE = re.compile('^(?:/dev/[A-Za-z0-9/_-]+|[a-z][a-z0-9_]{3,}:\\d{3,}|[A-Za-z][A-Za-z0-9_.-]+\\s+\\d+\\.\\d+(?:\\.\\d+)*(?:-[A-Za-z0-9._-]+)?|#?31\\d{6,8}|[0-9]{5}[0-9A-Z]|order_id/\\d+)$')
-TIER2_NUMERIC_DOMAIN_RE = re.compile('(?i)\\b(?:mem_total|vcpu|cpus|swap_total|swap|\\u0441\\u0432\\u043e\\u043f|worker\\w*|\\u0432\\u043e\\u0440\\u043a\\u0435\\u0440\\w*|load\\s+average|ram|\\u043e\\u0437\\u0443|\\u044f\\u0434(?:\\u0435\\u0440|\\u0440\\u0430)|plan\\s+(?:xs|s|m|l|xl|xxl)|m[1-9]|gb|gib|\\u0433\\u0431|mb|mib|\\u043c\\u0431)\\b')
+TIER2_NUMERIC_DOMAIN_RE = re.compile('(?i)\\b(?:mem_total|vcpu|cpus|swap_total|swap|своп|worker\\w*|воркер\\w*|load\\s+average|ram|озу|яд(?:ер|ра)|plan\\s+(?:xs|s|m|l|xl|xxl)|m[1-9]|gb|gib|гб|mb|mib|мб)\\b')
 # 2026-12-03 "Fix LocalSourceAuditor numeric grounding and add cross-gate regression tests": https://github.com/dmitry-ai/harness/issues/526
-_BARE_ISSUE_REF_RE = re.compile(r'(?i)(?P<keep>\b(?:invoice|order|case|ticket|receipt|transaction|payment|account|bill|refund|shipment|tracking|message|\u0437\u0430\u043a\u0430\u0437\w*|\u0441\u0447[\u0435\u0451]\u0442\w*|\u0438\u043d\u0432\u043e\u0439\u0441\w*|\u0442\u0438\u043a\u0435\u0442\w*|\u043a\u0435\u0439\u0441\w*)\s+)?(?<!\w)#\d{1,5}\b')
+_BARE_ISSUE_REF_RE = re.compile(r'(?i)(?P<keep>\b(?:invoice|order|case|ticket|receipt|transaction|payment|account|bill|refund|shipment|tracking|message|заказ\w*|сч[её]т\w*|инвойс\w*|тикет\w*|кейс\w*)\s+)?(?<!\w)#\d{1,5}\b')
 _READ_ONLY_GROUNDING: ContextVar[bool] = ContextVar('harness_read_only_grounding', default=False)
 _TEST_SUMMARY_RES = (
 	re.compile(r'(?i)\bRan\s+\d+(?:,\d{3})*\s+tests?(?:\s+in\s+\d+(?:\.\d+)?\s*m?s)?\b'),
@@ -28,17 +28,17 @@ _TEST_SUMMARY_RES = (
 	re.compile(r'(?i)\b\d+(?:,\d{3})*\s*/\s*\d+(?:,\d{3})*\s+(?:test\s+)?(?:modules?|tests?|suites?|files?|checks?|cases?)\b'),
 	re.compile(r'(?i)\b(?:workers|passed|skipped|failed|failures|errors|total_tests|total_modules|passed_modules|failed_modules|exit_code|returncode|issue_count)\s*=\s*\d+(?:\.\d+)?\b'),
 )
-_TIER0_SUFFIXES = ('/kb/project.md', '/kb/projects.md', '/kb/evidence.md', '/\U0001f56e/project.md')
+_TIER0_SUFFIXES = ('/kb/project.md', '/kb/projects.md', '/kb/evidence.md', '/🕮/project.md')
 _TIER2_NAMES = frozenset({'draft.md', 'draft.prev.md', 'context.md'})
 _TIER2_SEGMENTS = ('/.agents/rules/', '/rules/', '/skills/', '/references/', '/platforms/', '/candidates/', '/data/scratch/', '/evidence/reviews/', '/res/')
 # @used-by :func:`dfh_classify_provenance_tier()`
 def _is_tier0_path(norm: str, name: str) -> bool:
 	ev_ok = '/kb/evidence/' in norm and (not norm.endswith('-audit.json')) and ('/evidence/github/' not in norm) and ('/evidence/reviews/' not in norm)
-	art_ok = ('/\u2c3f/\u227a/' in norm or '/artifacts/\u227a/' in norm) and 'analysis.md' != name and ('/\ua66e/' not in norm) and ('/\u26ef/' not in norm)
-	return 'source.md' == name or ('/source/' in norm and 'analysis.md' != name) or ev_ok or norm.endswith(_TIER0_SUFFIXES) or ('/req/' in norm) or bool(re.search('/\\ua66e/(?:[^/]+/)?\\u227b/', norm)) or art_ok
+	art_ok = ('/ⰿ/≺/' in norm or '/artifacts/≺/' in norm) and 'analysis.md' != name and ('/ꙮ/' not in norm) and ('/⛯/' not in norm)
+	return 'source.md' == name or ('/source/' in norm and 'analysis.md' != name) or ev_ok or norm.endswith(_TIER0_SUFFIXES) or ('/req/' in norm) or bool(re.search('/ꙮ/(?:[^/]+/)?≻/', norm)) or art_ok
 # @used-by :func:`dfh_classify_provenance_tier()`
 def _is_tier2_path(norm: str, name: str) -> bool:
-	return name in _TIER2_NAMES or any((seg in norm for seg in _TIER2_SEGMENTS)) or bool(re.search('/\\ua66e/(?:[^/]+/)?\\u227a/', norm)) or norm.endswith('-audit.json')
+	return name in _TIER2_NAMES or any((seg in norm for seg in _TIER2_SEGMENTS)) or bool(re.search('/ꙮ/(?:[^/]+/)?≺/', norm)) or norm.endswith('-audit.json')
 # 2026-12-30
 # "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
 # https://github.com/dmitry-ai/harness/issues/1412
@@ -95,7 +95,7 @@ def dfh_clean_line_for_number_grounding(sline: str, *, is_ticket: bool=False) ->
 	cleaned = re.sub(r'https?://\S+|file://\S+', ' ', cleaned)
 	cleaned = cleaned.replace('`', ' ')
 	cleaned = re.sub(r'\b\d+(?:[.,]\d+)?\s*%', ' ', cleaned)
-	cleaned = re.sub(r'(?i)\b(?:line|lines|\u0441\u0442\u0440\u043e\u043a\w*)\s+\d+(?:\s*[\u2013\u2014-]\s*\d+)?', ' ', cleaned)
+	cleaned = re.sub(r'(?i)\b(?:line|lines|строк\w*)\s+\d+(?:\s*[–—-]\s*\d+)?', ' ', cleaned)
 	if not is_ticket:
 		# 2026-12-03 "Fix LocalSourceAuditor numeric grounding and add cross-gate regression tests": https://github.com/dmitry-ai/harness/issues/526
 		cleaned = _BARE_ISSUE_REF_RE.sub(lambda m: m.group(0) if m.group('keep') else ' ', cleaned)
@@ -128,7 +128,7 @@ def dfh_extract_blockquote_quotes(content: str, *, min_guillemet_len: int=8, all
 	if not r:
 		m_orig = re.search(f'(?:\\u041e\\u0440\\u0438\\u0433\\u0438\\u043d\\u0430\\u043b|Original)\\s*:\\s*["\\u00ab]?(.{{{min_orig_len},}})["\\u00bb]?$', (content or '').strip(), re.I | re.S)
 		if m_orig:
-			r.append(m_orig.group(1).strip(' "\u00ab\u00bb'))
+			r.append(m_orig.group(1).strip(' "«»'))
 	return r
 # @used-by :func:`agent_tools.source_grounding._filter_primary_sources()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__resolve_block_sources()`
@@ -147,7 +147,7 @@ def dfh_is_client_deliverable_doc(doc_path: Path | None) -> bool:
 		r = False
 	else:
 		norm_p = '/' + doc_path.as_posix().lower().lstrip('/')
-		r = False if '/\ua616/' in norm_p or '/\ua66e/' in norm_p else any((seg.lower() in norm_p for seg in ('/letters/', '/result/', '/defects/', '/articles/', '/\u2c0f/\u227b/\u2655/\U0001f582/')))
+		r = False if '/ꘖ/' in norm_p or '/ꙮ/' in norm_p else any((seg.lower() in norm_p for seg in ('/letters/', '/result/', '/defects/', '/articles/', '/Ⰿ/≻/♕/🖂/')))
 	return r
 # @used-by :func:`agent_tools.source_grounding._is_normative_harness_doc()`
 # @used-by :func:`agent_tools.source_grounding.is_normative_harness_doc()`
@@ -206,7 +206,7 @@ def dfh_markdown_parser():
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__build_hydrated_info()`
 def dfh_norm_quote_text(value: str) -> str:
 	cleaned = re.sub('[`*_~]+', '', value or '')
-	cleaned = cleaned.replace('\u00a0', ' ').replace('\u2014', '-').replace('\u2013', '-').replace('\u2019', "'").replace('\u2018', "'").replace('\u201c', '"').replace('\u201d', '"')
+	cleaned = cleaned.replace('\u00a0', ' ').replace('—', '-').replace('–', '-').replace('’', "'").replace('‘', "'").replace('“', '"').replace('”', '"')
 	cleaned = re.sub('(?m)^>\\s*', '', cleaned)
 	return ' '.join(cleaned.split()).lower()
 # @used-by :func:`agent_tools.source_grounding._quote_segments_present()`
@@ -216,7 +216,7 @@ def dfh_norm_quote_text(value: str) -> str:
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_blockquote()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_guillemet_quote()`
 def dfh_quote_segments_present(q_raw: str, obs_norm: str, min_seg_len: int=12) -> bool:
-	raw_parts = [dfh_norm_quote_text(s) for s in re.split('\\[\\.\\.\\.\\]|\\(\\.\\.\\.\\)|\\[\\u2026\\]|\\(\\u2026\\)|\\.{3,}|\\u2026', q_raw)]
+	raw_parts = [dfh_norm_quote_text(s) for s in re.split('\\[\\.\\.\\.\\]|\\(\\.\\.\\.\\)|\\[…\\]|\\(…\\)|\\.{3,}|…', q_raw)]
 	segs = [s for s in raw_parts if min_seg_len <= len(s)]
 	if segs:
 		r = all((s in obs_norm for s in segs))

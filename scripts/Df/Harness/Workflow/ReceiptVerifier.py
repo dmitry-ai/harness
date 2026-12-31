@@ -29,7 +29,7 @@ class ReceiptVerifier:
 				r = cand
 			else:
 				# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
-				v2_cand = {'\ua66e/0/Context.md': self.__pp.context_output, 'KB/Project.md': self.__pp.manual_kb_dir / 'Project.md', '.md': self.__root / 'readme.md', 'readme.md': dfh_resolve_overview_md(self.__pp)}.get(Path(path).as_posix())
+				v2_cand = {'ꙮ/0/Context.md': self.__pp.context_output, 'KB/Project.md': self.__pp.manual_kb_dir / 'Project.md', '.md': self.__root / 'readme.md', 'readme.md': dfh_resolve_overview_md(self.__pp)}.get(Path(path).as_posix())
 				if None is not v2_cand and v2_cand.is_file() and v2_cand.is_relative_to(self.__root):
 					r = v2_cand
 		return r

@@ -151,7 +151,7 @@ class MagentoSnapshotReconciler:
 		(env_name, env_cfg), (policy, preflight), dest = (env, state, self.__store)
 		eff_mode, seed_dist, b64 = self.__prepare_delta(req.mode, str(preflight.get('core_version') or ''))
 		script = self.__build_stream_script(SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix']), policy, baseline_b64=b64)
-		staging = (self.__project_root / '\ua616/data/staging' / f'snap-{uuid.uuid4().hex[:8]}.tar.gz').resolve()
+		staging = (self.__project_root / 'ꘖ/data/staging' / f'snap-{uuid.uuid4().hex[:8]}.tar.gz').resolve()
 		limit = policy.max_total_bytes if 0 < policy.max_total_bytes else (1 << 40)
 		try:
 			res = self.__transport.stream_script_to_file(env_cfg['ssh_target'], script, staging, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'], max_bytes=limit)

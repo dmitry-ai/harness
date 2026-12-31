@@ -9,17 +9,17 @@ import unittest
 # "Remove live-prose and live-config mirror tests from Harness test suite":
 # https://github.com/dmitry-ai/harness/issues/1236
 class T61(unittest.TestCase):
-	_DOCS = ('skills/df--\ua668/SKILL.md', 'skills/df--\ua668/references/layout-v2.md', 'skills/df--\ua668/references/intellij-idea.md', 'skills/df--\ua668/references/profile-contract.md', 'skills/df--\ua668/references/profiles/magento.md', 'skills/df--\ua668/references/profiles/generic.md')
+	_DOCS = ('skills/df--Ꙩ/SKILL.md', 'skills/df--Ꙩ/references/layout-v2.md', 'skills/df--Ꙩ/references/intellij-idea.md', 'skills/df--Ꙩ/references/profile-contract.md', 'skills/df--Ꙩ/references/profiles/magento.md', 'skills/df--Ꙩ/references/profiles/generic.md')
 	_REPO = Path(__file__).resolve().parents[2]
 	# 2026-12-27 "Document /df--Ꙩ skill and wire platform adapters": https://github.com/dmitry-ai/harness/issues/1029
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		skills = dfh_skills(self._REPO)
-		self.assertIn('df--\ua668', skills)
-		path, meta = skills['df--\ua668']
-		self.assertEqual(self._REPO / 'skills/df--\ua668/SKILL.md', path)
-		self.assertEqual('df--\ua668', meta['name'])
-		self.assertIn('/df--\ua668', meta['description'])
+		self.assertIn('df--Ꙩ', skills)
+		path, meta = skills['df--Ꙩ']
+		self.assertEqual(self._REPO / 'skills/df--Ꙩ/SKILL.md', path)
+		self.assertEqual('df--Ꙩ', meta['name'])
+		self.assertIn('/df--Ꙩ', meta['description'])
 		for rel in self._DOCS:
 			self.assertTrue((self._REPO / rel).is_file(), rel)
 	# 2026-12-27 "Document /df--Ꙩ skill and wire platform adapters": https://github.com/dmitry-ai/harness/issues/1029

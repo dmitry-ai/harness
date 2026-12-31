@@ -120,7 +120,7 @@ class WorkspaceGenerator:
 		slot1 = self.__detector.resolve_slot1_suffix(active)
 		title_prefix = self.__resolve_title_prefix(ctx, slot1, opts)
 		if not title_prefix:
-			r: dict[str, Any] = {'errors': ['Missing --title-prefix (\u00a75-\u00a76); ask user via ask_question or pass --auto-title-prefix in autonomous mode'], 'prefix_required': True, 'profiles': [p.profile_id for p in active], 'project_root': ctx.root.as_posix(), 'valid': False, 'warnings': []}
+			r: dict[str, Any] = {'errors': ['Missing --title-prefix (§5-§6); ask user via ask_question or pass --auto-title-prefix in autonomous mode'], 'prefix_required': True, 'profiles': [p.profile_id for p in active], 'project_root': ctx.root.as_posix(), 'valid': False, 'warnings': []}
 		elif opts.rename_only:
 			r = self.__apply_rename_only(ctx, active, opts, title_prefix)
 		else:

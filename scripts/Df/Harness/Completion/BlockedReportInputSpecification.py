@@ -34,7 +34,7 @@ class BlockedReportInputSpecification:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_evaluate_check_workflow_errors()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_blocked_report_input()`
 	def issue(self, response_path: str | Path | None) -> str | None:
-		return 'FILE-3 / REVIEW-3 blocked-report: --response-file must not point to \ua616/data/continuation.md; keep machine-readable \ua616/data/continuation.md intact and write the user-facing blocked report to a separate scratch file (\ua616/data/scratch/answer-<turn_key>.md)' if self.is_continuation_path(response_path) else None
+		return 'FILE-3 / REVIEW-3 blocked-report: --response-file must not point to ꘖ/data/continuation.md; keep machine-readable ꘖ/data/continuation.md intact and write the user-facing blocked report to a separate scratch file (ꘖ/data/scratch/answer-<turn_key>.md)' if self.is_continuation_path(response_path) else None
 	# @used-by :meth:`BlockedReportInputSpecification.is_continuation_path()`
 	@staticmethod
 	def __canonical_key(path: Path) -> str:

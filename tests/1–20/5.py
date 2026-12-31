@@ -94,8 +94,8 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			(tdir / '1\u201320').mkdir(parents=True)
-			(tdir / '1\u201320/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			(tdir / '1–20').mkdir(parents=True)
+			(tdir / '1–20/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			runner = LandSuiteRunner(root, 'main', workers=1)
 			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 			self.assertFalse(hasattr(LandSuiteRunner, 'finalize_landed_impact_index'))
@@ -104,9 +104,9 @@ class T5(unittest.TestCase):
 			# @used-by :meth:`T5.t4()`
 			def _fake_anchor(env: dict[str, str] | None):
 				sdir = Path((env or {})[PerTestDurationPlugin.SHARDS_DIR_ENV])
-				(sdir / 'w0.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'setup': 0.0, 'call': 0.25, 'teardown': 0.0, 'total': 0.25}}), encoding='utf-8')
+				(sdir / 'w0.json').write_text(json.dumps({'tests/1–20/1.py::T1::t1': {'setup': 0.0, 'call': 0.25, 'teardown': 0.0, 'total': 0.25}}), encoding='utf-8')
 				return (True, 1, {'ok': True, 'total_tests': 1, 'module_durations': {'1': 0.25}}, {'valid': True})
-			with patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1\u201320/1.py::T1::t1': {'setup': 0.0, 'call': 0.25, 'teardown': 0.0, 'total': 0.25}}):
+			with patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1–20/1.py::T1::t1': {'setup': 0.0, 'call': 0.25, 'teardown': 0.0, 'total': 0.25}}):
 				ok, _, res, _ = runner.run_suite(tdir, anchor_fn=_fake_anchor)
 			self.assertFalse(ok)
 			self.assertEqual('duration_ratchet', res['failure_stage'])
@@ -117,9 +117,9 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			(tdir / '1\u201320').mkdir(parents=True)
+			(tdir / '1–20').mkdir(parents=True)
 			(root / 'scripts').mkdir()
-			(tdir / '1\u201320/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			(tdir / '1–20/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			health_calls: list[Path] = []
 			merger = WorktreeMerger(root, root, 'task/x', 'main', run_tests=True, push=False, remove=False, test_runs=1, test_res={'ok': True}, post_merge_fn=None, health_fn=lambda p: (health_calls.append(p) or {'ok': True}))
 			self.assertEqual((None, None, None), merger._WorktreeMerger__post_merge_checks(None, None))
@@ -128,9 +128,9 @@ class T5(unittest.TestCase):
 			# @used-by :meth:`T5.t5()`
 			def _fake_suite(_b, _o, *, env_extra=None, **_kw):
 				sdir = Path((env_extra or {})[PerTestDurationPlugin.SHARDS_DIR_ENV])
-				(sdir / 'w0.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'setup': 0.0, 'call': 0.22, 'teardown': 0.0, 'total': 0.22}}), encoding='utf-8')
-				return {'cancelled_modules': 0, 'elapsed': 0.22, 'exit_code': 0, 'failed_modules': 0, 'failfast': True, 'module_durations': {'1': 0.22}, 'module_timeout': 300.0, 'ok': True, 'passed_modules': 1, 'results': [], 'runner': 'pytest', 'scheduled_order': ['1\u201320/1.py'], 'skipped_tests': 0, 'tests_dir': tdir.as_posix(), 'timed_out_modules': 0, 'total_modules': 1, 'total_tests': 1, 'workers': 1}
-			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='pytest'), patch.object(PytestWorkstealRunner, 'run_for_suite', side_effect=_fake_suite), patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1\u201320/1.py::T1::t1': {'setup': 0.0, 'call': 0.22, 'teardown': 0.0, 'total': 0.22}}), patch.object(SuiteRunner, '_SuiteRunner__emit_receipt'):
+				(sdir / 'w0.json').write_text(json.dumps({'tests/1–20/1.py::T1::t1': {'setup': 0.0, 'call': 0.22, 'teardown': 0.0, 'total': 0.22}}), encoding='utf-8')
+				return {'cancelled_modules': 0, 'elapsed': 0.22, 'exit_code': 0, 'failed_modules': 0, 'failfast': True, 'module_durations': {'1': 0.22}, 'module_timeout': 300.0, 'ok': True, 'passed_modules': 1, 'results': [], 'runner': 'pytest', 'scheduled_order': ['1–20/1.py'], 'skipped_tests': 0, 'tests_dir': tdir.as_posix(), 'timed_out_modules': 0, 'total_modules': 1, 'total_tests': 1, 'workers': 1}
+			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='pytest'), patch.object(PytestWorkstealRunner, 'run_for_suite', side_effect=_fake_suite), patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1–20/1.py::T1::t1': {'setup': 0.0, 'call': 0.22, 'teardown': 0.0, 'total': 0.22}}), patch.object(SuiteRunner, '_SuiteRunner__emit_receipt'):
 				rep = SuiteRunner(tdir, workers=1, slot_budget_fn=lambda req: contextlib.nullcontext({'granted': req})).run()
 			self.assertFalse(rep['ok'])
 			self.assertEqual('duration_ratchet', rep['failure_stage'])
@@ -143,9 +143,9 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			(tdir / '1\u201320').mkdir(parents=True)
-			f1 = tdir / '1\u201320/1.py'
-			f2 = tdir / '1\u201320/2.py'
+			(tdir / '1–20').mkdir(parents=True)
+			f1 = tdir / '1–20/1.py'
+			f2 = tdir / '1–20/2.py'
 			f1.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			f2.write_text('import unittest\nclass T2(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n\tdef t2(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
 			ordered = ParallelRunner.discover_modules(tdir)
@@ -167,7 +167,7 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			(tdir / '1\u201320').mkdir(parents=True)
+			(tdir / '1–20').mkdir(parents=True)
 			runner = LandSuiteRunner(root, 'main', workers=1)
 			ok_cov, _, res_cov, cov = runner.run_suite(tdir, anchor_fn=lambda _e: (True, 1, {'ok': True, 'total_tests': 1}, {'valid': False, 'uncovered': ['a.py:f']}))
 			self.assertTrue(ok_cov)
@@ -179,8 +179,8 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			(tdir / '1\u201320').mkdir(parents=True)
-			mod_p = tdir / '1\u201320/1.py'
+			(tdir / '1–20').mkdir(parents=True)
+			mod_p = tdir / '1–20/1.py'
 			mod_p.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			cmd = ParallelRunner._ParallelRunner__build_worker_cmd(mod_p, tdir, failfast=True, buffer_output=True)
 			self.assertIn('Df.Harness.TestRunner.UnittestDurationRunner', cmd)
@@ -188,9 +188,9 @@ class T5(unittest.TestCase):
 			# @used-by :meth:`T5.t8()`
 			def _fake_ut(_b, _o, *, env_extra=None, **_kw):
 				sdir = Path((env_extra or {})[PerTestDurationPlugin.SHARDS_DIR_ENV])
-				(sdir / 'u0.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'call': 0.22, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.22}}), encoding='utf-8')
-				return [{'elapsed': 0.22, 'module': '1\u201320/1.py', 'output': 'Ran 1 test in 0.220s\nOK', 'returncode': 0, 'skipped': 0, 'status': 'passed', 'tests': 1}]
-			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='unittest'), patch.object(SuiteRunner, '_SuiteRunner__run_unittest_suite', side_effect=_fake_ut), patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1\u201320/1.py::T1::t1': {'call': 0.22, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.22}}), patch.object(SuiteRunner, '_SuiteRunner__emit_receipt'):
+				(sdir / 'u0.json').write_text(json.dumps({'tests/1–20/1.py::T1::t1': {'call': 0.22, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.22}}), encoding='utf-8')
+				return [{'elapsed': 0.22, 'module': '1–20/1.py', 'output': 'Ran 1 test in 0.220s\nOK', 'returncode': 0, 'skipped': 0, 'status': 'passed', 'tests': 1}]
+			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='unittest'), patch.object(SuiteRunner, '_SuiteRunner__run_unittest_suite', side_effect=_fake_ut), patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1–20/1.py::T1::t1': {'call': 0.22, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.22}}), patch.object(SuiteRunner, '_SuiteRunner__emit_receipt'):
 				rep = SuiteRunner(tdir, workers=1, runner='unittest', slot_budget_fn=lambda req: contextlib.nullcontext({'granted': req})).run()
 			self.assertFalse(rep['ok'])
 			self.assertEqual('duration_ratchet', rep['failure_stage'])
@@ -220,7 +220,7 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir, dur_dir = (root / 'tests', root / 'real_dur')
-			t1 = tdir / '1\u201320/1.py'
+			t1 = tdir / '1–20/1.py'
 			t1.parent.mkdir(parents=True)
 			t1.write_text('import unittest\n', encoding='utf-8')
 			dur_env, seen_pre, seen_post = ({PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir), 'EXTRA_LAND_KEY': '1'}, [], [])
@@ -229,7 +229,7 @@ class T5(unittest.TestCase):
 			# 2026-12-29
 			# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
 			# https://github.com/dmitry-ai/harness/issues/1270
-			with patch.object(DiffCoverageHook, 'resolve_trace_backend', return_value='sys.settrace'), patch('Df.Harness.Tdd.TestLayoutSpecification.TestLayoutSpecification.discover_test_files', return_value=[t1, *(tdir / f'1\u201320/{i}.py' for i in range(2, 6))]), patch.object(XrefCallerSelector, 'select_preflight_tests', return_value=([t1], True)), patch('Df.Harness.TestRunner.ParallelRunner.ParallelRunner', fake_pr), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'checked_functions': 1, 'uncovered': [], 'valid': True}), patch('agent_tools.parallel_runner.run_parallel_tests', side_effect=lambda *_a, **kw: (seen_post.append(kw.get('env_extra')) or {'ok': True})):
+			with patch.object(DiffCoverageHook, 'resolve_trace_backend', return_value='sys.settrace'), patch('Df.Harness.Tdd.TestLayoutSpecification.TestLayoutSpecification.discover_test_files', return_value=[t1, *(tdir / f'1–20/{i}.py' for i in range(2, 6))]), patch.object(XrefCallerSelector, 'select_preflight_tests', return_value=([t1], True)), patch('Df.Harness.TestRunner.ParallelRunner.ParallelRunner', fake_pr), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'checked_functions': 1, 'uncovered': [], 'valid': True}), patch('agent_tools.parallel_runner.run_parallel_tests', side_effect=lambda *_a, **kw: (seen_post.append(kw.get('env_extra')) or {'ok': True})):
 				ok, runs, _, cov = v._WorktreeRebaseVerifier__run_added_cov_suite(tdir, {'scripts/m.py': [{'name': 'f'}]}, dur_env=dur_env)
 				v._WorktreeRebaseVerifier__run_preflight_cov(tdir, {'scripts/m.py': [{'name': 'f'}]}, [t1], dur_env=None)
 			self.assertTrue(ok and 2 == runs and cov['valid'])
@@ -245,7 +245,7 @@ class T5(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			t1 = tdir / '1\u201320/1.py'
+			t1 = tdir / '1–20/1.py'
 			t1.parent.mkdir(parents=True)
 			t1.write_text('import unittest\n', encoding='utf-8')
 			seen, pr_low, sr_low = ([], [], [])
@@ -278,7 +278,7 @@ class T5(unittest.TestCase):
 			with patch.object(wd_mod.subprocess, 'Popen', return_value=p_hang), patch.object(wd_mod.time, 'monotonic', side_effect=[0.0, 10.0, 10.0]), patch.object(ProcessTree, 'kill'):
 				res = WatchdogRunner(['python', '-V'], timeout=1.0, cwd=td, env={}).run()
 				self.assertTrue(res['timed_out'] and 124 == res['exit_code'] and (not p_hang.__enter__.called))
-			t1 = Path(td) / 'tests/1\u201320/1.py'
+			t1 = Path(td) / 'tests/1–20/1.py'
 			t1.parent.mkdir(parents=True)
 			with patch('Df.Harness.TestRunner.PytestWorkstealRunner.subprocess.Popen', return_value=mk_p()), patch.object(pw_mod.time, 'sleep', side_effect=KeyboardInterrupt), patch.object(ProcessTree, 'kill') as k2:
 				with self.assertRaises(KeyboardInterrupt):

@@ -12,8 +12,8 @@ class HypothesisCoverageSpecification:
 	__ALPHA_RE = re.compile(r'[A-Za-z]')
 	__BACKTICK_RE = re.compile(r'`([^`\n]{2,120})`')
 	__CAMEL_RE = re.compile(r'\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b')
-	__CYR_RE = re.compile(r'[\u0400-\u04ff]')
-	__CYR_WORD_RE = re.compile(r'[\u0400-\u04ff]{5,}')
+	__CYR_RE = re.compile(r'[Ѐ-ӿ]')
+	__CYR_WORD_RE = re.compile(r'[Ѐ-ӿ]{5,}')
 	__GENERIC_BACKTICKS = frozenset({'code', 'false', 'html', 'json', 'null', 'text', 'true', 'yaml'})
 	__HYPHEN_ID_RE = re.compile(r'\b[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+\b')
 	__LATIN_CAP_RE = re.compile(r'\b[A-Z][A-Za-z0-9]{4,}\b')
@@ -21,7 +21,7 @@ class HypothesisCoverageSpecification:
 	__LINK_RE = re.compile(r'\[([^\]]*)\]\([^)]+\)|https?://\S+', re.I)
 	__PATH_RE = re.compile(r'(?<![A-Za-z0-9_])(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+(?![A-Za-z0-9_])|\b[A-Za-z][A-Za-z0-9_.-]*\.(?:py|php|js|ts|jsx|tsx|java|go|rs|json|yaml|yml|toml|md|sh|ps1|xml|sql)\b')
 	__SNAKE_RE = re.compile(r'\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b')
-	__STOP_CYR = frozenset({'\u0431\u043e\u043b\u0435\u0435', '\u0431\u0443\u0434\u0435\u0442', '\u0432\u043e\u043f\u0440\u043e\u0441', '\u0432\u0441\u0435\u0433\u043e', '\u0434\u0430\u043d\u043d\u044b\u0439', '\u0434\u0435\u0444\u0435\u043a\u0442', '\u0437\u0430\u0434\u0430\u0447\u0430', '\u0437\u0430\u043f\u0438\u0441\u044c', '\u0438\u043c\u0435\u043d\u043d\u043e', '\u043a\u0430\u0436\u0434\u044b\u0439', '\u043a\u043e\u0433\u0434\u0430', '\u043a\u0440\u043e\u043c\u0435', '\u043b\u044e\u0431\u043e\u0439', '\u043c\u0435\u0436\u0434\u0443', '\u043c\u0435\u0442\u043e\u0434', '\u043c\u043e\u0436\u0435\u0442', '\u043c\u043e\u0436\u043d\u043e', '\u043d\u0430\u043b\u0438\u0447\u0438\u0435', '\u043d\u0430\u0448\u0435\u0433\u043e', '\u043d\u0435\u043b\u044c\u0437\u044f', '\u043d\u043e\u0432\u044b\u0439', '\u043e\u0431\u0449\u0438\u0439', '\u043e\u0434\u043d\u0430\u043a\u043e', '\u043e\u0441\u043d\u043e\u0432\u043d', '\u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432', '\u043e\u0448\u0438\u0431\u043a', '\u043f\u0435\u0440\u0435\u0434', '\u043f\u043e\u0441\u043b\u0435', '\u043f\u043e\u0442\u043e\u043c\u0443', '\u043f\u043e\u0447\u0435\u043c\u0443', '\u043f\u0440\u0438\u0447\u0438\u043d', '\u043f\u0440\u043e\u0431\u043b\u0435\u043c', '\u043f\u0440\u043e\u0432\u0435\u0440\u043a', '\u043f\u0440\u043e\u0441\u0442\u043e', '\u0440\u0430\u0431\u043e\u0442\u0430', '\u0440\u0435\u0436\u0438\u043c', '\u0440\u0435\u0448\u0435\u043d\u0438', '\u0441\u0430\u043c\u043e\u043c', '\u0441\u0432\u043e\u0435\u0439', '\u0441\u0434\u0435\u043b\u0430\u0442', '\u0441\u0435\u0439\u0447\u0430\u0441', '\u0441\u0438\u0441\u0442\u0435\u043c', '\u0441\u043b\u0443\u0447\u0430', '\u0441\u043f\u0438\u0441\u043e\u043a', '\u0441\u043f\u043e\u0441\u043e\u0431', '\u0441\u0442\u0430\u0442\u0443\u0441', '\u0442\u0430\u043a\u0436\u0435', '\u0442\u0430\u043a\u043e\u0439', '\u0442\u0435\u043a\u0443\u0449', '\u0442\u043e\u0433\u0434\u0430', '\u0442\u043e\u043b\u044c\u043a\u043e', '\u0443\u0440\u043e\u0432\u043d', '\u0444\u0430\u043a\u0442\u043e\u0440', '\u0446\u0435\u043b\u043e\u043c', '\u0447\u0435\u0440\u0435\u0437', '\u0447\u0442\u043e\u0431\u044b', '\u044d\u0444\u0444\u0435\u043a\u0442'})
+	__STOP_CYR = frozenset({'более', 'будет', 'вопрос', 'всего', 'данный', 'дефект', 'задача', 'запись', 'именно', 'каждый', 'когда', 'кроме', 'любой', 'между', 'метод', 'может', 'можно', 'наличие', 'нашего', 'нельзя', 'новый', 'общий', 'однако', 'основн', 'отсутств', 'ошибк', 'перед', 'после', 'потому', 'почему', 'причин', 'проблем', 'проверк', 'просто', 'работа', 'режим', 'решени', 'самом', 'своей', 'сделат', 'сейчас', 'систем', 'случа', 'список', 'способ', 'статус', 'также', 'такой', 'текущ', 'тогда', 'только', 'уровн', 'фактор', 'целом', 'через', 'чтобы', 'эффект'})
 	__STOP_LATIN = frozenset({'about', 'above', 'after', 'again', 'against', 'agent', 'agents', 'analysis', 'because', 'before', 'being', 'below', 'between', 'cause', 'check', 'checks', 'could', 'defect', 'during', 'error', 'every', 'failure', 'first', 'found', 'given', 'harness', 'issue', 'issues', 'leading', 'local', 'missing', 'model', 'module', 'never', 'other', 'output', 'primary', 'problem', 'report', 'result', 'second', 'section', 'should', 'since', 'source', 'stage', 'state', 'still', 'system', 'their', 'there', 'these', 'third', 'those', 'through', 'under', 'using', 'valid', 'where', 'which', 'while', 'without', 'would'})
 	# @used-by :meth:`HypothesisCoverageSpecification.__is_covered()`
 	@classmethod
@@ -54,12 +54,12 @@ class HypothesisCoverageSpecification:
 	# @used-by :meth:`HypothesisCoverageSpecification.__is_covered()`
 	@classmethod
 	def __clean_heading(cls, hyp: dict[str, Any]) -> str:
-		head = re.sub(r'^\s*(?:#{1,6}\s+|[-*+]\s+)?(?:(?:\d+(?:\.\d+)*[.)]?|[IVX\u2160-\u216f]+[.)])\s+)?', '', str(hyp.get('label') or '').strip())
+		head = re.sub(r'^\s*(?:#{1,6}\s+|[-*+]\s+)?(?:(?:\d+(?:\.\d+)*[.)]?|[IVXⅠ-Ⅿ]+[.)])\s+)?', '', str(hyp.get('label') or '').strip())
 		head = re.sub(r'^(?:[*_]+\s*)*', '', head)
-		head = re.sub(r'^(?:hypothesis|\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|\u043f\u0440\u0438\u0447\u0438\u043d\u0430)\s+', '', head, flags=re.I)
+		head = re.sub(r'^(?:hypothesis|гипотеза|причина)\s+', '', head, flags=re.I)
 		head = re.sub(r'^(?:[*_]+\s*)*', '', head)
 		for variant in cls.__id_variants(str(hyp.get('id') or '')):
-			updated = re.sub(rf'^(?:`{re.escape(variant)}`|{re.escape(variant)}(?![A-Za-z0-9_\u0400-\u04ff]))[*_]*[\s.:\u2014\u2013-]*[*_]*', '', head, flags=re.I).strip()
+			updated = re.sub(rf'^(?:`{re.escape(variant)}`|{re.escape(variant)}(?![A-Za-z0-9_Ѐ-ӿ]))[*_]*[\s.:—–-]*[*_]*', '', head, flags=re.I).strip()
 			if updated != head:
 				head = updated
 				break
@@ -82,8 +82,8 @@ class HypothesisCoverageSpecification:
 		if not clean:
 			r: tuple[str, ...] = ()
 		elif clean[0] in ('H', 'h'):
-			r = (clean, '\u0413' + clean[1:])
-		elif clean[0] in ('\u0413', '\u0433'):
+			r = (clean, 'Г' + clean[1:])
+		elif clean[0] in ('Г', 'г'):
 			r = (clean, 'H' + clean[1:])
 		else:
 			r = (clean,)
@@ -160,7 +160,7 @@ class HypothesisCoverageSpecification:
 	# @used-by :meth:`HypothesisCoverageSpecification.__is_covered()`
 	@staticmethod
 	def __word_present(token: str, corpus: str) -> bool:
-		return bool(re.search(rf'(?<![A-Za-z0-9_\u0400-\u04ff]){re.escape(token.casefold())}(?![A-Za-z0-9_\u0400-\u04ff])', corpus))
+		return bool(re.search(rf'(?<![A-Za-z0-9_Ѐ-ӿ]){re.escape(token.casefold())}(?![A-Za-z0-9_Ѐ-ӿ])', corpus))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_problem_blocks()`
 	@classmethod
 	def validate(cls, hyps: list[dict[str, Any]], *, issue_urls: Sequence[str], root: Path | str | None=None) -> list[str]:

@@ -111,7 +111,7 @@ class T62(unittest.TestCase):
 			pay = {'cwd': str(src), 'transcriptPath': str(tp)}
 			err_dyn = IssueFirstPreToolEvaluator('run_command', {'CommandLine': f'foreach ($f in $files) {{ Copy-Item "{src.as_posix()}/$f" "{src.as_posix()}/out/$f" }}'}, pay).evaluate()
 			self.assertTrue(None is not err_dyn and 'unresolved dynamic' in err_dyn.lower())
-			self.assertIsNone(IssueFirstPreToolEvaluator('run_command', {'CommandLine': f'Set-Content -Path "{(src / "\ua616/data/scratch").as_posix()}/$name.txt" -Value ok'}, pay).evaluate())
+			self.assertIsNone(IssueFirstPreToolEvaluator('run_command', {'CommandLine': f'Set-Content -Path "{(src / "ꘖ/data/scratch").as_posix()}/$name.txt" -Value ok'}, pay).evaluate())
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
@@ -119,8 +119,8 @@ class T62(unittest.TestCase):
 			root = Path(td).resolve()
 			proj, store = (root / 'proj', root / 'proj/store')
 			self._seed_git_repo(store, 'innomuebles/m2')
-			(proj / '\ua616').mkdir(parents=True)
-			(proj / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
+			(proj / 'ꘖ').mkdir(parents=True)
+			(proj / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
 			tp = self._seed_transcript(root, [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'pull'}])
 			cmd_live = f'python harness.py magento-sync pull-snapshot "{proj.as_posix()}" --env production --mode delta'
 			err = IssueFirstPreToolEvaluator('run_command', {'CommandLine': cmd_live}, {'cwd': str(proj), 'transcriptPath': str(tp)}).evaluate()
@@ -155,7 +155,7 @@ class T62(unittest.TestCase):
 			self.assertTrue(bool(chk.evaluate(ctx_var)))
 			ctx_sub = StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell_command', repo_root=str(store), tool_name='run_command'), tool_args={'CommandLine': 'pwsh -Command \'foreach ($f in $files) { Copy-Item a.php "vendor/$f" }\''})
 			self.assertTrue(bool(chk.evaluate(ctx_sub)))
-			scr = (root / '\ua616/data/scratch').as_posix()
+			scr = (root / 'ꘖ/data/scratch').as_posix()
 			ctx_scr = StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell_command', repo_root=str(store), tool_name='run_command'), tool_args={'CommandLine': f'Set-Content -Path "{scr}/$name.txt" -Value ok'})
 			self.assertEqual((), chk.evaluate(ctx_scr))
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
@@ -201,13 +201,13 @@ class T62(unittest.TestCase):
 			root = Path(td).resolve()
 			proj, store = (root / 'proj', root / 'proj/store')
 			self._seed_git_repo(store, 'innomuebles/m2')
-			(proj / '\ua616').mkdir(parents=True)
-			(proj / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
+			(proj / 'ꘖ').mkdir(parents=True)
+			(proj / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
 			self.assertEqual([store], ShellWriteTargetInspector.magento_pull_snapshot_targets(f'python harness.py magento-sync pull-snapshot --format json "{proj.as_posix()}" --env production', cwd=root))
 			self.assertEqual([store], ShellWriteTargetInspector.magento_pull_snapshot_targets(f'python upwork_project.py magento-sync --env production pull-snapshot "{proj.as_posix()}"', cwd=root))
 			proj_p = root / 'proj_paths'
-			(proj_p / '\ua616').mkdir(parents=True)
-			(proj_p / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'version': 1}), encoding='utf-8')
+			(proj_p / 'ꘖ').mkdir(parents=True)
+			(proj_p / 'ꘖ/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'version': 1}), encoding='utf-8')
 			self.assertEqual(store, ShellWriteTargetInspector.resolve_project_store(proj_p))
 			self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write('python harness.py magento-sync pull-snapshot "$proj" --env production', cwd=root))
 			self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write('python -c "open(\'$dst/$f\', \'w\').write(\'x\')"', cwd=root))
@@ -236,7 +236,7 @@ class T62(unittest.TestCase):
 	def t16(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			scr = (root / '\ua616/data/scratch/ok.txt').as_posix()
+			scr = (root / 'ꘖ/data/scratch/ok.txt').as_posix()
 			for cmd in (f"$f = '{scr}'; foreach ($f in $files) {{ Copy-Item 'a.php' \"$f\" }}", f"f='{scr}'; foreach ($f in $files) {{ Copy-Item 'a.php' \"$f\" }}", f"$p = '{scr}'; foreach ($f in $files) {{ $p = $f }}; Set-Content -Path \"$p\" -Value 'x'", f"$p = '{scr}'; foreach ($f in @('vendor/a.php')) {{ $p = $f }}; Set-Content -Path \"$p\" -Value 'x'", f"$f = '{(root / 'ok.txt').as_posix()}'; foreach ($f in @('a.php')) {{ Copy-Item 's' \"$f\" }}; Copy-Item 's' \"$f\"", "$p=(Get-Location); Copy-Item 'a.php' \"C:/repo/$p\"", f"$p = '{scr}'; $p=(Join-Path $root 'vendor/a.php'); Set-Content \"$p\" x", f"$p = '{scr}'; $p = & Get-Location; Set-Content \"$p\" x"):
 				self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write(cmd, cwd=root), cmd)
 			self.assertEqual([], ShellWriteTargetInspector.concrete_write_targets("$p=(Get-Location); Copy-Item 'a.php' \"C:/repo/$p\"", cwd=root))
@@ -260,15 +260,15 @@ class T62(unittest.TestCase):
 			root = Path(td).resolve()
 			proj, store = (root / 'proj', root / 'proj/store')
 			self._seed_git_repo(store, 'innomuebles/m2')
-			(proj / '\ua616').mkdir(parents=True)
-			(proj / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
+			(proj / 'ꘖ').mkdir(parents=True)
+			(proj / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'root_dir': store.as_posix()}}}), encoding='utf-8')
 			tp = self._seed_transcript(root, [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'pull'}])
 			err1 = IssueFirstPreToolEvaluator('run_command', {'CommandLine': 'python harness.py magento-sync pull-snapshot "$proj" --env production'}, {'cwd': str(proj), 'transcriptPath': str(tp)}).evaluate()
 			self.assertTrue(None is not err1 and 'unresolved dynamic' in err1.lower())
 			err2 = IssueFirstPreToolEvaluator('run_command', {'CommandLine': 'Copy-Item a.php "$dst/x.php"'}, {'cwd': str(proj), 'transcriptPath': str(tp)}).evaluate()
 			self.assertTrue(None is not err2 and 'unresolved dynamic' in err2.lower())
 			self.assertEqual([], ShellWriteTargetInspector.magento_pull_snapshot_targets(f'python harness.py magento-sync pull-snapshot "{proj.as_posix()}" --store-root "$store" --env production', cwd=proj))
-			self.assertIsNone(IssueFirstPreToolEvaluator('run_command', {'CommandLine': f'Set-Content -Path "{(proj / "\ua616/data/scratch").as_posix()}/$n.txt" -Value ok'}, {'cwd': str(proj), 'transcriptPath': str(tp)}).evaluate())
+			self.assertIsNone(IssueFirstPreToolEvaluator('run_command', {'CommandLine': f'Set-Content -Path "{(proj / "ꘖ/data/scratch").as_posix()}/$n.txt" -Value ok'}, {'cwd': str(proj), 'transcriptPath': str(tp)}).evaluate())
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :mod:`unittest`
 	def t19(self) -> None:
@@ -276,18 +276,18 @@ class T62(unittest.TestCase):
 			root = Path(td).resolve()
 			proj = root / 'mproj'
 			store = self._seed_magento_proj(proj)
-			wt_store = proj / '\ua616/data/worktrees/task1'
+			wt_store = proj / 'ꘖ/data/worktrees/task1'
 			(wt_store / 'app/etc').mkdir(parents=True)
 			chk = ForeignVendorPatchCheck()
 			mk = lambda rr, cmd: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell_command', repo_root=str(rr), tool_name='run_command'), tool_args={'CommandLine': cmd})
 			self.assertTrue(bool(chk.evaluate(mk(wt_store, 'foreach ($f in $files) { Copy-Item "a/$f" "vendor/$f" }'))))
 			self.assertTrue(bool(chk.evaluate(mk(root, f'cd "{proj.as_posix()}"; Set-Content "$p" x'))))
-			self.assertEqual((), chk.evaluate(mk(root, f'cd "{proj.as_posix()}"; Set-Content -Path "\ua616/data/scratch/$n.txt" -Value ok')))
+			self.assertEqual((), chk.evaluate(mk(root, f'cd "{proj.as_posix()}"; Set-Content -Path "ꘖ/data/scratch/$n.txt" -Value ok')))
 			dual = root / 'dual'
-			(dual / '_/\ua616/apps/magento').mkdir(parents=True)
-			(dual / '_/\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'acme/core': 'dedicated'}}), encoding='utf-8')
-			self.assertEqual((), chk.evaluate(mk(dual, 'Set-Content -Path "_/\ua616/data/scratch/$n.txt" -Value ok')))
-			self.assertTrue(bool(chk.evaluate(mk(dual / '_/\ua616/data/worktrees/t1', 'Copy-Item a.php "vendor/$f"'))))
+			(dual / '_/ꘖ/apps/magento').mkdir(parents=True)
+			(dual / '_/ꘖ/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'acme/core': 'dedicated'}}), encoding='utf-8')
+			self.assertEqual((), chk.evaluate(mk(dual, 'Set-Content -Path "_/ꘖ/data/scratch/$n.txt" -Value ok')))
+			self.assertTrue(bool(chk.evaluate(mk(dual / '_/ꘖ/data/worktrees/t1', 'Copy-Item a.php "vendor/$f"'))))
 			self.assertEqual((), chk.evaluate(mk(store, f'echo ok > "{root.as_posix()}/Temp/$run.log"')))
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :mod:`unittest`
@@ -315,7 +315,7 @@ class T62(unittest.TestCase):
 	def t21(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			scr = (root / '\ua616/data/scratch/ok.txt').as_posix()
+			scr = (root / 'ꘖ/data/scratch/ok.txt').as_posix()
 			for cmd in ('FOO=$(id) cp a.php vendor/a.php', 'FOO=$(echo 1) cp a.php vendor/a.php', 'FOO="a$(echo 1)" cp a.php vendor/a.php', 'FOO=$(id) BAR=$(echo 1) cp a.php vendor/a.php'):
 				self.assertEqual([root / 'vendor/a.php'], ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=root), cmd)
 			for cmd in (f"$p = 'vendor/a.php'; if ($false) {{ $p = '{scr}' }}; Set-Content -Path \"$p\" -Value 'x'", f"if ($false) {{ $p = '{scr}' }} else {{ Set-Content -Path \"$p\" -Value 'x' }}", f"$p = '{scr}'; foreach ($f in $files) {{ Set-Content -Path \"$p\" -Value 'x'; $p = 'vendor/a.php' }}"):
@@ -346,8 +346,8 @@ class T62(unittest.TestCase):
 	@staticmethod
 	def _seed_magento_proj(root: Path) -> Path:
 		store = root / 'store'
-		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'acme/core': 'dedicated'}}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'acme/core': 'dedicated'}}), encoding='utf-8')
 		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
 		return store
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017

@@ -103,7 +103,7 @@ def dfh_detect_kind(path, text: str) -> str:
 	r = 'article'
 	if None is not path:
 		from agent_tools.journal import is_bucket_dir_name
-		if path.parent.name in ('res', '\u227a') or (is_bucket_dir_name(path.parent.name) and path.parent.parent.name in ('res', '\u227a')):
+		if path.parent.name in ('res', '≺') or (is_bucket_dir_name(path.parent.name) and path.parent.parent.name in ('res', '≺')):
 			r = 'response'
 	return r
 # @used-by :meth:`Df.Harness.Text.Article.KeyedParser.KeyedParser.parse()`

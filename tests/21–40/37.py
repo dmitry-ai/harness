@@ -61,8 +61,8 @@ class T37(unittest.TestCase):
 	def t3(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True)
-			state_p = root / '\ua616/data/turns/tk1.json'
+			(root / 'ꘖ/data/turns').mkdir(parents=True)
+			state_p = root / 'ꘖ/data/turns/tk1.json'
 			with self.assertRaises(ValueError):
 				self._make_preparer(root, state_p, {'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'e0'})._fail_gate('scatter_banner', 'FILE-6 missing')
 			p_g = self._make_preparer(root, state_p, {'effective': {'grants': {'file6.scatter_banner': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'g1'})
@@ -138,12 +138,12 @@ class T37(unittest.TestCase):
 			base = Path(td).resolve()
 			shards = base / 'shards'
 			shards.mkdir()
-			(shards / 's1.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'call': 0.05, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.05}}), encoding='utf-8')
+			(shards / 's1.json').write_text(json.dumps({'tests/1–20/1.py::T1::t1': {'call': 0.05, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.05}}), encoding='utf-8')
 			with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()) as mock_live:
 				ok_fast, v_fast, _ = PerTestDurationGate.evaluate(base, base, shards, total_tests=1)
 				self.assertTrue(ok_fast and (not v_fast))
 				mock_live.assert_not_called()
-			(shards / 's1.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'call': 0.25, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.25}}), encoding='utf-8')
+			(shards / 's1.json').write_text(json.dumps({'tests/1–20/1.py::T1::t1': {'call': 0.25, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.25}}), encoding='utf-8')
 			cfn = lambda td_p, nids: {nid: {'call': 0.25, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.25} for nid in nids}
 			with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				self.assertFalse(PerTestDurationGate.evaluate(base, base, shards, total_tests=1, confirm_fn=cfn)[0])
@@ -157,20 +157,20 @@ class T37(unittest.TestCase):
 	def t9(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua616/data/turns').mkdir(parents=True)
+			(root / 'ꘖ/data/turns').mkdir(parents=True)
 			captured: dict = {}
 			# @used-by :meth:`T37.t9()`
 			def _fake_record(r_p, n, t, resp, d, **kw):
 				captured['lang_res'] = kw['ops']['lang_issues'](t['requests'], resp)
 				return ({'journal_steps': [1], 'group_file': str(root / 'g.json')}, {'verified': True})
-			state_p = root / '\ua616/data/turns/tk1.json'
+			state_p = root / 'ꘖ/data/turns/tk1.json'
 			val = {'aspect_policy': {'effective': {'grants': {'gate.language_and_stub': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'l1'}, 'conversation_id': 'c1', 'journal': str(root / 'j'), 'key': 'tk1', 'prepared': None, 'status': 'open'}
-			prep = AnswerPreparer(root, 'Stub', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': [{'text': 'hi'}]}, _ops={'folder': lambda r: root / '\ua616/data/turns', 'lang_issues': lambda rq, rs: ['stub'], 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'state': lambda r, n, t: (state_p, val)})
+			prep = AnswerPreparer(root, 'Stub', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': [{'text': 'hi'}]}, _ops={'folder': lambda r: root / 'ꘖ/data/turns', 'lang_issues': lambda rq, rs: ['stub'], 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'state': lambda r, n, t: (state_p, val)})
 			with patch('Df.Harness.Completion.AnswerPreparer.dfh_record', side_effect=_fake_record):
 				prep._record_journal_entry()
 			self.assertEqual([], captured['lang_res'])
 			val_u = {'aspect_policy': {'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'u2', 'presets': ['unrestricted']}, 'conversation_id': 'c1', 'journal': str(root / 'j'), 'key': 'tk1', 'prepared': None, 'status': 'open'}
-			prep_u = AnswerPreparer(root, 'Ok.  \n', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': [{'id': 'r1', 'text': 'hi'}]}, _ops={'folder': lambda r: root / '\ua616/data/turns', 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'record': lambda *a, **k: (_ for _ in ()).throw(ValueError('bad journal')), 'state': lambda r, n, t: (state_p, val_u)})
+			prep_u = AnswerPreparer(root, 'Ok.  \n', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': [{'id': 'r1', 'text': 'hi'}]}, _ops={'folder': lambda r: root / 'ꘖ/data/turns', 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'record': lambda *a, **k: (_ for _ in ()).throw(ValueError('bad journal')), 'state': lambda r, n, t: (state_p, val_u)})
 			prep_u.wf_state, prep_u.wf_identifiers, prep_u.wf_covered = ({'requests': [{'id': 'r1'}]}, {'r1'}, {'r1'})
 			prep_u._AnswerPreparer__sync_authorized_workflow({'ok': True}, lambda: '2026-12-26T00:00:00Z')
 			self.assertIsNone(prep_u.value['prepared'])
@@ -355,7 +355,7 @@ class T37(unittest.TestCase):
 	@staticmethod
 	def _make_preparer(root: Path, state_p: Path, ap: dict) -> AnswerPreparer:
 		val = {'aspect_policy': ap, 'conversation_id': 'c1', 'key': 'tk1', 'prepared': None, 'status': 'open'}
-		return AnswerPreparer(root, 'Ok.  \n', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': []}, _ops={'folder': lambda r: root / '\ua616/data/turns', 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'state': lambda r, n, t: (state_p, val)})
+		return AnswerPreparer(root, 'Ok.  \n', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': []}, _ops={'folder': lambda r: root / 'ꘖ/data/turns', 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'state': lambda r, n, t: (state_p, val)})
 	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
 	# 2026-12-29
 	# "Reorder interleaved gate classes to place instance methods before static helpers":

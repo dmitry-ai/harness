@@ -133,7 +133,7 @@ class T82(unittest.TestCase):
 		orig = prepend_metadata_header(self._GOOD_LEAF, meta)
 		upd = 'Parent: #1\nScope Kind: `executable_code`\nTarget Slice: `scripts/a.py`\nAcceptance Invariant: Updated edit preserves leading JSON metadata block.\n'
 		root, _, bf = self._seed_ws('edit_preserve_ev', upd)
-		ev_p = root / '\ua616/KB/Evidence/GitHub/acme__demo/issue-5.json'
+		ev_p = root / 'ꘖ/KB/Evidence/GitHub/acme__demo/issue-5.json'
 		ev_p.parent.mkdir(parents=True, exist_ok=True)
 		ev_p.write_text(json.dumps({'issue': {'body': orig, 'html_url': 'https://github.com/acme/demo/issues/5', 'number': 5, 'parent_number': 1, 'state': 'open', 'title': 'Fix metadata edit'}, 'parent_number': 1}), encoding='utf-8')
 		store, patches, out = ({'body': orig}, [], [])
@@ -174,7 +174,7 @@ class T82(unittest.TestCase):
 		tgts, sc_ctx = self._edit_scope_ctx(root)
 		with patch.dict(os.environ, {}, clear=True), patch.object(Service, '_Service__dump'), patch.object(IssueScopeContextResolver, 'resolve', return_value=sc_ctx), patch('Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.resolve_issue_targets', return_value=tgts), patch('Df.Harness.Issue.Service.ExecutionReceiptRepository.record_issue_action'), patch('agent_tools.metadata.build_github_issue_metadata', return_value=meta):
 			rc_rem = Service(api_fn=self._fake_edit_api(s_rem, p_rem), linter=Linter()).cmd_edit(self._edit_args(bf, root))
-			(root / '\ua616/KB/Evidence/GitHub/acme__demo/issue-5.json').unlink(missing_ok=True)
+			(root / 'ꘖ/KB/Evidence/GitHub/acme__demo/issue-5.json').unlink(missing_ok=True)
 			rc_new = Service(api_fn=self._fake_edit_api(s_new, p_new), linter=Linter()).cmd_edit(self._edit_args(bf, root))
 			rc_no = Service(api_fn=self._fake_edit_api(s_no, p_no), linter=Linter()).cmd_edit(self._edit_args(bf, root, no_meta=True))
 		self.assertEqual((0, 0, 0), (rc_rem, rc_new, rc_no))
@@ -196,7 +196,7 @@ class T82(unittest.TestCase):
 	# @used-by :meth:`T82.t8()`
 	@staticmethod
 	def _edit_scope_ctx(root: Path) -> tuple[list[tuple[Path, Path]], dict]:
-		return ([(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')], {'backend': None, 'code_repo': root, 'conversation_id': None, 'env': {}, 'instance': None, 'platform': None, 'policy': TurnAspectPolicy.empty(), 'project_root': root, 'turn_key': None, 'turns_dir': None})
+		return ([(root / 'ꘖ/KB/Evidence/GitHub', root / 'ꘖ/data/turns')], {'backend': None, 'code_repo': root, 'conversation_id': None, 'env': {}, 'instance': None, 'platform': None, 'policy': TurnAspectPolicy.empty(), 'project_root': root, 'turn_key': None, 'turns_dir': None})
 	# 2026-12-27
 	# "Preserve leading JSON metadata header during df_github_issue edit":
 	# https://github.com/dmitry-ai/harness/issues/1068
@@ -232,7 +232,7 @@ class T82(unittest.TestCase):
 	@classmethod
 	def _seed_ws(cls, name: str, body_text: str, *, slug: str='acme/demo') -> tuple[Path, Path, Path]:
 		root = cls._TMP_ROOT / name
-		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
+		tdir, sc = (root / 'ꘖ/data/turns', root / 'ꘖ/data/scratch')
 		tdir.mkdir(parents=True, exist_ok=True)
 		sc.mkdir(parents=True, exist_ok=True)
 		(root / '.git').mkdir(exist_ok=True)

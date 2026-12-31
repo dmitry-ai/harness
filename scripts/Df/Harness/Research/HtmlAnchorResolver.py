@@ -169,7 +169,7 @@ class HtmlAnchorResolver:
 	# @used-by :meth:`HtmlAnchorResolver.__is_frame_eligible()`
 	@staticmethod
 	def __strip_glyphs(seg: str) -> str:
-		return re.sub('[#\u00b6\u00a7\U0001f517\\s]+', '', seg)
+		return re.sub('[#¶§🔗\\s]+', '', seg)
 	# @used-by :meth:`HtmlAnchorResolver.__section_frame_candidates()`
 	@staticmethod
 	def __visible_anchor_frames(h: dict) -> list[dict]:

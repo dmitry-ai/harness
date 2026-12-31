@@ -124,8 +124,8 @@ class ForeignVendorPatchCheck:
 		proj = self.__walk_magento_project(p) or self.__resolve_owner_project(p) or (self.__find_project_root(p, rr) if None is not rr and p.is_relative_to(rr) else None)
 		base = max((b for b in (proj, rr) if None is not b and p.is_relative_to(b)), key=lambda b: len(b.parts), default=None)
 		rel = p.relative_to(base).parts if None is not base else ()
-		meta = rel[1:] if 1 < len(rel) and '_' == rel[0] and rel[1] in ('\ua616', '\ua66e') else rel
-		return None is not proj and (not (meta and meta[0] in ('\ua616', '\ua66e', '.git') and ('\ua616', 'data', 'worktrees') != meta[:3]))
+		meta = rel[1:] if 1 < len(rel) and '_' == rel[0] and rel[1] in ('ꘖ', 'ꙮ') else rel
+		return None is not proj and (not (meta and meta[0] in ('ꘖ', 'ꙮ', '.git') and ('ꘖ', 'data', 'worktrees') != meta[:3]))
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by tests/121–140/125.py::T125::t13
 	# @used-by tests/121–140/125.py::T125::t3
@@ -230,7 +230,7 @@ class ForeignVendorPatchCheck:
 	# @used-by :meth:`ForeignVendorPatchCheck.__walk_magento_project()`
 	@staticmethod
 	def __has_magento_config(root: Path) -> bool:
-		return (root / '\ua616/apps/magento/config.json').is_file() or (root / '_/\ua616/apps/magento/config.json').is_file()
+		return (root / 'ꘖ/apps/magento/config.json').is_file() or (root / '_/ꘖ/apps/magento/config.json').is_file()
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__extra_inv_targets()`
 	@staticmethod
@@ -287,7 +287,7 @@ class ForeignVendorPatchCheck:
 	# @used-by :meth:`ForeignVendorPatchCheck.__find_store_and_m2v()`
 	@staticmethod
 	def __read_raw_paths_json(project_root: Path, v_key: str) -> tuple[Path | None, str]:
-		pjson = next((p for p in (project_root / '\ua616/paths.json', project_root / '_/\ua616/paths.json') if p.is_file()), None)
+		pjson = next((p for p in (project_root / 'ꘖ/paths.json', project_root / '_/ꘖ/paths.json') if p.is_file()), None)
 		try:
 			doc = json.loads(pjson.read_text(encoding='utf-8-sig')) if None is not pjson else {}
 			raw = str(doc.get('paths', {}).get('client_code_dir') or doc.get('variables', {}).get('MAGENTO_CODE_DIR', '')).strip()

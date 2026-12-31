@@ -25,9 +25,9 @@ class UserUrlPolicy:
 				continue
 			clean = self.strip_www(url)
 			if apex in self.__working_apex_hosts:
-				errors.append(f'LINK-5: Omit leading www. in user-facing URL {url} -> use {clean} (\ua616/KB/Evidence confirms non-www. works)')
+				errors.append(f'LINK-5: Omit leading www. in user-facing URL {url} -> use {clean} (ꘖ/KB/Evidence confirms non-www. works)')
 			elif apex in self.__client_site_hosts:
-				errors.append(f'LINK-5: Omit leading www. in user-facing client URL {url} -> use {clean} (or record failing non-www. root observation in \ua616/KB/Evidence)')
+				errors.append(f'LINK-5: Omit leading www. in user-facing client URL {url} -> use {clean} (or record failing non-www. root observation in ꘖ/KB/Evidence)')
 		return errors
 	# @used-by unused
 	@property
@@ -197,9 +197,9 @@ class UserUrlPolicy:
 	def strip_inline_quotes(text: str, in_g: bool, in_d: bool) -> tuple[str, bool, bool]:
 		out: list[str] = []
 		for ch in text:
-			if '\u00ab' == ch and (not in_d):
+			if '«' == ch and (not in_d):
 				in_g = True
-			elif '\u00bb' == ch and in_g:
+			elif '»' == ch and in_g:
 				in_g = False
 			elif '"' == ch and (not in_g):
 				in_d = not in_d

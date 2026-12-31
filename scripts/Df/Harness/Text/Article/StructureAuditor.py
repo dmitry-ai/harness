@@ -90,8 +90,8 @@ class StructureAuditor:
 	def __check_title(self, section: Section) -> None:
 		title = section.title or ''
 		plain = re.sub('\\(\\s*\\d+[^)]*\\)', '', dfh_clean(title)).strip()
-		words = re.findall("[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451][\\w'’-]*", plain)
-		if ',' in plain and re.search('\\band\\b|&|\\b\\u0438\\b', plain):
+		words = re.findall("[A-Za-zА-Яа-яЁё][\\w'’-]*", plain)
+		if ',' in plain and re.search('\\band\\b|&|\\bи\\b', plain):
 			self.__findings.append(Finding('error', 'HEADING-ENUM', section.line, 'heading enumerates several topics: one section — one claim; split it', title))
 		if len(words) > THRESHOLDS['heading_words']:
 			self.__findings.append(Finding('warning', 'HEADING-LONG', section.line, f'{len(words)} words in a heading; 2725 uses a bare number or a short group label', title))

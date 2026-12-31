@@ -29,7 +29,7 @@ class StrategicPivotPackager:
 	__MAX_DIFF_LINES = 400
 	__MAX_FINDING_CHARS = 1200
 	__MAX_REQUEST_CHARS = 8000
-	__SELECTED_ALT_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)(?:\*\*|__)?\s*[:\u2014\u2013(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)\))')
+	__SELECTED_ALT_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|выбран\w*)(?:\*\*|__)?\s*[:—–(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|выбран\w*)\))')
 	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __build_inter_round_diffs(store_root: Path, entry: Mapping[str, Any], repo_p: Path | None) -> dict[str, str]:
@@ -116,7 +116,7 @@ class StrategicPivotPackager:
 		r = str(IssueSpecHydrator.hydrate(issue_url, roots, repo_p) or '') if issue_url else ''
 		if (not r) and issue_url and (m := StrategicPivotPackager.__ISSUE_URL_RE.search(issue_url)):
 			slug, num = (m.group(1).replace('/', '__'), int(m.group(2)))
-			cands = [(rt.resolve(), rel) for rt in dict.fromkeys(roots) for rel in (f'\ua616/KB/Evidence/GitHub/{slug}/issue-{num}.json', f'_/\ua616/KB/Evidence/GitHub/{slug}/issue-{num}.json')]
+			cands = [(rt.resolve(), rel) for rt in dict.fromkeys(roots) for rel in (f'ꘖ/KB/Evidence/GitHub/{slug}/issue-{num}.json', f'_/ꘖ/KB/Evidence/GitHub/{slug}/issue-{num}.json')]
 			for root_p, rel in cands:
 				data = StrategicPivotPackager.__read_safe_json(root_p, rel)
 				nested = data.get('issue') if isinstance(data, Mapping) and isinstance(data.get('issue'), Mapping) else data

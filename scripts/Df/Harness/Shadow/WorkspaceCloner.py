@@ -51,7 +51,7 @@ class WorkspaceCloner:
 				(self.__dst / rel_dir / d).mkdir(parents=True, exist_ok=True)
 			for fn in sorted(filenames):
 				self.__maybe_copy(rel_dir / fn, dfh_is_skipped_rel)
-		(self.__dst / '\ua616/data/scratch').mkdir(parents=True, exist_ok=True)
+		(self.__dst / 'ꘖ/data/scratch').mkdir(parents=True, exist_ok=True)
 	# @used-by :meth:`WorkspaceCloner.__maybe_copy()`
 	@staticmethod
 	def __copy_file(src: Path, dst: Path, *, hardlink: bool) -> None:
@@ -69,4 +69,4 @@ class WorkspaceCloner:
 	@staticmethod
 	def __is_evidence(rel: Path) -> bool:
 		parts = rel.parts
-		return 3 <= len(parts) and '\ua616' == parts[0] and 'KB' == parts[1] and 'Evidence' == parts[2]
+		return 3 <= len(parts) and 'ꘖ' == parts[0] and 'KB' == parts[1] and 'Evidence' == parts[2]

@@ -7,7 +7,7 @@ import re
 # 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 class IdeaModels:
 	EXCLUDE_PATTERNS: tuple[str, ...] = (
-		'\ua616',
+		'ꘖ',
 		'.git',
 		'node_modules',
 		'node_modules.*',
@@ -39,8 +39,8 @@ class IdeaModels:
 		'Cache_Data',
 		'*.hprof',
 	)
-	SLOT1_DEFAULT = '\u26ef'
-	__SLOT_SUFFIX_RE = re.compile(r'^(?P<prefix>.+?)\s+(?:\u26ef(?:\s+\S+)?|Plans|\ua66eM?\s+[\u227a\u227b]|\U0001f56e\s+[1-3]|\d{2,})$')
+	SLOT1_DEFAULT = '⛯'
+	__SLOT_SUFFIX_RE = re.compile(r'^(?P<prefix>.+?)\s+(?:⛯(?:\s+\S+)?|Plans|ꙮM?\s+[≺≻]|🕮\s+[1-3]|\d{2,})$')
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	@dataclass(frozen=True)
 	class ApplyOptions:
@@ -117,6 +117,6 @@ class IdeaModels:
 			raise ValueError('Instance title prefix must be non-empty')
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		s1 = str(slot1_suffix or '').strip() or IdeaModels.SLOT1_DEFAULT
-		fixed = {1: s1, 2: 'Plans', 3: '\ua66e \u227a', 4: '\ua66e \u227b', 5: '\ua66eM \u227a', 6: '\ua66eM \u227b', 7: '\U0001f56e 1', 8: '\U0001f56e 2', 9: '\U0001f56e 3'}
+		fixed = {1: s1, 2: 'Plans', 3: 'ꙮ ≺', 4: 'ꙮ ≻', 5: 'ꙮM ≺', 6: 'ꙮM ≻', 7: '🕮 1', 8: '🕮 2', 9: '🕮 3'}
 		suffix = fixed.get(index, str(index))
 		return f'{clean} {suffix}'

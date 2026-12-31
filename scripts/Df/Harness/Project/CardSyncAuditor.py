@@ -4,8 +4,8 @@ from Df.Harness.Project.Diagnostics import Diagnostics
 from Df.Harness.Project.DriftAuditor import DriftAuditor
 from Df.Harness.lib.project import dfh_resolve_overview_md
 import re
-_CLIENT_NAME_RE = re.compile('(?:client|author|artist|owner|customer|founder|\\u043a\\u043b\\u0438\\u0435\\u043d\\u0442|\\u0430\\u0432\\u0442\\u043e\\u0440|\\u0445\\u0443\\u0434\\u043e\\u0436\\u043d\\u0438\\u043a|\\u0432\\u043b\\u0430\\u0434\\u0435\\u043b\\u0435\\u0446|\\u0437\\u0430\\u043a\\u0430\\u0437\\u0447\\u0438\\u043a|\\u043e\\u0441\\u043d\\u043e\\u0432\\u0430\\u0442\\u0435\\u043b\\u044c)[^.]{0,40}?\\b[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{1,25}\\s+[A-Z\\u0410-\\u042f\\u0401][a-z\\u0430-\\u044f\\u0451]{1,25}\\b', re.IGNORECASE)
-_NAME_UNKNOWN_RE = re.compile('#\\s*1\\.1\\s+(?:Name|\\u0418\\u043c\\u044f)\\s*\\r?\\n\\s*(?:unknown|\\u043d\\u0435\\u0438\\u0437\\u0432\\u0435\\u0441\\u0442\\u043d\\u043e)\\b', re.IGNORECASE)
+_CLIENT_NAME_RE = re.compile('(?:client|author|artist|owner|customer|founder|клиент|автор|художник|владелец|заказчик|основатель)[^.]{0,40}?\\b[A-ZА-ЯЁ][a-zа-яё]{1,25}\\s+[A-ZА-ЯЁ][a-zа-яё]{1,25}\\b', re.IGNORECASE)
+_NAME_UNKNOWN_RE = re.compile('#\\s*1\\.1\\s+(?:Name|Имя)\\s*\\r?\\n\\s*(?:unknown|неизвестно)\\b', re.IGNORECASE)
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class CardSyncAuditor:
 	# @used-by :func:`agent_tools.project_drift.analysis_card_sync_issues()`

@@ -11,7 +11,7 @@ import json
 import os
 import re
 import sqlite3
-_OVERLAY_CANDIDATES = ('.agents/paths.json', '_/\ua616/paths.json', '\ua616/paths.json')
+_OVERLAY_CANDIDATES = ('.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json')
 _REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'turns_dir'})
 _REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'TURNS_DIR'})
 _SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork'})
@@ -89,10 +89,10 @@ class HookWorkspaceLocator:
 	def __unwrap_dual_subdir(path: Path) -> Path:
 		r = path
 		for cur in (path, *path.parents):
-			if cur.name in ('code', '_') and ((cur.parent / '_/\ua616').is_dir() or (cur.parent / '_/\ua66e').is_dir()):
+			if cur.name in ('code', '_') and ((cur.parent / '_/ꘖ').is_dir() or (cur.parent / '_/ꙮ').is_dir()):
 				r = cur.parent.resolve()
 				break
-			if (cur / '.agents').exists() or (cur / '\ua616').exists() or (cur / '\ua66e').exists() or ((cur / '.git').exists() and cur.name not in ('code', '_')):
+			if (cur / '.agents').exists() or (cur / 'ꘖ').exists() or (cur / 'ꙮ').exists() or ((cur / '.git').exists() and cur.name not in ('code', '_')):
 				break
 		return r
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__fallback_native_db_apps()`
@@ -190,15 +190,15 @@ class HookWorkspaceLocator:
 	@classmethod
 	def fast_turns_dir(cls, start_root: Path) -> tuple[Path, Path] | None:
 		cur = cls.unwrap_project_root(start_root)
-		dual_dir, def_dir = (cur / '_/\ua616/data/turns', cur / '\ua616/data/turns')
-		is_dual = dual_dir.is_dir() or (cur / '_/\ua616').exists() or (cur / '_/\ua66e').exists() or ((cur / '_').is_dir() and (cur / 'code').is_dir())
+		dual_dir, def_dir = (cur / '_/ꘖ/data/turns', cur / 'ꘖ/data/turns')
+		is_dual = dual_dir.is_dir() or (cur / '_/ꘖ').exists() or (cur / '_/ꙮ').exists() or ((cur / '_').is_dir() and (cur / 'code').is_dir())
 		ovs = [cur / rel for rel in _OVERLAY_CANDIDATES if (cur / rel).exists() or cls.is_link(cur / rel)]
 		if os.environ.get('HARNESS_PATHS_FILE', '').strip() or (ovs and (1 != len(ovs) or (not cls.__overlay_allows(ovs[0], is_dual=is_dual)))):
 			r: tuple[Path, Path] | None = None
 		elif is_dual:
-			r = (cur, dual_dir) if dual_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / '_', cur / '_/\ua616', cur / '_/\ua616/data', dual_dir)))) else None
+			r = (cur, dual_dir) if dual_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / '_', cur / '_/ꘖ', cur / '_/ꘖ/data', dual_dir)))) else None
 		else:
-			r = (cur, def_dir) if def_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / '\ua616', cur / '\ua616/data', def_dir)))) else None
+			r = (cur, def_dir) if def_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / 'ꘖ', cur / 'ꘖ/data', def_dir)))) else None
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__read_turn_state_json()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__collect_candidate_paths()`
@@ -305,11 +305,11 @@ class HookWorkspaceLocator:
 		res = path.resolve()
 		r, parts = (res, res.parts)
 		for idx in range(len(parts) - 2):
-			if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
 				base_idx = idx - 1 if 0 < idx and '_' == parts[idx - 1] else idx
 				r = Path(*parts[:base_idx]).resolve() if 0 < base_idx else r
 				break
-			if idx + 3 < len(parts) and parts[idx:idx + 4] in (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef')):
+			if idx + 3 < len(parts) and parts[idx:idx + 4] in (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯')):
 				r = Path(*parts[:idx]).resolve() if 0 < idx else r
 				break
 		return cls.__unwrap_dual_subdir(r) if r == res else r

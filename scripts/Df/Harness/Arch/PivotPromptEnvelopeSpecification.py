@@ -11,7 +11,7 @@ class PivotPromptEnvelopeSpecification:
 	MAX_TECH_CONTEXT_CHARS = 8000
 	__ENVELOPE_RE = re.compile(r'^\s*Run\s+arch-pivot-input\s+on\s+(?P<proj>"[^"\r\n]+"|\'[^\'\r\n]+\'|[^\s"\']+)\s+--package\s+(?P<pkg>"[^"\r\n]+"|\'[^\'\r\n]+\'|[^\s"\']+)\s+and\s+return\s+bare\s+JSON\s+StrategicPivotReport\.?\s*$')
 	__FORBIDDEN_PATH_CHARS_RE = re.compile(r'[;|&`?!=\r\n]|(?:^|\s)--')
-	__PIVOT_PKG_PATH_RE = re.compile(r'^(?:[A-Za-z]:[/\\]|/)?(?:[^\s"\';|&`?!]+[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\]pivot-[A-Za-z0-9._-]+\.json$', re.I)
+	__PIVOT_PKG_PATH_RE = re.compile(r'^(?:[A-Za-z]:[/\\]|/)?(?:[^\s"\';|&`?!]+[/\\])?ꘖ[/\\]data[/\\]arch-reviews[/\\]packages[/\\]pivot-[A-Za-z0-9._-]+\.json$', re.I)
 	__PIVOT_PKG_RE = re.compile(r'arch-reviews[/\\]packages[/\\]pivot-[A-Za-z0-9._-]+\.json', re.I)
 	# @used-by :meth:`PivotPromptEnvelopeSpecification.build_prompt()`
 	@staticmethod

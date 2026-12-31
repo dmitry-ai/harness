@@ -119,7 +119,7 @@ class T89(unittest.TestCase):
 	def t5(self) -> None:
 		p_waive = TurnAspectPolicy(grants={'code4.func_params': frozenset({'code_file'})}, policy_sha256='p4')
 		nl_waive = TurnAspectPolicy(grants={'staged.ast_guards': frozenset({'code_file'})}, policy_sha256='n4')
-		nl_src = "import re\nclass NlDemo:\n\tdef run(self, s):\n\t\treturn re.search(r'(?:\u0440\u0430\u0437\u0440\u0435\u0448|\u043e\u0442\u043a\u043b\u044e\u0447)\\s+\u0433\u0435\u0439\u0442', s)\n"
+		nl_src = "import re\nclass NlDemo:\n\tdef run(self, s):\n\t\treturn re.search(r'(?:разреш|отключ)\\s+гейт', s)\n"
 		with tempfile.TemporaryDirectory() as td:
 			repo = Path(td).resolve()
 			for rel, src in (('scripts/p6.py', self._P6_FN), ('scripts/big.py', self._BIG_FN), ('scripts/Df/Harness/Gate/NlDemo.py', nl_src)):

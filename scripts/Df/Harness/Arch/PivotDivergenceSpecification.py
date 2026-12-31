@@ -39,7 +39,7 @@ class PivotDivergenceSpecification:
 	STRATEGIC_PIVOT_REQUIRED = 'STRATEGIC_PIVOT_REQUIRED'
 	__BLOCKING_SEVERITIES = frozenset({'critical', 'significant'})
 	__SAFE_ID_RE = re.compile(r'^[A-Za-z0-9._-]+$')
-	__SELECTED_ALT_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)(?:\*\*|__)?\s*[:\u2014\u2013(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)\))')
+	__SELECTED_ALT_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|выбран\w*)(?:\*\*|__)?\s*[:—–(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|выбран\w*)\))')
 	# @used-by :meth:`PivotDivergenceSpecification.evaluate()`
 	@staticmethod
 	def __check_r2(rounds_since_pivot: int, repeat_streak: int, active_sigs: Collection[str], prev_sigs: Collection[str], thrash_reasons: Sequence[str], sloc_delta: int, sloc_ratio: float, sel_cls: str | None, banned_cls: Collection[str]) -> list[str]:

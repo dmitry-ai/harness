@@ -66,7 +66,7 @@ class T21(unittest.TestCase):
 		self.assertTrue(any(('ratchet' in e.lower() for e in CodeSizeChecker('scripts/old.py', T21._make_func('legacy_fn', 31), baseline_source=base_fn).check())))
 		big_fn = T21._make_func('oversized', 22)
 		self.assertTrue(any(('oversized' in e for e in CodeSizeChecker('scripts/m.py', big_fn).check())))
-		self.assertTrue(any(('oversized' in e for e in CodeSizeChecker('tests/1\u201320/9.py', big_fn).check())))
+		self.assertTrue(any(('oversized' in e for e in CodeSizeChecker('tests/1–20/9.py', big_fn).check())))
 		self.assertEqual([], CodeSizeChecker('scripts/ok.py', "def ok():\n\treturn 'a; b; c'\n").check())
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
@@ -182,8 +182,8 @@ class T21(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1294
 		huge = T21._HUGE
 		self.assertTrue(any(('300' in e for e in CodeSizeChecker('scripts/big.py', huge).check())))
-		self.assertEqual([], CodeSizeChecker('tests/1\u201320/9.py', huge, baseline_source=huge).check())
-		self.assertTrue(any(('ratchet' in e.lower() for e in CodeSizeChecker('tests/1\u201320/9.py', huge + T21._make_func('extra', 5), baseline_source=huge).check())))
+		self.assertEqual([], CodeSizeChecker('tests/1–20/9.py', huge, baseline_source=huge).check())
+		self.assertTrue(any(('ratchet' in e.lower() for e in CodeSizeChecker('tests/1–20/9.py', huge + T21._make_func('extra', 5), baseline_source=huge).check())))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
@@ -248,7 +248,7 @@ class T21(unittest.TestCase):
 	def t14(self) -> None:
 		rel = 'scripts/Df/Harness/Runtime/Demo.py'
 		self.assertTrue(InlinePythonBlobSpecification.is_target(rel))
-		self.assertFalse(InlinePythonBlobSpecification.is_target('tests/21\u201340/21.py'))
+		self.assertFalse(InlinePythonBlobSpecification.is_target('tests/21–40/21.py'))
 		self.assertFalse(InlinePythonBlobSpecification.is_target('scripts/Df/Harness/Gate/InlinePythonBlobSpecification.py'))
 		bad = ("import subprocess, sys\nsubprocess.run([sys.executable, '-I', '-c', 'import sys\\nprint(1)\\n'])\n", "import subprocess\nsubprocess.run(['python3', '-c', 'import os; print(os.getcwd())'])\n", "import subprocess, sys\nCODE = 'print(1)'\nsubprocess.run([sys.executable, '-c', CODE])\n", "def run(s):\n\texec(s)\n")
 		for src in bad:

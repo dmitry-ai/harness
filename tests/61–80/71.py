@@ -138,9 +138,9 @@ class T71(unittest.TestCase):
 	def t10(self) -> None:
 		root, store, m2v, _, _ = self._fixtures()
 		proj = root / 'proj_custom'
-		(proj / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'reference_policy': {'local_versions_root_var': 'CUSTOM_M2V'}, 'schema_version': 1}), encoding='utf-8')
-		(proj / '\ua616/paths.json').write_text(json.dumps({'variables': {'CUSTOM_M2V': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
+		(proj / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
+		(proj / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'reference_policy': {'local_versions_root_var': 'CUSTOM_M2V'}, 'schema_version': 1}), encoding='utf-8')
+		(proj / 'ꘖ/paths.json').write_text(json.dumps({'variables': {'CUSTOM_M2V': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
 		with patch.dict(os.environ, {'CUSTOM_M2V': '', 'M2_VERSIONS_ROOT': ''}), patch.object(MechanicalExemption, 'find_matching_recipes', return_value=[]):
 			self.assertTrue(WinAdaptationCatalog.matches_store_adaptation(store, store / 'pub/get.php', (self._GET_CLEAN, self._GET_ADAPT), project_root=proj))
 			self.assertEqual('canonical_win_adaptation', DiffExecutability.classify_text_diff(store / 'pub/get.php', self._GET_CLEAN, self._GET_ADAPT, repo_root=store, project_root=proj))
@@ -160,10 +160,10 @@ class T71(unittest.TestCase):
 	def t12(self) -> None:
 		root, _, m2v, _, _ = self._fixtures()
 		cwd_proj, cli_proj = (root / 'cwd_paths_only', root / 'cli_paths_only')
-		(cwd_proj / '\ua616').mkdir(parents=True, exist_ok=True)
-		(cwd_proj / '\ua616/paths.json').write_text(json.dumps({'version': 1}), encoding='utf-8')
-		(cli_proj / '\ua616').mkdir(parents=True, exist_ok=True)
-		(cli_proj / '\ua616/paths.json').write_text(json.dumps({'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
+		(cwd_proj / 'ꘖ').mkdir(parents=True, exist_ok=True)
+		(cwd_proj / 'ꘖ/paths.json').write_text(json.dumps({'version': 1}), encoding='utf-8')
+		(cli_proj / 'ꘖ').mkdir(parents=True, exist_ok=True)
+		(cli_proj / 'ꘖ/paths.json').write_text(json.dumps({'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
 		cli_store, _ = self._seed_composer_store(cli_proj)
 		with patch.dict(os.environ, {'M2_VERSIONS_ROOT': ''}), patch.object(MechanicalExemption, 'find_matching_recipes', return_value=[]):
 			self.assertEqual('canonical_win_adaptation', DiffExecutability.classify_text_diff(cli_store / 'pub/get.php', self._GET_CLEAN, self._GET_ADAPT, repo_root=cli_store, project_root=cwd_proj))
@@ -215,8 +215,8 @@ class T71(unittest.TestCase):
 	# @used-by :meth:`T71.t3()`
 	@staticmethod
 	def _seed_v2_repo(root: Path, origin_url: str) -> Path:
-		code = root / '\u2c0f/\u227b/\u2655/\u26ef'
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		code = root / 'Ⰿ/≻/♕/⛯'
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
 		(code / '.git').mkdir(parents=True, exist_ok=True)
 		(code / '.git/config').write_text(f'[remote "origin"]\n\turl = {origin_url}\n', encoding='utf-8')
 		(code / 'pub').mkdir(parents=True, exist_ok=True)

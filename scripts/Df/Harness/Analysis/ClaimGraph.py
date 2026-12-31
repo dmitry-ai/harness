@@ -15,7 +15,7 @@ import heapq
 import json
 import re
 _SECTIONS = ('identity', 'concerns', 'misconceptions', 'causes', 'methods')
-_DNS_RE = re.compile('(?i)\\bgetaddrinfo\\b|\\bnxdomain\\b|\\u043d\\u0435\\s+\\u0440\\u0435\\u0437\\u043e\\u043b\\u0432\\u0438\\u0442\\u0441\\u044f(?:\\s+\\u043d\\u0430\\s+\\u0443\\u0440\\u043e\\u0432\\u043d\\u0435\\s+dns)?|dns\\s+(?:resolution\\s+failed|\\u043d\\u0435\\s+\\u0440\\u0435\\u0437\\u043e\\u043b\\u0432)')
+_DNS_RE = re.compile('(?i)\\bgetaddrinfo\\b|\\bnxdomain\\b|не\\s+резолвится(?:\\s+на\\s+уровне\\s+dns)?|dns\\s+(?:resolution\\s+failed|не\\s+резолв)')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ClaimGraph:
 	# @used-by :func:`agent_tools.claims.contract_issues()`
@@ -96,7 +96,7 @@ class ClaimGraph:
 		if None is self.http_dns_error_cached:
 			found = False
 			if self.root:
-				http_root = Path(self.root).resolve() / '\ua616/KB/Evidence/HTTP'
+				http_root = Path(self.root).resolve() / 'ꘖ/KB/Evidence/HTTP'
 				if http_root.is_dir():
 					for obs_file in http_root.rglob('observation.json'):
 						try:

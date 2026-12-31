@@ -9,7 +9,7 @@ class SpecValidator:
 	__BACKTICK_RE = re.compile(r'`([^`\r\n]+)`')
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	__FENCE_LINE_RE = re.compile(r'^\s*(`{3,}|~{3,})')
-	__FIELD_LINE_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?([A-Za-z_ \u0400-\u04ff]+?)(?:\*\*|__)?\s*[:\u2014]\s*(?:\*\*|__)?\s*(.+?)\s*$')
+	__FIELD_LINE_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?([A-Za-z_ Ѐ-ӿ]+?)(?:\*\*|__)?\s*[:—]\s*(?:\*\*|__)?\s*(.+?)\s*$')
 	__IDENT_RE = re.compile(r'\b[A-Za-z_][A-Za-z0-9_./-]*\b')
 	__INLINE_CAT_RE = re.compile(r'\(\s*`?(Creational|Structural|Behavioral|Concurrency|Architectural)`?\s*\)', re.I)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
@@ -27,28 +27,28 @@ class SpecValidator:
 		'pattern': 'pattern',
 		'rationale': 'rationale',
 		'status': 'status',
-		'\u0432\u0437\u0430\u0438\u043c\u043e\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435': 'collaboration',
-		'\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435 \u0438\u0434\u0438\u043e\u043c\u044b': 'idiom_exception',
-		'\u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f': 'category',
-		'\u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435': 'intent',
-		'\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0439 \u043c\u0435\u0445\u0430\u043d\u0438\u0437\u043c': 'native_construct',
-		'\u043e\u0431\u043e\u0441\u043d\u043e\u0432\u0430\u043d\u0438\u0435': 'rationale',
-		'\u043f\u0430\u0442\u0442\u0435\u0440\u043d': 'pattern',
-		'\u043f\u0430\u0442\u0442\u0435\u0440\u043d \u043f\u0440\u043e\u0435\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f': 'pattern',
-		'\u043f\u043e\u0441\u043b\u0435\u0434\u0441\u0442\u0432\u0438\u044f': 'consequences',
-		'\u0441\u0442\u0430\u0442\u0443\u0441': 'status',
-		'\u0441\u0443\u0442\u044c': 'intent',
-		'\u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u0438': 'participants',
-		'\u044f\u0437\u044b\u043a\u043e\u0432\u043e\u0439 \u043c\u0435\u0445\u0430\u043d\u0438\u0437\u043c': 'native_construct',
+		'взаимодействие': 'collaboration',
+		'исключение идиомы': 'idiom_exception',
+		'категория': 'category',
+		'назначение': 'intent',
+		'нативный механизм': 'native_construct',
+		'обоснование': 'rationale',
+		'паттерн': 'pattern',
+		'паттерн проектирования': 'pattern',
+		'последствия': 'consequences',
+		'статус': 'status',
+		'суть': 'intent',
+		'участники': 'participants',
+		'языковой механизм': 'native_construct',
 	}
 	__MIN_RATIONALE_CHARS = 20
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
-	__REJECTED_HEAD_RE = re.compile(r'(?i)(?:\brejected(?:\s+alternatives?)?\b|\bexcluded\s+(?:options?|checks?)\b|\bcounter-?options?\b|\b(?:(?:architectural\s+)?paradigm\s+matrix|alternative\s+paradigms?)\b|\u043e\u0442\u043a\u043b\u043e\u043d[\u0451\u0435]\u043d|\u043e\u0442\u0432\u0435\u0440\u0433\u043d\u0443\u0442|\u0438\u0441\u043a\u043b\u044e\u0447[\u0451\u0435]\u043d\u043d(?:\u044b\u0435|\u044b\u0445)\s+(?:\u0432\u0430\u0440\u0438\u0430\u043d\u0442|\u043f\u0440\u043e\u0432\u0435\u0440\u043a)|\u043c\u0430\u0442\u0440\u0438\u0446\u0430\s+(?:\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0445\s+)?\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c|\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0435\s+\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c)')
+	__REJECTED_HEAD_RE = re.compile(r'(?i)(?:\brejected(?:\s+alternatives?)?\b|\bexcluded\s+(?:options?|checks?)\b|\bcounter-?options?\b|\b(?:(?:architectural\s+)?paradigm\s+matrix|alternative\s+paradigms?)\b|отклон[ёе]н|отвергнут|исключ[ёе]нн(?:ые|ых)\s+(?:вариант|проверк)|матрица\s+(?:архитектурных\s+)?парадигм|альтернативные\s+парадигм)')
 	__REQUIRED_PATTERN_FIELDS = ('pattern', 'category', 'intent', 'participants', 'collaboration', 'consequences')
-	__SELECTED_HEAD_RE = re.compile(r'(?i)(?:\(\s*(?:selected|winner|recommended|target)\s*\)|\[\s*(?:selected|winner|recommended|target)\s*\]|\b(?:selected|target)\s+architecture\b|\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430|\u0432\u044b\u0431\u0440\u0430\u043d\u043d\u0430\u044f\s+\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430|\(\s*(?:\u0432\u044b\u0431\u0440\u0430\u043d(?:\u043d\u044b\u0439)?|\u043f\u043e\u0431\u0435\u0434\u0438\u0442\u0435\u043b\u044c|\u0440\u0435\u043a\u043e\u043c\u0435\u043d\u0434\u0443\u0435\u043c\u044b\u0439)\s*\))')
-	__STATUS_REJ_RE = re.compile(r'(?i)^(?:rejected|\u043e\u0442\u043a\u043b\u043e\u043d|\u043e\u0442\u0432\u0435\u0440\u0433)')
-	__STATUS_SEL_RE = re.compile(r'(?i)^(?:selected|winner|recommended|\u0432\u044b\u0431\u0440\u0430\u043d|\u043f\u043e\u0431\u0435\u0434\u0438\u0442\u0435\u043b|\u0440\u0435\u043a\u043e\u043c\u0435\u043d\u0434)')
+	__SELECTED_HEAD_RE = re.compile(r'(?i)(?:\(\s*(?:selected|winner|recommended|target)\s*\)|\[\s*(?:selected|winner|recommended|target)\s*\]|\b(?:selected|target)\s+architecture\b|целевая\s+архитектура|выбранная\s+архитектура|\(\s*(?:выбран(?:ный)?|победитель|рекомендуемый)\s*\))')
+	__STATUS_REJ_RE = re.compile(r'(?i)^(?:rejected|отклон|отверг)')
+	__STATUS_SEL_RE = re.compile(r'(?i)^(?:selected|winner|recommended|выбран|победител|рекоменд)')
 	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_tier0()`

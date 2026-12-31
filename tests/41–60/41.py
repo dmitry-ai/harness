@@ -160,9 +160,9 @@ class T41(unittest.TestCase):
 		base = self._tmp_root('t6')
 		prim = self._seed_rules_primary(base)
 		ws = base / 'proj'
-		(ws / '\ua616').mkdir(parents=True)
+		(ws / 'ꘖ').mkdir(parents=True)
 		(ws / '.agents/rules').mkdir(parents=True)
-		(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(ws / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 		(ws / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Proj"\n---\n<!-- comment -->\n# Proj\nHello.\n', encoding='utf-8', newline='\n')
 		rep_bad = RulesAuditor(prim, workspace=ws).audit()
 		self.assertTrue((not rep_bad['valid']) and any(('NON_STRIPPED_HTML_COMMENT' == i['code'] and '.agents/rules/90-project.md' == i['file'] for i in rep_bad['issues'])))
@@ -255,13 +255,13 @@ class T41(unittest.TestCase):
 		t11_root = self._tmp_root('t11')
 		prim, ws = (t11_root / 'prim', t11_root / 'ws')
 		(prim / 'apps/demo/rules').mkdir(parents=True)
-		(ws / '\ua616').mkdir(parents=True)
+		(ws / 'ꘖ').mkdir(parents=True)
 		demo_r = (prim / 'apps/demo/rules/25-demo-deploy.md').resolve()
 		demo_r.write_text('---\ntrigger: model_decision\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8')
 		m_doc = {'aspects': [], 'deploy_rules': ['rules/25-demo-deploy.md'], 'deploy_subcommands': ['demo-push'], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}
 		(prim / 'apps/demo/app.json').write_text(json.dumps(m_doc), encoding='utf-8')
 		self.assertEqual((frozenset({'demo-push'}), (demo_r,), ()), (AppRegistry.deploy_subcommands(primary=prim), AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim), AppRegistry.deploy_rule_files_for_root(ws, primary=prim)))
-		(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+		(ws / 'ꘖ/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
 		self.assertEqual((demo_r,), AppRegistry.deploy_rule_files_for_root(ws, primary=prim))
 		(prim / 'apps/demo/app.json').write_text(json.dumps({**m_doc, 'deploy_rules': ['../../../rules/00-scope.md']}), encoding='utf-8')
 		with self.assertRaises(ValueError):
@@ -278,11 +278,11 @@ class T41(unittest.TestCase):
 	@staticmethod
 	def _seed_magento(root: Path) -> Path:
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg'):
+		for d in (root / 'ꘖ/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'version': 1}), encoding='utf-8')
+		(root / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'version': 1}), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		(store / '.gitignore').write_text('*\n!*/\n!/vendor/legacy/kept.php\n', encoding='utf-8', newline='\n')
 		return store

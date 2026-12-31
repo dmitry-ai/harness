@@ -39,11 +39,11 @@ _TD_PREFIX = str(_TD_ROOT)
 _PP_CACHE: dict[Path, object] = {}
 for _name in ('t1', 't2', 't3', 't4', 't4_active', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12'):
 	_r = _TD_ROOT / _name
-	for _d in (_r / '\ua616/data/turns', _r / '\ua616/data/scratch', _r / '\ua66e/\u227b/1\u201320', _r / '\ua66e/\u227a/1\u201320'):
+	for _d in (_r / 'ꘖ/data/turns', _r / 'ꘖ/data/scratch', _r / 'ꙮ/≻/1–20', _r / 'ꙮ/≺/1–20'):
 		_d.mkdir(parents=True, exist_ok=True)
 	_pp = _ORIG_PP(_r, registry=_REG, exact_root=True)
-	_PP_CACHE[_r] = _PP_CACHE[_r / '\ua66e'] = _pp
-	(dfh_state_dir(_r / '\ua66e') / 'answer-groups').mkdir(parents=True, exist_ok=True)
+	_PP_CACHE[_r] = _PP_CACHE[_r / 'ꙮ'] = _pp
+	(dfh_state_dir(_r / 'ꙮ') / 'answer-groups').mkdir(parents=True, exist_ok=True)
 # 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 class T64(unittest.TestCase):
 	_CID = '22222222-2222-2222-2222-222222222222'
@@ -120,7 +120,7 @@ class T64(unittest.TestCase):
 		req_dir, res_dir = dfh_journal_pair_dirs(sc['jdir'])
 		res_f, sib3 = (dfh_state_dir(sc['jdir']) / TURN_RESERVATIONS_FILE, dfh_step_file(res_dir, 3, directory=sc['jdir']))
 		pre = {p: p.read_bytes() for p in (sc['sf'], sc['sib_sf'], sc['sib_gf'], res_f, sib3)}
-		adm_dir = root / '\ua616/data/publication-admissions'
+		adm_dir = root / 'ꘖ/data/publication-admissions'
 		pre_adms = set(adm_dir.glob('*.json')) if adm_dir.is_dir() else set()
 		orig_run, calls = (Publisher.run, [0])
 		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
@@ -174,7 +174,7 @@ class T64(unittest.TestCase):
 		# 2026-12-27
 		# "Pre-seed module fixtures for slow unit test cases":
 		# https://github.com/dmitry-ai/harness/issues/1128
-		sc, scratch_f = (self._SC['t6'], root / '\ua616/data/scratch/restore-2.md')
+		sc, scratch_f = (self._SC['t6'], root / 'ꘖ/data/scratch/restore-2.md')
 		p = argparse.ArgumentParser()
 		self.assertTrue(dfh_add_registered_parsers(p.add_subparsers(dest='command'), target_cmd='journal-restore-conflict'))
 		ns_dry = p.parse_args(['journal-restore-conflict', str(root), '--turn-key', sc['tk'], '--response-file', str(scratch_f), '--journal', str(sc['jdir']), '--dry-run', '--consume-input'])
@@ -366,13 +366,13 @@ class T64(unittest.TestCase):
 	@classmethod
 	def _run_jr(cls, root: Path, jdir: Path, turns: list[dict], *, adopt_conflict: bool=False) -> dict:
 		native = {'active_turn_id': None, 'conversation_id': cls._CID, 'native_backend': 'C:/be-a6', 'platform': 'antigravity', 'primary': True, 'source_file': 'C:/be-a6/t.jsonl', 'turns': turns}
-		ops = {'directory': lambda _r, _d=None: jdir, 'folder': lambda _r: root / '\ua616/data/turns', 'locked': lambda _p: nullcontext(), 'title_sync_fn': lambda cid, title, backend=None: {'changed': False, 'conversation_id': cid, 'synced': True, 'title': title}}
+		ops = {'directory': lambda _r, _d=None: jdir, 'folder': lambda _r: root / 'ꘖ/data/turns', 'locked': lambda _p: nullcontext(), 'title_sync_fn': lambda cid, title, backend=None: {'changed': False, 'conversation_id': cid, 'synced': True, 'title': title}}
 		return JournalReconciler(root, cls._CID, journal_directory=jdir, adopt_conflict=adopt_conflict, preloaded_native=native, _ops=ops).run()
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`T64._seed_scenario()`
 	@classmethod
 	def _seed_conflict_turn(cls, root: Path, jdir: Path, tk: str, res_status: str=RELEASED_CONFLICT_STATUS) -> Path:
-		state_f = root / '\ua616/data/turns' / f'{tk}.json'
+		state_f = root / 'ꘖ/data/turns' / f'{tk}.json'
 		req = {'id': f'{cls._CID}-0', 'native_step': 0, 'text': 'Реализуй ꙮ.555'}
 		state = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'created_at': '2026-12-26T08:07:18+00:00', 'delegation_check': {'verified': True}, 'delivery': {'conflict_evidence': 'c.txt', 'detail': 'TEXT-1 mismatch', 'final_step': 520, 'retryable': False, 'source_file': '', 'verified': False}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(jdir), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': 0, 'native_turn_id': f'ag-{cls._CID}-0', 'platform': 'antigravity', 'prepared': None, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': [req], 'role': 'primary', 'status': 'conflict'}
 		state_f.write_bytes(json.dumps(state, ensure_ascii=False, indent=2).encode('utf-8'))
@@ -387,14 +387,14 @@ class T64(unittest.TestCase):
 		reqs, steps, start, j_state = (cfg['reqs'], cfg['steps'], cfg['start'], cfg['j_state'])
 		tk = dfh_turn_key({'conversation_id': cid, 'native_backend': 'C:/be-a6', 'platform': 'antigravity'}, {'turn_id': f'ag-{cid}-{start}'})
 		r_texts, r_ids, full = ([r['text'] for r in reqs], [r['id'] for r in reqs], cls._hdr_text(root, steps, cfg['conv'], cfg['body']))
-		req_b, res_b = (jdir / '\u227b/1\u201320', jdir / '\u227a/1\u201320')
+		req_b, res_b = (jdir / '≻/1–20', jdir / '≺/1–20')
 		for st, txt in zip(steps, r_texts):
 			(req_b / f'{st}.md').write_bytes(txt.encode('utf-8'))
 			(res_b / f'{st}.md').write_bytes(full.encode('utf-8'))
 		g_file = j_state / 'answer-groups' / f'native-{tk}.json'
 		g_file.write_bytes(json.dumps({'journal': str(jdir), 'request_ids': r_ids, 'requests': r_texts, 'response_sha256': dfh_hash(full.encode('utf-8')), 'status': 'complete', 'steps': list(steps), 'tokens': [f'tok-{st}' for st in steps], 'turn': f'native-{tk}', 'version': 1}, ensure_ascii=False, indent=2).encode('utf-8'))
 		rec = {'body_sha256': dfh_hash(cfg['body'].encode('utf-8')), 'group_file': str(g_file), 'group_sha256': dfh_hash(g_file.read_bytes()), 'journal_steps': list(steps), 'response_file': str(res_b / f'{steps[0]}.md'), 'response_sha256': dfh_hash(full.encode('utf-8'))}
-		st_f = root / '\ua616/data/turns' / f'{tk}.json'
+		st_f = root / 'ꘖ/data/turns' / f'{tk}.json'
 		st_f.write_bytes(json.dumps({'conversation_id': cid, 'delivery': dict(rec), 'journal': str(jdir), 'journal_record': dict(rec), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': start, 'native_turn_id': f'ag-{cid}-{start}', 'platform': 'antigravity', 'prepared': dict(rec), 'project_root': str(root), 'requests': reqs, 'status': 'delivered'}, ensure_ascii=False, indent=2).encode('utf-8'))
 		return (tk, st_f, g_file, rec['body_sha256'])
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
@@ -402,7 +402,7 @@ class T64(unittest.TestCase):
 	# @used-by tests/61–80/64.py
 	@classmethod
 	def _seed_scenario(cls, root: Path, res_status: str=RELEASED_CONFLICT_STATUS) -> dict:
-		jdir, j_state = (root / '\ua66e', dfh_state_dir(root / '\ua66e'))
+		jdir, j_state = (root / 'ꙮ', dfh_state_dir(root / 'ꙮ'))
 		cls._seed_delivered_group(root, jdir, cls._OTHER, {'body': '# 1. Другой диалог\n\nГотово.  \n', 'conv': '1', 'j_state': j_state, 'reqs': [{'id': f'{cls._OTHER}-0', 'native_step': 0, 'text': 'Привет'}], 'start': 0, 'steps': [1]})
 		sib_tk, sib_sf, sib_gf, sib_bsha = cls._seed_delivered_group(root, jdir, cls._CID, {'body': '# 1. Итог\n\nЗавершено полностью.  \n', 'conv': '3, 4', 'j_state': j_state, 'reqs': [{'id': f'{cls._CID}-521', 'native_step': 521, 'text': 'Пункт 1'}, {'id': f'{cls._CID}-588', 'native_step': 588, 'text': 'Пункт 2'}], 'start': 521, 'steps': [3, 4]})
 		tk = dfh_turn_key({'conversation_id': cls._CID, 'native_backend': 'C:/be-a6', 'platform': 'antigravity'}, {'turn_id': f'ag-{cls._CID}-0'})
@@ -411,4 +411,4 @@ class T64(unittest.TestCase):
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128
 T64._SC = {n: T64._seed_scenario(_TD_ROOT / n) for n in ('t1', 't2', 't3', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12')}
-(_TD_ROOT / 't6/\ua616/data/scratch/restore-2.md').write_text(T64._RESP_RU, encoding='utf-8')
+(_TD_ROOT / 't6/ꘖ/data/scratch/restore-2.md').write_text(T64._RESP_RU, encoding='utf-8')

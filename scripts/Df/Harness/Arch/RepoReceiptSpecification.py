@@ -90,9 +90,9 @@ class RepoReceiptSpecification:
 		r: Path | None = None
 		if not dfh_is_linked(cand_root):
 			c_res = cand_root.resolve()
-			cands = [c_res / '\ua616/data/arch-reviews/index.json', c_res / '_/\ua616/data/arch-reviews/index.json']
+			cands = [c_res / 'ꘖ/data/arch-reviews/index.json', c_res / '_/ꘖ/data/arch-reviews/index.json']
 			if c_res.name in ('code', '_'):
-				cands.append(c_res.parent / '_/\ua616/data/arch-reviews/index.json')
+				cands.append(c_res.parent / '_/ꘖ/data/arch-reviews/index.json')
 			r = next((p for p in cands if (not dfh_is_linked(p)) and p.is_file()), None)
 		return r
 	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`

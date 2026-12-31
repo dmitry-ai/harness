@@ -16,10 +16,10 @@ class TestLayoutSpecification:
 	PYTEST_CLASSES_GLOB = 'T[1-9]*'
 	PYTEST_FILES_GLOB = '[1-9]*.py'
 	PYTEST_FUNCTIONS_GLOB = 't[1-9]*'
-	SKIP_DIRS = frozenset({'.git', '.pytest_cache', '.venv', '__pycache__', 'live', 'node_modules', 'venv', '\ua616', '\ua66e', '\U0001f56e'})
+	SKIP_DIRS = frozenset({'.git', '.pytest_cache', '.venv', '__pycache__', 'live', 'node_modules', 'venv', 'ꘖ', 'ꙮ', '🕮'})
 	TEST_CLASS_RE = re.compile(r'^T[1-9][0-9]*$')
 	TEST_METHOD_RE = re.compile(r'^t[1-9][0-9]*$')
-	__BUCKET_RE = re.compile(r'^([1-9][0-9]*)\u2013([1-9][0-9]*)$')
+	__BUCKET_RE = re.compile(r'^([1-9][0-9]*)–([1-9][0-9]*)$')
 	__NUM_STEM_RE = re.compile(r'^[1-9][0-9]*$')
 	__PYTEST_SKIP_DIRS = frozenset({'.git', '.pytest_cache', '.venv', '__pycache__', 'node_modules', 'venv'})
 	# @used-by :meth:`TestLayoutSpecification.__discover_default()`
@@ -87,7 +87,7 @@ class TestLayoutSpecification:
 		if 1 > val:
 			raise ValueError(f'Test number must be >= 1, got {num}')
 		start = ((val - 1) // TestLayoutSpecification.BUCKET_SIZE) * TestLayoutSpecification.BUCKET_SIZE + 1
-		return f'{start}\u2013{start + TestLayoutSpecification.BUCKET_SIZE - 1}'
+		return f'{start}–{start + TestLayoutSpecification.BUCKET_SIZE - 1}'
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__target_args()`
 	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod

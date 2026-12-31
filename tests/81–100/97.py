@@ -98,7 +98,7 @@ class T97(unittest.TestCase):
 			root, be, tx, st = self._seed_workspace(td1)
 			res = self._run_stop(root, be, tx)
 			self.assertEqual(('continue', True), (res['decision'], '--blocked-report' in res['reason']))
-			(root / f"\ua616/data/turns/{st['key']}.json").unlink()
+			(root / f"ꘖ/data/turns/{st['key']}.json").unlink()
 			res_no = self._run_stop(root, be, tx)
 			self.assertEqual(('continue', True), (res_no['decision'], '--blocked-report' in res_no['reason']))
 			root3, be3, tx3, _ = self._seed_workspace(td3, prepared={'journal_steps': [1]}, status='preparation_unverified')
@@ -125,7 +125,7 @@ class T97(unittest.TestCase):
 			tx.write_bytes(b'{"type":"USER_INPUT","step_index":1}\n')
 			with self.assertRaises(ValueError):
 				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=self._fast_ops(root, self._corrupt_native_fn(exc=ValueError('ambiguous instance'))))
-			(root / f'\ua616/data/turns/{tk}.json').unlink()
+			(root / f'ꘖ/data/turns/{tk}.json').unlink()
 			with self.assertRaises(ValueError):
 				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=fail_ops)
 			with mock.patch('Df.Harness.Completion.CorruptTranscriptFallbackState.dfh_scan_child_trace_turn', return_value={'compaction': {}, 'delegation': {}, 'exec5_violations': [], 'http_fetch_violations': [], 'issue_actions': [], 'requests': [], 'start_step': 1, 'touched_files': [], 'turn_id': 'c1'}):
@@ -142,15 +142,15 @@ class T97(unittest.TestCase):
 			fail_fn = self._corrupt_native_fn(calls)
 			dfh_unchanged(root, {'conversation_id': self._CID, 'corrupt_transcript_fallback': True, 'native_backend': str(be), 'platform': 'antigravity'}, {'corrupt_transcript_fallback': True, 'requests': st['requests'], 'turn_id': 'turn-1'}, ops={'native': fail_fn})
 			self.assertEqual(0, calls['n'])
-			(root / f'\ua616/data/turns/{tk}-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
-			scratch = root / f'\ua616/data/scratch/answer-{tk}.md'
+			(root / f'ꘖ/data/turns/{tk}-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
+			scratch = root / f'ꘖ/data/scratch/answer-{tk}.md'
 			scratch.parent.mkdir(parents=True)
 			body = self._banner_body('# 1. External Transcript Blocker\n\nNative transcript JSONL is unreadable.  \n')
 			scratch.write_text(body, encoding='utf-8')
 			ops = {**self._fast_ops(root, fail_fn), 'begin': comp_mod.begin}
 			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
 				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
-			saved = json.loads((root / f'\ua616/data/turns/{tk}.json').read_text(encoding='utf-8'))
+			saved = json.loads((root / f'ꘖ/data/turns/{tk}.json').read_text(encoding='utf-8'))
 			self.assertEqual((True, 'prepared', 'blocked_report', True), (prep['ready'], prep['status'], prep['completion_kind'], saved.get('corrupt_transcript_fallback')))
 			self.assertEqual({'decision': 'allow'}, self._run_stop(root, be, tx))
 	# 2026-12-27
@@ -159,10 +159,10 @@ class T97(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		root = Path(self._case_dir('t5')) / 'proj'
-		cont, turns = (root / '\ua616/data/continuation.md', root / '\ua616/data/turns')
+		cont, turns = (root / 'ꘖ/data/continuation.md', root / 'ꘖ/data/turns')
 		turns.mkdir(parents=True)
 		cont.write_text('# 1. Blocker\n\nActive blocker: external transcript failed JSON parsing.  \nNext step: reopen session.  \n', encoding='utf-8')
-		pp = SimpleNamespace(continuation_md=cont, root=root, workflow_json=root / '\ua616/data/workflow.json')
+		pp = SimpleNamespace(continuation_md=cont, root=root, workflow_json=root / 'ꘖ/data/workflow.json')
 		fb_turn = {'conversation_id': self._CID, 'corrupt_transcript_fallback': True}
 		valid_body = self._banner_body('# 1. Blocker\n\nStopGate caught ValueError in TurnScanner on corrupt JSONL.  \n')
 		self.assertEqual([], dfh_blocked_report_issues(pp, valid_body, is_finalized=False, turn=fb_turn, workflow_exists=False))
@@ -184,9 +184,9 @@ class T97(unittest.TestCase):
 	def t6(self) -> None:
 		root, _, _, st = self._seed_workspace(self._case_dir('t6'))
 		tk = st['key']
-		args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'\ua616/data/scratch/answer-{tk}.md'), turn_key=None)
+		args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'ꘖ/data/scratch/answer-{tk}.md'), turn_key=None)
 		self.assertEqual((self._CID, tk), _resolve_cli_turn_context(args, {'settings': lambda: self._SETTINGS}))
-		bad_args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'\ua616/data/scratch/answer-{tk}.md'), turn_key='0' * 40)
+		bad_args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'ꘖ/data/scratch/answer-{tk}.md'), turn_key='0' * 40)
 		with self.assertRaises(ValueError):
 			_resolve_cli_turn_context(bad_args, {'settings': lambda: self._SETTINGS})
 		with mock.patch.object(comp_mod, 'dfh_begin', return_value={'ok': True}) as m_beg:
@@ -204,13 +204,13 @@ class T97(unittest.TestCase):
 		root2, be2, _, _ = self._SC['t7b']
 		with self._hermetic(td1, light_check=True):
 			self.assertEqual('continue', self._run_stop(root, be, tx)['decision'])
-			scratch, body = (root / f"\ua616/data/scratch/answer-{st['key']}.md", self._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'))
+			scratch, body = (root / f"ꘖ/data/scratch/answer-{st['key']}.md", self._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'))
 			ops = {**{k: v for k, v in self._fast_ops(root, None).items() if 'native' != k}, 'begin': comp_mod.begin}
 			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
 				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
 			self.assertEqual((True, 'prepared', {'decision': 'allow'}), (prep['ready'], prep['status'], self._run_stop(root, be, tx)))
-			self.assertTrue(json.loads((root / f"\ua616/data/turns/{st['key']}.json").read_text(encoding='utf-8')).get('corrupt_transcript_fallback'))
-			fb = CorruptTranscriptFallbackState.scan_or_fallback(root2, {'backend': str(be2), 'blocked_report': True, 'conversation': self._CID, 'platform': 'antigravity'}, {'folder': lambda _r: root2 / '\ua616/data/turns', 'settings': lambda: self._SETTINGS})
+			self.assertTrue(json.loads((root / f"ꘖ/data/turns/{st['key']}.json").read_text(encoding='utf-8')).get('corrupt_transcript_fallback'))
+			fb = CorruptTranscriptFallbackState.scan_or_fallback(root2, {'backend': str(be2), 'blocked_report': True, 'conversation': self._CID, 'platform': 'antigravity'}, {'folder': lambda _r: root2 / 'ꘖ/data/turns', 'settings': lambda: self._SETTINGS})
 			self.assertEqual((True, 1), (fb.get('corrupt_transcript_fallback'), len(fb.get('turns') or ())))
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
@@ -290,7 +290,7 @@ class T97(unittest.TestCase):
 	# @used-by :meth:`T97.t7()`
 	@classmethod
 	def _fast_ops(cls, root: Path, native_fn) -> dict:
-		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
+		tdir, jdir = (root / 'ꘖ/data/turns', root / 'ꙮ')
 		# @used-by :meth:`T97._fast_ops()`
 		def _rec(*args, **_kw):
 			rf = jdir / '1.md'
@@ -315,7 +315,7 @@ class T97(unittest.TestCase):
 			for tgt, val in patches:
 				st.enter_context(mock.patch(tgt, return_value=val))
 			st.enter_context(mock.patch('Df.Harness.lib.hook_stop_ops.dfh_is_tracked_workspace', side_effect=lambda r, **_k: (True, Path(r))))
-			st.enter_context(mock.patch('Df.Harness.lib.journal.dfh_turns_dir', side_effect=lambda r, **_k: Path(r) / '\ua616/data/turns'))
+			st.enter_context(mock.patch('Df.Harness.lib.journal.dfh_turns_dir', side_effect=lambda r, **_k: Path(r) / 'ꘖ/data/turns'))
 			if light_check:
 				st.enter_context(mock.patch('agent_tools.gates.run_answer_gates', return_value=([], {})))
 				st.enter_context(mock.patch('Df.Harness.lib.completion_commands._collect_check_payload', return_value={}))
@@ -373,16 +373,16 @@ class T97(unittest.TestCase):
 	@classmethod
 	def _seed_workspace(cls, td: str, *, status: str='open', prepared: dict | None=None, opt_out: bool=False) -> tuple[Path, Path, Path, dict]:
 		root = Path(td) / 'proj'
-		turns, be = (root / '\ua616/data/turns', Path(td) / 'ag')
+		turns, be = (root / 'ꘖ/data/turns', Path(td) / 'ag')
 		turns.mkdir(parents=True)
-		(root / '\ua66e').mkdir()
-		(root / '\ua616/data/continuation.md').write_text('# 1. Blocker\n\nActive blocker: external transcript failed JSON parsing mid-turn.  \nNext step: restart IDE session.  \n', encoding='utf-8')
+		(root / 'ꙮ').mkdir()
+		(root / 'ꘖ/data/continuation.md').write_text('# 1. Blocker\n\nActive blocker: external transcript failed JSON parsing mid-turn.  \nNext step: restart IDE session.  \n', encoding='utf-8')
 		tx = be / f'brain/{cls._CID}/.system_generated/logs/transcript_full.jsonl'
 		tx.parent.mkdir(parents=True)
 		tx.write_bytes(b'{"type":"USER_INPUT","step_index":1}\n{corrupt_json\n')
 		req = {'id': f'ag:{cls._CID}:1', 'native_step': 1, 'project_binding': {'kind': 'explicit-project-root', 'root': str(root)}, 'text': 'Fix issue'}
 		tk = dfh_turn_key({'conversation_id': cls._CID, 'native_backend': str(be), 'platform': 'antigravity'}, {'turn_id': 'turn-1'})
-		st = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'code_lifecycle_check': {'issues': [], 'similar_projects': {'peers': [], 'verified': True}, 'touched_repos': {}, 'verified': True, 'violations': []}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'created_at': '2026-12-27T18:00:00+00:00', 'delegation_check': {'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'git_optional_locks_env': '0', 'http_fetch_check': {'verified': True, 'violations': []}, 'instruction_snapshot': {}, 'issue_first_check': {'repos': {}, 'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'journal_required': not opt_out, 'key': tk, 'native_backend': str(be), 'native_start_step': 1, 'native_turn_id': 'turn-1', 'platform': 'antigravity', 'prepared': prepared, 'project_root': str(root), 'quota_start': None, 'requests': [req], 'required_completion': ['answer-prepare', 'native-delivery-check'], 'role': 'primary', 'status': status, 'tdd_check': {'scopes': {}, 'verified': True, 'violations': []}}
+		st = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'code_lifecycle_check': {'issues': [], 'similar_projects': {'peers': [], 'verified': True}, 'touched_repos': {}, 'verified': True, 'violations': []}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'created_at': '2026-12-27T18:00:00+00:00', 'delegation_check': {'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'git_optional_locks_env': '0', 'http_fetch_check': {'verified': True, 'violations': []}, 'instruction_snapshot': {}, 'issue_first_check': {'repos': {}, 'verified': True, 'violations': []}, 'journal': str(root / 'ꙮ'), 'journal_required': not opt_out, 'key': tk, 'native_backend': str(be), 'native_start_step': 1, 'native_turn_id': 'turn-1', 'platform': 'antigravity', 'prepared': prepared, 'project_root': str(root), 'quota_start': None, 'requests': [req], 'required_completion': ['answer-prepare', 'native-delivery-check'], 'role': 'primary', 'status': status, 'tdd_check': {'scopes': {}, 'verified': True, 'violations': []}}
 		if None is not prepared:
 			st.update({'completion_kind': 'blocked_report', 'readiness_check': {'checked_at': '2026-12-27T18:01:00+00:00', 'detail': 'ok', 'verified': 'prepared' == status}})
 		(turns / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
@@ -390,8 +390,8 @@ class T97(unittest.TestCase):
 T97._SC['t7a'] = T97._seed_workspace(T97._case_dir('t7a'))
 T97._seed_ag_db(T97._SC['t7a'][1], T97._SC['t7a'][0])
 T97._SC['t7a'][2].write_bytes(b'{"type":"USER_INPUT","step_index":1,"content":"Fix issue"}\n[1, 2]\n')
-(T97._SC['t7a'][0] / '\ua616/data/scratch').mkdir(parents=True, exist_ok=True)
-(T97._SC['t7a'][0] / f"\ua616/data/scratch/answer-{T97._SC['t7a'][3]['key']}.md").write_text(T97._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'), encoding='utf-8')
+(T97._SC['t7a'][0] / 'ꘖ/data/scratch').mkdir(parents=True, exist_ok=True)
+(T97._SC['t7a'][0] / f"ꘖ/data/scratch/answer-{T97._SC['t7a'][3]['key']}.md").write_text(T97._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'), encoding='utf-8')
 T97._SC['t7b'] = T97._seed_workspace(T97._case_dir('t7b'))
 T97._seed_ag_db(T97._SC['t7b'][1], T97._SC['t7b'][0], with_user=False)
 T97._SC['t7b'][2].write_bytes(b'[1, 2]\n')

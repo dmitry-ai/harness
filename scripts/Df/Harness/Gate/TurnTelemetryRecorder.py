@@ -90,10 +90,10 @@ class TurnTelemetryRecorder:
 	@staticmethod
 	def __is_meta_write_path(abs_p: Path) -> bool:
 		parts = abs_p.parts
-		if '.git' in parts or '\ua66e' in parts:
+		if '.git' in parts or 'ꙮ' in parts:
 			r = True
-		elif '\ua616' in parts:
-			idx = next((i for i in range(len(parts) - 1, -1, -1) if '\ua616' == parts[i]), -1)
+		elif 'ꘖ' in parts:
+			idx = next((i for i in range(len(parts) - 1, -1, -1) if 'ꘖ' == parts[i]), -1)
 			tail = parts[idx + 1:]
 			r = not (3 < len(tail) and ('data', 'worktrees') == tail[:2])
 		else:

@@ -63,10 +63,10 @@ class T118(unittest.TestCase):
 	def t3(self) -> None:
 		root = self._tmp_root('m1_orch')
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store):
+		for d in (root / 'ꘖ/apps/magento', store):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://loc/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://loc/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		pdir = PayloadWorkspace.stage_files(root / 'st', {'app/code/A/B/etc/db_schema.xml': b'<schema/>'})
 		seen: list[str] = []
@@ -100,10 +100,10 @@ class T118(unittest.TestCase):
 	def t5(self) -> None:
 		root = self._tmp_root('m2_orch')
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc'):
+		for d in (root / 'ꘖ/apps/magento', store / 'vendor/ngp/core/etc'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod'}}, 'schema_version': 1}), encoding='utf-8')
 		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.10'}), encoding='utf-8')
 		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="NGP_Core"/></config>', encoding='utf-8')
 		orch = MagentoDeployOrchestrator(root, store_root=store, config=MagentoProjectConfig.load(root), git_blob_fn=lambda _r, _p: None)
@@ -138,10 +138,10 @@ class T118(unittest.TestCase):
 	def t7(self) -> None:
 		root = self._tmp_root('m3_orch')
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store):
+		for d in (root / 'ꘖ/apps/magento', store):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_headers': {'X-Probe': '1'}, 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_headers': {'X-Probe': '1'}, 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		pdir = PayloadWorkspace.stage_files(root / 'st', {'app/code/A/B/etc/db_schema.xml': b'<schema/>'})
 		seq = [SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=51\n', stderr=''), SimpleNamespace(returncode=0, stdout='{"done":true,"exit_code":1,"irreversible":false,"mutated":false,"ok":false,"phase":"composer","rolled_back":true}\n', stderr=''), SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=52\n', stderr=''), SimpleNamespace(returncode=0, stdout='{"done":true,"exit_code":1,"irreversible":true,"mutated":true,"ok":false,"phase":"setup_upgrade","rolled_back":false}\n', stderr='')]
@@ -161,12 +161,12 @@ class T118(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		root = self._tmp_root('m4_guards')
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': (root / 's').as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': (root / 's').as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
 		rec = MagentoEmergencyRecoverer(root, transport=SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout='', stderr='')), verifier=StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 8, 'errors': [], 'ok': True, 'status': 200, 'url': u}))
 		r_loc = rec.recover('local')
 		self.assertTrue((not r_loc['valid']) and any(('RECOVER_REMOTE_ONLY' in e for e in r_loc['errors'])))
-		leases = DualEnvironmentLease(root / '\ua616/data/deploy/leases')
+		leases = DualEnvironmentLease(root / 'ꘖ/data/deploy/leases')
 		leases.acquire('production', owner='other-agent', env_kind='remote')
 		r_act = rec.recover('production')
 		self.assertTrue((not r_act['valid']) and any(('ACTIVE_LEASE_RECOVERY_REQUIRES_FORCE' in e for e in r_act['errors'])))
@@ -181,9 +181,9 @@ class T118(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		root = self._tmp_root('m4_exec')
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_headers': {'X-Key': 'ok'}, 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
-		leases = DualEnvironmentLease(root / '\ua616/data/deploy/leases')
+		(root / 'ꘖ').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_headers': {'X-Key': 'ok'}, 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		leases = DualEnvironmentLease(root / 'ꘖ/data/deploy/leases')
 		leases.quarantine('production', owner='a', reason='hung')
 		scripts, code = ([], {'status': 503})
 		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: (scripts.append(str(kw.get('input_text') or '')) or SimpleNamespace(returncode=0, stdout='RECOVER_OK\n', stderr='')))

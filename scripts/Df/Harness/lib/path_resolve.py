@@ -28,10 +28,10 @@ def _build_or_fetch_project_paths(path_or_root: str | Path, reg: Any, env: dict[
 	return pp
 # @used-by :func:`dfh_relocated_harness_code_dirs()`
 def _collect_relocated_code_candidates(cur_code: Path | None, reg: Any) -> list[str]:
-	v2_rels = ('\u2c0f/\u227b/\u2655/\u26ef', 'Artifacts/\u227b/Deliverables/\u26ef', 'code')
+	v2_rels = ('Ⰿ/≻/♕/⛯', 'Artifacts/≻/Deliverables/⛯', 'code')
 	cands: list[str] = []
 	if None is not cur_code:
-		base = cur_code.parents[3] if cur_code.parts[-4:] in (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef')) else (cur_code.parent if 'code' == cur_code.name else None)
+		base = cur_code.parents[3] if cur_code.parts[-4:] in (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯')) else (cur_code.parent if 'code' == cur_code.name else None)
 		if None is not base:
 			cands.extend((str(base / rel) for rel in v2_rels))
 	if reg.resolved_variables.get('HARNESS_ROOT'):
@@ -314,9 +314,9 @@ def dfh_relocated_roots(*, registry: Any=None) -> dict[str, str]:
 # @used-by :func:`agent_tools.path_cache.resolve_journal_data_dir()`
 def dfh_resolve_journal_data_dir(eff: Path) -> Path:
 	fast_root = None
-	if '\ua66e' == eff.name and eff.parent.is_dir():
+	if 'ꙮ' == eff.name and eff.parent.is_dir():
 		cand = eff.parent.parent if '_' == eff.parent.name and eff.parent.parent.is_dir() else eff.parent
-		if ((cand / '\ua616').is_dir() or (cand / '.agents').is_dir() or (cand / '\U0001f56e').is_dir() or (cand / '_/\ua616').is_dir()) and None is dfh_workspace_override(cand):
+		if ((cand / 'ꘖ').is_dir() or (cand / '.agents').is_dir() or (cand / '🕮').is_dir() or (cand / '_/ꘖ').is_dir()) and None is dfh_workspace_override(cand):
 			fast_root = cand
 	return dfh_project_paths(fast_root, exact_root=True).data_dir if None is not fast_root else dfh_project_paths(eff).data_dir
 # @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_infer_project_root()`

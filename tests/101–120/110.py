@@ -100,7 +100,7 @@ class T110(unittest.TestCase):
 		pend_pkg = {'p1': {'issue_url': self._ISSUE, 'parent_id': self._CID, 'recorded_at': '2026-12-28T02:00:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff'}}
 		p_root, p_turn = self._seed_case('pending_cd', {'packages': pend_pkg, 'with_design': True})
 		bad_root, bad_turn = self._seed_case('digest_mismatch', {'override_sha': '0' * 64})
-		del_wt = str(self._TMP / '\ua616/data/worktrees/gone-wt')
+		del_wt = str(self._TMP / 'ꘖ/data/worktrees/gone-wt')
 		sup_pkg = {'p0': {'issue_url': self._ISSUE, 'parent_id': self._CID, 'recorded_at': '2026-12-28T00:10:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff', 'target_repo': del_wt}}
 		s_root, s_turn = self._seed_case('superseded_wt', {'packages': sup_pkg})
 		with self._fast_ctx():
@@ -124,7 +124,7 @@ class T110(unittest.TestCase):
 		RepoReceiptSpecification.merge_approved_modules(d2, {'dmitry-ai/harness::scripts/a.py': older}, b2)
 		self.assertEqual(newer['sha256'], d1['dmitry-ai/harness::scripts/a.py']['sha256'])
 		self.assertEqual(d1, d2)
-		f1, f2 = (self._TMP / 'm1/\ua616/data/arch-reviews/index.json', self._TMP / 'm2/\ua616/data/arch-reviews/index.json')
+		f1, f2 = (self._TMP / 'm1/ꘖ/data/arch-reviews/index.json', self._TMP / 'm2/ꘖ/data/arch-reviews/index.json')
 		for fp, pay in ((f1, {'approved_modules': {'dmitry-ai/harness::scripts/a.py': older}, 'packages': {'k1': {'state': 'recorded'}}}), (f2, {'approved_modules': {'scripts/a.py': newer}, 'packages': {'k2': {'state': 'dispatched'}}})):
 			fp.parent.mkdir(parents=True, exist_ok=True)
 			fp.write_text(json.dumps(pay), encoding='utf-8')
@@ -172,7 +172,7 @@ class T110(unittest.TestCase):
 		stack.enter_context(patch('Df.Harness.lib.path_template.dfh_is_linked', return_value=False))
 		stack.enter_context(patch('Df.Harness.Arch.AuditReportReceiptLedger.dfh_is_linked', return_value=False))
 		stack.enter_context(patch.object(_warm_ror, 'resolve_repo_owner', side_effect=lambda p, **_k: root or Path(p)))
-		stack.enter_context(patch.object(Enforcement, 'arch_index_paths', side_effect=lambda r, _c=None: [Path(r) / '\ua616/data/arch-reviews/index.json'] if None is not r else []))
+		stack.enter_context(patch.object(Enforcement, 'arch_index_paths', side_effect=lambda r, _c=None: [Path(r) / 'ꘖ/data/arch-reviews/index.json'] if None is not r else []))
 		return stack
 	# 2026-12-28
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
@@ -191,7 +191,7 @@ class T110(unittest.TestCase):
 		else:
 			cfg = opts or {}
 			root = cls._TMP / name
-			ar = root / '\ua616/data/arch-reviews'
+			ar = root / 'ꘖ/data/arch-reviews'
 			(ar / 'packages').mkdir(parents=True, exist_ok=True)
 			(root / 'rules').mkdir(parents=True, exist_ok=True)
 			(root / 'rules/12-architecture.md').write_text('# Arch\n', encoding='utf-8')
@@ -210,7 +210,7 @@ class T110(unittest.TestCase):
 	def _write_index(cls, root: Path, ar: Path, cfg: dict, hashes: dict[str, str]) -> None:
 		owner, iss = (cfg.get('owner', cls._CID), cfg.get('issue_url', cls._ISSUE))
 		repo = str(cfg.get('repo', root))
-		pkg_rel, d_rel = ('\ua616/data/arch-reviews/packages/cd-1.json', '\ua616/data/arch-reviews/packages/des-1.json')
+		pkg_rel, d_rel = ('ꘖ/data/arch-reviews/packages/cd-1.json', 'ꘖ/data/arch-reviews/packages/des-1.json')
 		(root / pkg_rel).write_text(json.dumps({'issue_url': iss, 'module_hashes': hashes, 'subject_kind': 'code_diff', 'target_repo': repo}), encoding='utf-8')
 		(root / d_rel).write_text(json.dumps({'declared_participants': [*hashes, 'AuditReportReceiptLedger'], 'issue_url': cls._PARENT, 'spec_text': cls._design_spec(list(hashes)), 'subject_kind': 'design'}), encoding='utf-8')
 		app_mods = {f"{cfg.get('slug', 'dmitry-ai/harness')}::{m}": {'issue_url': iss, 'recorded_at': '2026-12-28T01:00:00+00:00', 'sha256': cfg.get('override_sha', h)} for m, h in hashes.items()}
@@ -219,7 +219,7 @@ class T110(unittest.TestCase):
 			subjs['d1'] = {'issue_url': cls._PARENT, 'kind': 'design', 'package': d_rel, 'parent_id': owner, 'recorded_at': '2026-12-28T00:50:00+00:00', 'review_id': 'r0'}
 		idx = {'approved_modules': app_mods, 'approved_subjects': subjs, 'open_findings': list(cfg.get('open_findings') or ()), 'packages': dict(cfg.get('packages') or {}), 'reviews': [{'parent_id': owner, 'review_id': 'r1'}]}
 		(ar / 'index.json').write_text(json.dumps(idx), encoding='utf-8')
-for _n, _o in (('happy', None), ('f1_bypass', {'with_design': True}), ('f3_smuggle', None), ('f10_html', None), ('ro_block', {'readonly': True}), ('foreign_block', {'owner': '22222222-2222-4222-8222-222222222222'}), ('pending_cd', {'packages': {'p1': {'issue_url': T110._ISSUE, 'parent_id': T110._CID, 'recorded_at': '2026-12-28T02:00:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff'}}, 'with_design': True}), ('digest_mismatch', {'override_sha': '0' * 64}), ('superseded_wt', {'packages': {'p0': {'issue_url': T110._ISSUE, 'parent_id': T110._CID, 'recorded_at': '2026-12-28T00:10:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff', 'target_repo': str(T110._TMP / '\ua616/data/worktrees/gone-wt')}}}), ('reg_and_spec', {'with_design': True})):
+for _n, _o in (('happy', None), ('f1_bypass', {'with_design': True}), ('f3_smuggle', None), ('f10_html', None), ('ro_block', {'readonly': True}), ('foreign_block', {'owner': '22222222-2222-4222-8222-222222222222'}), ('pending_cd', {'packages': {'p1': {'issue_url': T110._ISSUE, 'parent_id': T110._CID, 'recorded_at': '2026-12-28T02:00:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff'}}, 'with_design': True}), ('digest_mismatch', {'override_sha': '0' * 64}), ('superseded_wt', {'packages': {'p0': {'issue_url': T110._ISSUE, 'parent_id': T110._CID, 'recorded_at': '2026-12-28T00:10:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff', 'target_repo': str(T110._TMP / 'ꘖ/data/worktrees/gone-wt')}}}), ('reg_and_spec', {'with_design': True})):
 	T110._seed_case(_n, _o)
 if '__main__' == __name__:
 	unittest.main()

@@ -17,10 +17,10 @@ class WinAdaptationCatalog:
 	MONOREPO_CANONICAL_PATHS = ('pub/get.php', 'setup/src/Magento/Setup/Module/Di/Code/Reader/ClassesScanner.php', 'lib/internal/Magento/Framework/Image/Adapter/Gd2.php', 'lib/internal/Magento/Framework/Interception/PluginListGenerator.php', 'lib/internal/Magento/Framework/View/Element/Template/File/Validator.php', 'app/code/Magento/Catalog/Model/View/Asset/Image.php')
 	SOURCE_OF_TRUTH_URL = WinAdaptationRecipes.SOURCE_OF_TRUTH_URL
 	__CANONICAL_BY_LOWER = {p.lower(): p for p in (*CANONICAL_PATHS, *MONOREPO_CANONICAL_PATHS)}
-	__CONFIG_MARKERS = ('\ua616/apps/magento/config.json', '_/\ua616/apps/magento/config.json')
+	__CONFIG_MARKERS = ('ꘖ/apps/magento/config.json', '_/ꘖ/apps/magento/config.json')
 	__HANDLERS = {'pub/get.php': WinAdaptationRecipes.apply_get_php, 'setup/src/Magento/Setup/Module/Di/Code/Reader/ClassesScanner.php': WinAdaptationRecipes.apply_scanner, 'vendor/magento/framework/Image/Adapter/Gd2.php': WinAdaptationRecipes.apply_gd2, 'vendor/magento/framework/Interception/PluginListGenerator.php': WinAdaptationRecipes.apply_plugin_list, 'vendor/magento/framework/View/Element/Template/File/Validator.php': WinAdaptationRecipes.apply_validator, 'vendor/magento/module-catalog/Model/View/Asset/Image.php': WinAdaptationRecipes.apply_image_asset}
 	__KEY_IMAGE = 'vendor/magento/module-catalog/Model/View/Asset/Image.php'
-	__OVERLAY_MARKERS = ('\ua616/paths.json', '_/\ua616/paths.json', '.agents/paths.json')
+	__OVERLAY_MARKERS = ('ꘖ/paths.json', '_/ꘖ/paths.json', '.agents/paths.json')
 	__RECIPE_KEY_BY_LOWER = {**{p.lower(): p for p in CANONICAL_PATHS}, **{m.lower(): c for c, m in zip(CANONICAL_PATHS, MONOREPO_CANONICAL_PATHS)}}
 	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	# @used-by :meth:`WinAdaptationCatalog.matches_canonical_adaptation()`

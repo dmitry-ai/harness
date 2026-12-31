@@ -242,7 +242,7 @@ class T46(unittest.TestCase):
 	def t11(self) -> None:
 		root = self._dir('t11')
 		store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
-		env_p = root / '\ua616/environments.json'
+		env_p = root / 'ꘖ/environments.json'
 		envs = json.loads(env_p.read_text(encoding='utf-8'))
 		envs['environments']['production']['expected_env_drift'] = ['pub/custom.ini']
 		env_p.write_text(json.dumps(envs), encoding='utf-8')
@@ -264,7 +264,7 @@ class T46(unittest.TestCase):
 	def t12(self) -> None:
 		root = self._dir('t12')
 		store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
-		env_p = root / '\ua616/environments.json'
+		env_p = root / 'ꘖ/environments.json'
 		base_envs = json.loads(env_p.read_text(encoding='utf-8'))
 		for bad_val in (['../bad'], ['pub/dir/'], {'a': 1}, 123, [123]):
 			envs = json.loads(json.dumps(base_envs))
@@ -331,11 +331,11 @@ class T46(unittest.TestCase):
 	# @used-by tests/41–60/46.py
 	@staticmethod
 	def _seed_store(root: Path, local_ver: str='2.4.3', ref_ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
-		store, ref_root = (root / 'site/2025-09-03/\u26ef', root / 'm2v')
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_root / ref_ver / 'vendor/magento/module-email'):
+		store, ref_root = (root / 'site/2025-09-03/⛯', root / 'm2v')
+		for d in (root / 'ꘖ/apps/magento', store / 'app/etc', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_root / ref_ver / 'vendor/magento/module-email'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2262'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2262'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': local_ver}]}), encoding='utf-8')
 		(ref_root / ref_ver / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ref_ver}]}), encoding='utf-8')
 		return (store, ref_root, MagentoProjectConfig.load(root))

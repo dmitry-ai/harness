@@ -6,13 +6,13 @@ from Df.Harness.Grounding.HeadingNode import HeadingNode
 import re
 _ARABIC_BARE_RE = re.compile(r'^(\d+(?:\.\d+)*)\.?$')
 _ARABIC_TITLED_RE = re.compile(r'^(\d+(?:\.\d+)*)(?:\.\s+|\s+(?!\.))(\S.*)$')
-_PART1_BODY_RE = re.compile(r'(?i)^(?:\u0447\u0442\u043e\s+\u0441\u0434\u0435\u043b\u0430\u043d\u043e|\u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e|\u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\w*|completed\s+work|work\s+completed|done|what\s+was\s+done)\b')
-_PART2_BODY_RE = re.compile(r'(?i)^(?:\u043d\u043e\u0432\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b|\u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u043d\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b|\u0432\u044b\u044f\u0432\u043b\u0435\u043d\u043d\u044b\u0435\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b|newly\s+discovered\s+problems|new\s+problems|discovered\s+problems)\b')
+_PART1_BODY_RE = re.compile(r'(?i)^(?:что\s+сделано|выполнено|результат\w*|completed\s+work|work\s+completed|done|what\s+was\s+done)\b')
+_PART2_BODY_RE = re.compile(r'(?i)^(?:новые\s+проблемы|обнаруженные\s+проблемы|выявленные\s+проблемы|newly\s+discovered\s+problems|new\s+problems|discovered\s+problems)\b')
 _ROMAN_BARE_RE = re.compile(r'^([^\s./]+)(?:/([^\s./]+))?\.?$')
 _ROMAN_CHAR_VALS = {'C': 100, 'D': 500, 'I': 1, 'L': 50, 'M': 1000, 'V': 5, 'X': 10}
 _ROMAN_TITLED_RE = re.compile(r'^([^\s./]+)(?:/([^\s./]+))?\.\s+(\S.*)$')
 _ROMAN_VALS = (('M', 1000), ('CM', 900), ('D', 500), ('CD', 400), ('C', 100), ('XC', 90), ('L', 50), ('XL', 40), ('X', 10), ('IX', 9), ('V', 5), ('IV', 4), ('I', 1))
-_UNI_ROMAN_MAP = {'\u2160': 'I', '\u2161': 'II', '\u2162': 'III', '\u2163': 'IV', '\u2164': 'V', '\u2165': 'VI', '\u2166': 'VII', '\u2167': 'VIII', '\u2168': 'IX', '\u2169': 'X', '\u216a': 'XI', '\u216b': 'XII', '\u216c': 'L', '\u216d': 'C', '\u216e': 'D', '\u216f': 'M'}
+_UNI_ROMAN_MAP = {'Ⅰ': 'I', 'Ⅱ': 'II', 'Ⅲ': 'III', 'Ⅳ': 'IV', 'Ⅴ': 'V', 'Ⅵ': 'VI', 'Ⅶ': 'VII', 'Ⅷ': 'VIII', 'Ⅸ': 'IX', 'Ⅹ': 'X', 'Ⅺ': 'XI', 'Ⅻ': 'XII', 'Ⅼ': 'L', 'Ⅽ': 'C', 'Ⅾ': 'D', 'Ⅿ': 'M'}
 class HeadingNumberingSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck.Doc4HeadingNumberingCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`

@@ -13,7 +13,7 @@ class RegressionGenealogySpecification:
 	__CODE3_QUOTED_TITLE_RE = re.compile(r'"([^"\r\n]{3,240})"')
 	__CODE3_URL_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)\b', re.I)
 	__CODE_PATH_RE = re.compile(r'(?:scripts|src|app|lib)/[A-Za-z0-9_./-]+\.(?:py|js|ts|java|php|go|rs)\b')
-	__DEFECT_KW_RE = re.compile(r'(?i)(?:\b(?:fix(?:es|ed|ing)?|bug|defect|regression|prevent|block(?:s|ing)?|reject(?:s|ing)?|deadlock|crash(?:es|ing)?|broken|fail(?:s|ed|ure|ing)?|bypass(?:es|ing)?|escape|leak(?:s|ing)?|false[\s-]+positive|corrupt(?:s|ed|ion)?|mismatch|stale|harden|guard|repair|error|exception|infinite|race|hang|timeout)\b|\u0438\u0441\u043f\u0440\u0430\u0432|\u0441\u0431\u043e[\u0439\u044f]|\u0434\u0435\u0444\u0435\u043a\u0442|\u0443\u0442\u0435\u0447\u043a|\u043e\u0431\u0445\u043e\u0434|\u0437\u0430\u0432\u0438\u0441\u0430\u043d|\u043e\u0448\u0438\u0431\u043a)')
+	__DEFECT_KW_RE = re.compile(r'(?i)(?:\b(?:fix(?:es|ed|ing)?|bug|defect|regression|prevent|block(?:s|ing)?|reject(?:s|ing)?|deadlock|crash(?:es|ing)?|broken|fail(?:s|ed|ure|ing)?|bypass(?:es|ing)?|escape|leak(?:s|ing)?|false[\s-]+positive|corrupt(?:s|ed|ion)?|mismatch|stale|harden|guard|repair|error|exception|infinite|race|hang|timeout)\b|исправ|сбо[йя]|дефект|утечк|обход|зависан|ошибк)')
 	__DEFECT_LABELS = frozenset({'bug', 'defect', 'fix', 'hotfix', 'incident', 'regression', 'security'})
 	__DEFECT_NOUN_OVERRIDE_RE = re.compile(r'(?i)\b(?:fix|bug|defect|regression|deadlock|crash|bypass|leak|false[\s-]+positive|corrupt|mismatch|broken|failure|escape)\b')
 	__DOMAIN_TOKENS = frozenset({'anchor', 'bom', 'bypass', 'cache', 'checkpoint', 'compaction', 'cycle', 'deadlock', 'encoding', 'grounding', 'import', 'lazy', 'lease', 'lock', 'memento', 'parser', 'powershell', 'pretooluse', 'proxy', 'quoting', 'ratchet', 'regex', 'shlex', 'stale', 'subprocess', 'triage', 'truncat', 'utf8', 'worktree', 'xref'})
@@ -99,11 +99,11 @@ class RegressionGenealogySpecification:
 			if None is raw or not str(raw).strip():
 				continue
 			rp = Path(raw).resolve()
-			cands.extend((rp / '\ua616/KB/Evidence/GitHub', rp / '_/\ua616/KB/Evidence/GitHub'))
-			if 4 <= len(rp.parts) and ('\u2c0f', '\u227b', '\u2655', '\u26ef') == rp.parts[-4:]:
-				cands.append(rp.parents[3] / '\ua616/KB/Evidence/GitHub')
+			cands.extend((rp / 'ꘖ/KB/Evidence/GitHub', rp / '_/ꘖ/KB/Evidence/GitHub'))
+			if 4 <= len(rp.parts) and ('Ⰿ', '≻', '♕', '⛯') == rp.parts[-4:]:
+				cands.append(rp.parents[3] / 'ꘖ/KB/Evidence/GitHub')
 			if 4 <= len(rp.parts) and 'worktrees' == rp.parent.name and 'data' == rp.parents[1].name:
-				cands.append(rp.parents[3] / '\ua616/KB/Evidence/GitHub')
+				cands.append(rp.parents[3] / 'ꘖ/KB/Evidence/GitHub')
 		return list(dict.fromkeys((p.resolve() for p in cands if p.is_dir())))
 	# @used-by :meth:`RegressionGenealogySpecification.__module_defect_tokens()`
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
@@ -215,7 +215,7 @@ class RegressionGenealogySpecification:
 		r: Path | None = None
 		if None is not workspace_root:
 			ws = Path(workspace_root).resolve()
-			roots = [ws, ws / '\u2c0f/\u227b/\u2655/\u26ef', ws / 'code']
+			roots = [ws, ws / 'Ⰿ/≻/♕/⛯', ws / 'code']
 			try:
 				roots.extend((Path(cr).resolve() for cr in dfh_project_paths(ws, exact_root=True).code_repos))
 			except (OSError, ValueError):

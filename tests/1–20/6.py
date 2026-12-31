@@ -68,7 +68,7 @@ class T6(unittest.TestCase):
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		entries = [('M', f'scripts/m{i}.py', None) for i in range(500)] + [('D', f'tests/1\u201320/{i}.py', None) for i in range(1, 501)]
+		entries = [('M', f'scripts/m{i}.py', None) for i in range(500)] + [('D', f'tests/1–20/{i}.py', None) for i in range(1, 501)]
 		b_calls: list[int] = []
 		fake_b = lambda _r, specs: (b_calls.append(len(specs)) or {s: (b'# c\nx = 1\n' if s.startswith('HEAD:') else b'x = 1\n') for s in specs})
 		with tempfile.TemporaryDirectory() as td:
@@ -90,11 +90,11 @@ class T6(unittest.TestCase):
 	def t4(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / 'tests/1\u201320').mkdir(parents=True)
-			(root / 'tests/1\u201320/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			(root / 'tests/1–20').mkdir(parents=True)
+			(root / 'tests/1–20/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			calls: list[int] = []
 			fake_b = lambda _r, specs, **_kw: (calls.append(len(specs)) or {s: None for s in specs})
-			with patch('Df.Harness.Gate.PythonIntegrity.df_git_read_text', return_value='tests/1\u201320/1.py\x00'), patch.object(GitBatchBlobReader, 'read_batch_text', side_effect=fake_b):
+			with patch('Df.Harness.Gate.PythonIntegrity.df_git_read_text', return_value='tests/1–20/1.py\x00'), patch.object(GitBatchBlobReader, 'read_batch_text', side_effect=fake_b):
 				self.assertEqual([], PythonIntegrity.verify_worktree(root, 'main'))
 			self.assertEqual([1], calls)
 			dinfo = {'classification': 'comment_only', 'executable_files': [], 'file_categories': {'scripts/a.py': 'comment_only'}, 'is_executable': False, 'non_executable_files': ['scripts/a.py']}

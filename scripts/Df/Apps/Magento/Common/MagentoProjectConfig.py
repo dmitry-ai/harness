@@ -120,7 +120,7 @@ class MagentoProjectConfig:
 		if None is not explicit:
 			r = Path(explicit).resolve()
 		else:
-			cands = (root / '\ua616/apps/magento/config.json', root / '_/\ua616/apps/magento/config.json')
+			cands = (root / 'ꘖ/apps/magento/config.json', root / '_/ꘖ/apps/magento/config.json')
 			r = next((p for p in cands if p.is_file()), cands[0])
 		if not r.is_file():
 			raise FileNotFoundError(f'Missing Magento app config: {r}')

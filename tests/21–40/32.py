@@ -142,9 +142,9 @@ class T32(unittest.TestCase):
 		# "Pre-seed module fixtures for slow unit test cases":
 		# https://github.com/dmitry-ai/harness/issues/1128
 		root = self._tmp_root('t7')
-		(root / '\ua616').mkdir()
+		(root / 'ꘖ').mkdir()
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 's').as_posix(), 'url': 'https://localhost:2272/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/', 'verify_headers': {'X-Token': 'abc'}}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		pdir = PayloadWorkspace.stage_files(root / 'st', {'a.txt': b'hi\n'})
 		order, hdrs_seen = ([], [])
 		ver = SimpleNamespace(verify=lambda urls, *, asset_urls=(), timeout=30.0, headers=None: (hdrs_seen.append(headers) or {'checks': [{'ok': True}], 'errors': [], 'valid': True}))
@@ -236,9 +236,9 @@ class T32(unittest.TestCase):
 		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			seen_hdrs: list[Any] = []
 			ver = SimpleNamespace(verify=lambda urls, *, asset_urls=(), timeout=30.0, headers=None: (seen_hdrs.append(headers) or {'checks': [{'ok': True}], 'errors': [], 'valid': True}))
-			env_doc = json.loads((root / '\ua616/environments.json').read_text(encoding='utf-8'))
+			env_doc = json.loads((root / 'ꘖ/environments.json').read_text(encoding='utf-8'))
 			env_doc['environments']['local']['verify_headers'] = {'X-Local': '1'}
-			(root / '\ua616/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
+			(root / 'ꘖ/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
 			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, verifier=ver, git_blob_fn=lambda _r, _p: None)
 			orch.verify_local(repo_heads={})
 			MagentoCliAdapter.exec_verify_local(SimpleNamespace(asset_url=[], conversation='', env='local', http_timeout=15.0, owner='bot', payload_dir=None, project=root, store_root=store, url=['https://localhost:2271/']), orchestrator_factory=lambda _p: orch, verifier_factory=lambda: ver, head_reader=lambda _p: '')
@@ -262,11 +262,11 @@ class T32(unittest.TestCase):
 	@staticmethod
 	def _seed_store(root: Path) -> tuple[Path, MagentoProjectConfig]:
 		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'pub/media', store / 'vendor/ngp/core'):
+		for d in (root / 'ꘖ/apps/magento', store / 'pub/media', store / 'vendor/ngp/core'):
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2271/', 'verify_urls': ['https://localhost:2271/']}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		return (store, MagentoProjectConfig.load(root))
 	# 2026-12-27

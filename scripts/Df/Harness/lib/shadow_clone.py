@@ -45,7 +45,7 @@ def _handle_rmtree_readonly(func: Any, path: str, exc: Any) -> None:
 	func(path)
 # @used-by :func:`dfh_shadow_isolation_context()`
 def _journal_identity_hook(relocations: dict[Path, Path]):
-	mapped = {(dfh_path_key(Path(src).resolve() / '\ua66e'), dfh_path_key(Path(dst).resolve() / '\ua66e')) for src, dst in relocations.items()}
+	mapped = {(dfh_path_key(Path(src).resolve() / 'ꙮ'), dfh_path_key(Path(dst).resolve() / 'ꙮ')) for src, dst in relocations.items()}
 	# @used-by :func:`_journal_identity_hook()`
 	def _match(orig_fn, first, second) -> bool:
 		r = orig_fn(first, second)
@@ -117,7 +117,7 @@ def dfh_remap_shadow_state(src_root: Path, dst_root: Path, extra_pairs: tuple[tu
 	new_state = resolve_state_fn(dst_root)
 	pairs = dfh_path_pairs(((src_state, new_state), (src_root, dst_root), *extra_pairs))
 	_remap_journal_data(src_state, new_state, pairs)
-	data_dir = dst_root / '\ua616/data'
+	data_dir = dst_root / 'ꘖ/data'
 	for name in ('workflow.json', 'rendered.json'):
 		dfh_rewrite_json_file(data_dir / name, pairs)
 	turns_dir = data_dir / 'turns'

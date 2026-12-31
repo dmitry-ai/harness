@@ -23,4 +23,4 @@ class FinalizeDriftGuard:
 				raise ValueError(issues[0]['message'])
 		scratch_dir = pp.scratch_dir
 		if scratch_dir.is_dir() and any((p.is_file() for p in scratch_dir.rglob('*'))):
-			raise ValueError('Clean or consume all temporary files in \ua616/data/scratch before finalizing')
+			raise ValueError('Clean or consume all temporary files in ꘖ/data/scratch before finalizing')

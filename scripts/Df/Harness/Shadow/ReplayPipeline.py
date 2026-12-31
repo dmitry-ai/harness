@@ -27,7 +27,7 @@ class ReplayPipeline:
 		from agent_tools import workflow
 		try:
 			reply_rel = reply_p.resolve().relative_to(self.__shadow_project.resolve()).as_posix()
-			inputs = ['\ua616/KB/Analysis.json'] if (self.__shadow_project / '\ua616/KB/Analysis.json').is_file() else ['\ua616/project.json']
+			inputs = ['ꘖ/KB/Analysis.json'] if (self.__shadow_project / 'ꘖ/KB/Analysis.json').is_file() else ['ꘖ/project.json']
 			res = workflow.complete_stage(self.__shadow_project, 'finalize', inputs, [reply_rel], note='Shadow replay finalize verification')
 			fin_val = (res.get('stages') or {}).get('finalize')
 			stage_status = fin_val.get('status') if isinstance(fin_val, dict) else fin_val
@@ -101,7 +101,7 @@ class ReplayPipeline:
 	# @used-by :meth:`ReplayPipeline.run()`
 	def __run_finalize_stage(self, prep_res: dict | None) -> None:
 		from agent_tools import workflow
-		if (self.__shadow_project / '\ua616/data/workflow.json').is_file():
+		if (self.__shadow_project / 'ꘖ/data/workflow.json').is_file():
 			state = workflow.load(self.__shadow_project)
 			if 'complete' == state.get('stages', {}).get('finalize', {}).get('status'):
 				self.__checks['stage_finalize'] = {'already_complete': True, 'status': 'complete'}
@@ -132,7 +132,7 @@ class ReplayPipeline:
 	# @used-by :meth:`ReplayPipeline.run()`
 	def __run_review_stage(self, cand_body: str) -> None:
 		from agent_tools import review, workflow
-		if (self.__shadow_project / '\ua616/data/workflow.json').is_file():
+		if (self.__shadow_project / 'ꘖ/data/workflow.json').is_file():
 			state = workflow.load(self.__shadow_project)
 			if state.get('reviews'):
 				try:

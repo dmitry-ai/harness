@@ -4,7 +4,7 @@ from Df.Harness.lib.grounding import ALLOWED_MATH_GREEK, EN_FUNCTION_WORDS, NON_
 import re
 import unicodedata
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-_EXPLICIT_EN_REQ_RE = re.compile('(?i)\\b(?:in\\s+english|translate\\s+to\\s+english|\\u043d\\u0430\\s+\\u0430\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u043e\\u043c|\\u043f\\u043e-\\u0430\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u043e\\u043c|\\u043f\\u043e-\\u0430\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438)\\b')
+_EXPLICIT_EN_REQ_RE = re.compile('(?i)\\b(?:in\\s+english|translate\\s+to\\s+english|на\\s+английском|по-английском|по-английски)\\b')
 _LOCALE_SCRIPT_MAP = {'ru': 'cyrillic', 'uk': 'cyrillic', 'be': 'cyrillic', 'bg': 'cyrillic', 'sr': 'cyrillic', 'mk': 'cyrillic', 'kk': 'cyrillic', 'ky': 'cyrillic', 'mn': 'cyrillic', 'cyrillic': 'cyrillic', 'el': 'greek', 'greek': 'greek', 'he': 'hebrew', 'iw': 'hebrew', 'hebrew': 'hebrew', 'ar': 'arabic', 'fa': 'arabic', 'ur': 'arabic', 'arabic': 'arabic', 'hi': 'devanagari', 'mr': 'devanagari', 'ne': 'devanagari', 'devanagari': 'devanagari', 'ko': 'hangul', 'hangul': 'hangul', 'ja': 'cjk', 'zh': 'cjk', 'cjk': 'cjk'}
 class LocaleVerifier:
 	# @used-by :func:`agent_tools.source_grounding.verify_target_locale()`
@@ -93,7 +93,7 @@ class LocaleVerifier:
 				quote_depth = max(0, quote_depth - 1)
 			elif 0 == quote_depth and token.type not in ('fence', 'code_block', 'html_block') and 'inline' == token.type and token.children:
 				cls.__extract_inline_chunks(token.children, chunks)
-		joined = re.sub('\\u00ab[^\\u00bb]*\\u00bb|\\u201c[^\\u201d]*\\u201d|"[^"\\n]{8,}"', ' ', ' '.join(chunks))
+		joined = re.sub('«[^»]*»|“[^”]*”|"[^"\\n]{8,}"', ' ', ' '.join(chunks))
 		joined = re.sub('https?://\\S+|file://\\S+', ' ', joined)
 		joined = re.sub('(?<![A-Za-z0-9])[A-Za-z]:[/\\\\][^\\s)\\]>]+', ' ', joined)
 		joined = re.sub('(?:^|(?<=\\s))/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*', ' ', joined)
@@ -164,7 +164,7 @@ class LocaleVerifier:
 			r = ''
 		elif is_title:
 			clean = re.sub('`[^`]*`', ' ', text)
-			clean = re.sub('\\u00ab[^\\u00bb]*\\u00bb|\\u201c[^\\u201d]*\\u201d|"[^"]*"', ' ', clean)
+			clean = re.sub('«[^»]*»|“[^”]*”|"[^"]*"', ' ', clean)
 			r = ' '.join(re.sub('https?://\\S+|file://\\S+', ' ', clean).split())
 		else:
 			r = cls.__extract_body_prose(text)

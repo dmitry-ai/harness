@@ -72,9 +72,9 @@ class T44(unittest.TestCase):
 			"import pytest as pt\nclass T:\n\t@pt.mark.parametrize('a, b, c, d, e', [(1, 2, 3, 4, 5)])\n\tdef t1(self, a, b, c, d, e):\n\t\treturn a\n",
 		)
 		for src in ok:
-			self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+			self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1–20/1.py', src, is_test=True), src)
 		bad = "import pytest\n@pytest.mark.parametrize('a, b', [(1, 2)])\ndef test_bad(a, b, x1, x2, x3, x4, x5):\n\treturn a\n"
-		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', bad, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1–20/1.py', bad, is_test=True))
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', ok[0], is_test=False))
 	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 	# @used-by :mod:`unittest`
@@ -132,10 +132,10 @@ class T44(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		cls_ok = "import pytest\n@pytest.mark.parametrize('a, b, c, d, e', [(1, 2, 3, 4, 5)])\nclass TestX:\n\tdef test_y(self, a, b, c, d, e):\n\t\treturn a\n"
-		self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_ok, is_test=True))
+		self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1–20/1.py', cls_ok, is_test=True))
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', cls_ok, is_test=False))
 		cls_nest = cls_ok + '\t\tdef inner(a, b, c, d, e):\n\t\t\treturn a\n'
-		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_nest, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1–20/1.py', cls_nest, is_test=True))
 		bad_lams = (
 			'def f(x):\n\tmatch x:\n\t\tcase y if (lambda a, b, c, d, e: a)(1, 2, 3, 4, 5):\n\t\t\treturn y\n',
 			'class C(make(lambda a, b, c, d, e: a)):\n\tpass\n',
@@ -167,7 +167,7 @@ class T44(unittest.TestCase):
 			"from unittest import mock\nimport unittest.mock as um\n@mock.patch('a.b')\n@um.patch.object(Obj, 'fn')\ndef test_x(m1, m2, a, b, c, d):\n\treturn a\n",
 		)
 		for src in ok:
-			self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+			self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1–20/1.py', src, is_test=True), src)
 		bad = (
 			"from unittest.mock import patch\n@patch('a.b', new=1)\ndef test_n(a, b, c, d, e):\n\treturn a\n",
 			"from unittest.mock import patch\n@patch('a.b', 1)\ndef test_p(a, b, c, d, e):\n\treturn a\n",
@@ -176,7 +176,7 @@ class T44(unittest.TestCase):
 			"from unittest.mock import patch\n@patch('a.b')\ndef test_kw(*, a, b, c, d, e):\n\treturn a\n",
 		)
 		for src in bad:
-			self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+			self.assertTrue(code_params_ops.dfh_check_python_params('tests/1–20/1.py', src, is_test=True), src)
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', ok[0], is_test=False))
 	# 2026-12-27
 	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
@@ -203,12 +203,12 @@ class T44(unittest.TestCase):
 		pep698_bad = 'from typing import Protocol, overload, override\nclass Sub(Protocol):\n\t@overload\n\tdef run(self, a, b, c, d, e: int) -> int: ...\n\t@override\n\t@overload\n\tdef run(self, a, b, c, d, e: str) -> str: ...\n'
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/proto.py', pep698_bad))
 		cls_patch_ok = "from unittest.mock import patch\nimport unittest\n@patch('a.b')\n@patch.object(Obj, 'fn')\nclass T(unittest.TestCase):\n\tdef test_ok(self, m1, m2, a, b, c, d):\n\t\treturn a\n"
-		self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_patch_ok, is_test=True))
+		self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1–20/1.py', cls_patch_ok, is_test=True))
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', cls_patch_ok, is_test=False))
 		cls_helper_bad = "from unittest.mock import patch\nimport unittest\n@patch('a.b')\nclass T(unittest.TestCase):\n\tdef _helper(self, a, b, c, d, e):\n\t\treturn a\n"
-		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_helper_bad, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1–20/1.py', cls_helper_bad, is_test=True))
 		cls_t1_bad = "from unittest.mock import patch\nimport unittest\n@patch('a.b')\nclass T(unittest.TestCase):\n\tdef t1(self, a, b, c, d, e):\n\t\treturn a\n"
-		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_t1_bad, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1–20/1.py', cls_t1_bad, is_test=True))
 	# 2026-12-28
 	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
 	# https://github.com/dmitry-ai/harness/issues/1136
@@ -226,4 +226,4 @@ class T44(unittest.TestCase):
 			"from unittest.mock import patch\n@patch('a.b', **kw)\ndef test_kwstar(a, b, c, d, e):\n\treturn a\n",
 		)
 		for src in bad_star:
-			self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+			self.assertTrue(code_params_ops.dfh_check_python_params('tests/1–20/1.py', src, is_test=True), src)

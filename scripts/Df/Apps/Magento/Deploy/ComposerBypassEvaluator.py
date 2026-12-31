@@ -129,7 +129,7 @@ class ComposerBypassEvaluator:
 	# @used-by :meth:`ComposerBypassEvaluator.record_deferred_lock_sync()`
 	@staticmethod
 	def deferred_store_path(project_root: Path | str) -> Path:
-		return Path(project_root).resolve() / '\ua616/data/deploy/deferred-lock-sync.json'
+		return Path(project_root).resolve() / 'ꘖ/data/deploy/deferred-lock-sync.json'
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.__eval_composer()`
 	# @used-by tests/1–20/15.py::T15::t4

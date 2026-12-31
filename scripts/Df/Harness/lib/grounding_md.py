@@ -10,21 +10,21 @@ _DOC_PATH_MARKERS = ('/docs/', '/documentation/', '/reference/', '/guide/', '/gu
 _ATX_HEAD_RE = re.compile(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$')
 # 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 _AUX_HEAD_PATTERNS = (
-	('excluded_checks', re.compile(r'(?i)^(?:excluded\s+checks|\u0438\u0441\u043a\u043b\u044e\u0447[\u0451\u0435]\u043d\u043d\u044b\u0435\s+\u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438)\b')),
-	('excluded_options', re.compile(r'(?i)^(?:excluded\s+options|rejected\s+(?:options|alternatives)|\u043e\u0442\u043a\u043b\u043e\u043d[\u0451\u0435]\u043d\u043d\u044b\u0435\s+\u0432\u0430\u0440\u0438\u0430\u043d\u0442\u044b|\u0438\u0441\u043a\u043b\u044e\u0447[\u0451\u0435]\u043d\u043d\u044b\u0435\s+\u0432\u0430\u0440\u0438\u0430\u043d\u0442\u044b)\b')),
-	('paradigm_matrix', re.compile(r'(?i)^(?:(?:architectural\s+)?paradigm\s+matrix|alternative\s+paradigms|\u043c\u0430\u0442\u0440\u0438\u0446\u0430\s+(?:\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0445\s+)?\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c|\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0435\s+\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c\u044b)\b')),
-	('system_invariants', re.compile(r'(?i)^(?:(?:five\s+)?system\s+invariants|(?:\u043f\u044f\u0442\u044c\s+)?\u0441\u0438\u0441\u0442\u0435\u043c\u043d\u044b[\u0435\u0445]\s+\u0438\u043d\u0432\u0430\u0440\u0438\u0430\u043d\u0442)')),
+	('excluded_checks', re.compile(r'(?i)^(?:excluded\s+checks|исключ[ёе]нные\s+проверки)\b')),
+	('excluded_options', re.compile(r'(?i)^(?:excluded\s+options|rejected\s+(?:options|alternatives)|отклон[ёе]нные\s+варианты|исключ[ёе]нные\s+варианты)\b')),
+	('paradigm_matrix', re.compile(r'(?i)^(?:(?:architectural\s+)?paradigm\s+matrix|alternative\s+paradigms|матрица\s+(?:архитектурных\s+)?парадигм|альтернативные\s+парадигмы)\b')),
+	('system_invariants', re.compile(r'(?i)^(?:(?:five\s+)?system\s+invariants|(?:пять\s+)?системны[ех]\s+инвариант)')),
 )
 _AUX_INLINE_PATTERNS = (
-	('excluded_checks', re.compile(r'(?i)^(?:[-*+]\s+)?(?:\*\*|__)?(?:excluded\s+checks|\u0438\u0441\u043a\u043b\u044e\u0447[\u0451\u0435]\u043d\u043d\u044b\u0435\s+\u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438)(?:\*\*|__)?\s*:')),
-	('excluded_options', re.compile(r'(?i)^(?:[-*+]\s+)?(?:\*\*|__)?(?:excluded\s+options|\u043e\u0442\u043a\u043b\u043e\u043d[\u0451\u0435]\u043d\u043d\u044b\u0435\s+\u0432\u0430\u0440\u0438\u0430\u043d\u0442\u044b|\u0438\u0441\u043a\u043b\u044e\u0447[\u0451\u0435]\u043d\u043d\u044b\u0435\s+\u0432\u0430\u0440\u0438\u0430\u043d\u0442\u044b)(?:\*\*|__)?\s*:')),
+	('excluded_checks', re.compile(r'(?i)^(?:[-*+]\s+)?(?:\*\*|__)?(?:excluded\s+checks|исключ[ёе]нные\s+проверки)(?:\*\*|__)?\s*:')),
+	('excluded_options', re.compile(r'(?i)^(?:[-*+]\s+)?(?:\*\*|__)?(?:excluded\s+options|отклон[ёе]нные\s+варианты|исключ[ёе]нные\s+варианты)(?:\*\*|__)?\s*:')),
 )
 _BULLET_START_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+')
 _CLOSING_HASH_RE = re.compile(r'[ \t]+#+[ \t]*$')
 _FENCE_OPEN_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
-_HYP_TITLE_RE = re.compile(r'(?i)^(?:(?:H|\u0413)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis)\s*\d+)\b')
-_ITEM_LINE_RE = re.compile(r'(?i)^(?:[-*+]|\d+[.)])\s+(?:\*\*|__|`)*(?:(?:H|M|\u0413|\u041c)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis|\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method|solution|\u0432\u0430\u0440\u0438\u0430\u043d\u0442)\s*\d+)\b')
-_MET_TITLE_RE = re.compile(r'(?i)^(?:(?:M|\u041c)(?:-[A-Za-z0-9]+)*-\d+|(?:\u0441\u043f\u043e\u0441\u043e\u0431|\u043c\u0435\u0442\u043e\u0434|method|solution|\u0432\u0430\u0440\u0438\u0430\u043d\u0442)\s*\d+)\b')
+_HYP_TITLE_RE = re.compile(r'(?i)^(?:(?:H|Г)(?:-[A-Za-z0-9]+)*-\d+|(?:гипотеза|hypothesis)\s*\d+)\b')
+_ITEM_LINE_RE = re.compile(r'(?i)^(?:[-*+]|\d+[.)])\s+(?:\*\*|__|`)*(?:(?:H|M|Г|М)(?:-[A-Za-z0-9]+)*-\d+|(?:гипотеза|hypothesis|способ|метод|method|solution|вариант)\s*\d+)\b')
+_MET_TITLE_RE = re.compile(r'(?i)^(?:(?:M|М)(?:-[A-Za-z0-9]+)*-\d+|(?:способ|метод|method|solution|вариант)\s*\d+)\b')
 _SUBHEAD_RE = re.compile(r'^ {0,3}(#{2,6})[ \t]+(.+?)[ \t]*$')
 _TABLE_SEP_RE = re.compile(r'^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$|^\s*\|\s*:?-{3,}:?\s*\|\s*$')
 _TOP_HEAD_RE = re.compile(r'^#\s+(\d+)\.?(?:\s+(.*))?$')
@@ -173,7 +173,7 @@ def dfh_external_anchor_issues(label: str, href: str, norm_url: str, observed_an
 	anchors = observed_anchors.get(norm_url)
 	if frag and (not re.fullmatch(r'L\d+(?:-L?\d+)?', frag)) and (None is not anchors):
 		if frag not in anchors and unquote(frag) not in anchors and ('anchor_exception' not in response):
-			errs.append(f'VERIFY-1 / LINK-2: External link [{label}]({href}) references anchor "#{frag}" which is absent from the saved observation in \ua616/KB/Evidence')
+			errs.append(f'VERIFY-1 / LINK-2: External link [{label}]({href}) references anchor "#{frag}" which is absent from the saved observation in ꘖ/KB/Evidence')
 	elif (not frag) and dfh_is_documentation_url(href) and anchors and ('anchor_exception' not in response):
 		errs.append(f'VERIFY-1 / LINK-2: Documentation link [{label}]({href}) omits a section #anchor despite {len(anchors)} available anchor(s) in the saved observation (cite an exact #anchor or record anchor_exception)')
 	return errs

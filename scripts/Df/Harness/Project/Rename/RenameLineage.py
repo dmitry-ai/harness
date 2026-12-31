@@ -66,16 +66,16 @@ class RenameLineage:
 	@staticmethod
 	def __is_under_journal_root(path: Path) -> Path | None:
 		r = None
-		if '\ua66e' == path.name:
+		if 'ꙮ' == path.name:
 			r = path.parent
-		elif '\ua66e' == path.parent.name and path.name in ('1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437'):
+		elif 'ꙮ' == path.parent.name and path.name in ('1 - Analysis', '1 - Анализ'):
 			r = path.parent.parent
 		return r
 	# @used-by :meth:`RenameLineage.__has_rename_lineage()`
 	# @used-by :meth:`RenameLineage.__is_allowed_candidate()`
 	@staticmethod
 	def __rename_lineage_roots(existing_root: Path) -> tuple[Path, ...]:
-		pj_path = existing_root / '\ua616/project.json'
+		pj_path = existing_root / 'ꘖ/project.json'
 		r: list[Path] = []
 		if pj_path.is_file():
 			try:

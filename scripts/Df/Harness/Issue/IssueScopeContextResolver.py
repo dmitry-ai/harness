@@ -70,7 +70,7 @@ class IssueScopeContextResolver:
 	# @used-by :meth:`IssueScopeContextResolver.__turns_for_base()`
 	@staticmethod
 	def __direct_turns(base: Path) -> Path | None:
-		return next((c for c in (base / '\ua616/data/turns', base / '_/\ua616/data/turns') if c.is_dir()), None)
+		return next((c for c in (base / 'ꘖ/data/turns', base / '_/ꘖ/data/turns') if c.is_dir()), None)
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`IssueScopeContextResolver.__parse_hints()`
 	@staticmethod
@@ -195,7 +195,7 @@ class IssueScopeContextResolver:
 	@staticmethod
 	def __project_root_from_turns(tdir: Path | None) -> Path | None:
 		r: Path | None = None
-		if None is not tdir and 'turns' == tdir.name and 'data' == tdir.parent.name and '\ua616' == tdir.parents[1].name:
+		if None is not tdir and 'turns' == tdir.name and 'data' == tdir.parent.name and 'ꘖ' == tdir.parents[1].name:
 			base = tdir.parents[2]
 			r = base.parent if '_' == base.name and 3 < len(tdir.parents) else base
 		return r

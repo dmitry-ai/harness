@@ -12,20 +12,20 @@ from Df.Harness.Text.Finding import Finding
 from Df.Harness.Text.Line import Line
 from agent_tools.runtime import PRIMARY, settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-ABBREVIATIONS = {'e.g', 'i.e', 'vs', 'etc', 'inc', 'ltd', 'co', 'no', 'mr', 'mrs', 'dr', 'st', 'fig', 'approx', '\u0442.\u0435', '\u0442.\u0434', '\u0442.\u043f', '\u0434\u0440', '\u0441\u043c', '\u0433', '\u0433\u0433'}
+ABBREVIATIONS = {'e.g', 'i.e', 'vs', 'etc', 'inc', 'ltd', 'co', 'no', 'mr', 'mrs', 'dr', 'st', 'fig', 'approx', 'т.е', 'т.д', 'т.п', 'др', 'см', 'г', 'гг'}
 ANCHOR = re.compile('^\\s*<a\\s+name=[\'"]([^\'"]+)[\'"]\\s*>\\s*</a>\\s*$')
-ARROW_CONNECTIVE = re.compile('^\\s*(?:because|since|as|although|though|while|so|thus|therefore|hence|which|this means|consequently|as a result|\\u043f\\u043e\\u0442\\u043e\\u043c\\u0443 \\u0447\\u0442\\u043e|\\u0442\\u0430\\u043a \\u043a\\u0430\\u043a|\\u043f\\u043e\\u0441\\u043a\\u043e\\u043b\\u044c\\u043a\\u0443|\\u0445\\u043e\\u0442\\u044f|\\u0441\\u043b\\u0435\\u0434\\u043e\\u0432\\u0430\\u0442\\u0435\\u043b\\u044c\\u043d\\u043e|\\u043f\\u043e\\u044d\\u0442\\u043e\\u043c\\u0443|\\u0447\\u0442\\u043e \\u043e\\u0437\\u043d\\u0430\\u0447\\u0430\\u0435\\u0442)\\b', re.I)
+ARROW_CONNECTIVE = re.compile('^\\s*(?:because|since|as|although|though|while|so|thus|therefore|hence|which|this means|consequently|as a result|потому что|так как|поскольку|хотя|следовательно|поэтому|что означает)\\b', re.I)
 BANS = Path('ꘖ/data/text-bans.json')
 BOLD_LEADIN = re.compile('^\\*\\*(?!\\{?\\[§)(?!§)([^*\\n]{2,90})\\*\\*\\s*[:—–]')
 FENCE = re.compile('^\\s*(```|~~~)')
 HEADING = re.compile('^(#{1,6})\\s+(.*?)\\s*$')
 INLINE_LITERAL = re.compile('(`+)(?!`)(.*?)\\1(?!`)|«[^»]*»|“[^”]*”|(?<!\\w)"[^"\\n]+"')
-KEPT = re.compile('(?i)\\b(?:\\u043e\\u0441\\u0442\\u0430\\u0432\\u043b\\u0435\\u043d\\w*|\\u043e\\u0441\\u0442\\u0430\\u0432\\u0438\\u043b\\w*|\\u043a\\u0440\\u043e\\u043c\\u0435|\\u0437\\u0430 \\u0438\\u0441\\u043a\\u043b\\u044e\\u0447\\u0435\\u043d\\u0438\\u0435\\u043c|except|kept|retained)\\b')
+KEPT = re.compile('(?i)\\b(?:оставлен\\w*|оставил\\w*|кроме|за исключением|except|kept|retained)\\b')
 LEXICON = PRIMARY / 'references/client-text/lexicon.json'
 LIST_MARK = re.compile('^\\s*(?:[-*+]|\\d+(?:\\.\\d+)*[.)])\\s+')
 PROTECTED_SPAN = re.compile(INLINE_LITERAL.pattern + '|!?\\[[^\\]\\n]*\\]\\((?:<?https?://[^\\s>)]*>?)\\)|<https?://[^>\\n]+>|https?://[^\\s<>"\\\']+|(?<!\\w)"[^"\\n]+"')
-REMOVAL = re.compile('(?i)\\b(?:\\u0443\\u0434\\u0430\\u043b[\\u0435\\u0451]\\u043d\\w*|\\u0443\\u0434\\u0430\\u043b\\u0438\\u043b\\w*|\\u0443\\u0431\\u0440\\u0430\\u043d\\w*|\\u0443\\u0431\\u0440\\u0430\\u043b\\w*|\\u0443\\u0441\\u0442\\u0440\\u0430\\u043d[\\u0435\\u0451]\\u043d\\w*|\\u0443\\u0441\\u0442\\u0440\\u0430\\u043d\\u0438\\u043b\\w*|\\u0432\\u044b\\u0447\\u0438\\u0449\\u0435\\u043d\\w*|\\u0432\\u044b\\u0447\\u0438\\u0441\\u0442\\u0438\\u043b\\w*|\\u0432\\u044b\\u0440\\u0435\\u0437\\u0430\\u043d\\w*|\\u0438\\u0441\\u043a\\u043b\\u044e\\u0447[\\u0435\\u0451]\\u043d\\w*|\\u0438\\u0441\\u043a\\u043b\\u044e\\u0447\\u0438\\u043b\\w*|removed|deleted|eliminated|stripped|dropped)\\b')
-REPLACED = re.compile('(?i)\\b(?:\\u0437\\u0430\\u043c\\u0435\\u043d\\u0435\\u043d\\w*|\\u0437\\u0430\\u043c\\u0435\\u043d\\u0451\\u043d\\w*|\\u0437\\u0430\\u043c\\u0435\\u043d\\u0438\\u043b\\w*|replaced)\\b')
+REMOVAL = re.compile('(?i)\\b(?:удал[её]н\\w*|удалил\\w*|убран\\w*|убрал\\w*|устран[её]н\\w*|устранил\\w*|вычищен\\w*|вычистил\\w*|вырезан\\w*|исключ[её]н\\w*|исключил\\w*|removed|deleted|eliminated|stripped|dropped)\\b')
+REPLACED = re.compile('(?i)\\b(?:заменен\\w*|заменён\\w*|заменил\\w*|replaced)\\b')
 THRESHOLDS = {'sentence_words': 60, 'code_spans': 8, 'parentheses': 3, 'bold_spans': 3, 'heading_words': 8, 'grep_literal': 100}
 # @used-by :func:`dfh_scan()`
 def _classify_unclosed_line(raw: str) -> str:
@@ -153,8 +153,8 @@ def dfh_default_shell() -> str:
 # @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.check()`
 def dfh_detect_language(text: str) -> str:
-	letters = re.findall('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451]', dfh_clean(text))
-	cyrillic = sum((1 for ch in letters if re.match('[\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u0451]', ch)))
+	letters = re.findall('[A-Za-zА-Яа-яЁё]', dfh_clean(text))
+	cyrillic = sum((1 for ch in letters if re.match('[А-Яа-яЁё]', ch)))
 	return 'ru' if letters and cyrillic / len(letters) > 0.3 else 'en'
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_bans()`
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_lexicon()`
@@ -276,7 +276,7 @@ def dfh_scan(text: str) -> list[Line]:
 # @used-by :meth:`Df.Harness.Text.ProseLinter.ProseLinter.__check_sentence_limits()`
 def dfh_sentences(cleaned: str) -> list[str]:
 	parts, start = ([], 0)
-	for match in re.finditer('[.!?](?=\\s+[A-Z\\u0410-\\u042f\\u0401«"(\\[])', cleaned):
+	for match in re.finditer('[.!?](?=\\s+[A-ZА-ЯЁ«"(\\[])', cleaned):
 		word = re.findall('[\\w.]+$', cleaned[start:match.start()])
 		token = (word[-1] if word else '').lower().rstrip('.')
 		if token in ABBREVIATIONS or (1 == len(token) and token.isalpha()):

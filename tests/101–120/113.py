@@ -54,7 +54,7 @@ class T113(unittest.TestCase):
 		root = self._TMP_ROOT / 't1'
 		self._seed_workspace(root, state='PIVOT_ESCALATION_READY', pivot_count=1)
 		raw = self._terminal_response('PIVOT_ESCALATION_READY')
-		hdr = HeaderRenderer({'Journal': '\ua66e/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + raw
+		hdr = HeaderRenderer({'Journal': 'ꙮ/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + raw
 		info = BlockedReportScopeSpecification.terminal_escalation_info(root, hdr, None, None)
 		self.assertTrue(info['verified'])
 		self.assertEqual('PIVOT_ESCALATION_READY', info['trigger'])
@@ -71,7 +71,7 @@ class T113(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		valid = self._terminal_response('PIVOT_ESCALATION_READY')
-		hdr_valid = HeaderRenderer({'Journal': '\ua66e/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + valid
+		hdr_valid = HeaderRenderer({'Journal': 'ꙮ/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + valid
 		ctx = {'blocked_urls': (self._ISSUE_URL,), 'expected_trigger': 'PIVOT_ESCALATION_READY'}
 		self.assertEqual([], BlockedEscalationBannerSpecification.validate_terminal_escalation_response(valid, ctx))
 		self.assertEqual([], BlockedEscalationBannerSpecification.validate_terminal_escalation_response(hdr_valid, ctx))
@@ -109,13 +109,13 @@ class T113(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1292
 		root = self._TMP_ROOT / 't4'
 		self._seed_workspace(root, state='PIVOT_ESCALATION_READY', pivot_count=1)
-		rf = root / '\ua66e/1.md'
+		rf = root / 'ꙮ/1.md'
 		rf.parent.mkdir(parents=True, exist_ok=True)
-		rf.write_text(HeaderRenderer({'Journal': '\ua66e/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + self._terminal_response('PIVOT_ESCALATION_READY'), encoding='utf-8')
+		rf.write_text(HeaderRenderer({'Journal': 'ꙮ/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + self._terminal_response('PIVOT_ESCALATION_READY'), encoding='utf-8')
 		ts = {'completion_kind': 'blocked_report', 'github_issues': {self._ISSUE_URL: {'number': 1165, 'repo': self._REPO_SLUG, 'state': 'open'}}, 'key': 'k1', 'prepared': {'completion_kind': 'blocked_report', 'response_file': str(rf)}, 'project_root': str(root), 'readiness_check': {'verified': True}, 'status': 'prepared'}
-		self.assertEqual([], StopChecksGate._StopChecksGate__audit_prepared_unfinished_banner(ts, root / '\ua616/data/turns', []))
-		rf.write_text(HeaderRenderer({'Journal': '\ua66e/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + '# 1. Plain\nNo banner.\n', encoding='utf-8')
-		self.assertTrue(bool(StopChecksGate._StopChecksGate__audit_prepared_unfinished_banner(ts, root / '\ua616/data/turns', [])))
+		self.assertEqual([], StopChecksGate._StopChecksGate__audit_prepared_unfinished_banner(ts, root / 'ꘖ/data/turns', []))
+		rf.write_text(HeaderRenderer({'Journal': 'ꙮ/1', 'Project': {'Path': 'C:/work/demo'}, 'Time': '2026-12-28 00:00:00 MSK'}).render() + '# 1. Plain\nNo banner.\n', encoding='utf-8')
+		self.assertTrue(bool(StopChecksGate._StopChecksGate__audit_prepared_unfinished_banner(ts, root / 'ꘖ/data/turns', [])))
 	# 2026-12-28
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 	# https://github.com/dmitry-ai/harness/issues/1165
@@ -195,17 +195,17 @@ class T113(unittest.TestCase):
 	# @used-by tests/101–120/113.py
 	@classmethod
 	def _seed_workspace(cls, root: Path, *, state: str='PIVOT_ESCALATION_READY', pivot_count: int=1, pivot_kind: str='STANDARD_PIVOT') -> None:
-		arch = root / '\ua616/data/arch-reviews'
+		arch = root / 'ꘖ/data/arch-reviews'
 		arch.mkdir(parents=True, exist_ok=True)
 		pivs = {'p1': {'pivot_kind': pivot_kind}} if 'TRUE_NORM_CONFLICT' == pivot_kind else {}
 		entry = {'active_pivot_id': 'p1' if pivs else '', 'issue_url': cls._ISSUE_URL, 'pivot_count': pivot_count, 'state': state}
 		(arch / 'index.json').write_text(json.dumps({'convergence_ledgers': {'k1': entry}, 'pivots': pivs}), encoding='utf-8')
-		ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+		ev_dir = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
 		ev_dir.mkdir(parents=True, exist_ok=True)
 		(ev_dir / 'issue-1165.json').write_text(json.dumps({'html_url': cls._ISSUE_URL, 'number': 1165, 'repo': cls._REPO_SLUG, 'state': 'open', 'body': '## Problem\nParent issue.\n'}), encoding='utf-8')
-		cont = root / '\ua616/data/continuation.md'
+		cont = root / 'ꘖ/data/continuation.md'
 		cont.parent.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		cont.write_text(f'# Active Blocker\nBlocked on {cls._ISSUE_URL} after pivot escalation.\n', encoding='utf-8')
 	# 2026-12-28
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":

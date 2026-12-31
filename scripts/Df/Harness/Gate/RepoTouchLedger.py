@@ -14,8 +14,8 @@ class RepoTouchLedger:
 	LOCK_TIMEOUT_SECONDS = 1.5
 	SUFFIX = '-repo-touches.json'
 	WRITE_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
-	__INTERMEDIARY_PREFIXES = tuple((tuple((s.casefold() for s in p)) for p in (('\u2c0f', '\u227b', '\u2659'), ('Artifacts', '\u227b', 'Intermediary'))))
-	__META_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e', '\U0001f56e'})
+	__INTERMEDIARY_PREFIXES = tuple((tuple((s.casefold() for s in p)) for p in (('Ⰿ', '≻', '♙'), ('Artifacts', '≻', 'Intermediary'))))
+	__META_PARTS = frozenset({'.git', '__pycache__', 'node_modules', 'ꘖ', 'ꙮ', '🕮'})
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`RepoTouchLedger.__resolve_target()`
 	@classmethod

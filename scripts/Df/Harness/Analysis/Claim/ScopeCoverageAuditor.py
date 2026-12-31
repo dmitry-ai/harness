@@ -3,8 +3,8 @@ from __future__ import annotations
 from urllib.parse import urldefrag, urlsplit
 from Df.Harness.Project.Diagnostics import Diagnostics
 import re
-_DEMO_RE = re.compile('(?i)(?:\\u0434\\u0435\\u043c\\u043e-\\u0437\\u0430\\u043f\\u0438\\u0441|\\u0434\\u0435\\u043c\\u043e-\\u0441\\u0442\\u0440\\u0430\\u043d\\u0438\\u0446|\\u0448\\u0430\\u0431\\u043b\\u043e\\u043d\\w+\\s+\\u0437\\u0430\\u0433\\u043b\\u0443\\u0448\\u043a|\\u043f\\u0443\\u0441\\u0442\\w+\\s+\\u0441\\u0442\\u0440\\u0430\\u043d\\u0438\\u0446|demo\\s+post|placeholder\\s+page|thin\\s+content)')
-_EXTRAP_RE = re.compile('(?i)(?:\\u043d\\u0430\\s+(?:\\u0432\\u0441\\u0451\\u043c\\s+)?\\u0441\\u0430\\u0439\\u0442\\u0435|\\u043f\\u043e\\u043b\\u043d\\u043e\\u0441\\u0442\\u044c\\u044e\\s+\\u043e\\u0442\\u0441\\u0443\\u0442\\u0441\\u0442\\u0432\\u0443|\\u043e\\u0442\\u0441\\u0443\\u0442\\u0441\\u0442\\u0432\\u0443\\u044e\\u0442\\s+\\u0441\\u0445\\u0435\\u043c\\u044b\\s+`?(?:Product|Offer|Article)|absent\\s+across\\s+the\\s+entire\\s+site|no\\s+(?:Product|Offer|Article)\\s+schema\\s+on\\s+the\\s+site)')
+_DEMO_RE = re.compile('(?i)(?:демо-запис|демо-страниц|шаблон\\w+\\s+заглушк|пуст\\w+\\s+страниц|demo\\s+post|placeholder\\s+page|thin\\s+content)')
+_EXTRAP_RE = re.compile('(?i)(?:на\\s+(?:всём\\s+)?сайте|полностью\\s+отсутству|отсутствуют\\s+схемы\\s+`?(?:Product|Offer|Article)|absent\\s+across\\s+the\\s+entire\\s+site|no\\s+(?:Product|Offer|Article)\\s+schema\\s+on\\s+the\\s+site)')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ScopeCoverageAuditor:
 	# @used-by :meth:`Df.Harness.Analysis.ClaimGraph.ClaimGraph.__check_verified_claim()`

@@ -308,7 +308,7 @@ class ShellWriteTargetInspector:
 	# @used-by :meth:`ShellWriteTargetInspector.resolve_project_store()`
 	@staticmethod
 	def __store_from_env_json(proj: Path) -> Path | None:
-		env_f = next((p for p in (proj / '\ua616/environments.json', proj / '_/\ua616/environments.json') if p.is_file()), None)
+		env_f = next((p for p in (proj / 'ꘖ/environments.json', proj / '_/ꘖ/environments.json') if p.is_file()), None)
 		r: Path | None = None
 		if None is not env_f:
 			try:

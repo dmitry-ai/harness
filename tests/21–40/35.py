@@ -111,7 +111,7 @@ class T35(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			wt = root / '\ua616/data/worktrees/wt-cln'
+			wt = root / 'ꘖ/data/worktrees/wt-cln'
 			p_file = wt / 'scripts/mod.py'
 			merged = [{'classification': 'production', 'kind': 'file_write', 'path': str(p_file), 'scope': str(wt), 'step': 159, 'sub_step': 0, 'subagent_id': self._C1, 'tool': 'edit_file'}, {'cmd': f'python harness.py worktree-cleanup "{wt}"', 'cwd': str(root), 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0, 'is_failure': False, 'is_pass': True}, 'step': 159, 'sub_step': 1, 'subagent_id': self._C1, 'test_info': {'is_test_cmd': False}}, {'classification': 'production', 'kind': 'file_write', 'non_executable': False, 'path': str(p_file), 'scope': str(wt), 'step': 159, 'sub_step': 2, 'subagent_id': self._C1, 'tool': 'write_file'}]
 			recs = [{'actor_conversation_id': self._C1, 'conversation_id': self._PARENT, 'kind': 'write_classification', 'non_executable': True, 'path': str(p_file), 'tool': 'edit_file', 'ts': '2026-12-26T08:00:05+00:00'}, {'actor_conversation_id': self._C1, 'conversation_id': self._PARENT, 'kind': 'worktree_cleanup', 'main_repo': str(root), 'merged': False, 'ok': True, 'scope_key': f'{root}::wt:wt-cln', 'ts': '2026-12-26T08:00:06+00:00', 'worktree_path': str(wt)}]
@@ -144,7 +144,7 @@ class T35(unittest.TestCase):
 	def t8(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			wt = root / '\ua616/data/worktrees/wt-prim'
+			wt = root / 'ꘖ/data/worktrees/wt-prim'
 			merged = [{'cmd': f'python harness.py worktree-cleanup "{wt}"', 'cwd': str(root), 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0, 'is_failure': False, 'is_pass': True}, 'step': 10, 'sub_step': 0, 'test_info': {'is_test_cmd': False}}, {'cmd': f'python harness.py worktree-cleanup "{wt}"', 'cwd': str(root), 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0, 'is_failure': False, 'is_pass': True}, 'step': 20, 'sub_step': 0, 'test_info': {'is_test_cmd': False}}]
 			recs = [{'actor_conversation_id': self._PARENT, 'conversation_id': self._PARENT, 'kind': 'worktree_cleanup', 'main_repo': str(root), 'merged': False, 'ok': True, 'scope_key': f'{root}::wt:wt-prim', 'ts': '2026-12-26T08:00:05+00:00', 'worktree_path': str(wt)}]
 			AuxTddReceiptAdapter.merge_aux_receipts(merged, recs, ts_pairs=[(10, 1798272000.0), (20, 1798272020.0)], default_step=20, self_actor_id=self._PARENT)
@@ -236,7 +236,7 @@ class T35(unittest.TestCase):
 	# @used-by :meth:`T35._run_ag_scenario()`
 	@staticmethod
 	def _init_wt(root: Path) -> Path:
-		wt, git_meta = (root / '\ua616/data/worktrees/wt-981', root / '.git/worktrees/wt-981')
+		wt, git_meta = (root / 'ꘖ/data/worktrees/wt-981', root / '.git/worktrees/wt-981')
 		(wt / 'tests/1–20').mkdir(parents=True)
 		(wt / 'scripts').mkdir(parents=True)
 		git_meta.mkdir(parents=True)

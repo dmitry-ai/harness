@@ -245,11 +245,11 @@ class T98(unittest.TestCase):
 		p2, m2, d2 = cls._seed_base(b2)
 		p3, m3, d3 = cls._seed_base(b3)
 		p4, m4, d4 = cls._seed_base(b4, with_demo=True)
-		(p4 / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+		(p4 / 'ꘖ/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
 		p6, m6, d6 = cls._seed_base(b6)
 		p7, m7, d7 = cls._seed_base(b7)
 		p9, m9, d9 = cls._seed_base(b9, with_demo=True)
-		(p9 / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+		(p9 / 'ꘖ/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
 		be9, l1, l2 = (p9.parent / 'ag_be', p9.parent / f'ag_be/brain/{cls._CHILD1}/.system_generated/logs/transcript.jsonl', p9.parent / f'ag_be/brain/{cls._CHILD2}/.system_generated/logs/transcript.jsonl')
 		l1.parent.mkdir(parents=True)
 		l1.write_text('{"step_index": 1, "type": "USER_INPUT"}\n{"step_index": 11, "type": "CHECKPOINT"}\n', encoding='utf-8')
@@ -281,7 +281,7 @@ class T98(unittest.TestCase):
 	@classmethod
 	def _seed_base(cls, base: Path, *, with_demo: bool=False) -> tuple[Path, Path, dict]:
 		proj, prim = (base / 'proj', base / 'prim')
-		tdir = proj / '\ua616/data/turns'
+		tdir = proj / 'ꘖ/data/turns'
 		for d in (tdir, prim / 'rules', proj / 'scripts'):
 			d.mkdir(parents=True, exist_ok=True)
 		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')

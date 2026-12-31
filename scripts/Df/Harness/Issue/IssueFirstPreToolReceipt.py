@@ -224,8 +224,8 @@ class IssueFirstPreToolReceipt:
 	@staticmethod
 	def is_meta_path(path: Path) -> bool:
 		parts = path.parts
-		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
-		return any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:]))
+		wt = next((i + 4 for i in range(len(parts) - 3) if ('ꘖ', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+		return any((p in ('ꘖ', 'ꙮ', '.git') for p in parts[wt:]))
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__reconcile_opencode_events()`

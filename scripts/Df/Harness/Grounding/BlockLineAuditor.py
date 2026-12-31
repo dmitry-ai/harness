@@ -12,8 +12,8 @@ from Df.Harness.lib.grounding import CLIENT_DELIVERABLE_METRIC_RE, META_REFUTATI
 from agent_tools.claims import extract_verified_inline_calc_numbers, standalone_numbers
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-_BACKTICK_QUOTE_RE = re.compile('`["\\u201c]([^"\\u201d`]{8,})["\\u201d]`')
-_CYR_QUOTE_INTRO_RE = re.compile('(?:\\u043f\\u0438\\u0448\\u0435\\u0442|\\u043d\\u0430\\u043f\\u0438\\u0441\\u0430\\u043b\\w*|\\u0437\\u0430\\u044f\\u0432\\u0438\\u043b\\w*|\\u0441\\u043a\\u0430\\u0437\\u0430\\u043d\\u043e|\\u0446\\u0438\\u0442\\u0430\\u0442\\u0430)\\s*:\\s*\\u00ab', re.I)
+_BACKTICK_QUOTE_RE = re.compile('`["“]([^"”`]{8,})["”]`')
+_CYR_QUOTE_INTRO_RE = re.compile('(?:пишет|написал\\w*|заявил\\w*|сказано|цитата)\\s*:\\s*«', re.I)
 class BlockLineAuditor:
 	# @used-by :func:`agent_tools.grounding_helpers.audit_active_block()`
 	# @used-by :meth:`BlockLineAuditor.audit_lines()`
@@ -36,8 +36,8 @@ class BlockLineAuditor:
 			if 2 <= len(re.findall('[A-Za-z0-9]{2,}', bq_str)) and (not dfh_quote_segments_present(bq_str, combined_norm, 8)):
 				preview = ' '.join(bq_str.split())[:80]
 				self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Quoted literal "{preview}" attributed to {src_label} is absent from the primary source')
-		sline_for_quotes = re.sub('\\(\\u0430\\s+\\u043d\\u0435\\s+\\u00ab[^\\u00bb]+\\u00bb\\)', ' ', sline, flags=re.I)
-		for gq in re.findall('\\u00ab([^\\u00bb]{10,})\\u00bb', sline_for_quotes):
+		sline_for_quotes = re.sub('\\(а\\s+не\\s+«[^»]+»\\)', ' ', sline, flags=re.I)
+		for gq in re.findall('«([^»]{10,})»', sline_for_quotes):
 			self.__check_guillemet_quote(sline, gq, combined_norm, src_label, any_cyrillic_source)
 	# @used-by :meth:`BlockLineAuditor.audit_lines()`
 	def __check_blockquote(self, text: str, combined_norm: str, src_label: str) -> None:
@@ -45,7 +45,7 @@ class BlockLineAuditor:
 			for bq in dfh_extract_blockquote_quotes(text):
 				if not dfh_quote_segments_present(bq, combined_norm, 12):
 					preview = ' '.join(bq.split())[:80]
-					self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Blockquote \u00ab{preview}\u00bb attributed to {src_label} is absent from the primary source')
+					self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Blockquote «{preview}» attributed to {src_label} is absent from the primary source')
 	# 2026-12-29
 	# "Stratify grounding attribution scope and unify active corpus hydration":
 	# https://github.com/dmitry-ai/harness/issues/1277
@@ -63,15 +63,15 @@ class BlockLineAuditor:
 					self.__tag_new_errors(self.__auditor.errors, before, None if None is base_line else base_line + offset)
 	# @used-by :meth:`BlockLineAuditor.__check_backtick_and_guillemet_quotes()`
 	def __check_guillemet_quote(self, sline: str, gq: str, combined_norm: str, src_label: str, any_cyrillic_source: bool) -> None:
-		has_cyr = bool(re.search('[\\u0400-\\u04ff]', gq))
+		has_cyr = bool(re.search('[Ѐ-ӿ]', gq))
 		if not has_cyr:
 			if 2 <= len(re.findall('[A-Za-z0-9]{2,}', gq)) and (not dfh_quote_segments_present(gq, combined_norm, 12)):
 				preview = ' '.join(gq.split())[:80]
-				self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Verbatim quote \u00ab{preview}\u00bb attributed to {src_label} is absent from the primary source')
+				self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Verbatim quote «{preview}» attributed to {src_label} is absent from the primary source')
 		elif any_cyrillic_source and 25 <= len(gq.strip()) and _CYR_QUOTE_INTRO_RE.search(sline):
 			if not dfh_quote_segments_present(gq, combined_norm, 15):
 				preview = ' '.join(gq.split())[:80]
-				self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Verbatim quote \u00ab{preview}\u00bb attributed to {src_label} is absent from the primary source')
+				self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Verbatim quote «{preview}» attributed to {src_label} is absent from the primary source')
 	# 2026-12-29
 	# "Stratify grounding attribution scope and unify active corpus hydration":
 	# https://github.com/dmitry-ai/harness/issues/1277
@@ -109,7 +109,7 @@ class BlockLineAuditor:
 	# @used-by :meth:`BlockLineAuditor.audit()`
 	def __check_unlinked_deliverable_metrics(self, text: str) -> None:
 		if dfh_is_client_deliverable_doc(self.__auditor.doc_path) and 0 == self.__auditor.quote_depth and (not META_REFUTATION_RE.search(text)) and CLIENT_DELIVERABLE_METRIC_RE.search(text):
-			self.__auditor.errors.append('VERIFY-1 / LINK-1: Client deliverable block asserts quantitative metrics or transaction/order identifiers without linking to a Tier 0 primary source in \ua616/KB/Evidence/')
+			self.__auditor.errors.append('VERIFY-1 / LINK-1: Client deliverable block asserts quantitative metrics or transaction/order identifiers without linking to a Tier 0 primary source in ꘖ/KB/Evidence/')
 	# @used-by :func:`agent_tools.grounding_helpers.audit_active_block()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__audit_inline_block()`
 	def audit(self) -> None:

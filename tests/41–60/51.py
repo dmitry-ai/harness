@@ -43,14 +43,14 @@ class T51(unittest.TestCase):
 			self.assertFalse(hasattr(trace_common, attr), attr)
 		en_stub = 'Waiting for the remaining 2 subagents to complete their review.'
 		self.assertEqual([], completion_checks.dfh_intermediate_or_language_issues([{'text': 'Implement the fix.'}], en_stub))
-		ru_err = completion_checks.dfh_intermediate_or_language_issues([{'text': '\u0420\u0435\u0430\u043b\u0438\u0437\u0443\u0439 555'}], 'I dispatched arch-auditor while waiting for its verdict.')
+		ru_err = completion_checks.dfh_intermediate_or_language_issues([{'text': 'Реализуй 555'}], 'I dispatched arch-auditor while waiting for its verdict.')
 		self.assertTrue(any(('TEXT-1:' in e for e in ru_err)) and (not any(('FILE-3 / REVIEW-1:' in e for e in ru_err))))
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': '\u0420\u0435\u0430\u043b\u0438\u0437\u0443\u0439 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}]
+			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Реализуй 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}]
 			_, b1, p1 = self._seed_stop_fixture(root / 'c1', [*base, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'I dispatched arch-auditor while waiting.'}], sub_running=True)
 			self.assertEqual('continue', StopGate(p1, backend_override=b1, settings_fn=lambda: {}).run()['decision'])
 			_, b2, p2 = self._seed_stop_fixture(root / 'c1', base, sub_running=True)
@@ -92,11 +92,11 @@ class T51(unittest.TestCase):
 	def t5(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			(root / '\ua66e').mkdir(parents=True)
+			(root / 'ꙮ').mkdir(parents=True)
 			t0 = {'aborted': False, 'completed': True, 'completion_step': 4, 'final_step': 4, 'owned': True, 'requests': [{'id': f'{self._CID}-0', 'text': 'hi'}], 'response': 'bad', 'start_step': 0, 'turn_id': f'ag-{self._CID}-0'}
 			t1 = {'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'owned': True, 'requests': [{'id': f'{self._CID}-5', 'text': 'next'}], 'response': None, 'start_step': 5, 'turn_id': f'ag-{self._CID}-5'}
 			native_fail = {'active_turn_id': t1['turn_id'], 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(root / 'tx.jsonl'), 'turns': [t0, t1]}
-			val_fail = {'admission_failure': {'detail': 'gate'}, 'exec5_check': {'verified': True}, 'journal': str(root / '\ua66e'), 'key': 'k-fail', 'prepared': None, 'status': 'open'}
+			val_fail = {'admission_failure': {'detail': 'gate'}, 'exec5_check': {'verified': True}, 'journal': str(root / 'ꙮ'), 'key': 'k-fail', 'prepared': None, 'status': 'open'}
 			conflicts: list = []
 			ops = {'conflict': lambda *a, **k: (conflicts.append(a), {'status': 'conflict', 'turn_key': 'k-fail'})[1], 'state': lambda *a, **k: (root / 'k-fail.json', val_fail)}
 			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root):
@@ -117,7 +117,7 @@ class T51(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': '\u0420\u0435\u0430\u043b\u0438\u0437\u0443\u0439 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'Dispatched arch-auditor while waiting.'}]
+			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Реализуй 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'Dispatched arch-auditor while waiting.'}]
 			_, b1, p1 = self._seed_stop_fixture(root / 'obey', [*base, {'step_index': 4, 'type': 'PLANNER_RESPONSE', 'content': ''}], sub_running=True)
 			self.assertEqual('allow', StopGate(p1, backend_override=b1, settings_fn=lambda: {}).run()['decision'])
 			_, b2, p2 = self._seed_stop_fixture(root / 'obey', base, sub_running=True)
@@ -159,7 +159,7 @@ class T51(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tk, _ = self._write_turn_state(root, 0, {'journal_required': True, 'prepared': None, 'status': 'open'})
-			scratch = (root / '\ua616/data/scratch' / f'answer-{tk}.md').as_posix()
+			scratch = (root / 'ꘖ/data/scratch' / f'answer-{tk}.md').as_posix()
 			seg_open = [{'step_index': 1, 'type': 'SYSTEM_MESSAGE', 'content': f'Harness PreInvocation: turn-begin initialized (turn_key={tk}, scratch_answer={scratch}).'}, {'step_index': 2, 'type': 'PLANNER_RESPONSE', 'content': 'Interim reply.'}]
 			self.assertTrue(EventsExtractor.antigravity_segment_is_interrupted(seg_open))
 			self._write_turn_state(root, 0, {'aspect_policy': {'effective': {'grants': {'file3.journal_required': ['chat_reply']}}}, 'prepared': None, 'status': 'open'})
@@ -185,7 +185,7 @@ class T51(unittest.TestCase):
 			self.assertTrue(EventsExtractor.antigravity_segment_is_interrupted(fail_prep))
 			self.assertTrue(SubagentChecker.is_segment_deferred(fail_prep, {'has_next_user': False, 'session_id': self._CID}))
 			tk, _ = self._write_turn_state(root, 0, {'emergency_capture': {'journal_steps': [1]}, 'journal_record': {'journal_steps': [1]}, 'prepared': None, 'status': 'open'})
-			scratch = (root / '\ua616/data/scratch' / f'answer-{tk}.md').as_posix()
+			scratch = (root / 'ꘖ/data/scratch' / f'answer-{tk}.md').as_posix()
 			seg_em = [{'step_index': 1, 'type': 'SYSTEM_MESSAGE', 'content': f'Harness PreInvocation: turn-begin initialized (turn_key={tk}, scratch_answer={scratch}).'}, {'step_index': 2, 'type': 'PLANNER_RESPONSE', 'content': 'Emergency captured.'}]
 			self.assertFalse(EventsExtractor.antigravity_segment_is_interrupted(seg_em))
 			tgt = root / 'target'
@@ -218,7 +218,7 @@ class T51(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tk, _ = self._write_turn_state(root, 0, {'journal_required': True, 'prepared': None, 'status': 'open'})
-			seg_cli = [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'read_file', 'args': {'Path': 'a.md'}}, {'name': 'run_command', 'args': {'CommandLine': f'python harness.py turn-begin "{root}"'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': 'read ok'}, {'step_index': 3, 'type': 'GENERIC', 'content': json.dumps({'ok': True, 'state': f'\ua616/data/turns/{tk}.json', 'turn_key': tk})}, {'step_index': 4, 'type': 'PLANNER_RESPONSE', 'content': 'CLI interim.'}]
+			seg_cli = [{'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'read_file', 'args': {'Path': 'a.md'}}, {'name': 'run_command', 'args': {'CommandLine': f'python harness.py turn-begin "{root}"'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': 'read ok'}, {'step_index': 3, 'type': 'GENERIC', 'content': json.dumps({'ok': True, 'state': f'ꘖ/data/turns/{tk}.json', 'turn_key': tk})}, {'step_index': 4, 'type': 'PLANNER_RESPONSE', 'content': 'CLI interim.'}]
 			self.assertTrue(EventsExtractor.antigravity_segment_is_interrupted(seg_cli))
 			sc = self._make_scanner(root, root / 'missing.db', {})
 			sc._TurnScanner__pending_start = 0
@@ -243,10 +243,10 @@ class T51(unittest.TestCase):
 	def t16(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root, tx = (Path(td).resolve(), Path(td).resolve() / 'tx.jsonl')
-			(root / '\ua66e').mkdir(parents=True)
+			(root / 'ꙮ').mkdir(parents=True)
 			tx.write_text('\n'.join((json.dumps({'step_index': 4, 'type': 'PLANNER_RESPONSE'}), json.dumps({'blob': 'x' * 70000, 'step_index': 7, 'type': 'CHECKPOINT'}), '{"step_index": 8, "broken')) + '\n', encoding='utf-8')
 			t0 = {'aborted': False, 'completed': True, 'completion_step': 4, 'final_step': 4, 'owned': True, 'requests': [{'id': f'{self._CID}-0', 'text': 'hi'}], 'response': 'interim', 'start_step': 0, 'turn_id': f'ag-{self._CID}-0'}
-			val = {'exec5_check': {'verified': True}, 'journal': str(root / '\ua66e'), 'journal_required': True, 'key': 'k-mid', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
+			val = {'exec5_check': {'verified': True}, 'journal': str(root / 'ꙮ'), 'journal_required': True, 'key': 'k-mid', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
 			calls: list[str] = []
 			ops = {'conflict': lambda *a, **k: (calls.append('c'), {'status': 'conflict', 'turn_key': 'k-mid'})[1], 'record': lambda *a, **k: (calls.append('r'), (_ for _ in ()).throw(ValueError('unprepared')))[1], 'state': lambda *a, **k: (root / 'k-mid.json', dict(val))}
 			nat = {'active_turn_id': None, 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx), 'turns': [t0]}
@@ -263,13 +263,13 @@ class T51(unittest.TestCase):
 	def t17(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root, tx, db_f, tx_live = (Path(td).resolve(), Path(td).resolve() / 'tx.jsonl', Path(td).resolve() / 'opencode.db', Path(td).resolve() / 'live.jsonl')
-			(root / '\ua66e').mkdir(parents=True)
+			(root / 'ꙮ').mkdir(parents=True)
 			tx.write_text('\n'.join((json.dumps({'step_index': 4, 'type': 'PLANNER_RESPONSE'}), json.dumps({'step_index': 5, 'type': 'USER_INPUT'}), json.dumps({'step_index': 6, 'type': 'PLANNER_RESPONSE'}))) + '\n', encoding='utf-8')
 			tx_live.write_text('\n'.join((json.dumps({'step_index': 4, 'type': 'PLANNER_RESPONSE'}), json.dumps({'step_index': 7, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
 			db_f.write_bytes(b'SQLite format 3\x00' + b'{"step_index":9,"type":"CHECKPOINT"}\n')
 			t0 = {'aborted': False, 'completed': True, 'completion_step': 4, 'final_step': 4, 'owned': True, 'requests': [{'id': f'{self._CID}-0', 'text': 'hi'}], 'response': 'done', 'start_step': 0, 'turn_id': f'ag-{self._CID}-0'}
 			t1 = {'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'owned': True, 'requests': [{'id': f'{self._CID}-5', 'text': 'next'}], 'response': None, 'start_step': 5, 'turn_id': f'ag-{self._CID}-5'}
-			val = {'exec5_check': {'verified': True}, 'journal': str(root / '\ua66e'), 'journal_required': True, 'key': 'k-sup', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
+			val = {'exec5_check': {'verified': True}, 'journal': str(root / 'ꙮ'), 'journal_required': True, 'key': 'k-sup', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
 			ops = {'conflict': lambda *a, **k: {'status': 'conflict', 'turn_key': 'k-sup'}, 'record': lambda *a, **k: (_ for _ in ()).throw(ValueError('unprepared')), 'state': lambda *a, **k: (root / 'k-sup.json', dict(val))}
 			base = {'active_turn_id': None, 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx), 'turns': [t0]}
 			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
@@ -296,8 +296,8 @@ class T51(unittest.TestCase):
 	@classmethod
 	def _seed_stop_fixture(cls, root: Path, rows: list[dict], *, sub_running: bool=True) -> tuple[Path, Path, dict]:
 		proj, backend = (root / 'proj', root / 'ag')
-		(proj / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
-		(proj / '\ua66e').mkdir(parents=True, exist_ok=True)
+		(proj / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
+		(proj / 'ꙮ').mkdir(parents=True, exist_ok=True)
 		t_path = backend / 'brain' / cls._CID / '.system_generated/logs/transcript_full.jsonl'
 		t_path.parent.mkdir(parents=True, exist_ok=True)
 		t_path.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
@@ -325,7 +325,7 @@ class T51(unittest.TestCase):
 		sc._TurnScanner__journal_groups = j_groups
 		sc._TurnScanner__summary = {'killed': 0, 'last_user_input_step_index': 521, 'not_fully_idle': 0, 'status': 'CASCADE_RUN_STATUS_IDLE'}
 		sc._TurnScanner__statuses = {0: (14, 3), 520: (15, 3), 521: (14, 3), 525: (15, 3)}
-		sc._TurnScanner__jdir = root / '\ua66e'
+		sc._TurnScanner__jdir = root / 'ꙮ'
 		return sc
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`T51.t10()`
@@ -336,7 +336,7 @@ class T51(unittest.TestCase):
 	@classmethod
 	def _write_turn_state(cls, root: Path, start: int, state: dict) -> tuple[str, Path]:
 		tk = dfh_expected_turn_key(root / 'ag', cls._CID, start)
-		t_file = root / '\ua616/data/turns' / f'{tk}.json'
+		t_file = root / 'ꘖ/data/turns' / f'{tk}.json'
 		t_file.parent.mkdir(parents=True, exist_ok=True)
 		t_file.write_text(json.dumps({'key': tk, **state}), encoding='utf-8')
 		return (tk, t_file)

@@ -171,12 +171,12 @@ class T16(unittest.TestCase):
 		reg = dfh_load_registry()
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in remaining duration-gate tests": https://github.com/dmitry-ai/harness/issues/1022
 		app_p, up_p, bad_p, empty_p = self._seed_app_projects(self._tmp_root('t6'))
-		self.assertEqual((True, False, False), (path_schema.dfh_is_app_only_project_json(app_p / '\ua616/project.json'), path_schema.dfh_is_app_only_project_json(up_p / '\ua616/project.json'), path_schema.dfh_is_app_only_project_json(bad_p / '\ua616/project.json')))
-		self.assertFalse(path_schema.dfh_is_app_only_project_json(empty_p / '\ua616/project.json'))
+		self.assertEqual((True, False, False), (path_schema.dfh_is_app_only_project_json(app_p / 'ꘖ/project.json'), path_schema.dfh_is_app_only_project_json(up_p / 'ꘖ/project.json'), path_schema.dfh_is_app_only_project_json(bad_p / 'ꘖ/project.json')))
+		self.assertFalse(path_schema.dfh_is_app_only_project_json(empty_p / 'ꘖ/project.json'))
 		self.assertEqual(('default', 'upwork', 'v2', 'v2_upwork'), (path_schema.dfh_infer_default_profile(app_p, None, reg), path_schema.dfh_infer_default_profile(up_p, None, reg), path_schema.dfh_infer_default_profile(app_p, None, reg, explicit_fs_version=2), path_schema.dfh_infer_default_profile(up_p, None, reg, explicit_fs_version=2)))
 		self.assertTrue(request_binding.dfh_completion_project_id(app_p).startswith('text-'))
 		tid = request_binding.dfh_text_project_id(app_p)
-		(app_p / '\ua616/data/text-project.json').write_text(json.dumps({'id': tid, 'kind': 'client_text_workspace', 'project_root': app_p.as_posix(), 'schema_version': 1}), encoding='utf-8')
+		(app_p / 'ꘖ/data/text-project.json').write_text(json.dumps({'id': tid, 'kind': 'client_text_workspace', 'project_root': app_p.as_posix(), 'schema_version': 1}), encoding='utf-8')
 		self.assertEqual((tid, 'client_text_workspace'), (request_binding.dfh_native_project_id(app_p), request_binding.dfh_native_project_fields(app_p, role='AA')['project_kind']))
 		self.assertEqual('upwork_job', request_binding.dfh_native_project_fields(up_p, role='ARCH')['project_kind'])
 		with self.assertRaises(ValueError):
@@ -285,7 +285,7 @@ class T16(unittest.TestCase):
 		blk = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
 		self.assertTrue((not blk['valid']) and any(('PREFLIGHT_ANOMALIES_BLOCKED' in e for e in blk['errors'])))
 		ok = MagentoSnapshotReconciler(root, store_root=root / 'snap_ok', config=cfg, transport=self._stream_transport(dirty_inv, tar_ok), local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(allow_anomalies=True, apply_win_adaptations=False, reconcile_gitignore=False))
-		self.assertTrue(ok['valid'] and (root / 'snap_ok/app/code/Demo/A.php').is_file() and (not list((root / '\ua616/data/staging').glob('*.tar.gz'))))
+		self.assertTrue(ok['valid'] and (root / 'snap_ok/app/code/Demo/A.php').is_file() and (not list((root / 'ꘖ/data/staging').glob('*.tar.gz'))))
 		over = MagentoSnapshotReconciler(root, store_root=root / 'snap_over', config=cfg, transport=self._stream_transport(dirty_inv, tar_ok), local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(allow_anomalies=True, apply_win_adaptations=False, max_total_bytes=10, reconcile_gitignore=False))
 		self.assertFalse(over['valid'])
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
@@ -341,11 +341,11 @@ class T16(unittest.TestCase):
 	def _seed_app_projects(base: Path) -> tuple[Path, Path, Path, Path]:
 		app_p, up_p, bad_p, empty_p = (base / 'app_only', base / 'upwork_app', base / 'bad_upwork', base / 'empty_apps')
 		for p in (app_p, up_p, bad_p, empty_p):
-			(p / '\ua616/data').mkdir(parents=True, exist_ok=True)
-		(app_p / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		(up_p / '\ua616/project.json').write_text(json.dumps({'apps': ['magento'], 'job_id': '~022114446200656909202'}), encoding='utf-8')
-		(bad_p / '\ua616/project.json').write_text(json.dumps({'job_id': 'text-bad'}), encoding='utf-8')
-		(empty_p / '\ua616/project.json').write_text(json.dumps({'apps': ['']}), encoding='utf-8')
+			(p / 'ꘖ/data').mkdir(parents=True, exist_ok=True)
+		(app_p / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(up_p / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento'], 'job_id': '~022114446200656909202'}), encoding='utf-8')
+		(bad_p / 'ꘖ/project.json').write_text(json.dumps({'job_id': 'text-bad'}), encoding='utf-8')
+		(empty_p / 'ꘖ/project.json').write_text(json.dumps({'apps': ['']}), encoding='utf-8')
 		return (app_p, up_p, bad_p, empty_p)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`T16._seed_t4_fix()`
@@ -394,12 +394,12 @@ class T16(unittest.TestCase):
 	def _seed_store(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, Path, MagentoProjectConfig]:
 		store, ref_root = (root / 'store', root / 'm2v')
 		ref_v = ref_root / core_ver
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', store / 'pub/static', store / 'vendor/ngp/core', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_v / 'app/etc', ref_v / 'lib/web', ref_v / 'pub/static', ref_v / 'vendor/magento/module-email'):
+		for d in (root / 'ꘖ/apps/magento', store / 'app/etc', store / 'lib/web', store / 'pub/static', store / 'vendor/ngp/core', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_v / 'app/etc', ref_v / 'lib/web', ref_v / 'pub/static', ref_v / 'vendor/magento/module-email'):
 			d.mkdir(parents=True, exist_ok=True)
 		cfg_doc = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		lock_doc = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}]}
 		for base in (store, ref_v):
 			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')

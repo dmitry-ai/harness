@@ -116,7 +116,7 @@ class T100(unittest.TestCase):
 			with patch.object(GitBatchBlobReader, 'read_batch_bytes', side_effect=_fake_batch):
 				sb1, hb1 = VendorPatchHygieneCheck._VendorPatchHygieneCheck__read_staged_blobs(store, rel, mk('<?php\n$a = 2;\n', '<?php\n$a = 1;\n'))
 				self.assertEqual(([], b'<?php\n$a = 2;\n', b'<?php\n$a = 1;\n'), (calls, sb1, hb1))
-				sb2, hb2 = VendorPatchHygieneCheck._VendorPatchHygieneCheck__read_staged_blobs(store, rel, mk('<?php\n$s = "caf\u00e9";\n', '<?php\n$s = "caf\ufffd";\n'))
+				sb2, hb2 = VendorPatchHygieneCheck._VendorPatchHygieneCheck__read_staged_blobs(store, rel, mk('<?php\n$s = "café";\n', '<?php\n$s = "caf\ufffd";\n'))
 				self.assertEqual(([(f'HEAD:{rel}',)], b'<?php\n$s = "caf\xc3\xa9";\n', b'<?php\n$s = "caf\xe9";\n'), (calls, sb2, hb2))
 		finally:
 			gdir.rmdir()
@@ -289,9 +289,9 @@ class T100(unittest.TestCase):
 			atexit.register(cls._td.cleanup)
 		root = Path(cls._td.name).resolve() / f'ref_{int(with_ref)}'
 		store, m2v = (root / 'store', root / 'm2v')
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/magento/module-email/Model'):
+		for d in (root / 'ꘖ/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/magento/module-email/Model'):
 			d.mkdir(parents=True, exist_ok=True)
-		for fn, doc in (('\ua616/project.json', {'apps': ['magento']}), ('\ua616/apps/magento/config.json', {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), ('\ua616/paths.json', {'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()} if with_ref else {}, 'version': 1}), ('store/composer.lock', {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]})):
+		for fn, doc in (('ꘖ/project.json', {'apps': ['magento']}), ('ꘖ/apps/magento/config.json', {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), ('ꘖ/paths.json', {'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()} if with_ref else {}, 'version': 1}), ('store/composer.lock', {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]})):
 			(root / fn).write_text(json.dumps(doc), encoding='utf-8')
 		if with_ref:
 			(store / '.gitignore').write_text('*\n!*/\n# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://x.test/1\n!/vendor/magento/module-email/Model/A.php\n', encoding='utf-8', newline='\n')

@@ -311,7 +311,7 @@ class GitHubReleaseService:
 	@classmethod
 	def __verify_repo_tag(cls, resolved: Path, eff_tag: str) -> str:
 		st_p = cls.__git_read(resolved, '-c', 'core.quotePath=false', 'status', '--porcelain')
-		dirty = [ln[3:].strip() for ln in st_p.stdout.splitlines() if 3 <= len(ln) and not ln[3:].strip().startswith(('\ua616/', '\ua66e/', '\ua616', '\ua66e'))]
+		dirty = [ln[3:].strip() for ln in st_p.stdout.splitlines() if 3 <= len(ln) and not ln[3:].strip().startswith(('ꘖ/', 'ꙮ/', 'ꘖ', 'ꙮ'))]
 		if 0 != st_p.returncode or dirty:
 			raise RuntimeError(f'Working tree in {resolved} has uncommitted changes')
 		head_sha = cls.__git_read(resolved, 'rev-parse', 'HEAD').stdout.strip()

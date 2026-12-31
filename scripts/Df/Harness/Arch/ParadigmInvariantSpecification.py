@@ -32,23 +32,23 @@ class ParadigmInvariantSpecification:
 	MIN_RATIONALE_CHARS = 20
 	__ATX_RE = re.compile(r'^(#{1,6})\s+(.+?)\s*$')
 	__BOUNDARY_PATTERNS = (
-		('event_receipt_ledger', re.compile(r'(?i)\b(?:receipt|ledger|journal|event[\s-]+log|audit[\s-]+log|\u043a\u0432\u0438\u0442\u0430\u043d\u0446|\u0436\u0443\u0440\u043d\u0430\u043b)\b')),
-		('static_compile_time_verifier', re.compile(r'(?i)\b(?:ast|static|compile|tier-0|preflight|xref|type[\s-]+check|\u0441\u0442\u0430\u0442\u0438\u0447\u0435\u0441\u043a|\u043a\u043e\u043c\u043f\u0438\u043b)\b')),
-		('process_phase_isolation', re.compile(r'(?i)\b(?:worktree|subagent|clean-room|phase[\s-]+split|triage_only|sandbox|process[\s-]+isolation|\u0442\u0440\u0438\u0430\u0436|\u0447\u0438\u0441\u0442\u044b\u0439\s+\u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442|\u0438\u0437\u043e\u043b\u044f\u0446\u0438)\b')),
-		('data_source_of_truth', re.compile(r'(?i)\b(?:source[\s-]+of[\s-]+truth|memento|snapshot|single[\s-]+source|database|repository|storage|\u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\s+\u0438\u0441\u0442\u0438\u043d\u044b|\u0441\u043d\u0438\u043c\u043e\u043a)\b')),
-		('contract_boundary_encapsulation', re.compile(r'(?i)\b(?:proxy|facade|adapter|gateway|encapsulat|contract[\s-]+boundary|wrapper|\u043f\u0440\u043e\u043a\u0441\u0438|\u0444\u0430\u0441\u0430\u0434|\u0438\u043d\u043a\u0430\u043f\u0441\u0443\u043b)\b')),
-		('state_lifecycle_protocol', re.compile(r'(?i)\b(?:state[\s-]+machine|lifecycle|lease|lock|retry|circuit|handshake|\u0436\u0438\u0437\u043d\u0435\u043d\u043d\u044b\u0439\s+\u0446\u0438\u043a\u043b|\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u043a)\b')),
-		('declarative_policy_spec', re.compile(r'(?i)\b(?:policy|specification|predicate|declarative|catalog|schema|\u0441\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446|\u043f\u0440\u0435\u0434\u0438\u043a\u0430\u0442|\u043f\u043e\u043b\u0438\u0442\u0438\u043a)\b')),
-		('runtime_syntax_parser', re.compile(r'(?i)\b(?:regex|regexp|shlex|str\.split|split|lexer|parser|tokeniz|grammar|fsm|scraping|\u0440\u0435\u0433\u0443\u043b\u044f\u0440|\u043f\u0430\u0440\u0441\u0435\u0440|\u043b\u0435\u043a\u0441\u0435\u0440)\b')),
+		('event_receipt_ledger', re.compile(r'(?i)\b(?:receipt|ledger|journal|event[\s-]+log|audit[\s-]+log|квитанц|журнал)\b')),
+		('static_compile_time_verifier', re.compile(r'(?i)\b(?:ast|static|compile|tier-0|preflight|xref|type[\s-]+check|статическ|компил)\b')),
+		('process_phase_isolation', re.compile(r'(?i)\b(?:worktree|subagent|clean-room|phase[\s-]+split|triage_only|sandbox|process[\s-]+isolation|триаж|чистый\s+контекст|изоляци)\b')),
+		('data_source_of_truth', re.compile(r'(?i)\b(?:source[\s-]+of[\s-]+truth|memento|snapshot|single[\s-]+source|database|repository|storage|источник\s+истины|снимок)\b')),
+		('contract_boundary_encapsulation', re.compile(r'(?i)\b(?:proxy|facade|adapter|gateway|encapsulat|contract[\s-]+boundary|wrapper|прокси|фасад|инкапсул)\b')),
+		('state_lifecycle_protocol', re.compile(r'(?i)\b(?:state[\s-]+machine|lifecycle|lease|lock|retry|circuit|handshake|жизненный\s+цикл|блокировк)\b')),
+		('declarative_policy_spec', re.compile(r'(?i)\b(?:policy|specification|predicate|declarative|catalog|schema|спецификац|предикат|политик)\b')),
+		('runtime_syntax_parser', re.compile(r'(?i)\b(?:regex|regexp|shlex|str\.split|split|lexer|parser|tokeniz|grammar|fsm|scraping|регуляр|парсер|лексер)\b')),
 	)
-	__EXPLICIT_TAG_RE = re.compile(r'(?i)(?:boundary(?:\s+class)?|\u043a\u043b\u0430\u0441\u0441\s+\u0433\u0440\u0430\u043d\u0438\u0446\u044b)\s*:\s*`?([A-Za-z0-9_]+)`?')
-	__INVARIANTS_HEAD_RE = re.compile(r'(?i)^(?:five\s+)?system\s+invariants\b|^(?:\u043f\u044f\u0442\u044c\s+)?\u0441\u0438\u0441\u0442\u0435\u043c\u043d\u044b[\u0435\u0445]\s+\u0438\u043d\u0432\u0430\u0440\u0438\u0430\u043d\u0442')
+	__EXPLICIT_TAG_RE = re.compile(r'(?i)(?:boundary(?:\s+class)?|класс\s+границы)\s*:\s*`?([A-Za-z0-9_]+)`?')
+	__INVARIANTS_HEAD_RE = re.compile(r'(?i)^(?:five\s+)?system\s+invariants\b|^(?:пять\s+)?системны[ех]\s+инвариант')
 	__LIST_ITEM_RE = re.compile(r'^ {0,2}(?:[-*+]|\d+[.)])\s+(.+)$')
-	__MATRIX_HEAD_RE = re.compile(r'(?i)^(?:architectural\s+)?paradigm\s+matrix\b|^alternative\s+paradigms\b|^\u043c\u0430\u0442\u0440\u0438\u0446\u0430\s+(?:\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u043d\u044b\u0445\s+)?\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c|^\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0435\s+\u043f\u0430\u0440\u0430\u0434\u0438\u0433\u043c\u044b')
-	__NA_MARKER_RE = re.compile(r'(?i)\b(?:not_applicable|not\s+applicable|n/a|\u043d\u0435\u043f\u0440\u0438\u043c\u0435\u043d\u0438\u043c\u043e)\b')
+	__MATRIX_HEAD_RE = re.compile(r'(?i)^(?:architectural\s+)?paradigm\s+matrix\b|^alternative\s+paradigms\b|^матрица\s+(?:архитектурных\s+)?парадигм|^альтернативные\s+парадигмы')
+	__NA_MARKER_RE = re.compile(r'(?i)\b(?:not_applicable|not\s+applicable|n/a|неприменимо)\b')
 	# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
-	__SELECTED_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)(?:\*\*|__)?\s*[:\u2014\u2013(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)\))')
-	__STRAWMAN_RE = re.compile(r'(?i)\b(?:docs?-only|documentation[- ]only|prompt[- ]only|do[- ]nothing|no[- ]enforcement|manual[- ]discipline|rely\s+on\s+memory|already[- ]refuted|sparring[- ]card)\b|\u0442\u043e\u043b\u044c\u043a\u043e\s+\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442|\u043d\u0438\u0447\u0435\u0433\u043e\s+\u043d\u0435\s+\u0434\u0435\u043b\u0430\u0442\u044c|\u043d\u0430\u0434\u0435\u044f\u0442\u044c\u0441\u044f\s+\u043d\u0430\s+\u043f\u0430\u043c\u044f\u0442\u044c')
+	__SELECTED_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|выбран\w*)(?:\*\*|__)?\s*[:—–(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|выбран\w*)\))')
+	__STRAWMAN_RE = re.compile(r'(?i)\b(?:docs?-only|documentation[- ]only|prompt[- ]only|do[- ]nothing|no[- ]enforcement|manual[- ]discipline|rely\s+on\s+memory|already[- ]refuted|sparring[- ]card)\b|только\s+документ|ничего\s+не\s+делать|надеяться\s+на\s+память')
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__SUB_HEAD_RE = re.compile(r'^#{2,6}\s+(.+?)\s*$')
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_matrix()`
@@ -72,7 +72,7 @@ class ParadigmInvariantSpecification:
 		out: list[str] = []
 		for item in raw:
 			rel = str(item or '').strip().replace('\\', '/').lstrip('./')
-			if rel.endswith('.py') and (not rel.startswith(('tests/', '\ua616/', '\ua66e/'))) and rel not in out:
+			if rel.endswith('.py') and (not rel.startswith(('tests/', 'ꘖ/', 'ꙮ/'))) and rel not in out:
 				out.append(rel)
 		return sorted(out)
 	# @used-by :meth:`ParadigmInvariantSpecification.is_required()`
@@ -168,10 +168,10 @@ class ParadigmInvariantSpecification:
 	# @used-by :meth:`ParadigmInvariantSpecification.__validate_invariants()`
 	@classmethod
 	def __strip_invariant_rationale(cls, raw_tail: str) -> tuple[bool, str]:
-		tail = raw_tail.lstrip('`*:\u2014\u2013- \t')
+		tail = raw_tail.lstrip('`*:—–- \t')
 		is_na = bool(cls.__NA_MARKER_RE.search(tail))
 		cleaned = cls.__NA_MARKER_RE.sub('', tail) if is_na else tail
-		rationale = ' '.join(cleaned.lstrip('`*:\u2014\u2013- \t').split())
+		rationale = ' '.join(cleaned.lstrip('`*:—–- \t').split())
 		return (is_na, rationale)
 	# @used-by :meth:`ParadigmInvariantSpecification.evaluate()`
 	@classmethod

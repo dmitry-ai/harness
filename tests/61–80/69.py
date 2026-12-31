@@ -303,12 +303,12 @@ class T69(unittest.TestCase):
 	@staticmethod
 	def _seed_monorepo(root: Path, *, composer_doc: dict[str, object] | None=None, branch: str='2.4-develop') -> tuple[Path, MagentoProjectConfig]:
 		store = root / 'mono'
-		for d in (root / '\ua616/apps/magento', store / '.git', store / 'app/code/Magento/Catalog/Model/View/Asset', store / 'app/code/Custom/Mod', store / 'app/design/frontend/Luma', store / 'lib/internal/Magento/Framework/Image/Adapter', store / 'lib/internal/Magento/Framework/Interception', store / 'pub'):
+		for d in (root / 'ꘖ/apps/magento', store / '.git', store / 'app/code/Magento/Catalog/Model/View/Asset', store / 'app/code/Custom/Mod', store / 'app/design/frontend/Luma', store / 'lib/internal/Magento/Framework/Image/Adapter', store / 'lib/internal/Magento/Framework/Interception', store / 'pub'):
 			d.mkdir(parents=True, exist_ok=True)
 		(store / '.git/HEAD').write_text(f'ref: refs/heads/{branch}\n', encoding='utf-8')
 		(store / 'composer.json').write_text(json.dumps(composer_doc if None is not composer_doc else {'name': 'magento/magento2ce'}), encoding='utf-8')
 		cfg_doc = {'default_branch': 'master', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
 		return (store, MagentoProjectConfig.load(root))
 	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	# @used-by :meth:`T69.t1()`

@@ -226,8 +226,8 @@ class IssueFirstInheritor:
 			if None is not tgt:
 				ev_dirs.append(tgt[0])
 				turn_dirs.append(tgt[1])
-			ev_dirs.extend((rt / '\ua616/KB/Evidence/GitHub', rt / '_/\ua616/KB/Evidence/GitHub'))
-			turn_dirs.extend((rt / '\ua616/data/turns', rt / '_/\ua616/data/turns'))
+			ev_dirs.extend((rt / 'ꘖ/KB/Evidence/GitHub', rt / '_/ꘖ/KB/Evidence/GitHub'))
+			turn_dirs.extend((rt / 'ꘖ/data/turns', rt / '_/ꘖ/data/turns'))
 		return (list(dict.fromkeys((p.resolve() for p in ev_dirs if p.is_dir()))), list(dict.fromkeys((p.resolve() for p in turn_dirs if p.is_dir()))))
 	# @used-by :meth:`IssueFirstInheritor.__candidate_project_roots()`
 	@staticmethod
@@ -235,7 +235,7 @@ class IssueFirstInheritor:
 		parts = path.parts
 		r: Path | None = None
 		for idx in range(len(parts) - 2):
-			if ('\ua616', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
 				base_idx = idx - 1 if 0 < idx and '_' == parts[idx - 1] else idx
 				r = Path(*parts[:base_idx]).resolve() if 0 < base_idx else None
 				break

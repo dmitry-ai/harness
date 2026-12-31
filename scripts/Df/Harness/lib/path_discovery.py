@@ -301,7 +301,7 @@ def dfh_derive_platform_system_paths(adapter_kind: str, explicit_paths: dict[str
 # @used-by :func:`Df.Harness.lib.path_resolve._resolve_from_markers_or_reverse()`
 def dfh_find_local_marker_root(start: Path, reg: Any) -> tuple[int | None, Path | None]:
 	rv = reg.resolved_variables
-	names = {'agent': rv.get('AGENT_DIR_NAME', '\ua616'), 'art': rv.get('ARTIFACTS_DIR_NAME', '\u2c0f'), 'art_in': rv.get('ARTIFACTS_IN_DIR_NAME', '\u227a'), 'art_out': rv.get('ARTIFACTS_OUT_DIR_NAME', '\u227b'), 'book': rv.get('BOOK_DIR_NAME', '\U0001f56e'), 'journal': rv.get('JOURNAL_DIR_NAME', '\ua66e'), 'meta': rv.get('META_DIR_NAME', '_')}
+	names = {'agent': rv.get('AGENT_DIR_NAME', 'ꘖ'), 'art': rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ'), 'art_in': rv.get('ARTIFACTS_IN_DIR_NAME', '≺'), 'art_out': rv.get('ARTIFACTS_OUT_DIR_NAME', '≻'), 'book': rv.get('BOOK_DIR_NAME', '🕮'), 'journal': rv.get('JOURNAL_DIR_NAME', 'ꙮ'), 'meta': rv.get('META_DIR_NAME', '_')}
 	bounded: list[tuple[int, Path]] = []
 	for idx, anc in enumerate((start, *start.parents)):
 		if dfh_path_key(anc) in reg.workspace_overrides and anc != start:

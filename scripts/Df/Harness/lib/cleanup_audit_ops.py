@@ -138,7 +138,7 @@ def dfh_resolve_cleanup_lock_path(config: dict | None=None) -> Path:
 	if None is ws or (None is not live_root and dfh_path_key(ws) == dfh_path_key(live_root)):
 		r = dfh_store_path('cleanup_lock')
 	else:
-		r = ws / '\ua616/data/cleanup.lock'
+		r = ws / 'ꘖ/data/cleanup.lock'
 	return r
 # @used-by :func:`agent_tools.cleanup_audit.resolve_cleanup_log_root()`
 # @used-by :func:`dfh_record_cleanup_answer_log()`

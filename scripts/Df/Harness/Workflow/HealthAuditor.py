@@ -27,7 +27,7 @@ class HealthAuditor:
 	# @used-by :meth:`HealthAuditor.check_project()`
 	def __check_deliverable_links(self, issues: list[dict]) -> None:
 		from agent_tools.links import readable_link_issues
-		d_dirs = list(dict.fromkeys((d.resolve() for d in (self.pp.path('proposals_dir', self.root / 'result'), self.pp.path('letters_dir', self.root / 'Letters'), self.pp.path('articles_dir', self.root / '\u2c0f/\u227b/\u2655/\U0001f582/Articles'), self.root / 'result') if d.is_dir())))
+		d_dirs = list(dict.fromkeys((d.resolve() for d in (self.pp.path('proposals_dir', self.root / 'result'), self.pp.path('letters_dir', self.root / 'Letters'), self.pp.path('articles_dir', self.root / 'Ⰿ/≻/♕/🖂/Articles'), self.root / 'result') if d.is_dir())))
 		overview = dfh_resolve_overview_md(self.pp)
 		docs = list({p.resolve(): p for d in d_dirs for p in sorted(d.rglob('*'))}.values())
 		for document in [overview, *docs]:

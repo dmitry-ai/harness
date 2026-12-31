@@ -89,7 +89,7 @@ class ProjectConfigurator:
 	# @used-by :meth:`ProjectConfigurator.__sync_context_config()`
 	@staticmethod
 	def default_context_config(root: Path | None=None) -> dict:
-		out_rel, overview_rel, manual_kb_glob, agent_kb_glob, ev_excl, journal_rel, proposals_rel, letters_my, letters_client = ('ꙮ/0/Context.md', '.md', 'KB/**/*.md', 'ꘖ/KB/**/*.md', '\ua616/KB/Evidence/**', 'ꙮ', 'result', 'Letters/my', 'Letters/client')
+		out_rel, overview_rel, manual_kb_glob, agent_kb_glob, ev_excl, journal_rel, proposals_rel, letters_my, letters_client = ('ꙮ/0/Context.md', '.md', 'KB/**/*.md', 'ꘖ/KB/**/*.md', 'ꘖ/KB/Evidence/**', 'ꙮ', 'result', 'Letters/my', 'Letters/client')
 		if None is not root:
 			from agent_tools.path_registry import project_paths
 			from Df.Harness.lib.project import dfh_resolve_overview_md
@@ -101,5 +101,5 @@ class ProjectConfigurator:
 			journal_rel, proposals_rel = (pp.rel_to_root(pp.journal_dir), pp.rel_to_root(pp.path('proposals_dir', pp.root / 'result')))
 			let_rel = pp.rel_to_root(pp.path('letters_dir', pp.root / 'Letters'))
 			letters_my = let_rel if 2 <= pp.fs_version else f'{let_rel}/my'
-			letters_client = pp.rel_to_root(pp.path('client_letters_dir', pp.root / '\u2c0f/\u227a/\U0001f582/\ua19c')) if 2 <= pp.fs_version else f'{let_rel}/client'
+			letters_client = pp.rel_to_root(pp.path('client_letters_dir', pp.root / 'Ⰿ/≺/🖂/ꆜ')) if 2 <= pp.fs_version else f'{let_rel}/client'
 		return {'version': 1, 'output': out_rel, 'sections': [{'title': 'Project', 'files': [overview_rel]}, {'title': 'Manual KB', 'globs': [manual_kb_glob], 'optional': True}, {'title': 'Agent KB', 'globs': [agent_kb_glob], 'exclude': [ev_excl], 'optional': True}, {'title': 'Analysis', 'journals': [journal_rel], 'optional': True}, {'title': 'Proposals', 'globs': [f'{proposals_rel}/**/final/*.md', f'{proposals_rel}/**/final.md'], 'drafts': [proposals_rel], 'optional': True}, {'title': 'Correspondence', 'optional': True, 'letters': [{'root': letters_my, 'author': 'Consultant', 'languages': ['EN', 'RU']}, {'root': letters_client, 'author': 'Client', 'languages': ['EN', 'RU']}]}]}

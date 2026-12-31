@@ -13,15 +13,15 @@ _FENCED_RE = re.compile('```[\\s\\S]*?```')
 # 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
 _MD_LINK_SPAN_RE = re.compile('\\[[^\\]\\r\\n]+\\](?:\\([^\\)\\r\\n]+\\)|\\[[^\\]\\r\\n]*\\])')
 _PARENT_ARG_URL_RE = re.compile('^https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)/?$')
-_PARENT_DECL_RE = re.compile('(?im)^\\s*(?:[-*+]\\s+)?(?:\\*\\*|__)?(?:parent(?:\\s+issue)?|subtask\\s+of|child\\s+of|part\\s+of)(?:(?:\\*\\*|__)\\s*[:\\u2014-]|\\s*[:\\u2014-]\\s*(?:\\*\\*|__)?)\\s*(?:(?:\\[[^\\]]*\\]\\()?https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)\\)?|#(\\d+)\\b)')
+_PARENT_DECL_RE = re.compile('(?im)^\\s*(?:[-*+]\\s+)?(?:\\*\\*|__)?(?:parent(?:\\s+issue)?|subtask\\s+of|child\\s+of|part\\s+of)(?:(?:\\*\\*|__)\\s*[:—-]|\\s*[:—-]\\s*(?:\\*\\*|__)?)\\s*(?:(?:\\[[^\\]]*\\]\\()?https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)\\)?|#(\\d+)\\b)')
 # 2026-12-16 "Linter rejects verbatim Mage2.PRO log stack traces in bare fenced blocks": https://github.com/dmitry-ai/harness/issues/768
 _PATTERN_RULES = (
 	('no_log_fence', re.compile('[^\\r\\n\\t]\\t[A-Za-z_]'), 'INLINE_TAB_ESCAPE', 'Contains inline TAB character immediately before an identifier (caused by PowerShell `t expansion)'),
 	('full', re.compile('\\b\\d+(?::\\d+)*\\?\\d+(?::\\d+)*\\b'), 'QUESTION_MARK_RANGE', 'Contains digit?digit range (caused by piping non-ASCII en-dash/em-dash through PowerShell without UTF-8 $OutputEncoding)'),
-	('full', re.compile('(?<![/.])\\b[A-Za-z]{2,}\\?[a-z]{2,}\\b'), 'QUESTION_MARK_WORD_JOIN', 'Contains word?word (caused by piping em-dash \u2014 through PowerShell without UTF-8 $OutputEncoding)'),
-	('no_code', re.compile('[A-Za-z0-9)\\]]\\s+\\?\\s+[A-Za-z0-9(\\[]'), 'QUESTION_MARK_SPACED', 'Contains spaced " ? " in prose outside code (caused by piping em-dash \u2014 without UTF-8 $OutputEncoding)'),
-	('full', re.compile('(?<![A-Za-z0-9_/])\\?[A-Z][A-Za-z0-9_-]*\\?'), 'QUESTION_MARK_QUOTES', 'Contains ?Word? (caused by piping \u00abWord\u00bb or curly quotes without UTF-8 $OutputEncoding)'),
-	('full', re.compile('(?:^|[\\s(])\\?\\d+(?:\\.\\d+)+\\b'), 'QUESTION_MARK_SECTION', 'Contains ?N.M (caused by piping section sign \u00a7N.M without UTF-8 $OutputEncoding)'),
+	('full', re.compile('(?<![/.])\\b[A-Za-z]{2,}\\?[a-z]{2,}\\b'), 'QUESTION_MARK_WORD_JOIN', 'Contains word?word (caused by piping em-dash — through PowerShell without UTF-8 $OutputEncoding)'),
+	('no_code', re.compile('[A-Za-z0-9)\\]]\\s+\\?\\s+[A-Za-z0-9(\\[]'), 'QUESTION_MARK_SPACED', 'Contains spaced " ? " in prose outside code (caused by piping em-dash — without UTF-8 $OutputEncoding)'),
+	('full', re.compile('(?<![A-Za-z0-9_/])\\?[A-Z][A-Za-z0-9_-]*\\?'), 'QUESTION_MARK_QUOTES', 'Contains ?Word? (caused by piping «Word» or curly quotes without UTF-8 $OutputEncoding)'),
+	('full', re.compile('(?:^|[\\s(])\\?\\d+(?:\\.\\d+)+\\b'), 'QUESTION_MARK_SECTION', 'Contains ?N.M (caused by piping section sign §N.M without UTF-8 $OutputEncoding)'),
 	('full', re.compile('\\\\`'), 'ESCAPED_BACKTICK', 'Contains literal \\` (bash-style escaped backtick in Markdown)'),
 	('full', re.compile('(?:^|[\\s(])\\\\[A-Za-z0-9_./:$^*\\[\\]()=-]+(?:\\s+[A-Za-z0-9_./:$^*\\[\\]()=-]+)*\\\\(?=[\\s).,;:!?\\)]|$)'), 'BACKSLASH_WRAPPED_CODE', 'Contains \\token\\ wrapped in backslashes (caused by bash-style \\`token\\` inside PowerShell double quotes)'),
 	('full', re.compile('(?<![A-Za-z0-9_$\\)\\]\\}`"\\\'-])->[A-Za-z_][A-Za-z0-9_]*'), 'EATEN_VARIABLE_ARROW', 'Contains bare ->method without object receiver (caused by PowerShell expanding $this or $var to empty string)'),
@@ -30,7 +30,7 @@ _PATTERN_RULES = (
 	('strip', re.compile('(\\(\\s*\\\\?|\\b(?:version|from|to|in|at|with|by|for)\\s*`?)$'), 'TRUNCATED_END', 'Text ends abruptly with an unfinished token or open delimiter (caused by PowerShell `0 -> NUL byte truncation)'),
 	# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
 	('no_fence_links', re.compile('(?i)`https?://[A-Za-z0-9][^`\\s<>]*`'), 'BACKTICKED_URL', 'Contains bare HTTP(S) URL wrapped in inline backticks (for example, `https://example.com`), which disables clickable links on GitHub; write a bare URL or a Markdown link instead'),
-	('no_fence_links', re.compile('(?i)(?:\\bcommits?\\b|\\b\\u043a\\u043e\\u043c\\u043c\\u0438\\u0442\\w*)(?:\\s+(?:sha|hash|\\u0445\\u0435\\u0448))?[*_:\\s]{0,6}`[0-9a-f]{7,40}`'), 'BACKTICKED_COMMIT_SHA', 'Contains a commit SHA wrapped in inline backticks, which disables GitHub commit auto-linking; write a bare SHA or a clickable commit URL instead'),
+	('no_fence_links', re.compile('(?i)(?:\\bcommits?\\b|\\bкоммит\\w*)(?:\\s+(?:sha|hash|хеш))?[*_:\\s]{0,6}`[0-9a-f]{7,40}`'), 'BACKTICKED_COMMIT_SHA', 'Contains a commit SHA wrapped in inline backticks, which disables GitHub commit auto-linking; write a bare SHA or a clickable commit URL instead'),
 )
 _PSEUDO_FENCE_RE = re.compile('^``[a-zA-Z]*$')
 _SLUG_PART_RE = re.compile('^[A-Za-z0-9_.-]+$')

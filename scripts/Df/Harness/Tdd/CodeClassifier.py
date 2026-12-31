@@ -27,7 +27,7 @@ class CodeClassifier:
 		'test', 'tests', '__tests__', 'spec', 'specs', 'src', 'lib', 'scripts', 'bin', 'app', 'pkg', 'cmd',
 	})
 	SKIP_SCAN_DIRS = frozenset({
-		'.git', '__pycache__', 'node_modules', 'vendor', '.venv', 'venv', 'dist', 'build', 'target', '.tox', '.mypy_cache', '.pytest_cache', '\ua616', '\ua66e', '\U0001f56e',
+		'.git', '__pycache__', 'node_modules', 'vendor', '.venv', 'venv', 'dist', 'build', 'target', '.tox', '.mypy_cache', '.pytest_cache', 'ꘖ', 'ꙮ', '🕮',
 	})
 	SOFTWARE_CODE_SUFFIXES = frozenset({
 		'.py', '.pyi', '.pyx',
@@ -154,7 +154,7 @@ class CodeClassifier:
 	# @used-by :meth:`CodeClassifier.__find_marker_ancestor()`
 	@staticmethod
 	def __is_project_marker_dir(anc: Path) -> bool:
-		r = any(((anc / m).exists() for m in CodeClassifier.PROJECT_MARKER_FILES)) or (anc / '\ua616').is_dir() or (anc / '.agents').is_dir()
+		r = any(((anc / m).exists() for m in CodeClassifier.PROJECT_MARKER_FILES)) or (anc / 'ꘖ').is_dir() or (anc / '.agents').is_dir()
 		if not r:
 			try:
 				r = any(anc.glob('*.sln')) or any(anc.glob('*.csproj'))
@@ -171,7 +171,7 @@ class CodeClassifier:
 			r = cache[key]
 		else:
 			from agent_tools.path_registry import project_paths
-			cands = [cr.resolve() for cr in (*project_paths(proj_root).code_repos, proj_root / '\u2c0f/\u227b/\u2655/\u26ef', proj_root / 'code') if (cr / '.git').exists()]
+			cands = [cr.resolve() for cr in (*project_paths(proj_root).code_repos, proj_root / 'Ⰿ/≻/♕/⛯', proj_root / 'code') if (cr / '.git').exists()]
 			uniq = list(dict.fromkeys(cands))
 			r = uniq if uniq else ([proj_root] if (proj_root / '.git').exists() else [])
 			if None is not cache:
@@ -213,7 +213,7 @@ class CodeClassifier:
 	def __resolve_deleted_worktree_scope(p: Path) -> Path | None:
 		parts, r = (p.parts, None)
 		for idx in range(len(parts) - 3):
-			if ('\ua616', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
+			if ('ꘖ', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
 				proj_root = Path(*parts[:idx]).resolve()
 				rel = Path(*parts[idx + 4:]).as_posix()
 				uniq = CodeClassifier.__deleted_worktree_repos(proj_root)

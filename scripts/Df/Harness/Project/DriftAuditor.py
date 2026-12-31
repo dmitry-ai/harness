@@ -42,6 +42,6 @@ class DriftAuditor:
 				mismatches.extend(self.__title_mismatches(pp, expected))
 				if mismatches:
 					actual = ', '.join(mismatches)
-					msg = f'Project {actual} disagrees with resolved target domain "{expected}" ({basis_id}); run harness.py rename-project "{pp.root.as_posix()}" --domain {expected} or set domain_drift_exempt in \ua616/project.json'
+					msg = f'Project {actual} disagrees with resolved target domain "{expected}" ({basis_id}); run harness.py rename-project "{pp.root.as_posix()}" --domain {expected} or set domain_drift_exempt in ꘖ/project.json'
 					r.append(Diagnostics().problem('project.domain_drift', pp.rel_to_root(pp.project_json), msg, file=pp.project_json))
 		return r

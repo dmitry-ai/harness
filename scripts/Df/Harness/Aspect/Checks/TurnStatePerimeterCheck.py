@@ -17,8 +17,8 @@ import posixpath
 class TurnStatePerimeterCheck:
 	ASPECT_ID = 'file3.turn_state_perimeter'
 	__CD_EXES = frozenset({'cd', 'chdir', 'push-location', 'pushd', 'set-location', 'sl'})
-	__DENY_FILE = 'FILE-3 / FILE-4: Direct file writes or edits inside \ua616/data/turns/** are prohibited; use sanctioned harness.py CLI commands.'
-	__DENY_SHELL = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting \ua616/data/turns/** are prohibited; use sanctioned harness.py CLI commands.'
+	__DENY_FILE = 'FILE-3 / FILE-4: Direct file writes or edits inside ꘖ/data/turns/** are prohibited; use sanctioned harness.py CLI commands.'
+	__DENY_SHELL = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting ꘖ/data/turns/** are prohibited; use sanctioned harness.py CLI commands.'
 	__HARNESS_SCRIPTS_DIR = Path(__file__).resolve().parents[4]
 	__SANCTIONED_NAMES = frozenset({'harness.py', 'upwork_project.py'})
 	__WRITE_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
@@ -158,7 +158,7 @@ class TurnStatePerimeterCheck:
 		else:
 			norm = posixpath.normpath(cleaned.replace('\\', '/')).lower()
 			parts = [p for p in norm.split('/') if p]
-			r = any((('\ua616', 'data', 'turns') == tuple(parts[i:i + 3]) for i in range(len(parts) - 2)))
+			r = any((('ꘖ', 'data', 'turns') == tuple(parts[i:i + 3]) for i in range(len(parts) - 2)))
 		return r
 	# @used-by :meth:`TurnStatePerimeterCheck.__has_turns_redirect()`
 	# @used-by :meth:`TurnStatePerimeterCheck.__mentions_turns()`
@@ -223,5 +223,5 @@ class TurnStatePerimeterCheck:
 	# @used-by :meth:`TurnStatePerimeterCheck.evaluate()`
 	@staticmethod
 	def is_turns_path(raw: str) -> bool:
-		decoded = str(raw or '').replace('\\ua616', '\ua616').replace('\\uA616', '\ua616')
-		return '\ua616' in decoded and any((TurnStatePerimeterCheck.__norm_contains_turns(c) for c in TurnStatePerimeterCheck.__split_candidates(decoded)))
+		decoded = str(raw or '').replace('\\ua616', 'ꘖ').replace('\\uA616', 'ꘖ')
+		return 'ꘖ' in decoded and any((TurnStatePerimeterCheck.__norm_contains_turns(c) for c in TurnStatePerimeterCheck.__split_candidates(decoded)))

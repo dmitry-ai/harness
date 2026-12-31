@@ -119,7 +119,7 @@ class IssueSpecHydrator:
 	@staticmethod
 	def __root_evidence_dirs(rt: Path, in_temp: bool) -> list[Path]:
 		from agent_tools.path_registry import project_paths
-		bases = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub', rt / '.agents/KB/Evidence/GitHub']
+		bases = [rt / '_/ꘖ/KB/Evidence/GitHub', rt / 'ꘖ/KB/Evidence/GitHub', rt / '.agents/KB/Evidence/GitHub']
 		try:
 			ev_dir = project_paths(rt, exact_root=True).evidence_dir / 'GitHub'
 			if (not IssueSpecHydrator.__has_linked_segment(ev_dir, rt)) and ((not in_temp) or dfh_is_temp_path(ev_dir) or RepoOwnerResolver.is_in_tempdir(ev_dir)):

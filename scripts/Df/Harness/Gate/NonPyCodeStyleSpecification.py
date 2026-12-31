@@ -197,7 +197,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`NonPyCodeStyleSpecification.resolve_target()`
 	@staticmethod
 	def is_supported_rel(rel: str) -> bool:
-		return (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))) and df_path_suffix(rel) in NonPyCodeStyleSpecification.EXTS
+		return (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/'))) and df_path_suffix(rel) in NonPyCodeStyleSpecification.EXTS
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`

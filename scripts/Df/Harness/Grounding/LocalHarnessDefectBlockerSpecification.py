@@ -6,9 +6,9 @@ import re
 # 2026-12-10 "Reject blocked reports that blame a local Harness defect": https://github.com/dmitry-ai/harness/issues/672
 # 2026-12-10 "Close the external-word and component-list holes in the local Harness defect blocker": https://github.com/dmitry-ai/harness/issues/672
 class LocalHarnessDefectBlockerSpecification:
-	__BROAD = re.compile(r'\b\w+(?:Error|Exception)\b|(?i:\bTraceback\b|\bregression\b|\bnot\s+loaded\b|\u0441\u043b\u0435\u0442\u0435\u043b\w*|\u0441\u043b\u043e\u043c\u0430\u043d\w*|\u043d\u0435\s+\u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043d\w*|\u0440\u0435\u0433\u0440\u0435\u0441\u0441\u0438\w*|\u043d\u0435\u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0430\u043d\u043d\w*)')
+	__BROAD = re.compile(r'\b\w+(?:Error|Exception)\b|(?i:\bTraceback\b|\bregression\b|\bnot\s+loaded\b|слетел\w*|сломан\w*|не\s+загружен\w*|регресси\w*|необработанн\w*)')
 	__CAMEL = re.compile(r'\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+\b')
-	__NARROW = re.compile(r'(?i:PermissionError|ImportError|ModuleNotFoundError|FileNotFoundError|\bTraceback\b|\bregression\b|\bnot\s+loaded\b|\u0441\u043b\u0435\u0442\u0435\u043b\w*|\u0441\u043b\u043e\u043c\u0430\u043d\w*|\u043d\u0435\s+\u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043d\w*|\u0440\u0435\u0433\u0440\u0435\u0441\u0441\u0438\w*)')
+	__NARROW = re.compile(r'(?i:PermissionError|ImportError|ModuleNotFoundError|FileNotFoundError|\bTraceback\b|\bregression\b|\bnot\s+loaded\b|слетел\w*|сломан\w*|не\s+загружен\w*|регресси\w*)')
 	__STRONG = re.compile(r'(?i:\bDf[./\\]Harness\b|\bM-2[AB]\b|\bbrowser_extension\b)')
 	__WEAK = re.compile(r'(?i:\bagent_tools\b)')
 	__WEAK_SCRIPT = re.compile(r'(?i:\bdf_\w+\.py\b)')

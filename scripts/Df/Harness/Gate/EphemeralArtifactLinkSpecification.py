@@ -9,13 +9,13 @@ from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 import posixpath
 import re
 _BRAIN_RE = re.compile(r'/brain/[a-f0-9-]{36}/(.+)$', re.IGNORECASE)
-_FILE_URI_RE = re.compile(r'<(file://[^>\r\n]+)>|(file://[^\s)\]>'"'"'"\u00ab\u00bb!]+)', re.IGNORECASE)
+_FILE_URI_RE = re.compile(r'<(file://[^>\r\n]+)>|(file://[^\s)\]>'"'"'"«»!]+)', re.IGNORECASE)
 _IGNORED_NAMES = frozenset({'task.md'})
 _IGNORED_SEGMENTS = frozenset({'.system_generated', '.user_uploaded', 'browser_sandbox', 'scratch'})
 _OPENCODE_DEFAULT_NAMES = frozenset({'implementation_plan.md', 'plan.md', 'walkthrough.md'})
 _OPENCODE_DIR_RE = re.compile(r'/(?:\.opencode/(?:plans|artifacts))/(.+)$', re.IGNORECASE)
 _OPENCODE_ROOT_RE = re.compile(r'/\.opencode/([^/]+)$', re.IGNORECASE)
-_TRAILING_PUNCT = '.,;:!?\'"\u00ab\u00bb'
+_TRAILING_PUNCT = '.,;:!?\'"«»'
 class EphemeralArtifactLinkSpecification:
 	# @used-by :meth:`EphemeralArtifactLinkSpecification.__iter_unmasked_uris()`
 	@staticmethod

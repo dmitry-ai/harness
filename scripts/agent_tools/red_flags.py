@@ -8,7 +8,7 @@ from Df.Harness.Analysis.RedFlagValidator import FLAGS, RedFlagValidator
 def red_flag_issues(value, claims):
 	return RedFlagValidator(value, claims).issues()
 # @used-by :mod:`agent_tools.red_flags`
-def render_red_flags(value, *, project_card=False, analysis_rel='\ua616/KB/Analysis.json'):
+def render_red_flags(value, *, project_card=False, analysis_rel='ꘖ/KB/Analysis.json'):
 	return RedFlagRenderer(value, project_card=project_card, analysis_rel=analysis_rel).render()
 # @used-by :mod:`agent_tools.red_flags`
 def sync_project_red_flags(root, value):

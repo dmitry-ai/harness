@@ -11,7 +11,7 @@ import tempfile
 class SelfRepairContextSpecification:
 	__CLOSED_STATUSES = frozenset({'abandoned', 'delivered'})
 	__TIMEOUT_DECISIONS = frozenset({'timeout_deny', 'timeout_self_repair_allow'})
-	__TURNS_REL = '\ua616/data/turns'
+	__TURNS_REL = 'ꘖ/data/turns'
 	# 2026-12-27
 	# "Expand Harness self-repair pacing bypass to active gate blockers":
 	# https://github.com/dmitry-ai/harness/issues/1108
@@ -45,7 +45,7 @@ class SelfRepairContextSpecification:
 	# @used-by :meth:`SelfRepairContextSpecification.harness_turns_dir()`
 	@classmethod
 	def __chain_unlinked(cls, root: Path, leaf: Path) -> bool:
-		return not any((cls.__is_link(p) for p in (root, root / '\ua616', root / '\ua616/data', leaf)))
+		return not any((cls.__is_link(p) for p in (root, root / 'ꘖ', root / 'ꘖ/data', leaf)))
 	# 2026-12-27
 	# "Expand Harness self-repair pacing bypass to active gate blockers":
 	# https://github.com/dmitry-ai/harness/issues/1108

@@ -239,7 +239,7 @@ def dfh_same_turn_artifact_path(root: Path, saved_str: str | None, current_str: 
 			r = False
 		elif 'response' == kind:
 			s_info, c_info = (dfh_parse_step_file_path(saved_p), dfh_parse_step_file_path(cur_p))
-			r = None is not s_info and None is not c_info and s_info[1] in ('res', '\u227a') and c_info[1] in ('res', '\u227a') and s_info[2] == c_info[2] and dfh_same_journal_identity(s_info[0], c_info[0])
+			r = None is not s_info and None is not c_info and s_info[1] in ('res', '≺') and c_info[1] in ('res', '≺') and s_info[2] == c_info[2] and dfh_same_journal_identity(s_info[0], c_info[0])
 		elif 'group' == kind and 'answer-groups' == saved_p.parent.name and 4 <= len(saved_p.parents) and 4 <= len(cur_p.parents) and '.journal' == saved_p.parents[2].name:
 			canon_root = dfh_canonicalize_root_dir(root, dfh_load_registry())
 			r = any((dfh_same_project_root(anc, canon_root) for anc in saved_p.parents[3:7])) and any((dfh_same_project_root(anc, canon_root) for anc in cur_p.parents[3:7]))

@@ -114,7 +114,7 @@ class StagedGates:
 		out: list[str] = []
 		for raw in self.__staged_paths:
 			rel = self.norm_rel(raw)
-			if rel and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))):
+			if rel and (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/'))):
 				out.append(rel)
 		return list(dict.fromkeys(out))
 	# 2026-12-31

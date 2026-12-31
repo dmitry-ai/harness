@@ -16,7 +16,7 @@ class BatchSynthesisGate:
 		if name in ('write_file', 'edit_file'):
 			path = (args.get('Path') or '').replace('\\', '/').lower()
 			content = args.get('Content') if 'write_file' == name else args.get('Replacement')
-			in_staging = ('/scratch/' in path or '/\ua616/' in path) and ('/data/worktrees/' not in path)
+			in_staging = ('/scratch/' in path or '/ꘖ/' in path) and ('/data/worktrees/' not in path)
 			if path.endswith('.py') and in_staging and isinstance(content, str) and ('analysis.md' in content.lower()) and BatchSynthesisGate.__WRITE_CALL_RE.search(content):
 				r = 'FILE-5 / EXEC-1 / VERIFY-1: Writing batch Python generator scripts in scratch/ to synthesize analysis.md files from memory is prohibited. Write each analysis.md directly from its primary source.md or delegate via invoke_subagent.'
 		elif 'run_command' == name and BatchSynthesisGate.__runs_build_analyses(args.get('CommandLine') or ''):

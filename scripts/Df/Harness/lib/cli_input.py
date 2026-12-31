@@ -26,7 +26,7 @@ def _check_parallel_answer_md_guard(args: Any, path: Any) -> None:
 				except (OSError, ValueError):
 					continue
 				if isinstance(tdata, dict) and tdata.get('status') in ('open', 'prepared', 'preparation_unverified') and (None is cur_conv or tdata.get('conversation_id') != cur_conv):
-					raise ValueError('Shared \ua616/data/scratch/answer.md is prohibited when parallel turns are active; write to \ua616/data/scratch/answer-<turn_key>.md')
+					raise ValueError('Shared ꘖ/data/scratch/answer.md is prohibited when parallel turns are active; write to ꘖ/data/scratch/answer-<turn_key>.md')
 # @used-by :func:`Df.Harness.lib.cli_operation_defs._add_single_operation_parser()`
 # @used-by :func:`Df.Harness.lib.cli_registry_defs.dfh_add_registered_parsers()`
 # @used-by :func:`Df.Harness.lib.completion_cli_defs.dfh_add_completion_parser_arguments()`
@@ -171,7 +171,7 @@ def dfh_result_exit_code(result: dict, *, extra_failures: tuple=()) -> int:
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_text_arg()`
 def dfh_verify_scratch_input_path(project: Any, path: Any) -> Path:
 	r = Path(path).resolve()
-	scratch_dirs = [dfh_project_paths(project).scratch_dir, dfh_data_dir_for(project) / 'scratch', Path(project).resolve() / '\ua616/data/scratch']
+	scratch_dirs = [dfh_project_paths(project).scratch_dir, dfh_data_dir_for(project) / 'scratch', Path(project).resolve() / 'ꘖ/data/scratch']
 	if not any((r.is_relative_to(s) for s in scratch_dirs)) or Path(path).is_symlink() or any((p.is_junction() for p in (r, *r.parents) if p.exists())):
-		raise ValueError('Consumed input must be an ordinary file inside project \ua616/data/scratch')
+		raise ValueError('Consumed input must be an ordinary file inside project ꘖ/data/scratch')
 	return r

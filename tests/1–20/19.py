@@ -142,17 +142,17 @@ class T19(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			sdir, tdir = (root / 'scripts/agent_tools', root / 'tests/1\u201320')
+			sdir, tdir = (root / 'scripts/agent_tools', root / 'tests/1–20')
 			sdir.mkdir(parents=True, exist_ok=True)
 			tdir.mkdir(parents=True, exist_ok=True)
 			(tdir / '1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n', encoding='utf-8')
 			(sdir / 'worktree_flow.py').write_text('def _rebase_and_test():\n\treturn 1\n', encoding='utf-8')
-			empty_e = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
+			empty_e = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1–20/1.py', 'T1.t1'),)}})
 			self.assertTrue(any(('No worktree-land gates' in e for e in empty_e)), empty_e)
 			(sdir / 'worktree_flow.py').write_text("def worktree_land_batch():\n\tcfg = {'health_fn': p.run_repo_health_check}\n\treturn cfg\n", encoding='utf-8')
-			stale_e = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}, 'run_repo_health_check': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
+			stale_e = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1–20/1.py', 'T1.t1'),)}, 'run_repo_health_check': {'timeout_tests': (('1–20/1.py', 'T1.t1'),)}})
 			self.assertTrue(any(('Stale worktree-land gate' in e and 'run_parallel_tests' in e for e in stale_e)), stale_e)
-			self.assertEqual([], dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_repo_health_check': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}}))
+			self.assertEqual([], dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_repo_health_check': {'timeout_tests': (('1–20/1.py', 'T1.t1'),)}}))
 			(tdir / '2.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T2(unittest.TestCase):\n\t@patch.dict(os.environ, {'ANTIGRAVITY_ACCOUNT': ''})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n", encoding='utf-8')
 			dec_e = dfh_audit_metadata_test_env_isolation(root / 'tests')
 			self.assertTrue(any(('partial os.environ patch' in e and 'T2' not in e and 't1' in e for e in dec_e)), dec_e)
@@ -164,14 +164,14 @@ class T19(unittest.TestCase):
 	def t8(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			for rel in ('\u2c0f/\u227a/\U0001f582/mail.txt', '\u2c0f/\u227a/Logs/magento.log', '\u2c0f/\u227a/\u26ef/mod/composer.json', '\u2c0f/\u227a/vendor/pkg/a.json', '\u2c0f/\u227a/node_modules/pkg/a.json', '\u2c0f/\u227a/.git/config'):
+			for rel in ('Ⰿ/≺/🖂/mail.txt', 'Ⰿ/≺/Logs/magento.log', 'Ⰿ/≺/⛯/mod/composer.json', 'Ⰿ/≺/vendor/pkg/a.json', 'Ⰿ/≺/node_modules/pkg/a.json', 'Ⰿ/≺/.git/config'):
 				fp = root / rel
 				fp.parent.mkdir(parents=True, exist_ok=True)
 				fp.write_text('sample 123\n', encoding='utf-8')
 			Tier0Index._INDICES.pop(str(root), None)
 			found = {p.relative_to(root).as_posix() for p in Tier0Index.for_root(root).candidate_files()}
 			Tier0Index._INDICES.pop(str(root), None)
-			self.assertEqual({'\u2c0f/\u227a/\U0001f582/mail.txt'}, found)
+			self.assertEqual({'Ⰿ/≺/🖂/mail.txt'}, found)
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
@@ -179,7 +179,7 @@ class T19(unittest.TestCase):
 		self.assertTrue(_has_env_audit_signal("with mock.patch.dict(os.environ, {'CODEX_HOME': ''}): pass"))
 		self.assertTrue(_has_env_audit_signal('build_answer_metadata(root)'))
 		with tempfile.TemporaryDirectory() as td:
-			tdir = Path(td).resolve() / '1\u201320'
+			tdir = Path(td).resolve() / '1–20'
 			tdir.mkdir(parents=True, exist_ok=True)
 			(tdir / '1.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T1(unittest.TestCase):\n\tdef setUp(self):\n\t\tpatch.dict(os.environ, {}, clear=True).start()\n\tdef t1(self):\n\t\tbuild_answer_metadata(None)\n", encoding='utf-8')
 			self.assertEqual([], dfh_audit_metadata_test_env_isolation(Path(td).resolve()))
@@ -204,7 +204,7 @@ class T19(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
-			tdir = Path(td).resolve() / '\ua616/data/turns'
+			tdir = Path(td).resolve() / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True, exist_ok=True)
 			cid, sub = ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222')
 			self.assertFalse(UnresolvedActionLedger._UnresolvedActionLedger__can_have_parent_binding(tdir, sub))
@@ -222,8 +222,8 @@ class T19(unittest.TestCase):
 	def t12(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			keep = ('\ua616/KB/Evidence/HTTP/abc/notes.txt', '\ua616/KB/Evidence/Logs/audit.txt', 'tickets/http/source.md', 'source/logs/raw.txt', 'source/vendor/notes.txt', 'source/github/report.md', 'source/reviews/feedback.txt', '\U0001f56e/Project.md')
-			drop = ('\ua616/KB/Evidence/HTTP/abc/observation.json', '\ua616/KB/Evidence/HTTP/abc/extracted-html.json', '\ua616/KB/Evidence/HTTP/abc/response.bin', '\ua616/KB/Evidence/GitHub/issue-1.json', '\ua616/KB/Evidence/Reviews/r.txt', 'source/.git/config', 'source/node_modules/a.json', '\u2c0f/\u227a/\ua66e/1.md')
+			keep = ('ꘖ/KB/Evidence/HTTP/abc/notes.txt', 'ꘖ/KB/Evidence/Logs/audit.txt', 'tickets/http/source.md', 'source/logs/raw.txt', 'source/vendor/notes.txt', 'source/github/report.md', 'source/reviews/feedback.txt', '🕮/Project.md')
+			drop = ('ꘖ/KB/Evidence/HTTP/abc/observation.json', 'ꘖ/KB/Evidence/HTTP/abc/extracted-html.json', 'ꘖ/KB/Evidence/HTTP/abc/response.bin', 'ꘖ/KB/Evidence/GitHub/issue-1.json', 'ꘖ/KB/Evidence/Reviews/r.txt', 'source/.git/config', 'source/node_modules/a.json', 'Ⰿ/≺/ꙮ/1.md')
 			for rel in (*keep, *drop):
 				fp = root / rel
 				fp.parent.mkdir(parents=True, exist_ok=True)
@@ -240,18 +240,18 @@ class T19(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
-			p1, p2, bad = (tdir / '1\u201320/1.py', tdir / '21\u201340/21.py', tdir / '1\u201320/25.py')
+			p1, p2, bad = (tdir / '1–20/1.py', tdir / '21–40/21.py', tdir / '1–20/25.py')
 			for fp in (p1, p2, bad):
 				fp.parent.mkdir(parents=True, exist_ok=True)
 				fp.write_text('pass\n', encoding='utf-8')
 			orig, calls = (Path.resolve, [])
 			with patch.object(Path, 'resolve', autospec=True, side_effect=lambda p, *a, **k: (calls.append(p), orig(p, *a, **k))[1]):
 				got = TestLayoutSpecification.discover_test_files(tdir)
-				direct = TestLayoutSpecification.discover_test_files(tdir / '1\u201320')
+				direct = TestLayoutSpecification.discover_test_files(tdir / '1–20')
 				sel = TestLayoutSpecification.module_selector(p1, tdir)
 			self.assertEqual([p1, p2], got)
 			self.assertEqual([p1], direct)
-			self.assertEqual('1\u201320/1.py', sel)
+			self.assertEqual('1–20/1.py', sel)
 			self.assertEqual(2, len(calls), calls)
 	# 2026-12-28
 	# "Use os.scandir in TestLayoutSpecification bucket discovery":
@@ -261,14 +261,14 @@ class T19(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir, shared = (root / 'tests', root / 'tests/_shared')
-			f1, f21 = (shared / '1.py', tdir / '21\u201340/21.py')
+			f1, f21 = (shared / '1.py', tdir / '21–40/21.py')
 			for fp in (f1, f21):
 				fp.parent.mkdir(parents=True, exist_ok=True)
 				fp.write_text('pass\n', encoding='utf-8')
 			self.assertEqual('foo.py', TestLayoutSpecification.module_selector(tdir / '../scripts/foo.py', tdir))
-			self.assertEqual('21\u201340/21.py', TestLayoutSpecification.module_selector(tdir / '1\u201320/../21\u201340/21.py', tdir))
-			junc = SimpleNamespace(is_dir=lambda: True, is_file=lambda: False, is_junction=lambda: True, is_symlink=lambda: False, name='1\u201320', path=str(shared))
-			b2 = SimpleNamespace(is_dir=lambda: True, is_file=lambda: False, is_junction=lambda: False, is_symlink=lambda: False, name='21\u201340', path=str(tdir / '21\u201340'))
+			self.assertEqual('21–40/21.py', TestLayoutSpecification.module_selector(tdir / '1–20/../21–40/21.py', tdir))
+			junc = SimpleNamespace(is_dir=lambda: True, is_file=lambda: False, is_junction=lambda: True, is_symlink=lambda: False, name='1–20', path=str(shared))
+			b2 = SimpleNamespace(is_dir=lambda: True, is_file=lambda: False, is_junction=lambda: False, is_symlink=lambda: False, name='21–40', path=str(tdir / '21–40'))
 			orig_scan = os.scandir
 			with patch('Df.Harness.Tdd.TestLayoutSpecification.os.scandir', side_effect=lambda p: nullcontext(iter([b2, junc])) if Path(p) == tdir else orig_scan(p)):
 				self.assertEqual([f21, f1], TestLayoutSpecification.discover_test_files(tdir))
@@ -321,4 +321,4 @@ class T19(unittest.TestCase):
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138
 T19._T10_BASE = T19._tmp_root('t10')
-(T19._T10_BASE / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+(T19._T10_BASE / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)

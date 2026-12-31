@@ -184,7 +184,7 @@ class QuotaCachePolicy:
 	# @used-by :meth:`QuotaCachePolicy.verify_pivot_parent_fallback()`
 	@staticmethod
 	def __turns_dirs(roots: Sequence[Path]) -> list[Path]:
-		return list(dict.fromkeys((Path(rt) / rel for rt in dict.fromkeys(roots) for rel in ('\ua616/data/turns', '_/\ua616/data/turns') if (Path(rt) / rel).is_dir())))
+		return list(dict.fromkeys((Path(rt) / rel for rt in dict.fromkeys(roots) for rel in ('ꘖ/data/turns', '_/ꘖ/data/turns') if (Path(rt) / rel).is_dir())))
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`QuotaCachePolicy.verify_pivot_parent_fallback()`
 	@classmethod

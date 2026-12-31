@@ -15,7 +15,7 @@ def _legacy_shadow_patch_ctx(relocations: dict[Path, Path]):
 	from . import journal as journal_mod
 	from .platforms import antigravity as ag_mod
 	orig_title, orig_same_j = (ag_mod.update_conversation_title, journal_mod.same_journal_identity)
-	mapped = {(dfh_path_key(Path(src).resolve() / '\ua66e'), dfh_path_key(Path(dst).resolve() / '\ua66e')) for src, dst in relocations.items()}
+	mapped = {(dfh_path_key(Path(src).resolve() / 'ꙮ'), dfh_path_key(Path(dst).resolve() / 'ꙮ')) for src, dst in relocations.items()}
 	# @used-by :func:`_legacy_shadow_patch_ctx()`
 	def _match(first, second) -> bool:
 		r = orig_same_j(first, second)

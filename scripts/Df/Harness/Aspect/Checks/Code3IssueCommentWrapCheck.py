@@ -113,7 +113,7 @@ class Code3IssueCommentWrapCheck:
 	# @used-by :meth:`Code3IssueCommentWrapCheck.__eval_group()`
 	@classmethod
 	def __is_title_only(cls, body: str) -> bool:
-		return bool(body) and (not cls.__DATE_ONLY_RE.match(body)) and None is cls.__DIRECTIVE_RE.match(body) and None is _GITHUB_ISSUE_URL_RE.search(body) and (body.endswith(':') or body[0] in ('"', '\u00ab', "'"))
+		return bool(body) and (not cls.__DATE_ONLY_RE.match(body)) and None is cls.__DIRECTIVE_RE.match(body) and None is _GITHUB_ISSUE_URL_RE.search(body) and (body.endswith(':') or body[0] in ('"', '«', "'"))
 	# 2026-12-28 "Check URL-only line": https://github.com/dmitry-ai/harness/issues/1197
 	# @used-by :meth:`Code3IssueCommentWrapCheck.__check_triple()`
 	# @used-by :meth:`Code3IssueCommentWrapCheck.__eval_group()`

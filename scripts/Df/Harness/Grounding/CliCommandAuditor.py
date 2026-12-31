@@ -11,12 +11,12 @@ from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
 from Df.Harness.lib.trace import dfh_cmd_from_call, dfh_row_outputs
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-_CLI_CMD_RE = re.compile(r'''(?:harness|upwork_project|df_github_issue)\.py["']?\s+([a-z][a-z0-9-]+)([^\r\n`\u00bb]*)''', re.IGNORECASE)
+_CLI_CMD_RE = re.compile(r'''(?:harness|upwork_project|df_github_issue)\.py["']?\s+([a-z][a-z0-9-]+)([^\r\n`»]*)''', re.IGNORECASE)
 _CONCRETE_TARGET_RE = re.compile(r'(?:[A-Za-z]:[/\\]|--domain\s+[A-Za-z0-9.-]+\.[A-Za-z]{2,}|--issue\s+\d+)')
-_DIAGNOSTIC_LINE_RE = re.compile(r'(?i)(?:exit=[1-9]|exited\s+with\s+code\s+[1-9]|traceback|valueerror|\bfailed\b|\u0443\u043f\u0430\u043b|\u043e\u0442\u043a\u0430\u0437\u0430\u043b)')
-_DISCLAIMER_RE = re.compile(r'(?i)(?:\u043d\u0435\s+\u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e|\u043d\u0435\s+\u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043b|\u0431\u0435\u0437\s+\u043f\u0440\u043e\u0433\u043e\u043d\u0430|\u043d\u0435\s+\u0437\u0430\u043f\u0443\u0441\u043a\u0430\u043b|\u043d\u0435\s+\u043f\u0440\u043e\u0432\u0435\u0440\u044f\u043b|\bnot\s+tested\b|\buntested\b|\bnot\s+verified\s+on\s+a\s+live\b|\bwithout\s+running\b)')
+_DIAGNOSTIC_LINE_RE = re.compile(r'(?i)(?:exit=[1-9]|exited\s+with\s+code\s+[1-9]|traceback|valueerror|\bfailed\b|упал|отказал)')
+_DISCLAIMER_RE = re.compile(r'(?i)(?:не\s+проверено|не\s+тестировал|без\s+прогона|не\s+запускал|не\s+проверял|\bnot\s+tested\b|\buntested\b|\bnot\s+verified\s+on\s+a\s+live\b|\bwithout\s+running\b)')
 _DOMAIN_ARG_RE = re.compile(r'--domain\s+["\']?([A-Za-z0-9.-]+\.[A-Za-z]{2,})', re.IGNORECASE)
-_GUILLEMET_RE = re.compile(r'\u00ab[^\u00bb]*\u00bb')
+_GUILLEMET_RE = re.compile(r'«[^»]*»')
 _MUTATING_SUBCMDS = frozenset({'build-native', 'close', 'configure', 'create', 'edit', 'init', 'install-global', 'journal-sync', 'reconcile-unprepared-delivery', 'register', 'rename-project', 'render-analysis', 'repo-tag', 'repo-tag-retro', 'save-analysis', 'worktree-cleanup', 'worktree-land'})
 _PLACEHOLDER_RE = re.compile(r'<[^>\r\n]{1,40}>|\{[a-z_][a-z0-9_-]*\}', re.IGNORECASE)
 class CliCommandAuditor:

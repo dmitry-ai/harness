@@ -10,19 +10,19 @@ import hashlib
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 JOURNAL_BUCKET_SIZE = 20
-JOURNAL_RANGE_SEP = '\u2013'
+JOURNAL_RANGE_SEP = '–'
 TURN_RESERVATIONS_FILE = 'turn-reservations.json'
 V1_PAIR = ('req', 'res')
-V2_PAIR = ('\u227b', '\u227a')
-_BUCKET_DIR_RE = re.compile('^(\\d+)[-\\u2013](\\d+)$')
-_LEGACY_ANALYSIS_NAMES = ('1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437')
+V2_PAIR = ('≻', '≺')
+_BUCKET_DIR_RE = re.compile('^(\\d+)[-–](\\d+)$')
+_LEGACY_ANALYSIS_NAMES = ('1 - Analysis', '1 - Анализ')
 # @used-by :func:`dfh_canonicalize_journal_dir_identity()`
 def _candidate_project_root(p: Path) -> Path | None:
-	if '\ua66e' == p.parent.name and p.name in _LEGACY_ANALYSIS_NAMES:
+	if 'ꙮ' == p.parent.name and p.name in _LEGACY_ANALYSIS_NAMES:
 		r: Path | None = p.parent.parent
-	elif '_' == p.parent.name and '\ua66e' == p.name:
+	elif '_' == p.parent.name and 'ꙮ' == p.name:
 		r = p.parent.parent
-	elif '\ua66e' == p.name:
+	elif 'ꙮ' == p.name:
 		r = p.parent
 	else:
 		r = None
@@ -55,7 +55,7 @@ def _resolve_dual_pair_names(directory: Path) -> tuple[str, str]:
 	v2_files = any((bool(dfh_iter_side_step_files(directory / sub)) for sub in V2_PAIR if (directory / sub).is_dir()))
 	v1_files = any((bool(dfh_iter_side_step_files(directory / sub)) for sub in V1_PAIR if (directory / sub).is_dir()))
 	if v2_files and v1_files:
-		raise ValueError(f'Conflicting V1 (req/res) and V2 (\u227b/\u227a) journal entries in {directory}')
+		raise ValueError(f'Conflicting V1 (req/res) and V2 (≻/≺) journal entries in {directory}')
 	return V2_PAIR if v2_files or (not v1_files) else V1_PAIR
 # @used-by :func:`dfh_resolve_journal_dir()`
 # @used-by :func:`dfh_resolve_migrated_step_file()`
@@ -67,7 +67,7 @@ def dfh_canonicalize_journal_dir_identity(journal_path: str | Path) -> Path:
 	p = Path(journal_path).resolve()
 	r = p
 	if not p.is_dir():
-		if '\ua66e' == p.parent.name and p.name in _LEGACY_ANALYSIS_NAMES and ((p.parent / V2_PAIR[0]).is_dir() or (p.parent / V2_PAIR[1]).is_dir()):
+		if 'ꙮ' == p.parent.name and p.name in _LEGACY_ANALYSIS_NAMES and ((p.parent / V2_PAIR[0]).is_dir() or (p.parent / V2_PAIR[1]).is_dir()):
 			r = p.parent.resolve()
 		else:
 			cand_root = _candidate_project_root(p)
@@ -231,7 +231,7 @@ def dfh_journal_pair_names(directory: Path) -> tuple[str, str]:
 	has_v1 = (d / V1_PAIR[0]).is_dir() or (d / V1_PAIR[1]).is_dir()
 	if has_v2 and has_v1:
 		r = _resolve_dual_pair_names(d)
-	elif has_v2 or '\ua66e' == d.name:
+	elif has_v2 or 'ꙮ' == d.name:
 		r = V2_PAIR
 	elif has_v1 or d.name in _LEGACY_ANALYSIS_NAMES:
 		r = V1_PAIR
@@ -330,7 +330,7 @@ def dfh_resolve_migrated_step_file(path: str | Path) -> Path:
 			if eff_jdir.is_dir():
 				try:
 					req_dir, res_dir = dfh_journal_pair_dirs(eff_jdir)
-					found = dfh_find_step_file(req_dir if old_side in ('req', '\u227b') else res_dir, step)
+					found = dfh_find_step_file(req_dir if old_side in ('req', '≻') else res_dir, step)
 					if None is not found:
 						r = found.resolve()
 				except ValueError:

@@ -51,5 +51,5 @@ def dfh_turns_dir(root: Path, *, explicit_only: bool=False) -> Path:
 		else:
 			r = pp.turns_dir
 	except Exception:
-		r = (root / '_/\ua616/data/turns') if (root / '_/\ua616').is_dir() else (root / '\ua616/data/turns')
+		r = (root / '_/ꘖ/data/turns') if (root / '_/ꘖ').is_dir() else (root / 'ꘖ/data/turns')
 	return r

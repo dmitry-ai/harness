@@ -37,7 +37,7 @@ class Code1MemberStaticOrderCheck:
 	# @used-by :meth:`Code1MemberStaticOrderCheck.evaluate()`
 	@classmethod
 	def __is_candidate(cls, ctx: StageContext, rel: str, suf: str, raw: str) -> bool:
-		ok_path = suf in cls.__SUPPORTED_EXTS and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')))
+		ok_path = suf in cls.__SUPPORTED_EXTS and (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')))
 		low = raw.lower() if suf in ('.php', '.phtml') else raw
 		has_hint = 'static' in low or ('.py' == suf and 'classmethod' in raw)
 		return ok_path and has_hint and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx))

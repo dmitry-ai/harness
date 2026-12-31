@@ -7,11 +7,11 @@ import json
 import re
 import tempfile
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-_DEFERRED_HEADING_RE = re.compile('(?i)\\b(?:\\u043e\\u0442\\u043b\\u043e\\u0436\\u0435\\u043d\\w*|\\u043d\\u0435\\s+\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\w*|\\u043d\\u0435\\s+\\u0437\\u0430\\u0442\\u0440\\u043e\\u043d\\u0443\\u0442\\w*|\\u043f\\u0440\\u043e\\u043f\\u0443\\u0449\\u0435\\u043d\\w*|deferred|skipped|excluded|out\\s+of\\s+scope|not\\s+implemented)\\b')
-_DEFERRED_LINE_RE = re.compile('(?i)\\b(?:\\u043d\\u0435\\s+\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\w*|\\u043e\\u0442\\u043b\\u043e\\u0436\\u0435\\u043d\\w*|deferred|skipped|excluded|not\\s+implemented)\\b')
+_DEFERRED_HEADING_RE = re.compile('(?i)\\b(?:отложен\\w*|не\\s+реализ\\w*|не\\s+затронут\\w*|пропущен\\w*|deferred|skipped|excluded|out\\s+of\\s+scope|not\\s+implemented)\\b')
+_DEFERRED_LINE_RE = re.compile('(?i)\\b(?:не\\s+реализ\\w*|отложен\\w*|deferred|skipped|excluded|not\\s+implemented)\\b')
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 _JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
-_M_SUBTASK_ITEM_RE = re.compile('^(?:\\s*#{1,6}\\s+(?:\\d+(?:\\.\\d+)*\\.?\\s*)?|\\s*(?:[-*+]|\\d+[.)])\\s+)(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?:(?i:implement|fix|add|enforce|update|resolve|subtask|method|\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\u043e\\u0432\\u0430\\u0442\\u044c|\\u0438\\u0441\\u043f\\u0440\\u0430\\u0432\\u0438\\u0442\\u044c|\\u0434\\u043e\\u0431\\u0430\\u0432\\u0438\\u0442\\u044c|\\u043f\\u043e\\u0434\\u0437\\u0430\\u0434\\u0430\\u0447\\u0430|\\u043c\\u0435\\u0442\\u043e\\u0434)\\s+)?(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?P<mid>M-(?:[A-Za-z]+-)*\\d+)[A-Za-z]?\\b')
+_M_SUBTASK_ITEM_RE = re.compile('^(?:\\s*#{1,6}\\s+(?:\\d+(?:\\.\\d+)*\\.?\\s*)?|\\s*(?:[-*+]|\\d+[.)])\\s+)(?:\\*\\*|__|`|«|"|\\\')*(?:(?i:implement|fix|add|enforce|update|resolve|subtask|method|реализовать|исправить|добавить|подзадача|метод)\\s+)?(?:\\*\\*|__|`|«|"|\\\')*(?P<mid>M-(?:[A-Za-z]+-)*\\d+)[A-Za-z]?\\b')
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`dfh_has_tracked_children()`
 def _active_turn_has_child(repo: str, num: int, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, root: Path | None, active_cid: str) -> bool:
@@ -36,7 +36,7 @@ def _cand_github_slug(cand: Path) -> str | None:
 def _evidence_roots(rt: Path, *, include_global: bool=True) -> list[Path]:
 	from agent_tools.path_registry import project_paths, store_path
 	in_temp = dfh_is_temp_path(rt)
-	cands: list[Path] = [rt / '_/\ua616/KB/Evidence/GitHub', rt / '\ua616/KB/Evidence/GitHub']
+	cands: list[Path] = [rt / '_/ꘖ/KB/Evidence/GitHub', rt / 'ꘖ/KB/Evidence/GitHub']
 	try:
 		pp = project_paths(rt)
 		ev_dir = pp.evidence_dir / 'GitHub'
@@ -127,7 +127,7 @@ def _repo_evidence_roots(rt: Path, pp: Any, in_temp: bool) -> list[Path]:
 			rp = Path(repo).resolve()
 			if (not in_temp) or dfh_is_temp_path(rp):
 				bases.append(rp)
-	return [b / rel for b in bases for rel in ('\ua616/KB/Evidence/GitHub', '_/\ua616/KB/Evidence/GitHub')]
+	return [b / rel for b in bases for rel in ('ꘖ/KB/Evidence/GitHub', '_/ꘖ/KB/Evidence/GitHub')]
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 # @used-by :func:`dfh_has_tracked_children()`
 def _scan_temp_children(root: Path, repo: str, num: int) -> bool:

@@ -109,8 +109,8 @@ class WorkspaceAuditor:
 		if not c_url:
 			errors.append(f'{label}: missing or empty <content url>')
 		else:
-			if '../../\u2c0f/' in c_url:
-				errors.append(f'{label}: raw ../../\u2c0f/ duplication instead of path macro')
+			if '../../Ⰿ/' in c_url:
+				errors.append(f'{label}: raw ../../Ⰿ/ duplication instead of path macro')
 			dirs = IdeaModels.MacroDirs(base_dir=PropertiesResolver.resolve_module_dir(iml_path), project_dir=iml_path.parent, props_dir=ctx.root / '.idea')
 			try:
 				resolved = PropertiesResolver.expand_url(c_url, dirs, ctx.idea_macros)
@@ -206,7 +206,7 @@ class WorkspaceAuditor:
 		actual = nf.read_text(encoding='utf-8-sig', errors='replace').strip() if nf.is_file() else ''
 		sink = collector.errors if strict else collector.warnings
 		if not expected:
-			sink.append(f'{inst_dir.name}: missing or non-standard .idea/.name (\u00a74)')
+			sink.append(f'{inst_dir.name}: missing or non-standard .idea/.name (§4)')
 		elif actual != expected:
 			sink.append(f'{inst_dir.name}: .idea/.name is {actual!r} (expected {expected!r})')
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011

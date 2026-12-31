@@ -30,7 +30,7 @@ class ProjectPaths:
 		self.__journal_prof_spec = prof_spec
 		self.__journal_version: int | None = None
 		self.__journal_initialized = False
-		self.deliverable_segments = tuple((self.overlay['deliverable_segments'] if self.overlay and self.overlay['deliverable_segments'] else ('/letters/', '/result/', '/defects/', '/articles/', '/\u2c3f/\u227b/\u2655/', '/artifacts/\u227b/deliverables/')))
+		self.deliverable_segments = tuple((self.overlay['deliverable_segments'] if self.overlay and self.overlay['deliverable_segments'] else ('/letters/', '/result/', '/defects/', '/articles/', '/ⰿ/≻/♕/', '/artifacts/≻/deliverables/')))
 		self.source_dirs = tuple((Path(self.__resolve_rel_to_root(item)) for item in (self.overlay['source_dirs'] if self.overlay else ())))
 		if _register_links and (self.has_overlay or self.direct_similar_projects):
 			self.register_reverse_links()
@@ -38,10 +38,10 @@ class ProjectPaths:
 	def __apply_v2_legacy_dir_names(self, merged_vars: dict[str, str]) -> None:
 		ov_vars = self.overlay['variables'] if self.overlay else {}
 		if 2 == self.fs_version and 'ARTIFACTS_DIR_NAME' not in ov_vars and 'ARTIFACTS_DIR' not in ov_vars:
-			cur_art = self.registry.resolved_variables.get('ARTIFACTS_DIR_NAME', '\u2c0f')
+			cur_art = self.registry.resolved_variables.get('ARTIFACTS_DIR_NAME', 'Ⰿ')
 			if not (self.root / cur_art).exists() and (self.root / 'Artifacts').is_dir():
 				merged_vars['ARTIFACTS_DIR_NAME'] = 'Artifacts'
-				art_out = self.registry.resolved_variables.get('ARTIFACTS_OUT_DIR_NAME', '\u227b')
+				art_out = self.registry.resolved_variables.get('ARTIFACTS_OUT_DIR_NAME', '≻')
 				if 'DELIVERABLES_DIR_NAME' not in ov_vars and (self.root / 'Artifacts' / art_out / 'Deliverables').is_dir():
 					merged_vars['DELIVERABLES_DIR_NAME'] = 'Deliverables'
 				if 'INTERMEDIARY_DIR_NAME' not in ov_vars and (self.root / 'Artifacts' / art_out / 'Intermediary').is_dir():
@@ -111,7 +111,7 @@ class ProjectPaths:
 		j_eff = self.__resolve_effective_journal_dir()
 		disk_j_ver, disk_j_pair = dfh_inspect_journal_dir_on_disk(j_eff, self.registry)
 		self.__journal_version = disk_j_ver if None is not disk_j_ver else cfg_j_ver
-		eff_j_pair = disk_j_pair if None is not disk_j_pair else ((self.registry.resolved_variables.get('JOURNAL_OUT_DIR_NAME', '\u227b'), self.registry.resolved_variables.get('JOURNAL_IN_DIR_NAME', '\u227a')) if 2 <= self.__journal_version else ('req', 'res'))
+		eff_j_pair = disk_j_pair if None is not disk_j_pair else ((self.registry.resolved_variables.get('JOURNAL_OUT_DIR_NAME', '≻'), self.registry.resolved_variables.get('JOURNAL_IN_DIR_NAME', '≺')) if 2 <= self.__journal_version else ('req', 'res'))
 		if 'journal_req_dir' not in self.__explicit_overlay_paths:
 			self.paths_str['journal_req_dir'] = dfh_normalize_path_str(f'{j_eff.as_posix()}/{eff_j_pair[0]}')
 		if 'journal_res_dir' not in self.__explicit_overlay_paths:
@@ -190,7 +190,7 @@ class ProjectPaths:
 	def __resolve_effective_journal_dir(self) -> Path:
 		j_root, j_cur = (Path(self.paths_str['journal_root_dir']), self.__raw_journal_dir())
 		if self.has_explicit_path('journal_dir') or self.journal_glob:
-			if not j_cur.is_dir() and j_cur.parent == j_root and j_cur.name in ('1 - Analysis', '1 - \u0410\u043d\u0430\u043b\u0438\u0437') and (None is not dfh_inspect_journal_dir_on_disk(j_root, self.registry)[0]):
+			if not j_cur.is_dir() and j_cur.parent == j_root and j_cur.name in ('1 - Analysis', '1 - Анализ') and (None is not dfh_inspect_journal_dir_on_disk(j_root, self.registry)[0]):
 				self.paths_str['journal_dir'] = j_root.as_posix()
 				r = j_root
 			else:

@@ -13,8 +13,8 @@ import re
 import subprocess
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _BATCH_ACTIONS = frozenset({'batch-close', 'batch-create'})
-_EXCLUDED_META_PARTS = frozenset((p.casefold() for p in ('.git', '__pycache__', 'node_modules', '\ua616', '\ua66e', '\U0001f56e')))
-_EXCLUDED_META_PREFIXES = tuple((p.casefold() for p in ('.git/', '__pycache__/', 'node_modules/', '\ua616/', '\ua66e/', '_/', '\U0001f56e/', '\u2c0f/\u227a/', 'artifacts/\u227a/')))
+_EXCLUDED_META_PARTS = frozenset((p.casefold() for p in ('.git', '__pycache__', 'node_modules', 'ꘖ', 'ꙮ', '🕮')))
+_EXCLUDED_META_PREFIXES = tuple((p.casefold() for p in ('.git/', '__pycache__/', 'node_modules/', 'ꘖ/', 'ꙮ/', '_/', '🕮/', 'Ⰿ/≺/', 'artifacts/≺/')))
 _SINGLE_ACTIONS = frozenset({'close', 'comment', 'create', 'edit', 'fetch'})
 _TEMP_PATH_RE = re.compile(r'(?i)(?:[/\\]temp[/\\]|[/\\]tmp[/\\])')
 # @used-by :func:`_extract_single_action()`

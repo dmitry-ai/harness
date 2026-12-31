@@ -33,13 +33,13 @@ class FactContradictionChecker:
 		if mem_tuples:
 			mt0 = mem_tuples[0]
 			mt_val, mt_loc = (mt0['value'], mt0['source_locator'])
-			m_gb = re.search('(?:\\b(?:ram|memory|\\u043e\\u0437\\u0443|\\u043f\\u0430\\u043c\\u044f\\u0442\\w*)\\b[^\\d\\n]{0,25})?(\\d+(?:\\s*[\\u2013\\u2014-]\\s*\\d+)?)\\s*(?:gb|gib|\\u0433\\u0431)\\s*(?:ram|memory|\\u043e\\u0437\\u0443)?', self.__sline, re.I)
-			if m_gb and re.search('\\b(?:ram|memory|\\u043e\\u0437\\u0443|mem_total)\\b', self.__sline, re.I):
+			m_gb = re.search('(?:\\b(?:ram|memory|озу|памят\\w*)\\b[^\\d\\n]{0,25})?(\\d+(?:\\s*[–—-]\\s*\\d+)?)\\s*(?:gb|gib|гб)\\s*(?:ram|memory|озу)?', self.__sline, re.I)
+			if m_gb and re.search('\\b(?:ram|memory|озу|mem_total)\\b', self.__sline, re.I):
 				stated_nums = [int(x) for x in re.findall('\\d+', m_gb.group(1))]
 				valid_gb = {v for mt in mem_tuples for v in (round(float(mt['value']) / 1024.0), int(float(mt['value']) // 1024), round(float(mt['value']) / 1000.0), int(float(mt['value'])))}
 				if stated_nums and (not any((sn in valid_gb for sn in stated_nums))):
 					r.append(f'DOC-1 / VERIFY-1: Fact-tuple contradiction for mem_total={mt_val} MB in {mt_loc}: prose claims {m_gb.group(0).strip()} (expected ~{round(float(mt_val) / 1024.0, 2)} GiB)')
-			if re.search('(?i)\\bburst\\b[^\\n]{0,25}\\b(\\d+(?:[.,]\\d+)?)\\s*(?:gb|gib|\\u0433\\u0431)|(\\d+(?:[.,]\\d+)?)\\s*(?:gb|gib|\\u0433\\u0431)[^\\n]{0,25}\\bburst\\b', self.__sline):
+			if re.search('(?i)\\bburst\\b[^\\n]{0,25}\\b(\\d+(?:[.,]\\d+)?)\\s*(?:gb|gib|гб)|(\\d+(?:[.,]\\d+)?)\\s*(?:gb|gib|гб)[^\\n]{0,25}\\bburst\\b', self.__sline):
 				if not any(('burst' in str(inf.get('raw') or '').lower() for inf in self.__infos)):
 					r.append(f'DOC-1 / VERIFY-1: Fact-tuple contradiction for mem_total={mt_val} MB in {mt_loc}: prose characterizes permanent mem_total RAM as "burst" without primary source support')
 		return r
@@ -50,8 +50,8 @@ class FactContradictionChecker:
 		for tup in null_cpu_entities.values():
 			ent = str(tup['entity'])
 			if re.search(f'\\b{re.escape(ent)}\\b', self.__sline, re.I):
-				m_cpu = re.search('(\\d+)\\s*(?:vcpu|cpu|cores?|\\u044f\\u0434(?:\\u0435\\u0440|\\u0440\\u0430|\\u0440\\u043e))', self.__sline, re.I)
-				if m_cpu and (not re.search('\\b(?:null|\\u043d\\u0435\\s+\\u0443\\u043a\\u0430\\u0437\\u0430\\u043d|unspecified|unknown)\\b', self.__sline, re.I)):
+				m_cpu = re.search('(\\d+)\\s*(?:vcpu|cpu|cores?|яд(?:ер|ра|ро))', self.__sline, re.I)
+				if m_cpu and (not re.search('\\b(?:null|не\\s+указан|unspecified|unknown)\\b', self.__sline, re.I)):
 					attr, loc = (tup['attribute'], tup['source_locator'])
 					r.append(f'DOC-1 / VERIFY-1: Fact-tuple contradiction for {ent} ({attr}=null in {loc}): prose asserts {m_cpu.group(0)} for a null attribute')
 		return r
@@ -66,7 +66,7 @@ class FactContradictionChecker:
 			if zero_swap:
 				zs_loc = zero_swap[0]['source_locator']
 				r.append(f'DOC-1 / VERIFY-1: Fact-tuple contradiction for swap_total=0 in {zs_loc}: prose asserts server swap activity despite swap_total=0')
-			elif tier0_infos and (not any((re.search('(?i)\\b(?:swap\\w*|\\u0441\\u0432\\u043e\\u043f\\w*)', str(inf.get('raw') or '')) for inf in tier0_infos))):
+			elif tier0_infos and (not any((re.search('(?i)\\b(?:swap\\w*|своп\\w*)', str(inf.get('raw') or '')) for inf in tier0_infos))):
 				src_name = tier0_infos[0]['path'].name
 				r.append(f'DOC-1 / VERIFY-1: Fact-tuple contradiction in {src_name}: prose asserts server swap activity ("swap"), which is absent from the Tier 0 primary source')
 		return r

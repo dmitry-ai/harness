@@ -31,7 +31,7 @@ class AcceptanceGate:
 			cands.append(code_repo.parents[3])
 		r: dict[str, Any] | None = None
 		for root in cands:
-			rf = root / '\ua616/data/shadow-replay-receipt.json'
+			rf = root / 'ꘖ/data/shadow-replay-receipt.json'
 			if rf.is_file():
 				try:
 					parsed = json.loads(rf.read_text(encoding='utf-8-sig'))
@@ -86,7 +86,7 @@ class AcceptanceGate:
 			elif required and (not covered):
 				r = f'EXEC-2 acceptance gate: shadow-replay receipt is stale (repo_head does not cover closing commit {commit_sha[:12]}) for {reason} in {self.__repo}#{self.__number}; run passing shadow-replay before closing'
 		elif required:
-			r = f'EXEC-2 acceptance gate: missing passing shadow-replay receipt (\ua616/data/shadow-replay-receipt.json) for {reason} in {self.__repo}#{self.__number}; run passing shadow-replay before closing'
+			r = f'EXEC-2 acceptance gate: missing passing shadow-replay receipt (ꘖ/data/shadow-replay-receipt.json) for {reason} in {self.__repo}#{self.__number}; run passing shadow-replay before closing'
 		return r
 	# @used-by :meth:`AcceptanceGate.check_receipt()`
 	@classmethod

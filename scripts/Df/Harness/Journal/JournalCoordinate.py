@@ -17,7 +17,7 @@ class JournalCoordinate:
 	__CORE_PAT = r'(?:(?P<proj>[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)\.)?ꙮ(?P<manual>M)?(?:\.(?P<side>≻|≺|req|res))?(?:\.(?P<step>\d+)(?:\.(?P<sec>\d+(?:\.\d+)*))?)?'
 	__FULL_RE = re.compile(r'^' + __CORE_PAT + r'$')
 	__PREFIX_BRACE_RE = re.compile(r'^(?P<pfx>[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)\.\{(?P<body>.+)\}$')
-	__SPAN_RE = re.compile(r'[^\s()\[\]<>"\'`«»;,!?\u2014{}]*\{+[^{}]*\}+[^\s()\[\]<>"\'`«»;,!?\u2014{}]*|[^\s()\[\]<>"\'`«»;,!?\u2014{}]+')
+	__SPAN_RE = re.compile(r'[^\s()\[\]<>"\'`«»;,!?—{}]*\{+[^{}]*\}+[^\s()\[\]<>"\'`«»;,!?—{}]*|[^\s()\[\]<>"\'`«»;,!?—{}]+')
 	# 2026-12-30
 	# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
 	# https://github.com/dmitry-ai/harness/issues/1412

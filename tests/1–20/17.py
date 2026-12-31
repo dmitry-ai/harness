@@ -274,13 +274,13 @@ class T17(unittest.TestCase):
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
 		root = self._tmp_root('t15')
 		store = root / 'nested-store'
-		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
 		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
 		(store / '.git').mkdir()
 		(store / 'vendor/ngp/core/.git').mkdir(parents=True)
 		(store / 'app/etc/x.php').write_text('<?php\n', encoding='utf-8')
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'root_dir': '/srv/s/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'root_dir': '/srv/s/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
 		fake_pp = SimpleNamespace(code_repos=(), paths_str={'client_code_dir': store.as_posix()}, var=lambda _k: '')
 		with patch('agent_tools.path_registry.project_paths', return_value=fake_pp):
 			heads = MagentoCliAdapter.collect_repo_heads(root, head_reader=lambda p: f'h-{p.name}')
@@ -351,14 +351,14 @@ class T17(unittest.TestCase):
 	def _seed_project(root: Path, *, with_ref: bool=False) -> tuple[Path, Path]:
 		store, ref_root = (root / 'store', root / 'm2v')
 		ref_v = ref_root / '2.4.7-p4'
-		dirs = (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', ref_v / 'lib/web') if with_ref else (root / '\ua616/apps/magento', store / 'app/etc')
+		dirs = (root / 'ꘖ/apps/magento', store / 'app/etc', store / 'lib/web', ref_v / 'lib/web') if with_ref else (root / 'ꘖ/apps/magento', store / 'app/etc')
 		for d in dirs:
 			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(root / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 		cfg_doc = {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266', 'verify_urls': ['http://localhost.com:2266/']}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		lock_doc = {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}
 		for base in ((store, ref_v) if with_ref else (store,)):
 			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')

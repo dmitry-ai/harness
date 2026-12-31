@@ -42,7 +42,7 @@ def _build_file_index_entry(root: Path, raw_p: str, ev_set: set[str], post_set: 
 		p_obj = (root / p_obj).resolve()
 	exists, sha, byte_len, line_cnt = _stat_and_hash_file(p_obj, hash_fn)
 	is_ev = pk in ev_set
-	reread_req = bool(is_ev and (pk.endswith('/kb/source.md') or '/source/' in pk or '/res/' in pk or '/\u227a/' in pk or '/kb/' in pk))
+	reread_req = bool(is_ev and (pk.endswith('/kb/source.md') or '/source/' in pk or '/res/' in pk or '/≺/' in pk or '/kb/' in pk))
 	rel_p = p_obj.relative_to(root).as_posix() if p_obj.is_relative_to(root) else p_obj.as_posix()
 	return {'path': rel_p, 'exists': exists, 'sha256': sha, 'bytes': byte_len, 'lines': line_cnt, 'evicted_unreread': is_ev, 'reread_after_checkpoint': pk in post_set, 'reread_required_if_cited': reread_req}
 # @used-by :func:`dfh_compaction_status()`
@@ -60,7 +60,7 @@ def _collect_unreread_analysis_sources(post_writes: list[str], evicted_lower: di
 			writes_deliv = True
 	if writes_deliv:
 		for ev_l, ev_orig in evicted_lower.items():
-			if ('/.system_generated/steps/' in ev_l or ev_l.endswith('/kb/source.md') or '/source/' in ev_l or '/\ua616/kb/evidence/' in ev_l or ev_l.startswith(ev_prefix)) and ev_orig not in unreread:
+			if ('/.system_generated/steps/' in ev_l or ev_l.endswith('/kb/source.md') or '/source/' in ev_l or '/ꘖ/kb/evidence/' in ev_l or ev_l.startswith(ev_prefix)) and ev_orig not in unreread:
 				unreread.append(ev_orig)
 	return unreread
 # 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
@@ -82,7 +82,7 @@ def _extract_cited_evicted_links(blk: Any, root: Path, ev_map: dict[str, str], u
 				continue
 	for rp in cands:
 		rlow = rp.as_posix().lower()
-		if rlow in ev_map and (rlow.endswith('/kb/source.md') or '/source/' in rlow or '/res/' in rlow or '/\u227a/' in rlow or '/kb/' in rlow) and ev_map[rlow] not in unreread_cited:
+		if rlow in ev_map and (rlow.endswith('/kb/source.md') or '/source/' in rlow or '/res/' in rlow or '/≺/' in rlow or '/kb/' in rlow) and ev_map[rlow] not in unreread_cited:
 			unreread_cited.append(ev_map[rlow])
 # @used-by :func:`dfh_find_evicted_cited_files()`
 def _is_pre_checkpoint_authored(pp: Any, turn_key: str | None, comp_check: dict, response: str) -> bool:
@@ -212,7 +212,7 @@ def dfh_find_evicted_cited_files(root: Path, pp: Any, turn_key: str | None, comp
 			if 'inline' == blk.type:
 				_extract_cited_evicted_links(blk, root, ev_map, unreread_cited, extract_block_links)
 		for ev_low, ev_orig in ev_map.items():
-			m_res = re.search('/(?:res|\\u227a)/(?:\\d+[-\\u2013]\\d+/)?(\\d+\\.md)$', ev_low)
+			m_res = re.search('/(?:res|≺)/(?:\\d+[-–]\\d+/)?(\\d+\\.md)$', ev_low)
 			if m_res and re.search(f'(?:\\bres|\\u227a)/(?:\\d+[-\\u2013]\\d+/)?{re.escape(m_res.group(1))}\\b', response, re.I) and ev_orig not in unreread_cited:
 				unreread_cited.append(ev_orig)
 	return unreread_cited

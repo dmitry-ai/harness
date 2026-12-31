@@ -147,7 +147,7 @@ class Workspace:
 		if dfh_has_linked_ancestor(self.root, requested):
 			raise ValueError('Text target indirections need an explicit resolved ordinary file')
 		target = dfh_inside(self.root, spec.get('target', ''))
-		if target == self.root or target.is_relative_to(self.root / '\ua616') or target.is_relative_to(self.pp.agent_dir):
+		if target == self.root or target.is_relative_to(self.root / 'ꘖ') or target.is_relative_to(self.pp.agent_dir):
 			raise ValueError('Choose an explicit user document outside agent service storage')
 		if dfh_has_linked_ancestor(self.root, target):
 			raise ValueError('Text target indirections need an explicit resolved ordinary file')

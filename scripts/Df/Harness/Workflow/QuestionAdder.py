@@ -44,7 +44,7 @@ class QuestionAdder:
 	# @used-by :meth:`QuestionAdder.add()`
 	def __check_primary_inputs(self, input_hashes: dict) -> None:
 		from Df.Harness.Project.Intake.IntakePathGuard import IntakePathGuard
-		forbidden = {'\ua616/data/workflow.json', '\ua616/data/rendered.json', '\ua616/KB/Progress.md', self.__pp.rel_to_root(self.__pp.workflow_json), self.__pp.rel_to_root(self.__pp.rendered_json), self.__pp.rel_to_root(self.__pp.kb_dir / 'Progress.md')}
+		forbidden = {'ꘖ/data/workflow.json', 'ꘖ/data/rendered.json', 'ꘖ/KB/Progress.md', self.__pp.rel_to_root(self.__pp.workflow_json), self.__pp.rel_to_root(self.__pp.rendered_json), self.__pp.rel_to_root(self.__pp.kb_dir / 'Progress.md')}
 		if set(input_hashes) & forbidden:
 			raise ValueError('Generated workflow/navigation state cannot serve as primary question input')
 		for rel in input_hashes:
@@ -55,8 +55,8 @@ class QuestionAdder:
 		permitted = [inside(self.__root, path).relative_to(self.__root).as_posix() for path in self.__outputs]
 		ag_prefix = self.__pp.rel_to_root(self.__pp.agent_dir).rstrip('/') + '/'
 		wf_prefix = self.__pp.rel_to_root(self.__pp.workflow_json).rsplit('.json', 1)[0]
-		if not permitted or any((not (p.startswith('\ua616/') or p.startswith(ag_prefix)) or p.startswith('\ua616/data/workflow') or p.startswith(wf_prefix) for p in permitted)):
-			raise ValueError('Declare exact project-owned outputs under \ua616; not workflow state')
+		if not permitted or any((not (p.startswith('ꘖ/') or p.startswith(ag_prefix)) or p.startswith('ꘖ/data/workflow') or p.startswith(wf_prefix) for p in permitted)):
+			raise ValueError('Declare exact project-owned outputs under ꘖ; not workflow state')
 		return permitted
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.add()`
 	def add(self) -> dict:

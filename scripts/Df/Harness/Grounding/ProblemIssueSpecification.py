@@ -247,7 +247,7 @@ class ProblemIssueSpecification:
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@staticmethod
 	def __has_local_evidence_dir(root: Path | None) -> bool:
-		return None is not root and any(((root / rel).is_dir() for rel in ('\ua616/KB/Evidence/GitHub', '_/\ua616/KB/Evidence/GitHub')))
+		return None is not root and any(((root / rel).is_dir() for rel in ('ꘖ/KB/Evidence/GitHub', '_/ꘖ/KB/Evidence/GitHub')))
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`ProblemIssueSpecification.__is_readonly_turn()`
 	@staticmethod

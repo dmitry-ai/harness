@@ -24,7 +24,7 @@ class Tier0Index:
 	# "Scope Tier0Index directory pruning to candidate root context":
 	# https://github.com/dmitry-ai/harness/issues/1097
 	__ALWAYS_PRUNE_DIRS = frozenset({'.git', 'node_modules'})
-	__ARTIFACTS_IN_PRUNE_DIRS = frozenset({'logs', 'vendor', '\u26ef', '\ua66e'})
+	__ARTIFACTS_IN_PRUNE_DIRS = frozenset({'logs', 'vendor', '⛯', 'ꙮ'})
 	__EVIDENCE_TOP_PRUNE_DIRS = frozenset({'github', 'reviews'})
 	# @used-by :meth:`Tier0Index.for_root()`
 	# @used-by tests/121–140/129.py::T129::t13
@@ -272,7 +272,7 @@ class Tier0Index:
 				pass
 		combined_raw = '\n'.join(extra)
 		is_ticket_source, msg_nums, ticket_id = DomainFactExtractor.extract_ticket_metadata(path, raw)
-		r = {'path': path, 'sha256': sha256, 'raw': combined_raw, 'norm': dfh_norm_quote_text(combined_raw), 'nums': source_numeric_tokens(combined_raw), 'is_ticket_source': is_ticket_source, 'msg_nums': msg_nums, 'has_cyrillic': bool(re.search('[\\u0400-\\u04ff]{3,}', raw)), 'ticket_id': ticket_id, 'tier': dfh_classify_provenance_tier(path, root), 'fact_tuples': tuples, '_raw_source': raw}
+		r = {'path': path, 'sha256': sha256, 'raw': combined_raw, 'norm': dfh_norm_quote_text(combined_raw), 'nums': source_numeric_tokens(combined_raw), 'is_ticket_source': is_ticket_source, 'msg_nums': msg_nums, 'has_cyrillic': bool(re.search('[Ѐ-ӿ]{3,}', raw)), 'ticket_id': ticket_id, 'tier': dfh_classify_provenance_tier(path, root), 'fact_tuples': tuples, '_raw_source': raw}
 		if None is not stat_key:
 			_SOURCE_INFO_CACHE[stat_key] = r
 		return r

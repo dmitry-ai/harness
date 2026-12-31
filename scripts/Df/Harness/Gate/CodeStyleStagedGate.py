@@ -44,7 +44,7 @@ class CodeStyleStagedGate:
 		violations: list[str] = []
 		if not pol.grants_aspect('gate.code_style', 'code_file'):
 			for rel in self.__staged_paths:
-				if rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
+				if rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/')):
 					continue
 				is_py = rel.lower().endswith('.py')
 				if is_py or NonPyCodeStyleSpecification.is_supported_rel(rel):

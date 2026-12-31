@@ -1,9 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 import re
-_BULLET_RE = re.compile('^(?:[•*]|\\-(?=[A-Za-z\\u0410-\\u042f\\u0401\\u0430-\\u044f\\u04510-9"\\\'`])|\\-\\s+)\\s*(.+)$')
+_BULLET_RE = re.compile('^(?:[•*]|\\-(?=[A-Za-zА-ЯЁа-яё0-9"\\\'`])|\\-\\s+)\\s*(.+)$')
 _HEADING_STOPWORDS = ('we', "we're", 'i', 'the', 'this', 'there', 'please', 'see', 'as', 'and', 'so', 'if', 'in', 'for', 'most', 'all')
-_SENTENCE_SPLIT_RE = re.compile('(?<!\\be\\.g)(?<!\\bi\\.e)(?<!\\bvs)(?<!\\betc)(?<!\\bMr)(?<!\\bDr)(?<!\\bSt)(?<!\\bNB)(?<=[.!?])\\s+(?=[A-Z\\u0410-\\u042f\\u0401"«(])')
+_SENTENCE_SPLIT_RE = re.compile('(?<!\\be\\.g)(?<!\\bi\\.e)(?<!\\bvs)(?<!\\betc)(?<!\\bMr)(?<!\\bDr)(?<!\\bSt)(?<!\\bNB)(?<=[.!?])\\s+(?=[A-ZА-ЯЁ"«(])')
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class MarkdownTableSanitizer:
 	# @used-by :meth:`MarkdownTableSanitizer.structure_job_description()`

@@ -6,12 +6,12 @@ from typing import Any
 import json
 import re
 class BlockedReportPolicySpecification:
-	AGAINST_ARG_RE = re.compile(r'(?i)(?:\u0434\u043e\u0432\u043e\u0434\u044b\s+\u043f\u0440\u043e\u0442\u0438\u0432|arguments?\s+against)\b')
-	BLOCKER_HINT_RE = re.compile(r'(?i)(?:block(?:er|ed|ing)?|error|fail(?:ed|ure)?|pause[d]?|interrupt(?:ed)?|unavailab\w*|timeout|expired|mismatch|\u0431\u043b\u043e\u043a\u0435\u0440\w*|\u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\w*|\u043e\u0448\u0438\u0431\u043a\w*|\u0441\u0431\u043e[\u0439\u0435\u0432\u044f]\w*|\u043f\u0440\u0435\u0440\u0432\u0430\u043d\w*|\u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\w*)')
+	AGAINST_ARG_RE = re.compile(r'(?i)(?:доводы\s+против|arguments?\s+against)\b')
+	BLOCKER_HINT_RE = re.compile(r'(?i)(?:block(?:er|ed|ing)?|error|fail(?:ed|ure)?|pause[d]?|interrupt(?:ed)?|unavailab\w*|timeout|expired|mismatch|блокер\w*|заблокир\w*|ошибк\w*|сбо[йевя]\w*|прерван\w*|недоступ\w*)')
 	CLIENT_HM_CLAIM_RE = re.compile(r'\b(?:H|M)-(?:SITE|IDENTITY|CONCERN|MISC|CAUSE|METHOD|CLIENT|RF)-[A-Za-z0-9-]*\b', re.I)
-	CLIENT_HYP_HEADING_RE = re.compile(r'(?i)^(?:\u0433\u0438\u043f\u043e\u0442\u0435\u0437\u0430|hypothesis|\u0432\u0430\u0440\u0438\u0430\u043d\u0442|\u043c\u0435\u0442\u043e\u0434|method)\s+\d+\b')
-	EXPERT_PROB_RE = re.compile(r'(?i)(?:\u044d\u043a\u0441\u043f\u0435\u0440\u0442\u043d\w*\s+(?:\u043f\u0440\u0430\u0432\u0434\u043e\u043f\u043e\u0434\u043e\u0431\w*|\u0432\u0435\u0440\u043e\u044f\u0442\u043d\w*|\u043e\u0446\u0435\u043d\u043a\w*|\u0443\u0432\u0435\u0440\u0435\u043d\u043d\w*)|expert\s+(?:plausibility|probability|score|confidence))[^\n]{0,80}\b\d{1,3}%')
-	FOR_ARG_RE = re.compile(r'(?i)(?:\u0434\u043e\u0432\u043e\u0434\u044b\s+\u0437\u0430|arguments?\s+for)\b')
+	CLIENT_HYP_HEADING_RE = re.compile(r'(?i)^(?:гипотеза|hypothesis|вариант|метод|method)\s+\d+\b')
+	EXPERT_PROB_RE = re.compile(r'(?i)(?:экспертн\w*\s+(?:правдоподоб\w*|вероятн\w*|оценк\w*|уверенн\w*)|expert\s+(?:plausibility|probability|score|confidence))[^\n]{0,80}\b\d{1,3}%')
+	FOR_ARG_RE = re.compile(r'(?i)(?:доводы\s+за|arguments?\s+for)\b')
 	HM_CLAIM_RE = re.compile(r'\b(?:H|M)-(?:[A-Za-z0-9]+-)*\d+\b')
 	# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 	__ACTIVITY_ACTIONS = frozenset({'adopt_requests', 'complete_stage', 'reply_prepared', 'resume'})
@@ -61,7 +61,7 @@ class BlockedReportPolicySpecification:
 	def continuation_issue(self, *, workflow_exists: bool) -> str | None:
 		cont_path = Path(self.__pp.continuation_md)
 		if not cont_path.is_file():
-			r: str | None = 'FILE-3 / REVIEW-3 blocked-report: save the active blocker and next step in \ua616/data/continuation.md before calling answer-prepare --blocked-report'
+			r: str | None = 'FILE-3 / REVIEW-3 blocked-report: save the active blocker and next step in ꘖ/data/continuation.md before calling answer-prepare --blocked-report'
 		else:
 			from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
 			try:
@@ -70,10 +70,10 @@ class BlockedReportPolicySpecification:
 				raw = ''
 			active = ContinuationBlockerSpecification.active_blocker_text(raw).strip()
 			if 20 > len(active) or (not self.BLOCKER_HINT_RE.search(active)):
-				r = 'FILE-3 / REVIEW-3 blocked-report: \ua616/data/continuation.md must explicitly document an active (non-archived) blocker before calling answer-prepare --blocked-report'
+				r = 'FILE-3 / REVIEW-3 blocked-report: ꘖ/data/continuation.md must explicitly document an active (non-archived) blocker before calling answer-prepare --blocked-report'
 			else:
 				adopt_ep = self.__latest_adopt_epoch() if workflow_exists else None
-				r = 'FILE-3 / REVIEW-3 blocked-report: \ua616/data/continuation.md is stale (older than latest workflow event); refresh the active blocker before calling answer-prepare --blocked-report' if None is not adopt_ep and (cont_path.stat().st_mtime + self.__STALE_TOLERANCE_SEC) < adopt_ep else None
+				r = 'FILE-3 / REVIEW-3 blocked-report: ꘖ/data/continuation.md is stale (older than latest workflow event); refresh the active blocker before calling answer-prepare --blocked-report' if None is not adopt_ep and (cont_path.stat().st_mtime + self.__STALE_TOLERANCE_SEC) < adopt_ep else None
 		return r
 	# 2026-12-28
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
@@ -236,4 +236,4 @@ class BlockedReportPolicySpecification:
 	# @used-by :meth:`BlockedReportPolicySpecification.scope_issue()`
 	@staticmethod
 	def workflow_scope_issue(*, is_doc5: bool) -> str | None:
-		return None if is_doc5 else 'FILE-3 / REVIEW-3 / DOC-5 blocked-report: pre-finalize tracked workflow projects require a structured DOC-5 blocker report (standalone 4-track ## 0..## 4 or mixed # II. \u041d\u043e\u0432\u044b\u0435 \u043f\u0440\u043e\u0431\u043b\u0435\u043c\u044b)'
+		return None if is_doc5 else 'FILE-3 / REVIEW-3 / DOC-5 blocked-report: pre-finalize tracked workflow projects require a structured DOC-5 blocker report (standalone 4-track ## 0..## 4 or mixed # II. Новые проблемы)'

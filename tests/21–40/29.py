@@ -122,7 +122,7 @@ class T29(unittest.TestCase):
 	def t6(self) -> None:
 		with self._temp_ws() as root:
 			self._make_git_repo(root, self._SLUG)
-			tdir = root / '\ua616/data/turns'
+			tdir = root / 'ꘖ/data/turns'
 			tdir.mkdir(parents=True, exist_ok=True)
 			u949 = self._seed_issue(root, self._SLUG, 949, closed_at='2026-12-26T01:10:00Z', created_at='2026-12-26T01:00:00Z', state='closed')
 			u951 = self._seed_issue(root, self._SLUG, 951, closed_at=None, created_at='2026-12-26T01:15:00Z', labels=['bug'], state='open', title='Fix gate bug')
@@ -253,7 +253,7 @@ class T29(unittest.TestCase):
 			self.assertFalse(prov.is_post_closure_repair_commit(root, self._SLUG, 301, [400, 401]))
 			self.assertFalse(TurnProvenanceRepository(ws, root, [root], self._fake_cache({u101: {'a.py'}}, staged={'a.py'})).is_post_closure_repair_commit(root, self._SLUG, 301, [100, 101]))
 			self.assertFalse(TurnProvenanceRepository(ws, root, [root], self._fake_cache({u101: set()}, staged={'c.py'})).is_post_closure_repair_commit(root, self._SLUG, 301, [100, 101]))
-			p109 = root / '\ua616/KB/Evidence/GitHub' / self._SLUG.replace('/', '__') / 'issue-109.json'
+			p109 = root / 'ꘖ/KB/Evidence/GitHub' / self._SLUG.replace('/', '__') / 'issue-109.json'
 			try:
 				self._seed_issue(root, self._SLUG, 109, closed_at=None, created_at='2026-12-28T01:16:00Z', parent_number=100, state='open', title='Open tracked child')
 				self.assertFalse(prov.is_post_closure_repair_commit(root, self._SLUG, 301, [100, 101]))
@@ -292,7 +292,7 @@ class T29(unittest.TestCase):
 	@staticmethod
 	def _fast_pp(rt: Path, **_kw) -> SimpleNamespace:
 		p = Path(rt)
-		return SimpleNamespace(_direct_similar_projects=(), agent_dir=p / '\ua616', auxiliary_repos={}, code_repos=(), data_dir=p / '\ua616/data', evidence_dir=p / '\ua616/KB/Evidence', fs_version=2, has_overlay=False, root=p, turns_dir=p / '\ua616/data/turns')
+		return SimpleNamespace(_direct_similar_projects=(), agent_dir=p / 'ꘖ', auxiliary_repos={}, code_repos=(), data_dir=p / 'ꘖ/data', evidence_dir=p / 'ꘖ/KB/Evidence', fs_version=2, has_overlay=False, root=p, turns_dir=p / 'ꘖ/data/turns')
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`T29.t1()`
 	# @used-by :meth:`T29.t12()`
@@ -329,7 +329,7 @@ class T29(unittest.TestCase):
 	def _seed_closed_epic_fixture(cls, root: Path) -> dict[int, str]:
 		specs = ((100, {'closed_at': '2026-12-28T01:20:00Z', 'created_at': '2026-12-28T01:00:00Z', 'labels': ['feature'], 'title': 'Add epic'}), (101, {'closed_at': '2026-12-28T01:15:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 100, 'title': 'Add slice'}), (105, {'closed_at': '2026-12-28T01:30:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['bug'], 'title': 'Fix post-closure bug'}), (106, {'closed_at': '2026-12-28T01:30:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['feature'], 'title': 'Add extra feature'}), (107, {'closed_at': '2026-12-28T01:25:00Z', 'created_at': '2026-12-28T01:15:00Z', 'labels': ['bug'], 'title': 'Fix overlap bug'}), (200, {'closed_at': '2026-12-28T01:40:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['feature'], 'title': 'Add epic two'}), (201, {'closed_at': '2026-12-28T01:35:00Z', 'created_at': '2026-12-28T01:28:00Z', 'parent_number': 200, 'title': 'Add slice two'}), (301, {'closed_at': None, 'created_at': '2026-12-28T01:45:00Z', 'labels': ['bug'], 'state': 'open', 'title': 'Fix post-closure gate'}), (302, {'closed_at': None, 'created_at': '2026-12-28T01:45:00Z', 'labels': ['feature'], 'state': 'open', 'title': 'Add extra feature'}), (303, {'closed_at': None, 'created_at': '2026-12-28T01:38:00Z', 'labels': ['bug'], 'state': 'open', 'title': 'Fix overlap bug'}), (400, {'closed_at': None, 'created_at': '2026-12-28T01:00:00Z', 'labels': ['feature'], 'state': 'open', 'title': 'Open epic'}), (401, {'closed_at': '2026-12-28T01:10:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 400, 'title': 'Closed child'}))
 		urls = {num: cls._seed_issue(root, cls._SLUG, num, **kw) for num, kw in specs}
-		(root / '\ua616/KB/Evidence/GitHub' / cls._SLUG.replace('/', '__') / 'issue-102.json').write_text(json.dumps({'closed_at': '2026-12-28T01:08:00Z', 'created_at': '2026-12-28T01:06:00Z', 'number': 102, 'parent_number': 100, 'repo': cls._SLUG, 'state': 'closed', 'state_reason': 'not_planned', 'title': 'Dropped slice'}), encoding='utf-8')
+		(root / 'ꘖ/KB/Evidence/GitHub' / cls._SLUG.replace('/', '__') / 'issue-102.json').write_text(json.dumps({'closed_at': '2026-12-28T01:08:00Z', 'created_at': '2026-12-28T01:06:00Z', 'number': 102, 'parent_number': 100, 'repo': cls._SLUG, 'state': 'closed', 'state_reason': 'not_planned', 'title': 'Dropped slice'}), encoding='utf-8')
 		return urls
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`T29._seed_closed_epic_fixture()`
@@ -350,7 +350,7 @@ class T29(unittest.TestCase):
 		for k, v in (('closed_at', closed_at), ('labels', labels), ('parent_number', parent_number), ('updated_at', updated_at)):
 			if None is not v:
 				rec[k] = v
-		dest = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__') / f'issue-{num}.json'
+		dest = root / 'ꘖ/KB/Evidence/GitHub' / slug.replace('/', '__') / f'issue-{num}.json'
 		dest.parent.mkdir(parents=True, exist_ok=True)
 		dest.write_text(json.dumps(rec, indent=2), encoding='utf-8')
 		return url

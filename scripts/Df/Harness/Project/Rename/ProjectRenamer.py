@@ -62,7 +62,7 @@ class ProjectRenamer:
 		old_root = Path(self.__project_root).resolve()
 		pj_path = project_paths(old_root, exact_root=True).project_json
 		if not old_root.is_dir() or (not pj_path.is_file()):
-			raise ValueError(f'Existing Upwork project with \ua616/project.json required: {old_root}')
+			raise ValueError(f'Existing Upwork project with ꘖ/project.json required: {old_root}')
 		if not self.__domain and (not self.__topic):
 			raise LabelError('Specify --domain <host> or --topic "<Title>" for rename-project')
 		new_label, new_kind, _ = InitLabelResolver(domain=self.__domain, topic=self.__topic, strict_domain=bool(self.__domain)).resolve()
@@ -207,7 +207,7 @@ class ProjectRenamer:
 			for pdir in ag_dirs.values():
 				target = pdir / f'{pid}.json'
 				if target.is_file():
-					with locked(pdir / '\ua616' / 'data' / 'registration.lock'):
+					with locked(pdir / 'ꘖ' / 'data' / 'registration.lock'):
 						raw = target.read_bytes()
 						backups.append((target, raw))
 						payload = json.loads(raw.decode('utf-8-sig'))
@@ -292,8 +292,8 @@ class ProjectRenamer:
 		daily = cls.infer_daily_root(new_root, daily_root)
 		r = None
 		if None is not daily and new_root.is_relative_to(daily):
-			use_central = daily == daily_default and (not (daily / '\ua616/data/projects.json').exists())
-			state_dir = store_path('upwork_projects_dir') if use_central else daily / '\ua616/data'
+			use_central = daily == daily_default and (not (daily / 'ꘖ/data/projects.json').exists())
+			state_dir = store_path('upwork_projects_dir') if use_central else daily / 'ꘖ/data'
 			with locked(state_dir / 'projects.lock'):
 				index_file = state_dir / 'projects.json'
 				raw = index_file.read_bytes() if index_file.is_file() else None

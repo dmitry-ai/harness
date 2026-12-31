@@ -202,7 +202,7 @@ class ExternalWriteGate:
 		except (OSError, ValueError):
 			pass
 		if None is tdir:
-			hit = next((anc / '\ua616/data/turns' for anc in (cand, *cand.parents) if (anc / '\ua616/data/turns').is_dir()), None)
+			hit = next((anc / 'ꘖ/data/turns' for anc in (cand, *cand.parents) if (anc / 'ꘖ/data/turns').is_dir()), None)
 			tdir = hit.resolve() if None is not hit else None
 		return tdir
 	# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
@@ -243,7 +243,7 @@ class ExternalWriteGate:
 		except (OSError, ValueError):
 			pass
 		if None is r:
-			r = next((anc for anc in (cand, *cand.parents) if (anc / '\ua616/project.json').is_file()), None)
+			r = next((anc for anc in (cand, *cand.parents) if (anc / 'ꘖ/project.json').is_file()), None)
 		return r
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# @used-by :meth:`ExternalWriteGate.upwork_project_root_for_command()`

@@ -238,7 +238,7 @@ class SpecScopeShrinkageSpecification:
 	def __read_issue_ev(root: Path, slug: str, num: int, repo: Path | None=None) -> dict[str, Any] | None:
 		safe, fname = (slug.replace('/', '__'), f'issue-{num}.json')
 		base = Path(root)
-		direct = (base / '_/\ua616/KB/Evidence/GitHub' / safe / fname, base / '\ua616/KB/Evidence/GitHub' / safe / fname)
+		direct = (base / '_/ꘖ/KB/Evidence/GitHub' / safe / fname, base / 'ꘖ/KB/Evidence/GitHub' / safe / fname)
 		r = next((iss for p in direct if p.is_file() and None is not (iss := SpecScopeShrinkageSpecification.__parse_issue_json(p))), None)
 		if None is r:
 			from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace

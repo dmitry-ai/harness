@@ -124,8 +124,8 @@ class PreToolPostAllowRecorder:
 	@staticmethod
 	def __is_issue_first_meta_path(raw_p: str) -> bool:
 		parts = Path(raw_p).parts if raw_p else ()
-		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
-		return any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:]))
+		wt = next((i + 4 for i in range(len(parts) - 3) if ('ꘖ', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+		return any((p in ('ꘖ', 'ꙮ', '.git') for p in parts[wt:]))
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
