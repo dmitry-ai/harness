@@ -20,6 +20,10 @@ import unittest
 # https://github.com/dmitry-ai/harness/issues/1501
 class T212(unittest.TestCase):
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t212_')).resolve()
+	# 2026-12-31
+	# "Retire http_fetch blocking check in AnswerPreparer and completion_checks":
+	# https://github.com/dmitry-ai/harness/issues/1561
+	_WARM = (AnswerPreparer(_TMP, '# 1. W\nW.  \n', {'turn_key': 'w'}, {'conversation_id': 'c'}, {'requests': []}, _ops={'folder': lambda r: r, 'now': lambda: '2026-12-31T00:00:00Z', 'persist': lambda _p, _v: None, 'state': lambda r, _n, _t: (r / 'w.json', {'compaction_check': {'verified': True}, 'status': 'open'})}).active_policy(), completion_checks.dfh_gate_resolved(_TMP, {}, {'compaction_check': {'verified': True}, 'readiness_check': {'gate_id': 'compaction'}}))
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-31
 	# "Set GIT_OPTIONAL_LOCKS default in runner_common template":
@@ -64,15 +68,17 @@ class T212(unittest.TestCase):
 	def t3(self) -> None:
 		root = self._TMP / 't3_prep'
 		(root / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
-		val = {'compaction_check': {'verified': True}, 'conversation_id': 'c1', 'delegation_check': {'verified': True}, 'exec5_check': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'http_fetch_check': {'verified': False, 'violations': [{'commands': ['curl x']}]}, 'key': 'tk3', 'prepared': None, 'readiness_check': {'gate_id': 'compaction'}, 'status': 'open'}
+		# 2026-12-31
+		# "Retire http_fetch blocking check in AnswerPreparer and completion_checks":
+		# https://github.com/dmitry-ai/harness/issues/1561
+		val = {'compaction_check': {'verified': False}, 'conversation_id': 'c1', 'delegation_check': {'verified': True}, 'exec5_check': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'http_fetch_check': {'verified': False, 'violations': [{'commands': ['curl x']}]}, 'key': 'tk3', 'prepared': None, 'readiness_check': {'gate_id': 'compaction'}, 'status': 'open'}
 		ops = {'folder': lambda r: r / 'ꘖ/data/turns', 'now': lambda: '2026-12-31T00:00:00Z', 'persist': lambda _p, _v: None, 'state': lambda r, _n, _t: (r / 'ꘖ/data/turns/tk3.json', val)}
 		prep = AnswerPreparer(root, '# 1. Ok\nOk.  \n', {'turn_key': 'tk3'}, {'conversation_id': 'c1'}, {'requests': []}, _ops=ops)
-		with self.assertRaisesRegex(ValueError, 'KB-3 / EXEC-1 violation'):
+		with self.assertRaisesRegex(ValueError, 'COMPACT-1 / KB-3 violation'):
 			prep.run()
-		ok_val = {**val, 'http_fetch_check': {'verified': True}}
-		self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, ok_val))
-		self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, {**ok_val, 'readiness_check': {'gate_id': 'exec5'}}))
-		self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, {**ok_val, 'readiness_check': {'detail': 'EXEC-5 violation in active turn (git read ...)', 'gate_id': ''}}))
+		ok_val = {**val, 'compaction_check': {'verified': True}}
+		for rc in ({'gate_id': 'compaction'}, {'gate_id': 'exec5'}, {'detail': 'EXEC-5 violation in active turn (git read ...)', 'gate_id': ''}, {'gate_id': 'http_fetch'}, {'detail': 'KB-3 / EXEC-1 violation in active turn (...)', 'gate_id': ''}):
+			self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, {**ok_val, 'readiness_check': rc}), rc)
 	# 2026-12-31
 	# "Retire post-hoc exec5 git read gate in AnswerChecksGate":
 	# https://github.com/dmitry-ai/harness/issues/1507

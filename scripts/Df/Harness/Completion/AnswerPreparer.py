@@ -38,6 +38,7 @@ class AnswerPreparer:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by tests/101–120/116.py::T116::t4
 	# @used-by tests/141–160/156.py::T156::_make_preparer
+	# @used-by tests/201–220/212.py
 	# @used-by tests/201–220/212.py::T212::t3
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t11
@@ -208,11 +209,11 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_violation_gates(self) -> None:
 		# 2026-12-31
+		# "Retire http_fetch blocking check in AnswerPreparer and completion_checks":
+		# https://github.com/dmitry-ai/harness/issues/1561
+		# 2026-12-31
 		# "Retire exec5 blocking check in AnswerPreparer and completion_checks":
 		# https://github.com/dmitry-ai/harness/issues/1505
-		if not self.value.get('http_fetch_check', {}).get('verified', True):
-			commands = [cmd for item in self.value['http_fetch_check']['violations'] for cmd in item.get('commands', [])]
-			self._fail_gate('http_fetch', 'KB-3 / EXEC-1 violation in active turn (ad-hoc HTTP fetch in shell without persistent Evidence collection; use collect/collect-http or run recover-turn-violation to record retrospective violation receipt before answer-prepare): ' + '; '.join(commands))
 		if not self.value['compaction_check']['verified']:
 			unreread_src = self.value['compaction_check'].get('unreread_analysis_sources') or []
 			detail = ('COMPACT-1 / KB-3 violation in active turn: analysis.md written after CHECKPOINT without re-reading evicted sibling source.md: ' + ', '.join(unreread_src)) if unreread_src else 'COMPACT-1 / KB-3 violation in active turn: context compaction (CHECKPOINT) occurred after tool calls without post-checkpoint recovery; run recover-checkpoint or inspect transcript_full.jsonl before answer-prepare'
@@ -428,6 +429,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_source_grounding()`
 	# @used-by :meth:`AnswerPreparer.__check_unfinished_work_banner()`
 	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
+	# @used-by tests/201–220/212.py
 	def active_policy(self) -> Any:
 		if None is self.__policy:
 			turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)

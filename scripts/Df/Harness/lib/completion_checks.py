@@ -24,7 +24,10 @@ from Df.Harness.lib.trace_effects import dfh_recompute_delegation_after_step
 GATE_SPECS = (
 	('exec5', ('EXEC-5 violation in active turn (git read',), lambda root_p, turn, value, rc: True),
 	('hook_crash', ('DOC-5 / EXEC-5 hook_crash_check',), lambda root_p, turn, value, rc: bool(value.get('hook_crash_check', {}).get('verified', True))),
-	('http_fetch', ('KB-3 / EXEC-1 violation',), lambda root_p, turn, value, rc: bool(value.get('http_fetch_check', {}).get('verified'))),
+	# 2026-12-31
+	# "Retire http_fetch blocking check in AnswerPreparer and completion_checks":
+	# https://github.com/dmitry-ai/harness/issues/1561
+	('http_fetch', ('KB-3 / EXEC-1 violation',), lambda root_p, turn, value, rc: True),
 	('compaction', (), lambda root_p, turn, value, rc: bool(value.get('compaction_check', {}).get('verified'))),
 	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 	('evicted_citations', (), lambda root_p, turn, value, rc: _evicted_citations_resolved(value, rc)),
@@ -39,7 +42,7 @@ GATE_SPECS = (
 	('review_authorize', (), lambda root_p, turn, value, rc: dfh_workflow_gate_resolved(root_p, turn, 'review_authorize')),
 	('source_grounding', ('VERIFY-1', 'LINK-', 'KB-1 / KB-3:', 'DOC-1 / VERIFY-'), lambda root_p, turn, value, rc: bool(value.get('source_kb_check', {}).get('verified'))),
 )
-VERIFIED_CHECK_KEYS = ('hook_crash_check', 'addon_observability_check', 'verification_observability_check', 'http_fetch_check', 'compaction_check', 'delegation_check', 'issue_first_check', 'code_lifecycle_check', 'scope_deferral_check', 'tdd_check', 'language_and_stub_check', 'source_kb_check')
+VERIFIED_CHECK_KEYS = ('hook_crash_check', 'addon_observability_check', 'verification_observability_check', 'compaction_check', 'delegation_check', 'issue_first_check', 'code_lifecycle_check', 'scope_deferral_check', 'tdd_check', 'language_and_stub_check', 'source_kb_check')
 # @used-by :func:`dfh_instruction_snapshot()`
 def _add_codex_guidance_sources(sources: dict[Path, str], root: Path, native: dict, cfg: dict) -> None:
 	workspace = Path(cfg['workspace_root']).resolve()
@@ -218,6 +221,7 @@ def dfh_factual_kb_note_issues(root: str | Path, turn: dict[str, Any]) -> dict[s
 		_scan_kb_touched_file(tf, pp, kb_prefix, ev_prefix, r, validate_kb_factual_note)
 	return r
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_turn_checks()`
+# @used-by tests/201–220/212.py
 # @used-by tests/201–220/212.py::T212::t3
 def dfh_gate_resolved(root: str | Path, turn: dict[str, Any], value: dict[str, Any]) -> bool:
 	rc = value.get('readiness_check') or {}
