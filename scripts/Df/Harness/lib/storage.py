@@ -242,6 +242,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_write_index_doc()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._rewrite_journal_readme()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
+# @used-by :func:`Df.Harness.lib.project.dfh_rewrite_json_file()`
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
 # @used-by :func:`agent_tools.storage.replace_bytes()`

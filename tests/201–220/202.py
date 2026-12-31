@@ -25,6 +25,9 @@ from Df.Harness.Perf.SuiteWorker import SuiteWorker
 from Df.Harness.Perf.TimesheetBuilder import TimesheetBuilder
 from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
 from Df.Harness.lib import storage
+# 2026-12-31
+# "Make dfh_rewrite_json_file atomic in lib/project.py": https://github.com/dmitry-ai/harness/issues/1466
+from Df.Harness.lib.project import dfh_rewrite_json_file
 import atexit
 import io
 import json
@@ -150,6 +153,25 @@ class T202(unittest.TestCase):
 		with patch.object(TimesheetCommon, 'resolve_trace_source', return_value=src), patch.object(TimesheetBuilder, 'build', return_value={'valid': True}), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
 			rep = TimesheetBuilder.run_cli(args)
 		self.assertTrue(out_f.as_posix() == rep['output_file'] and [out_f] == [p for p, _ in seen] and json.loads(out_f.read_text(encoding='utf-8'))['valid'])
+	# 2026-12-31
+	# "Make dfh_rewrite_json_file atomic in lib/project.py":
+	# https://github.com/dmitry-ai/harness/issues/1466
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		d = self._TMP / 't7'
+		d.mkdir(parents=True, exist_ok=True)
+		src = (d / 'state.json').resolve()
+		src.write_text('{"keep": "/old/x", "path": "/old/a"}\n', encoding='utf-8', newline='\n')
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T202.t7()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path).resolve(), data))
+			orig_init(inst, path, data, mode=mode)
+		with patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			ok = dfh_rewrite_json_file(src, [('/old', '/new')], preserve_keys=('keep',))
+			missing = dfh_rewrite_json_file(d / 'missing.json', [('/old', '/new')])
+		doc = json.loads(src.read_text(encoding='utf-8'))
+		self.assertTrue(ok and (not missing) and [src] == [p for p, _ in seen] and '/old/x' == doc['keep'] and '/new/a' == doc['path'])
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460

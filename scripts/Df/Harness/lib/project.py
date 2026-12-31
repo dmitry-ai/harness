@@ -4,6 +4,9 @@ from pathlib import Path
 from typing import Any
 import json
 from Df.Core.lib.text.source import df_text_rewrite_pairs
+# 2026-12-31
+# "Make dfh_rewrite_json_file atomic in lib/project.py": https://github.com/dmitry-ai/harness/issues/1466
+from Df.Harness.lib.storage import dfh_replace_bytes
 # 2026-11-26 "Create Df/Harness library for shared Harness helpers": https://github.com/dmitry-ai/harness/issues/379
 # Return True when a project-relative path should be skipped during Harness tree cloning.
 # @used-by :func:`agent_tools.shadow_replay_clone._is_skipped_rel()`
@@ -34,12 +37,16 @@ def dfh_resolve_overview_md(pp: Any) -> Path:
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command._copy_native_profile()`
 # @used-by :func:`agent_tools.shadow_replay_clone._rewrite_json_file()`
+# @used-by tests/201–220/202.py::T202::t7
 def dfh_rewrite_json_file(path: Path, pairs: list[tuple[str, str]], *, preserve_keys: tuple[str, ...]=()) -> bool:
 	r = False
 	if path.is_file():
 		data = json.loads(path.read_text(encoding='utf-8-sig'))
 		updated = dfh_rewrite_value(data, pairs, preserve_keys=preserve_keys)
-		path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+		# 2026-12-31
+		# "Make dfh_rewrite_json_file atomic in lib/project.py":
+		# https://github.com/dmitry-ai/harness/issues/1466
+		dfh_replace_bytes(path, (json.dumps(updated, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 		r = True
 	return r
 # Recursively rewrite string keys and values inside JSON-like structures with replacement pairs.
