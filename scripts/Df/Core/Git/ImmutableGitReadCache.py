@@ -216,6 +216,7 @@ class ImmutableGitReadCache:
 			cls._KNOWN_ANCESTORS.clear()
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__has_diverged_main()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__repos_head_sig()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Git.StagedGateReceiptCache.StagedGateReceiptCache.compute_fingerprint()`

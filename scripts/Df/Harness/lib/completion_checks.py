@@ -263,7 +263,7 @@ def dfh_instruction_snapshot(root: str | Path, native: dict[str, Any], *, stage:
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :func:`Df.Harness.lib.completion_record._validate_record_preconditions()`
 # @used-by :func:`agent_tools.completion._intermediate_or_language_issues()`
-# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.run_hygiene()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_response_body()`
 # @used-by tests/41–60/51.py::T51::t1
 def dfh_intermediate_or_language_issues(requests: Any, response: str, *, ops: dict[str, Any] | None=None) -> list[str]:
@@ -303,7 +303,7 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
-# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.resolve_hygiene_fns()`
 # @used-by tests/101–120/109.py
 # @used-by tests/101–120/109.py::T109::t10
 # @used-by tests/101–120/119.py
@@ -373,7 +373,7 @@ def dfh_similar_projects_metadata(root: str | Path) -> tuple[list[str], list[str
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
-# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.resolve_hygiene_fns()`
 # @used-by tests/101–120/119.py
 # @used-by tests/101–120/119.py::T119::t7
 def dfh_tdd_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:

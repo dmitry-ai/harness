@@ -236,6 +236,7 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
 # @used-by tests/141–160/156.py::T156::_base_ops
+# @used-by tests/221–240/239.py::T239::t5
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_write_group
 # @used-by tests/61–80/64.py::T64::_seed_delivered_group
@@ -296,6 +297,7 @@ def dfh_journal_lock(root: str | Path, *, ops: dict[str, Any] | None=None) -> Pa
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by tests/221–240/239.py::T239::t5
 def dfh_json(value: Any) -> bytes:
 	return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 # @used-by :func:`Df.Harness.lib.completion_recovery._load_active_turn()`
@@ -388,6 +390,7 @@ def dfh_now() -> str:
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._persist_emergency_state()`
 # @used-by :func:`agent_tools.completion._persist()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.persist()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__persist_lite_diagnostics()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_and_raise_gate_failure()`
@@ -575,6 +578,8 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :func:`dfh_journal_lock()`
 # @used-by :func:`dfh_turn_lock()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__compute_fields()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.receipt_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_unfinished_work_banner()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`

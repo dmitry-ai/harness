@@ -211,7 +211,7 @@ def dfh_evaluate_check_workflow_errors(root_p: Path, pp: Any, role: str, respons
 	return wf_errs
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.run_hygiene()`
 def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_fn, tdd_fn) -> None:
 	from Df.Harness.lib.completion_checks import dfh_call_turn_status
 	from agent_tools.scope_deferral import check_runner_scope_deferral

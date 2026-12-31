@@ -315,7 +315,7 @@ class PrimaryDeliverableCheckpoint:
 	# 2026-12-27
 	# "Close orphan open issue blind spot in touched repositories":
 	# https://github.com/dmitry-ai/harness/issues/1081
-	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.resolve_hygiene_fns()`
 	@staticmethod
 	def wrap_lifecycle_sealer(lifecycle_fn: Any, turn_state: dict[str, Any], seal_fn: Any) -> Any:
 		# @used-by :meth:`PrimaryDeliverableCheckpoint.wrap_lifecycle_sealer()`

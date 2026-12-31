@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Completion.AnswerCheckReceipt import AnswerCheckReceipt
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 # 2026-12-27
 # "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
@@ -289,6 +290,7 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
 # @used-by tests/21–40/26.py
 # @used-by tests/21–40/26.py::T26::t9
+# @used-by tests/221–240/239.py::T239::t3
 # @used-by tests/61–80/66.py
 # @used-by tests/61–80/66.py::T66::t8
 # @used-by tests/81–100/97.py
@@ -316,7 +318,10 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 		all_issues, checks = run_answer_gates(payload)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
-	return _build_check_result(role, turn_key, sha, all_issues, checks, payload, response)
+	# 2026-12-31
+	# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
+	# https://github.com/dmitry-ai/harness/issues/1590
+	return AnswerCheckReceipt.persist_if_valid(root_p, _build_check_result(role, turn_key, sha, all_issues, checks, payload, response), payload, response)
 # @used-by :func:`agent_tools.completion.execute()`
 # @used-by :meth:`Df.Harness.Cli.DomainExecutor.DomainExecutor.run()`
 def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any:
@@ -340,21 +345,24 @@ def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, response_pa
 # 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 # @used-by :func:`agent_tools.completion._prepare_once()`
 # @used-by :func:`dfh_prepare()`
+# @used-by tests/221–240/239.py::T239::t5
 # @used-by tests/81–100/97.py::T97::t4
 # @used-by tests/81–100/97.py::T97::t7
 def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	_validate_prepare_response(response)
-	eff_ops = ops or {}
-	begin_fn = eff_ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=eff_ops, **kw))
+	eff_ops, begin_fn = (ops or {}, (ops or {}).get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops or {}, **kw)))
 	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 	# https://github.com/dmitry-ai/harness/issues/1109
-	begin_extra = {'blocked_report': True} if blocked_report else {}
 	with dfh_prepare_native_scope() as capture:
-		result = begin_fn(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, **begin_extra)
+		# 2026-12-31
+		# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
+		# https://github.com/dmitry-ai/harness/issues/1590
+		result = begin_fn(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, **({'blocked_report': True} if blocked_report else {}))
 		if not result['journal_required']:
 			raise ValueError('A child executor cannot prepare the primary user journal')
+		result['_begin_hygiene_fresh'] = True
 		_assert_expected_turn_key(expected_turn_key, result.get('turn_key'))
 		root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 		key_fn, hash_fn, json_fn = (eff_ops.get('key') or dfh_turn_key, eff_ops.get('hash') or dfh_hash, eff_ops.get('json') or dfh_json)

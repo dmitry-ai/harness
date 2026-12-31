@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import Any
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
+# 2026-12-31
+# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
+# https://github.com/dmitry-ai/harness/issues/1590
+from Df.Harness.Completion.AnswerCheckReceipt import AnswerCheckReceipt
 # 2026-12-30
 # "Implement FreestyleCompletionFastPath and revoked-step immunity":
 # https://github.com/dmitry-ai/harness/issues/1309
@@ -24,8 +28,8 @@ from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecific
 # https://github.com/dmitry-ai/harness/issues/1539
 from Df.Harness.Gate.SyntheticSystemMessageSpecification import SyntheticSystemMessageSpecification
 from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
-from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_pending_workflow_alignment_issues, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry, dfh_sync_authorized_workflow_requests
-from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
+from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_pending_workflow_alignment_issues, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry, dfh_sync_authorized_workflow_requests
+from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_is_client_deliverable_path
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
 from Df.Harness.lib.completion_core import dfh_hash, dfh_json, dfh_now, dfh_persist, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turns_folder
 from Df.Harness.lib.completion_record import dfh_matches_recorded_response, dfh_record
@@ -50,6 +54,7 @@ class AnswerPreparer:
 	# @used-by tests/21–40/37.py::T37::t9
 	# @used-by tests/221–240/225.py::T225::t4
 	# @used-by tests/221–240/225.py::T225::t6
+	# @used-by tests/221–240/239.py::T239::_mk_preparer
 	# @used-by tests/61–80/66.py::T66::_mk_preparer
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops, self.pp = (_ops or {}, dfh_project_paths(root, exact_root=True))
@@ -61,7 +66,10 @@ class AnswerPreparer:
 		self.wf_identifiers, self.wf_covered, self.is_finalized, self.has_substantive_hm = (set(), set(), False, False)
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-		self.__lite_deferred, self.__policy = ({}, None)
+		# 2026-12-31
+		# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
+		# https://github.com/dmitry-ai/harness/issues/1590
+		self.__lite_deferred, self.__policy, self.__check_receipt_ok = ({}, None, False)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
 	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
@@ -184,14 +192,11 @@ class AnswerPreparer:
 		# 2026-12-27
 		# "Close orphan open issue blind spot in touched repositories":
 		# https://github.com/dmitry-ai/harness/issues/1081
-		if None is (lc_fn := self.__ops.get('code_lifecycle_status')):
-			from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
-			lc_fn = code_and_issue_lifecycle_status
-		dfh_evaluate_runner_code_hygiene(self, issue_first_fn=self.__ops.get('issue_first_status') or dfh_issue_first_status, lifecycle_fn=PrimaryDeliverableCheckpoint.wrap_lifecycle_sealer(lc_fn, self.value, self.__seal_primary_deliverables), tdd_fn=self.__ops.get('tdd_status') or dfh_tdd_status)
-		lang_issues = (self.__ops.get('lang_issues') or (lambda reqs, resp: dfh_intermediate_or_language_issues(reqs, resp, ops=self.__ops)))(self.turn['requests'], self.response)
-		self.value['language_and_stub_check'] = {'verified': not lang_issues, 'issues': lang_issues}
-		if lang_issues:
-			self._fail_gate('language_and_stub', '; '.join(lang_issues))
+		# 2026-12-31
+		# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
+		# https://github.com/dmitry-ai/harness/issues/1590
+		if not self.__check_receipt_ok:
+			AnswerCheckReceipt.run_hygiene(self, self.__ops, self.__seal_primary_deliverables)
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__check_aa_partial_read()
 		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
@@ -446,6 +451,7 @@ class AnswerPreparer:
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/221–240/225.py::T225::t4
 	# @used-by tests/221–240/225.py::T225::t6
+	# @used-by tests/221–240/239.py::T239::t4
 	# @used-by tests/61–80/66.py::T66::t5
 	def run(self) -> dict[str, Any]:
 		# 2026-12-31
@@ -464,11 +470,14 @@ class AnswerPreparer:
 			self.__seal_primary_deliverables()
 			# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 			self.__check_blocked_report_input()
-			self.__check_causal_probability()
-			self.__check_scatter_banner()
+			# 2026-12-31
+			# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
+			# https://github.com/dmitry-ai/harness/issues/1590
+			self.__check_receipt_ok = AnswerCheckReceipt.run_pre_hygiene(self, self.__ops, (self.__check_causal_probability, self.__check_scatter_banner))
 			self.__check_turn_hygiene()
 			self.__audit_workflow_scope()
-			self.__check_source_grounding()
+			if not self.__check_receipt_ok:
+				self.__check_source_grounding()
 			self.__authorize_and_sync_workflow()
 			try:
 				dfh_unchanged(self.root, self.native, self.turn, ops=self.__ops)

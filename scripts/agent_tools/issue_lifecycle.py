@@ -28,7 +28,7 @@ def _collect_turn_issues(turn: dict, turn_state: dict | None) -> dict[str, dict]
 # @used-by :func:`Df.Harness.lib.completion_state._initial_lifecycle_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_active_turn_checks()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
-# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.resolve_hygiene_fns()`
 # @used-by :mod:`agent_tools.issue_lifecycle`
 def code_and_issue_lifecycle_status(root, turn, turn_state=None, response=None) -> dict:
 	return TurnAuditor(Path(root), turn, turn_state, response).audit()
