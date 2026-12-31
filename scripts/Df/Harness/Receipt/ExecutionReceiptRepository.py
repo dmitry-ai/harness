@@ -322,6 +322,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_turns_dir()`
 	# @used-by :meth:`ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
+	# @used-by tests/241–260/241.py
 	# @used-by tests/61–80/63.py
 	@classmethod
 	def resolve_turns_dir(cls, target_path: str | Path | None=None, *, explicit_turns_dir: str | Path | None=None, env: Mapping[str, str] | None=None) -> Path | None:

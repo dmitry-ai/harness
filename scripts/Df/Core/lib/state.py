@@ -18,6 +18,7 @@ def df_is_localhost() -> bool:
 # @used-by :func:`Df.Harness.lib.storage._release_stream_lock()`
 # @used-by :func:`Df.Harness.lib.text_core.dfh_default_shell()`
 # @used-by :meth:`Df.Harness.Config.AtomicWriter.AtomicWriter.__commit()`
+# @used-by :meth:`Df.Harness.Gate.RedirectedActionResolver.RedirectedActionResolver.__norm_text()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__norm_path()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__fix_msys_path()`
