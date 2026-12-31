@@ -7,6 +7,7 @@ import atexit
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 # 2026-12-31
@@ -27,7 +28,7 @@ class T212(unittest.TestCase):
 		# @used-by :meth:`T212.t1()`
 		def _cap(_path: str, **_kw):
 			seen.append(os.environ.get('GIT_OPTIONAL_LOCKS'))
-		with patch.dict(os.environ, {}, clear=False), patch.object(runner_common.runpy, 'run_path', side_effect=_cap):
+		with patch.dict(sys.modules, {}, clear=False), patch.dict(os.environ, {}, clear=False), patch.object(runner_common.runpy, 'run_path', side_effect=_cap):
 			os.environ.pop('GIT_OPTIONAL_LOCKS', None)
 			self.assertEqual(('', 0), runner_common._run_release_path(sp, [], '', True))
 			os.environ['GIT_OPTIONAL_LOCKS'] = '1'
@@ -47,7 +48,7 @@ class T212(unittest.TestCase):
 		# @used-by :meth:`T212.t2()`
 		def _cap(_path: str, **_kw):
 			seen.append(os.environ.get('GIT_OPTIONAL_LOCKS'))
-		with patch.dict(os.environ, {}, clear=False), patch.object(runner_common.runpy, 'run_path', side_effect=_cap):
+		with patch.dict(sys.modules, {}, clear=False), patch.dict(os.environ, {}, clear=False), patch.object(runner_common.runpy, 'run_path', side_effect=_cap):
 			os.environ.pop('GIT_OPTIONAL_LOCKS', None)
 			self.assertEqual((True, 0), runner_common._run_from_snapshot(store, 'hook.py', [], {'capture_stdout': True, 'raw_stdin': ''}))
 		self.assertEqual(['0'], seen)
