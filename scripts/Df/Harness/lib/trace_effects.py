@@ -271,6 +271,7 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__start_turn()`
 # @used-by tests/141–160/156.py::T156::t7
 # @used-by tests/21–40/35.py::T35::_run_ag_scenario
+# @used-by tests/21–40/35.py::T35::_run_bg_issue
 # @used-by tests/21–40/35.py::T35::t3
 # @used-by tests/21–40/35.py::T35::t4
 def dfh_init_turn_accumulator(*, extra=None) -> dict:

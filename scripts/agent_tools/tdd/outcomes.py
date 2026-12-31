@@ -34,14 +34,15 @@ def extract_bg_task_ids(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__inspect_call_failure()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.is_failed_cli_output()`
 # @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__output_failed()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__handle_subagent_bg_message()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__handle_system_message()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__visit_subagent_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_output_row()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_output()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 # @used-by :mod:`agent_tools.tdd.outcomes`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
+# @used-by tests/21–40/35.py::T35::t10
 def parse_command_outcome(outputs: list[str] | tuple[str, ...] | str, *, task_log_paths: list[Path] | None=None) -> dict:
 	return OutcomeParser(outputs, task_log_paths=task_log_paths, first_fn=df_first).parse()
 __all__ = ['_BG_HEADER_SPLIT_RE', '_BG_TASK_FINISHED_RE', '_BG_TASK_ID_RE', '_BG_TASK_LOG_RE', '_EXIT_CODE_RE', '_INVOCATION_ERROR_RE', '_OUTPUT_BODY_SPLIT_RE', '_ZERO_TESTS_RE', '_infer_exit_code_from_log_text', '_uri_to_local_path', 'extract_bg_task_ids', 'parse_command_outcome']

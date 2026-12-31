@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Issue.BgTaskRecorder import BgTaskRecorder
 from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner as AgTurnScanner
 from Df.Harness.Platform.Codex.TurnScanner import TurnScanner as CodexTurnScanner
 from Df.Harness.Platform.OpenCode.TurnScanner import TurnScanner as OcTurnScanner
@@ -149,8 +150,54 @@ class T35(unittest.TestCase):
 			AuxTddReceiptAdapter.merge_aux_receipts(merged, recs, ts_pairs=[(10, 1798272000.0), (20, 1798272020.0)], default_step=20, self_actor_id=self._PARENT)
 			cln = next((e for e in merged if 'worktree_cleanup' == e.get('kind')))
 			self.assertEqual((10, 0, True), (cln['step'], cln['sub_step'], cln['same_step_concurrent']))
+	# 2026-12-31
+	# "Delegate subagent background task completion to BgTaskRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1492
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			seg, ev_res = self._run_bg_issue(td)
+			self.assertTrue(ev_res['verified'], ev_res['violations'])
+			act_ev = next((e for e in seg['issue_first_events'] if 'issue_action' == e.get('kind')))
+			wr_ev = next((e for e in seg['issue_first_events'] if 'code_write' == e.get('kind')))
+			self.assertEqual((self._C1, 'create', 49), (act_ev.get('subagent_id'), act_ev.get('action'), act_ev.get('number')))
+			self.assertLess(act_ev['sub_step'], wr_ev['sub_step'])
+			self.assertEqual((1, 2), (act_ev['sub_step'], wr_ev['sub_step']))
+			self.assertEqual([(159, self._C1, 49)], [(a['step'], a.get('subagent_id'), a['number']) for a in seg['issue_actions']])
+	# 2026-12-31
+	# "Delegate subagent background task completion to BgTaskRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1492
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			nr, log_f = (root / 'newrepo', root / 'bg.log')
+			log_f.write_text('{"ok": true, "action": "create", "repo": "owner/repo", "number": 77, "html_url": "https://github.com/owner/repo/issues/77", "state": "open"}\n', encoding='utf-8')
+			cev = {'cmd': 'python "scripts/df_github_issue.py" create --repo owner/repo', 'cwd': str(root), 'outcome': {'background_log_path': str(log_f)}, 'step': 10, 'sub_step': 0}
+			seg = {'bg_tdd_index': {'p/t1': cev}, 'issue_actions': [], 'issue_first_events': []}
+			BgTaskRecorder('Task id "p/t1" finished with result:\nCommand exited with code 0.\n', 12, seg, tdd_gate.parse_command_outcome).record()
+			self.assertEqual([(12, None, None)], [(e['step'], e.get('sub_step'), e.get('subagent_id')) for e in seg['issue_first_events']])
+			self.assertEqual([(12, None)], [(a['step'], a.get('subagent_id')) for a in seg['issue_actions']])
+			init_cev = {'cmd': f'git init "{nr}"', 'cwd': str(root), 'outcome': {}, 'step': 159, 'sub_step': 2}
+			sub_seg = {'issue_actions': [], 'issue_first_events': []}
+			init_msg = f'Task id "s/t2" finished with result:\nCommand exited with code 0.\nInitialized empty Git repository in {nr.as_posix()}/.git/\n'
+			BgTaskRecorder.record_subagent(init_msg, 159, sub_seg, {'bg_index': {'s/t2': init_cev}, 'parse_outcome': tdd_gate.parse_command_outcome, 'subagent_id': self._C1})
+			self.assertEqual([(159, 2, self._C1, 'repo_init')], [(e['step'], e.get('sub_step'), e.get('subagent_id'), e.get('kind')) for e in sub_seg['issue_first_events']])
+	# 2026-12-31
+	# "Delegate subagent background task completion to BgTaskRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1492
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			seg, ev_res = self._run_bg_issue(td, raced=True)
+			self.assertFalse(ev_res['verified'])
+			self.assertTrue(any(('EXEC-5 ISSUE-FIRST-GATE' in v for v in ev_res['violations'])))
+			act_ev = next((e for e in seg['issue_first_events'] if 'issue_action' == e.get('kind')))
+			wr_ev = next((e for e in seg['issue_first_events'] if 'code_write' == e.get('kind')))
+			self.assertEqual((2, 1), (act_ev['sub_step'], wr_ev['sub_step']))
 	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 	# @used-by :meth:`T35._run_ag_scenario()`
+	# @used-by :meth:`T35._run_bg_issue()`
 	@classmethod
 	def _ag_scanner(cls, root: Path, brain: Path, child_rows: dict[str, list[dict]]) -> AgTurnScanner:
 		sc = AgTurnScanner.__new__(AgTurnScanner)
@@ -164,12 +211,21 @@ class T35(unittest.TestCase):
 		return sc
 	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 	# @used-by :meth:`T35._run_ag_scenario()`
+	# @used-by :meth:`T35._run_bg_issue()`
 	# @used-by :meth:`T35.t1()`
 	# @used-by :meth:`T35.t7()`
 	@classmethod
 	def _ag_segment(cls, *, extra_rows: list[dict] | None=None) -> list[dict]:
 		rows = [{'step_index': 156, 'tool_calls': [{'args': {'TypeName': 'self'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{cls._C1}"}}', 'step_index': 157, 'type': 'GENERIC'}, {'content': f'<SYSTEM_MESSAGE>\n[Message] timestamp=2026-12-26T08:00:00Z sender={cls._C1} content=done\n</SYSTEM_MESSAGE>', 'step_index': 159, 'type': 'SYSTEM_MESSAGE'}, {'step_index': 823, 'tool_calls': [{'args': {'TypeName': 'arch-auditor'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{cls._C2}"}}', 'step_index': 824, 'type': 'GENERIC'}]
 		return rows + list(extra_rows or ())
+	# 2026-12-31
+	# "Delegate subagent background task completion to BgTaskRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1492
+	# @used-by :meth:`T35._run_bg_issue()`
+	@staticmethod
+	def _bg_issue_rows(t_file: Path) -> list[dict]:
+		fin_json = '{"ok": true, "action": "create", "repo": "owner/repo", "number": 49, "html_url": "https://github.com/owner/repo/issues/49", "state": "open", "verified": true}'
+		return [{'step_index': 1, 'tool_calls': [{'args': {'CommandLine': 'python "scripts/df_github_issue.py" create --repo owner/repo --title "Fix" --body-file "b.md"'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Tool is running as a background task with task id: sub/task-1', 'step_index': 2, 'type': 'GENERIC'}, {'content': f'<SYSTEM_MESSAGE>\nTask id "sub/task-1" finished with result:\nCommand exited with code 0.\n\nCommand output:\n{fin_json}\n</SYSTEM_MESSAGE>', 'step_index': 3, 'type': 'SYSTEM_MESSAGE'}, {'step_index': 4, 'tool_calls': [{'args': {'Content': 'def t1(): pass\n', 'Path': str(t_file)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Created file.', 'step_index': 5, 'type': 'GENERIC'}]
 	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 	# @used-by :meth:`T35._run_ag_scenario()`
 	@staticmethod
@@ -209,3 +265,23 @@ class T35(unittest.TestCase):
 		land_out = f'Command exited with code 0.\n{{"landed": true, "main_repo": "{root.as_posix()}", "test_result": {{"exit_code": 0, "ok": true, "selection_mode": "full_anchor", "summary": "Ran 2 tests in 0.01s\\nOK", "total_tests": 2}}, "test_runs": 1, "valid": true, "worktree": "{wt.as_posix()}"}}'
 		land_ev = EventsExtractor.build_command_event(612, f'python harness.py worktree-land "{wt}"', [land_out], cwd=root)
 		return (seg, Evaluator([*seg['tdd_events'], land_ev], require_final_full_green=True, project_root=root).evaluate())
+	# 2026-12-31
+	# "Delegate subagent background task completion to BgTaskRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1492
+	# @used-by :meth:`T35.t11()`
+	# @used-by :meth:`T35.t9()`
+	@classmethod
+	def _run_bg_issue(cls, td: str, *, raced: bool=False) -> tuple[dict, dict]:
+		root = Path(td).resolve()
+		repo, brain = (root / 'repo', root / 'brain')
+		(repo / '.git').mkdir(parents=True)
+		(repo / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/owner/repo.git\n', encoding='utf-8')
+		log_p = brain / cls._C1 / '.system_generated/logs/transcript_full.jsonl'
+		log_p.parent.mkdir(parents=True)
+		log_p.write_text('{}\n', encoding='utf-8')
+		rows = cls._bg_issue_rows(repo / 'tests/1–20/1.py')
+		c_rows = [rows[0], rows[1], rows[3], rows[4], rows[2]] if raced else rows
+		sc = cls._ag_scanner(root, brain, {cls._C1: c_rows})
+		seg = dfh_init_turn_accumulator(extra={'issue_actions': [], 'subagent_steps': [156]})
+		sc._TurnScanner__collect_subagent_bfs(0, cls._ag_segment(), seg)
+		return (seg, issue_first_gate.evaluate_issue_first_events(seg['issue_first_events'], project_root=root))

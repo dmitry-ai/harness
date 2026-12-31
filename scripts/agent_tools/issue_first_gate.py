@@ -56,6 +56,7 @@ def build_repo_init_events(step: int, cmd: str, outputs: list[str] | tuple[str, 
 def build_turn_shell_issue_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, cwd: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> list[dict]:
 	return build_issue_action_events(step, cmd, outputs, sub_step=sub_step, subagent_id=subagent_id) + build_repo_init_events(step, cmd, outputs, cwd=cwd, sub_step=sub_step, subagent_id=subagent_id, require_success=True)
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
+# @used-by tests/21–40/35.py::T35::_run_bg_issue
 def evaluate_issue_first_events(events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> dict:
 	return IssueFirstEvaluator(events, requests=requests, project_root=project_root).evaluate()
 # @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`

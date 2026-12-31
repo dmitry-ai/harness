@@ -54,6 +54,7 @@ class TurnScanner:
 		return r
 	# @used-by :meth:`TurnScanner.__scan_segment()`
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
+	# @used-by tests/21–40/35.py::T35::_run_bg_issue
 	def __collect_subagent_bfs(self, position: int, segment: list, seg: dict) -> set[str]:
 		r = {self.__conversation_id}
 		if seg['subagent_steps']:
@@ -342,11 +343,11 @@ class TurnScanner:
 		return SubagentChecker.is_segment_deferred(segment, ctx)
 	# @used-by :meth:`TurnScanner.__record_subagent_calls()`
 	def __visit_subagent_row(self, child_cid: str, c_rows: list, c_pos: int, c_ev: dict, anchor_step: int, seg: dict, sub_bg: dict[str, dict], sub_ord: list[int] | None=None) -> None:
-		from agent_tools.tdd_gate import _BG_TASK_FINISHED_RE, parse_command_outcome
-		if c_ev.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') and c_ev.get('content'):
-			m_fin = _BG_TASK_FINISHED_RE.search(str(c_ev.get('content')))
-			if m_fin and m_fin.group(1).strip() in sub_bg:
-				sub_bg[m_fin.group(1).strip()]['outcome'] = parse_command_outcome(m_fin.group(2))
+		# 2026-12-31
+		# "Delegate subagent background task completion to BgTaskRecorder":
+		# https://github.com/dmitry-ai/harness/issues/1492
+		if sub_bg and c_ev.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC'):
+			self.__handle_subagent_bg_message(c_ev.get('content'), anchor_step, seg, {'bg_index': sub_bg, 'sub_ord': sub_ord, 'subagent_id': child_cid})
 		c_calls = [c for c in c_ev.get('tool_calls') or () if isinstance(c, dict)]
 		if c_calls:
 			self.__record_subagent_tool_calls(child_cid, c_rows, c_pos, c_calls, anchor_step, seg, sub_bg, sub_ord)
@@ -363,3 +364,16 @@ class TurnScanner:
 		if self.__workspace_root:
 			out['workspace_root'] = self.__workspace_root
 		return out
+	# 2026-12-31
+	# "Delegate subagent background task completion to BgTaskRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1492
+	# @used-by :meth:`TurnScanner.__visit_subagent_row()`
+	@staticmethod
+	def __handle_subagent_bg_message(content: Any, anchor_step: int, seg: dict, ctx: dict) -> None:
+		if content:
+			from Df.Harness.Issue.BgTaskRecorder import BgTaskRecorder
+			from agent_tools.tdd_gate import parse_command_outcome
+			sub_ord = ctx.get('sub_ord')
+			rec_ctx = {'bg_index': ctx['bg_index'], 'parse_outcome': parse_command_outcome, 'sub_step': sub_ord[0] if None is not sub_ord else None, 'subagent_id': ctx['subagent_id']}
+			if BgTaskRecorder.record_subagent(str(content), anchor_step, seg, rec_ctx) and None is not sub_ord:
+				sub_ord[0] += 1

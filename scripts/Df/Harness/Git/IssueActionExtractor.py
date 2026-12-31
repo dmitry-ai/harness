@@ -16,14 +16,14 @@ _TRUNC_TASK_LOG_RE = re.compile(r'(?m)^Log output:\s*\r?\n<truncated \d+ lines>'
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueActionExtractor:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.extract_issue_actions()`
-	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
+	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_df_issue()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
 	def __init__(self, outputs: list[str] | tuple[str, ...]) -> None:
 		self.__outputs = outputs or ()
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.extract_issue_actions()`
-	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
+	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_df_issue()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
