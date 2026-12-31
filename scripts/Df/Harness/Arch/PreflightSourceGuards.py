@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any
 from Df.Core.lib.fs import df_path_suffix
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
+# 2026-12-31
+# "Implement polyglot operational atomicity gate and AspectCatalog registration":
+# https://github.com/dmitry-ai/harness/issues/1470
+from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
 from Df.Harness.Arch.SingleClassModuleSpecification import SingleClassModuleSpecification
 from Df.Harness.Arch.SingleCodecAstChecker import SingleCodecAstChecker
 from Df.Harness.Aspect.StageAdapter import StageAdapter
@@ -146,7 +150,10 @@ class PreflightSourceGuards:
 	# @used-by tests/81–100/89.py::T89::t6
 	@staticmethod
 	def is_ratchet_target(rel: str) -> bool:
-		return rel.endswith('.py') or df_path_suffix(rel) in NonPyCodeStyleSpecification.PARAM_CHECK_EXTS
+		# 2026-12-31
+		# "Implement polyglot operational atomicity gate and AspectCatalog registration":
+		# https://github.com/dmitry-ai/harness/issues/1470
+		return rel.endswith('.py') or df_path_suffix(rel) in NonPyCodeStyleSpecification.PARAM_CHECK_EXTS or ResourceAtomicitySpecification.is_target_rel(rel)
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074

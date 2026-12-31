@@ -37,7 +37,10 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1431
 	# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
 	# https://github.com/dmitry-ai/harness/issues/1432
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# 2026-12-31
+	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
+	# https://github.com/dmitry-ai/harness/issues/1470
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code.operational_atomicity', 'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'})
@@ -289,6 +292,7 @@ class AspectCatalog:
 		)
 	# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
 	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
@@ -303,6 +307,10 @@ class AspectCatalog:
 			# 2026-12-29
 			# "Populate bilingual semantic descriptions for atomic AspectCatalog entries":
 			# https://github.com/dmitry-ai/harness/issues/1284
+			# 2026-12-31
+			# "Implement polyglot operational atomicity gate and AspectCatalog registration":
+			# https://github.com/dmitry-ai/harness/issues/1470
+			AspectSpec(id='code.operational_atomicity', rule_ref='EXEC-7', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=frozenset({'any', 'code_file'}), default_lifetime='turn', priority=268, module_path='Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck', class_name='CodeOperationalAtomicityCheck', description='Enforce polyglot operational atomicity, fsync durability, resource cleanup, and runtime-state hygiene / Полиглотный гейт атомарности записей, fsync и очистки ресурсов EXEC-7'),
 			AspectSpec(id='staged.subprocess_hygiene', rule_ref='EXEC-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=270, module_path='Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck', class_name='StagedSubprocessHygieneCheck', description='Verify staged code obeys subprocess working-directory and stdin hygiene invariants / Проверка гигиены подпроцессов в staged-коммите EXEC-1'),
 			AspectSpec(id='staged.issue_comment', rule_ref='CODE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=275, module_path='Df.Harness.Aspect.Checks.StagedIssueCommentCheck', class_name='StagedIssueCommentCheck', description='Verify staged executable edits carry required contextual dated GitHub issue comments / Проверка контекстных датированных issue-комментариев в staged-коммите CODE-3'),
 			AspectSpec(id='staged.hook_specs', rule_ref='EXEC-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=280, module_path='Df.Harness.Aspect.Checks.StagedHookSpecsCheck', class_name='StagedHookSpecsCheck', description='Verify staged hook modules satisfy startup import-time budgets and runtime specs / Проверка бюджета импорта и спецификаций хуков в staged-коммите EXEC-1'),

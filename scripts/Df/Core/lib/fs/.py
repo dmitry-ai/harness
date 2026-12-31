@@ -19,8 +19,14 @@ def df_path_posix(path: str | Path) -> str:
 	return path.as_posix() if isinstance(path, Path) else str(path).replace('\\', '/')
 # Return effective lowercase file suffix, treating dotfiles such as `.py` as their own suffix.
 # @used-by :func:`agent_tools.xref_gate._path_suffix()`
+# @used-by :meth:`Df.Harness.Arch.PolyglotAtomicitySpecification.PolyglotAtomicitySpecification.check_source()`
+# @used-by :meth:`Df.Harness.Arch.PolyglotAtomicitySpecification.PolyglotAtomicitySpecification.check_tracked_path()`
+# @used-by :meth:`Df.Harness.Arch.PolyglotAtomicitySpecification.PolyglotAtomicitySpecification.extract_surface()`
 # @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.evaluate_targets()`
 # @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_ratchet_target()`
+# @used-by :meth:`Df.Harness.Arch.ResourceAtomicitySpecification.ResourceAtomicitySpecification.check_source()`
+# @used-by :meth:`Df.Harness.Arch.ResourceAtomicitySpecification.ResourceAtomicitySpecification.extract_mutation_surface()`
+# @used-by :meth:`Df.Harness.Arch.ResourceAtomicitySpecification.ResourceAtomicitySpecification.is_target_rel()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
@@ -37,6 +43,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.__is_comment_only_diff()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.__eval_source()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.is_governed_rel()`

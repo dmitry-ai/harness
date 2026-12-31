@@ -273,7 +273,10 @@ class PrePrepareStaticGate:
 		# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
 		# https://github.com/dmitry-ai/harness/issues/1232
 		if 'code_diff' == kind and (not has_syntax) and None is not repo:
-			violations.extend(ResourceAtomicitySpecification.check_files(repo, targets))
+			# 2026-12-31
+			# "Implement polyglot operational atomicity gate and AspectCatalog registration":
+			# https://github.com/dmitry-ai/harness/issues/1470
+			violations.extend(ResourceAtomicitySpecification.check_files(repo, targets, base_texts=resolved_bases))
 		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 		violations.extend(PrePrepareStaticGate.__check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap, banned_boundary_classes))
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest, 'paradigm': paradigm, 'ast_manifest': ast_man}
