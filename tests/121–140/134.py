@@ -181,10 +181,26 @@ class T134(unittest.TestCase):
 		d2 = json.loads(MagentoWorktreeAnalysisSandbox.file_receipt_path(env['ml'], 'magento_phpstan', f2).read_text(encoding='utf-8'))
 		self.assertEqual((MagentoWorktreeAnalysisSandbox.file_sha256(f1), '5', True), (d1['file_sha256'], d1['payload']['level'], d1['valid']))
 		self.assertEqual((MagentoWorktreeAnalysisSandbox.file_sha256(f2), 'magento_phpstan'), (d2['file_sha256'], d2['tool']))
+	# 2026-12-31
+	# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
+	# https://github.com/dmitry-ai/harness/issues/1480
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		env = self._seed_store(self._base() / 't10')
+		stub = PhpStanRunner.PHPUNIT_ATTR_STUB
+		self.assertTrue(stub.is_file())
+		neon_pu9 = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t10-pu9', env['m_dir']).read_text(encoding='utf-8')
+		self.assertTrue('scanFiles:' in neon_pu9 and stub.resolve().as_posix() in neon_pu9)
+		attr_f = env['m_dir'] / 'vendor/phpunit/phpunit/src/Framework/Attributes/Test.php'
+		attr_f.parent.mkdir(parents=True, exist_ok=True)
+		attr_f.write_text('<?php\n', encoding='utf-8')
+		neon_pu12 = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t10-pu12', env['m_dir']).read_text(encoding='utf-8')
+		self.assertTrue('scanFiles:' not in neon_pu12 and 'phpstan_phpunit_attributes_stub.php' not in neon_pu12)
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`T134.t1()`
+	# @used-by :meth:`T134.t10()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`
@@ -204,6 +220,7 @@ class T134(unittest.TestCase):
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`T134.t1()`
+	# @used-by :meth:`T134.t10()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`

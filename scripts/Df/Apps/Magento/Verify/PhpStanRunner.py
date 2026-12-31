@@ -29,6 +29,10 @@ class PhpStanRunner:
 	DEFAULT_MEMORY_LIMIT = '2G'
 	DEFAULT_RUNNER = staticmethod(subprocess.run)
 	DEFAULT_TIMEOUT = 120.0
+	# 2026-12-31
+	# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
+	# https://github.com/dmitry-ai/harness/issues/1480
+	PHPUNIT_ATTR_STUB = Path(__file__).resolve().parents[1] / 'Php/phpstan_phpunit_attributes_stub.php'
 	__BIN_CANDIDATES = ('vendor/phpstan/phpstan/phpstan', 'vendor/bin/phpstan')
 	__SLUG_RE = re.compile(r'[^a-zA-Z0-9._-]+')
 	# 2026-12-29
@@ -140,6 +144,10 @@ class PhpStanRunner:
 			lines.extend(['    bootstrapFiles:', *(f'        - {cls.__neon_str(b)}' for b in boots)])
 		if scans:
 			lines.extend(['    scanDirectories:', *(f'        - {cls.__neon_str(s)}' for s in scans)])
+		# 2026-12-31
+		# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
+		# https://github.com/dmitry-ai/harness/issues/1480
+		lines.extend(cls.__neon_scan_files(m_root))
 		lines.extend(cls.__neon_services(use_s, do_ext))
 		return '\n'.join(lines) + '\n'
 	# 2026-12-29
@@ -233,6 +241,14 @@ class PhpStanRunner:
 			cls.__record_receipt(ctx, str(meta.get('level') or cls.DEFAULT_LEVEL), valid)
 		return {**meta, 'command': cmd, 'errors': errors, 'exit_code': ex, 'phpstan_exit_code': rc, 'problem_count': len(problems), 'problems': problems, 'valid': valid}
 	# 2026-12-31
+	# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
+	# https://github.com/dmitry-ai/harness/issues/1480
+	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
+	@classmethod
+	def __neon_scan_files(cls, m_root: Path) -> list[str]:
+		need = cls.PHPUNIT_ATTR_STUB.is_file() and (not (m_root / 'vendor/phpunit/phpunit/src/Framework/Attributes/Test.php').is_file())
+		return ['    scanFiles:', f'        - {cls.__neon_str(cls.PHPUNIT_ATTR_STUB)}'] if need else []
+	# 2026-12-31
 	# "Adapt PhpStanRunner for isolated mage2pro worktree analysis":
 	# https://github.com/dmitry-ai/harness/issues/1451
 	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
@@ -263,6 +279,7 @@ class PhpStanRunner:
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
+	# @used-by :meth:`PhpStanRunner.__neon_scan_files()`
 	@staticmethod
 	def __neon_str(p: Path) -> str:
 		return "'" + p.resolve().as_posix().replace("'", "''") + "'"
@@ -335,6 +352,7 @@ class PhpStanRunner:
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.__run_locked()`
+	# @used-by tests/121–140/134.py::T134::t10
 	# @used-by tests/121–140/134.py::T134::t2
 	# @used-by tests/121–140/134.py::T134::t8
 	@classmethod
