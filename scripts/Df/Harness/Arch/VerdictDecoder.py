@@ -20,16 +20,36 @@ class VerdictDecoder:
 			if matched:
 				r = 'Arch-auditor native final response wrapped the JSON verdict in a Markdown code fence (```json ... ```); emit bare JSON without code fences and re-run arch-record-review'
 		return r
+	# 2026-12-31 "Unwrap Markdown-fenced JSON verdicts with SHA-256 verification":
+	# https://github.com/dmitry-ai/harness/issues/1580
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.authenticate_report()`
+	# @used-by tests/201–220/204.py::T204::t10
+	@staticmethod
+	def matches_authenticated_digest(report_bytes: bytes, expected_sha256: str | None) -> bool:
+		r = False
+		if isinstance(expected_sha256, str) and expected_sha256:
+			if hashlib.sha256(report_bytes).hexdigest() == expected_sha256:
+				r = True
+			else:
+				unwrapped = VerdictDecoder.strip_fence_if_present(report_bytes.decode('utf-8', errors='replace')).encode('utf-8')
+				cores = (report_bytes, report_bytes.strip(), unwrapped)
+				r = hashlib.sha256(unwrapped).hexdigest() == expected_sha256 or any((hashlib.sha256(pref + core + suff).hexdigest() == expected_sha256 for core in cores for pref in VerdictDecoder.__PREFIXES for suff in VerdictDecoder.__SUFFIXES))
+		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by tests/201–220/204.py::T204::t10
 	@staticmethod
 	def parse_verdict_bytes(report_bytes: bytes) -> dict[str, Any]:
-		text = report_bytes.decode('utf-8')
-		if text.lstrip().startswith('```'):
-			raise ValueError('Arch-auditor verdict is wrapped in a Markdown code fence (```json ... ```); emit bare JSON without code fences')
-		return json.loads(text)
+		# 2026-12-31 "Unwrap Markdown-fenced JSON verdicts with SHA-256 verification":
+		# https://github.com/dmitry-ai/harness/issues/1580
+		parsed = json.loads(VerdictDecoder.strip_fence_if_present(report_bytes.decode('utf-8')))
+		if not isinstance(parsed, dict):
+			raise ValueError('Arch-auditor verdict must decode to a JSON object')
+		return parsed
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__decode_report_object()`
 	# @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.__canonical_json_matches()`
+	# @used-by :meth:`VerdictDecoder.matches_authenticated_digest()`
+	# @used-by :meth:`VerdictDecoder.parse_verdict_bytes()`
 	@staticmethod
 	def strip_fence_if_present(text: str) -> str:
 		cleaned = text.strip()

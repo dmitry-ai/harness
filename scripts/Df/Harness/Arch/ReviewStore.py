@@ -298,6 +298,7 @@ class ReviewStore:
 	# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
 	# @used-by :func:`agent_tools.arch.review_store._authenticate_arch_report()`
 	# @used-by :meth:`ReviewStore.__init__()`
+	# @used-by tests/201–220/204.py::T204::t10
 	@staticmethod
 	def authenticate_report(root: Path, parent_id: str, reviewer_id: str, report_bytes: bytes, pkg_name: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None, storage_root: Path | None=None, expected_package_sha256: str | None=None, round_start_step: int | None=None) -> dict[str, Any]:
 		from agent_tools import metrics
@@ -310,7 +311,9 @@ class ReviewStore:
 			sl_kw = {k: v for k, v in (('expected_package_sha256', expected_package_sha256), ('round_start_step', round_start_step)) if None is not v}
 			proof = metrics.native_review_proof(root, parent_id, reviewer_id, write=True, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw, **sl_kw)
 		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
-		if hashlib.sha256(report_bytes).hexdigest() != proof.get('final_response_sha256'):
+		# 2026-12-31 "Unwrap Markdown-fenced JSON verdicts with SHA-256 verification":
+		# https://github.com/dmitry-ai/harness/issues/1580
+		if not VerdictDecoder.matches_authenticated_digest(report_bytes, proof.get('final_response_sha256')):
 			raise ValueError(VerdictDecoder.diagnose_digest_mismatch(report_bytes, proof.get('final_response_sha256')))
 		return proof
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819

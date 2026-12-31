@@ -15,11 +15,18 @@ from Df.Harness.Arch.PreflightSourceGuards import PreflightSourceGuards
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Arch.ReviewContextEnricher import ReviewContextEnricher
 from Df.Harness.Arch.ReviewInputProjector import ReviewInputProjector
+# 2026-12-31 "Unwrap Markdown-fenced JSON verdicts with SHA-256 verification":
+# https://github.com/dmitry-ai/harness/issues/1580
+from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
+from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.StagedGates import StagedGates
 from Df.Harness.Tdd.Enforcement import Enforcement
+# 2026-12-31 "Unwrap Markdown-fenced JSON verdicts with SHA-256 verification":
+# https://github.com/dmitry-ai/harness/issues/1580
+import hashlib
 import importlib
 import json
 import tempfile
@@ -173,6 +180,28 @@ class T204(unittest.TestCase):
 				self.assertEqual(1, m_dirty.call_count)
 				self.assertEqual('magento-exemplar-cache', Path(m_ex.call_args.kwargs['cache_dir']).name)
 				self.assertIn('author_exemplars', extras)
+	# 2026-12-31 "Unwrap Markdown-fenced JSON verdicts with SHA-256 verification":
+	# https://github.com/dmitry-ai/harness/issues/1580
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		raw = json.dumps(self._verdict('approved')).encode('utf-8')
+		fenced = b'```json\n' + raw + b'\n```'
+		fenced_sha = hashlib.sha256(fenced).hexdigest()
+		self.assertEqual('approved', VerdictDecoder.parse_verdict_bytes(fenced)['result'])
+		self.assertTrue(VerdictDecoder.matches_authenticated_digest(fenced, fenced_sha))
+		self.assertTrue(VerdictDecoder.matches_authenticated_digest(raw, fenced_sha))
+		self.assertFalse(VerdictDecoder.matches_authenticated_digest(raw + b' ', '0' * 64))
+		with self.assertRaises(ValueError):
+			VerdictDecoder.parse_verdict_bytes(b'```json\n[1, 2]\n```')
+		with tempfile.TemporaryDirectory() as td:
+			ev = Path(td) / 'ev.json'
+			ev.write_text('{}', encoding='utf-8')
+			proof = {'final_response_sha256': fenced_sha, 'review_inputs': []}
+			with patch('agent_tools.metrics.verify_native_proof', return_value=proof):
+				self.assertEqual(proof, ReviewStore.authenticate_report(Path(td), 'p', 'r', raw, 'pkg.json', native_evidence=ev, wait_timeout=0.0, platform=None, instance=None))
+				with self.assertRaises(ValueError):
+					ReviewStore.authenticate_report(Path(td), 'p', 'r', b'{"result":"tampered"}', 'pkg.json', native_evidence=ev, wait_timeout=0.0, platform=None, instance=None)
 	# 2026-12-31
 	# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1463
@@ -200,6 +229,7 @@ class T204(unittest.TestCase):
 	# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1463
 	# @used-by :meth:`T204.t1()`
+	# @used-by :meth:`T204.t10()`
 	@staticmethod
 	def _verdict(result: str) -> dict:
 		return {'findings': [{'description': 'Diverges from 11.6.6 plugin exemplar', 'id': 'F-1', 'rule_id': 'arch-2:author_style_divergence', 'severity': 'significant', 'status': 'open', 'symbol': 'Image::afterGet', 'target': 'Catalog/Plugin/Image.php', 'violation_class': 'author_style_divergence'}], 'package': 'pkg.json', 'package_sha256': 'a' * 64, 'pattern_checks': [{'category': 'Structural', 'evidence': 'Verified', 'outcome': 'grounded', 'overengineering_risk': 'low', 'participants_verified': True, 'pattern': 'Facade'}], 'result': result, 'review_mode': 'falsifier', 'schema_version': 1, 'summary': 'Audit summary'}
