@@ -11,6 +11,10 @@ import os
 import subprocess
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 END = '<!-- harness:native-loader:end -->'
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+HAND_AUTHORED_AGENTS = frozenset({'agents/worker.md'})
 # 2026-12-30
 # "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 # https://github.com/dmitry-ai/harness/issues/1350
@@ -28,6 +32,10 @@ PURPOSES = {'AA': 'Independent substantive review of the five stages and KB cons
 # https://github.com/dmitry-ai/harness/issues/1352
 RETIRED_GENERATED_ROLE_FILES = ('agents/af-worker.md', 'platforms/opencode/agents/af-worker.md', 'platforms/codex/agents/upwork-af.toml')
 START = '<!-- harness:native-loader:start -->'
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+STATIC_PROJECTION_EXACT = frozenset({'platforms/antigravity/agents.json', 'platforms/antigravity/hooks.json', 'platforms/antigravity/rules.json', 'platforms/antigravity/skills.json', 'platforms/codex/AGENTS.md', *RETIRED_GENERATED_ROLE_FILES})
 # 2026-12-30
 # "Extract native_links inline Node.js junction blob into create_junction.mjs":
 # https://github.com/dmitry-ai/harness/issues/1378
@@ -147,6 +155,15 @@ def dfh_file_link(target: str | Path, path: str | Path, primary: str | Path) -> 
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 def dfh_hash(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.is_harness_code_repo()`
+# @used-by :meth:`Df.Harness.Git.MainCheckoutCleanRestoreSpecification.MainCheckoutCleanRestoreSpecification.is_generated_manifest_rel()`
+# @used-by :meth:`Df.Harness.Git.MainGeneratedManifestCleaner.MainGeneratedManifestCleaner.__load_expected_outputs()`
+def dfh_is_harness_code_repo(repo: Path) -> bool:
+	p = Path(repo).resolve()
+	return (p / 'runtime.json').is_file() and (p / 'paths.json').is_file() and (p / 'rules').is_dir() and (p / 'scripts/harness.py').is_file()
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_roles()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_skills()`
 def dfh_is_relocated_owned_link(path: str | Path, prior_target: Any, current_target: str | Path, relocated_targets: Any) -> bool:
@@ -160,6 +177,17 @@ def dfh_is_relocated_owned_link(path: str | Path, prior_target: Any, current_tar
 			except OSError:
 				r = False
 	return r
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__is_static_projection_rel()`
+# @used-by :meth:`Df.Harness.Git.MainCheckoutCleanRestoreSpecification.MainCheckoutCleanRestoreSpecification.is_generated_manifest_rel()`
+def dfh_is_static_projection_rel(rel: str) -> bool:
+	norm = str(rel or '').strip().replace('\\', '/').lstrip('./')
+	is_ag = norm.startswith('agents/') and norm.endswith('.md') and norm not in HAND_AUTHORED_AGENTS and (not norm.endswith('-protocol.md')) and ('/' not in norm[7:])
+	is_cx = norm.startswith('platforms/codex/agents/') and norm.endswith('.toml') and ('/' not in norm[23:])
+	is_oc = norm.startswith('platforms/opencode/agents/') and norm.endswith('.md') and ('/' not in norm[26:])
+	return norm in STATIC_PROJECTION_EXACT or is_ag or is_cx or is_oc
 # @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_config_json()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_hooks()`

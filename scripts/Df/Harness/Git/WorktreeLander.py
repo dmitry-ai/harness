@@ -18,6 +18,10 @@ from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalat
 from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.LandingQueue import LandingQueue
 from Df.Harness.Git.LandingTicket import LandingTicket
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+from Df.Harness.Git.MainGeneratedManifestCleaner import MainGeneratedManifestCleaner
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
@@ -69,13 +73,18 @@ class WorktreeLander:
 		cfg = self.__cfg
 		if check_dirty_worktree and RepoGate(self.__wt_path).git('status', '--porcelain').strip():
 			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_worktree', 'Worktree has uncommitted changes')
-		elif DirtyMainChecker(self.__main_repo, self.__branch).find_blocking():
-			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_main', 'Main checkout has uncommitted changes')
 		else:
-			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-			err, test_runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), suite_timeout=cfg.get('suite_timeout')).verify()
-			eff_health = bool(plan['should_run_post_health']) if None is not plan else cfg['run_tests']
-			r = err if None is not err else WorktreeMerger(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=eff_health, push=cfg['push'], remove=cfg['remove'], test_runs=test_runs, test_res=test_res, post_merge_fn=cfg['post_merge_fn'], promote_snapshot=cfg['promote_snapshot'], snapshot_store=cfg['snapshot_store'], tag=cfg['tag'], plan=plan, git_exec_fn=cfg.get('git_exec_fn'), cleanup_fn=cfg.get('cleanup_fn'), health_fn=cfg.get('health_fn')).merge()
+			# 2026-12-31
+			# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+			# https://github.com/dmitry-ai/harness/issues/1490
+			MainGeneratedManifestCleaner(self.__main_repo, git_exec_fn=cfg.get('git_exec_fn')).clean_dirty_generated()
+			if DirtyMainChecker(self.__main_repo, self.__branch).find_blocking():
+				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_main', 'Main checkout has uncommitted changes')
+			else:
+				# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+				err, test_runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), suite_timeout=cfg.get('suite_timeout')).verify()
+				eff_health = bool(plan['should_run_post_health']) if None is not plan else cfg['run_tests']
+				r = err if None is not err else WorktreeMerger(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=eff_health, push=cfg['push'], remove=cfg['remove'], test_runs=test_runs, test_res=test_res, post_merge_fn=cfg['post_merge_fn'], promote_snapshot=cfg['promote_snapshot'], snapshot_store=cfg['snapshot_store'], tag=cfg['tag'], plan=plan, git_exec_fn=cfg.get('git_exec_fn'), cleanup_fn=cfg.get('cleanup_fn'), health_fn=cfg.get('health_fn')).merge()
 		return r
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
@@ -260,6 +269,7 @@ class WorktreeLander:
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_single_land()`
+	# @used-by tests/201–220/208.py::T208::t6
 	@classmethod
 	def land_single_under_lease(cls, main_repo: Path, ticket: LandingTicket, cfg: Mapping[str, Any]) -> dict:
 		started_ts = datetime.now(timezone.utc).isoformat()

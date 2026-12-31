@@ -178,6 +178,14 @@ class MainCheckoutMutationSpecification:
 	@classmethod
 	def __is_safe_harness_internal_op(cls, main_repo: Path, sub: str, rest: list[str] | tuple[str, ...]) -> bool:
 		return cls.__is_immutable_daily_tag(rest) if 'tag' == sub else (cls.__are_unchecked_out_branches(main_repo, [t for t in rest if t and (not t.startswith('-'))]) if 'branch' == sub and cls.__is_task_branch_delete(rest) else False)
+	# 2026-12-31
+	# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+	# https://github.com/dmitry-ai/harness/issues/1490
+	# @used-by :meth:`MainCheckoutMutationSpecification.check_argv()`
+	@staticmethod
+	def __is_safe_restore(repo: Path, norm: Sequence[str], loc: tuple[int, Path], env_map: dict[str, str] | None) -> bool:
+		from Df.Harness.Git.MainCheckoutCleanRestoreSpecification import MainCheckoutCleanRestoreSpecification
+		return MainCheckoutCleanRestoreSpecification.is_safe_dir_restore(repo, norm, loc, env_map)
 	# @used-by :meth:`MainCheckoutMutationSpecification.__is_allowed_merger_op()`
 	# @used-by :meth:`MainCheckoutMutationSpecification.__is_safe_harness_internal_op()`
 	@staticmethod
@@ -314,13 +322,14 @@ class MainCheckoutMutationSpecification:
 			replace_bytes(auth_path, (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
 	# @used-by :meth:`MainCheckoutMutationSpecification.verify_or_raise()`
+	# @used-by tests/201–220/208.py::T208::t3
+	# @used-by tests/201–220/208.py::T208::t7
 	@classmethod
 	def check_argv(cls, cwd: Path | str | None, argv: list[str] | tuple[str, ...], *, is_agent: bool | None=None, leases_dir: Path | None=None, fallback_repo_root: Path | None=None, env_map: dict[str, str] | None=None, from_pretool: bool=False) -> str | None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 		r: str | None = None
-		norm = GitWriteCommandInspector.normalize_git_argv(argv)
-		agent = AgentContextDetector().detect() if None is is_agent else bool(is_agent)
+		norm, agent = (GitWriteCommandInspector.normalize_git_argv(argv), AgentContextDetector().detect() if None is is_agent else bool(is_agent))
 		if agent and GitWriteCommandInspector.is_mutating_argv(norm):
 			sub_idx, dir_opts = GitWriteCommandInspector.parse_git_argv(norm)
 			if None is not sub_idx:
@@ -328,7 +337,10 @@ class MainCheckoutMutationSpecification:
 				push_target = GitWriteCommandInspector.extract_push_local_target(rest) if 'push' == sub else None
 				base = cls.__resolve_base_dir(cwd, fallback_repo_root)
 				for repo in cls.__resolve_candidate_repos(base, dir_opts, env_map, push_target, fallback_repo_root):
-					if cls.__is_protected_main_checkout(repo, base) and (not cls.__is_authorized_merger_cmd(repo, sub, rest, leases_dir)) and (from_pretool or (not cls.__is_safe_harness_internal_op(repo, sub, rest))):
+					# 2026-12-31
+					# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+					# https://github.com/dmitry-ai/harness/issues/1490
+					if cls.__is_protected_main_checkout(repo, base) and (not cls.__is_authorized_merger_cmd(repo, sub, rest, leases_dir)) and (sub not in ('restore', 'checkout') or (not cls.__is_safe_restore(repo, norm, (sub_idx, base), env_map))) and (from_pretool or (not cls.__is_safe_harness_internal_op(repo, sub, rest))):
 						r = f'EXEC-5: Direct mutating git {sub} inside protected main checkout ({repo.as_posix()}) is prohibited; work inside a linked worktree and land via harness.py worktree-land.'
 						break
 		return r

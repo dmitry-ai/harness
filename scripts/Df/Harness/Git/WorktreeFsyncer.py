@@ -133,6 +133,7 @@ class WorktreeFsyncer:
 	# 2026-12-30
 	# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
 	# https://github.com/dmitry-ai/harness/issues/1427
+	# @used-by :meth:`Df.Harness.Git.MainGeneratedManifestCleaner.MainGeneratedManifestCleaner.clean_dirty_generated()`
 	# @used-by :meth:`WorktreeFsyncer.fsync_diff_range()`
 	# @used-by tests/181–200/192.py::T192::t1
 	@classmethod

@@ -170,6 +170,7 @@ class RulesManifest:
 	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
 	# https://github.com/dmitry-ai/harness/issues/1157
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.is_generated_codex_adapter()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutCleanRestoreSpecification.MainCheckoutCleanRestoreSpecification.__is_generated_agents_head()`
 	# @used-by tests/41–60/58.py::T58::t7
 	@staticmethod
 	def is_generated_workspace_adapter(filename: str, text: str) -> bool:

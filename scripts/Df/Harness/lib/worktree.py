@@ -63,6 +63,7 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 # @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.sync_and_amend()`
 # @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__init__()`
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__init__()`
+# @used-by :meth:`Df.Harness.Git.MainGeneratedManifestCleaner.MainGeneratedManifestCleaner.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__run_git()`

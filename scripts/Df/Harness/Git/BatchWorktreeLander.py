@@ -15,6 +15,10 @@ from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 # 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.LandingLease import LandingLease
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+from Df.Harness.Git.MainGeneratedManifestCleaner import MainGeneratedManifestCleaner
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
 from Df.Harness.Git.WorktreeCreator import WorktreeCreator
@@ -36,6 +40,7 @@ class BatchWorktreeLander:
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t11
 	# @used-by tests/1–20/6.py::T6::t9
+	# @used-by tests/201–220/208.py::T208::t8
 	# @used-by tests/61–80/78.py::T78::t6
 	# @used-by tests/61–80/78.py::T78::t7
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
@@ -115,6 +120,10 @@ class BatchWorktreeLander:
 	# @used-by :meth:`BatchWorktreeLander.__commit_verified()`
 	def __merge_under_lease(self, main_repo: Path, staging: Path, st_branch: str, items: list[dict], tip_shas: list[str], *, total_runs: int, test_res: dict | None, plan: dict | None, land_mode: str, attempt: int) -> dict:
 		cfg = self.__cfg
+		# 2026-12-31
+		# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+		# https://github.com/dmitry-ai/harness/issues/1490
+		MainGeneratedManifestCleaner(main_repo, git_exec_fn=self.__git_exec).clean_dirty_generated()
 		if DirtyMainChecker(main_repo, [st_branch, *(i['branch'] for i in items)]).find_blocking():
 			r = self.__fail(main_repo, staging, st_branch, 'dirty_main', 'Main checkout has uncommitted changes', worktrees=[i['wt'] for i in items], test_runs=total_runs, test_res=test_res, plan=plan)
 		else:
@@ -212,6 +221,7 @@ class BatchWorktreeLander:
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_batch_land()`
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t11
+	# @used-by tests/201–220/208.py::T208::t8
 	def land(self) -> dict:
 		started_ts = datetime.now(timezone.utc).isoformat()
 		err, main_repo, items = self.__preflight()

@@ -5,7 +5,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.lib.native_ag_plan import dfh_shared_native_outputs
-from Df.Harness.lib.native_links import RETIRED_GENERATED_ROLE_FILES
+# 2026-12-31
+# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+# https://github.com/dmitry-ai/harness/issues/1490
+from Df.Harness.lib.native_links import RETIRED_GENERATED_ROLE_FILES, dfh_is_harness_code_repo, dfh_is_static_projection_rel
 # 2026-12-31
 # "Persist worktree replay projections atomically with preimage rollback":
 # https://github.com/dmitry-ai/harness/issues/1459
@@ -15,10 +18,8 @@ from Df.Harness.lib.worktree import dfh_git_exec
 # "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 # https://github.com/dmitry-ai/harness/issues/1393
 class SharedNativeWorktreeSyncer:
-	__HAND_AUTHORED_AGENTS = frozenset({'agents/worker.md'})
 	__RELEVANT_EXACT = frozenset({'paths.json', 'runtime.json', 'scripts/Df/Harness/Arch/NativeRole.py', 'scripts/Df/Harness/lib/config_codex.py'})
 	__RELEVANT_PREFIXES = ('agents/', 'apps/', 'platforms/', 'rules/', 'skills/', 'scripts/Df/Harness/lib/native_')
-	__STATIC_EXACT = frozenset({'platforms/antigravity/agents.json', 'platforms/antigravity/hooks.json', 'platforms/antigravity/rules.json', 'platforms/antigravity/skills.json', 'platforms/codex/AGENTS.md', *RETIRED_GENERATED_ROLE_FILES})
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
@@ -102,10 +103,10 @@ class SharedNativeWorktreeSyncer:
 	# @used-by :meth:`SharedNativeWorktreeSyncer.is_managed_projection_rel()`
 	@classmethod
 	def __is_static_projection_rel(cls, norm: str) -> bool:
-		is_ag_role = norm.startswith('agents/') and norm.endswith('.md') and norm not in cls.__HAND_AUTHORED_AGENTS and (not norm.endswith('-protocol.md')) and ('/' not in norm[7:])
-		is_cx_role = norm.startswith('platforms/codex/agents/') and norm.endswith('.toml') and ('/' not in norm[23:])
-		is_oc_role = norm.startswith('platforms/opencode/agents/') and norm.endswith('.md') and ('/' not in norm[26:])
-		return norm in cls.__STATIC_EXACT or is_ag_role or is_cx_role or is_oc_role
+		# 2026-12-31
+		# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+		# https://github.com/dmitry-ai/harness/issues/1490
+		return dfh_is_static_projection_rel(norm)
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
@@ -157,6 +158,7 @@ class SharedNativeWorktreeSyncer:
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
+	# @used-by :meth:`Df.Harness.Git.MainGeneratedManifestCleaner.MainGeneratedManifestCleaner.__load_expected_outputs()`
 	# @used-by :meth:`SharedNativeWorktreeSyncer.check()`
 	# @used-by :meth:`SharedNativeWorktreeSyncer.managed_rels()`
 	# @used-by :meth:`SharedNativeWorktreeSyncer.sync()`
@@ -178,8 +180,10 @@ class SharedNativeWorktreeSyncer:
 	# @used-by tests/161–180/180.py::T180::t1
 	@staticmethod
 	def is_harness_code_repo(repo: Path) -> bool:
-		p = Path(repo).resolve()
-		return (p / 'runtime.json').is_file() and (p / 'paths.json').is_file() and (p / 'rules').is_dir() and (p / 'scripts/harness.py').is_file()
+		# 2026-12-31
+		# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
+		# https://github.com/dmitry-ai/harness/issues/1490
+		return dfh_is_harness_code_repo(repo)
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
