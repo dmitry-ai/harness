@@ -13,6 +13,7 @@ class AtomicWriter:
 	# @used-by :meth:`Df.Harness.Config.LkgConfigHealer.LkgConfigHealer.load_json_with_heal()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
 	# @used-by :meth:`Df.Harness.Receipt.PerTestDurationPlugin.PerTestDurationPlugin.write_records_shard()`
+	# @used-by tests/81–100/85.py::T85::t12
 	# @used-by tests/81–100/87.py::T87::t7
 	def __init__(self, path: str | Path, data: bytes, *, mode: str='replace') -> None:
 		self.__path = Path(path)

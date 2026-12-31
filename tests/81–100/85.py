@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+# 2026-12-31
+# "Write synchronized PHP Xref files atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1457
+from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Gate.XrefChecker import XrefChecker
 from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
 from Df.Harness.Xref.Engine import Engine
@@ -181,11 +185,34 @@ class T85(unittest.TestCase):
 		self.assertEqual([], PhpSyncer.check_file_local('Catalog/X.php', ok_empty, strict_existing=True))
 		self.assertEqual([], PhpSyncer.check_file_local('Catalog/X.php', ok_docs, strict_existing=True))
 		self.assertTrue(PhpSyncer.check_file_local('Catalog/X.php', bad_see_bare, strict_existing=True))
+	# 2026-12-31
+	# "Write synchronized PHP Xref files atomically via dfh_replace_bytes":
+	# https://github.com/dmitry-ai/harness/issues/1457
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		src = self._php('final class S {\n\tprivate static function a():int {return 1;}\n\t/** @used-by \\App::go() */\n\tstatic function b():int {return self::a();}\n}')
+		seen: list[tuple[Path, bytes]] = []
+		orig_init = AtomicWriter.__init__
+		# @used-by :meth:`T85.t12()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path), data))
+			orig_init(inst, path, data, mode=mode)
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			target = root / 's.php'
+			target.write_bytes(src.replace('\n', '\r\n').encode('utf-8'))
+			with patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+				rep = PhpSyncer(root).sync(apply=True)
+			self.assertEqual(['s.php'], rep['changed_files'])
+			self.assertEqual([target], [p for p, _ in seen])
+			self.assertTrue(b'\r' not in seen[0][1] and b'@used-by self::b()' in seen[0][1])
+			self.assertEqual([], PhpSyncer(root).sync(apply=False)['changed_files'])
 	# 2026-12-30
 	# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
 	# https://github.com/dmitry-ai/harness/issues/1388
 	# @used-by :meth:`T85.t10()`
 	# @used-by :meth:`T85.t11()`
+	# @used-by :meth:`T85.t12()`
 	# @used-by :meth:`T85.t9()`
 	@staticmethod
 	def _php(body: str) -> str:

@@ -11,6 +11,10 @@ from Df.Harness.Xref.OverrideRatchet import OverrideRatchet
 # "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
 # https://github.com/dmitry-ai/harness/issues/1388
 from Df.Harness.Xref.Php.PhpDocPolicy import PhpDocPolicy
+# 2026-12-31
+# "Write synchronized PHP Xref files atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1457
+from Df.Harness.lib.storage import dfh_replace_bytes
 import os
 import re
 # 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
@@ -26,10 +30,12 @@ class Syncer:
 	__TAG_TEST_RE = re.compile(r'(?:^|\s)@test\b')
 	__TAG_USED_BY_RE = re.compile(r'(?:^|\s)@used-by\s+([^\n@]+?)(?=\s+@[A-Za-z_-]+|\s*$)')
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+	# @used-by tests/81–100/85.py::T85::t12
 	# @used-by tests/81–100/85.py::T85::t3
 	def __init__(self, repo_root: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+	# @used-by tests/81–100/85.py::T85::t12
 	# @used-by tests/81–100/85.py::T85::t3
 	def sync(self, *, apply: bool=True, files: list[str] | None=None) -> dict:
 		target_rels = self.__iter_repo_php_files(self.__repo_root, files, {})
@@ -41,7 +47,10 @@ class Syncer:
 			if updated != src:
 				changed.append(rel)
 				if apply:
-					fp.write_text(updated, encoding='utf-8', newline='\n')
+					# 2026-12-31
+					# "Write synchronized PHP Xref files atomically via dfh_replace_bytes":
+					# https://github.com/dmitry-ai/harness/issues/1457
+					dfh_replace_bytes(fp, updated.replace('\r\n', '\n').encode('utf-8'))
 		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'php', 'repo': self.__repo_root.as_posix(), 'valid': True}
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :meth:`Syncer.__iter_repo_php_files()`

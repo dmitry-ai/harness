@@ -299,6 +299,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
 # @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.sync()`
 # @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
+# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.sync()`
 # @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 # @used-by tests/121–140/129.py::T129::t12
 # @used-by tests/121–140/129.py::T129::t13
