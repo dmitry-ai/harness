@@ -7,6 +7,10 @@ from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
 from Df.Apps.Magento.Verify.IdeaInspectionReportParser import IdeaInspectionReportParser
 from Df.Apps.Magento.Verify.IdeaPhpInspectionRunner import IdeaPhpInspectionRunner
 from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktreeAnalysisSandbox
+# 2026-12-31
+# "Support per-file Magento verification receipts in release and close gates":
+# https://github.com/dmitry-ai/harness/issues/1472
+import atexit
 import json
 import tempfile
 import unittest
@@ -17,6 +21,10 @@ import zipfile
 # https://github.com/dmitry-ai/harness/issues/1442
 class T200(unittest.TestCase):
 	_PHP = '<?php\n'
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	_TMP: Path | None = None
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
@@ -81,32 +89,36 @@ class T200(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			ws, _, wt, _ = self._seed_env(base)
-			opts, seen_cmd = (self._seed_fake_idea_tools(base), [])
-			runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, seen_cmd), slot_ctx_fn=lambda _: nullcontext())
-			res_full = runner.run_target(wt)
-			self.assertTrue(res_full['valid'], res_full)
-			self.assertIn('idea-inspect-sandbox', res_full['instance_dir'])
-			self.assertIn(wt.as_posix(), ' '.join(seen_cmd).replace('\\', '/'))
-			self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
+		# 2026-12-31
+		# "Support per-file Magento verification receipts in release and close gates":
+		# https://github.com/dmitry-ai/harness/issues/1472
+		base = self._base() / 't4'
+		ws, _, wt, _ = self._seed_env(base)
+		opts, seen_cmd = (self._seed_fake_idea_tools(base), [])
+		runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, seen_cmd), slot_ctx_fn=lambda _: nullcontext())
+		res_full = runner.run_target(wt)
+		self.assertTrue(res_full['valid'], res_full)
+		self.assertIn('idea-inspect-sandbox', res_full['instance_dir'])
+		self.assertIn(wt.as_posix(), ' '.join(seen_cmd).replace('\\', '/'))
+		self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			ws, m_root, wt, _ = self._seed_env(base)
-			opts, seen_cmd = (self._seed_fake_idea_tools(base), [])
-			runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, seen_cmd), slot_ctx_fn=lambda _: nullcontext())
-			res_part = runner.run_target(wt / 'Catalog/Image.php')
-			self.assertTrue(res_part['valid'], res_part)
-			self.assertFalse(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
-			ctx, _ = MagentoWorkspaceRouter.resolve_context(wt, m_latest_root=ws)
-			probs, errs, _ = IdeaInspectionReportParser.collect_outputs(self._seed_prob_dir(base), {**ctx, 'scope_dir': m_root}, IdeaInspectionReportParser.SEVERITY_RANK['WARNING'])
-			self.assertEqual(([], (m_root / 'app/Foo.php').resolve().as_posix()), (errs, probs[0]['file']))
+		# 2026-12-31
+		# "Support per-file Magento verification receipts in release and close gates":
+		# https://github.com/dmitry-ai/harness/issues/1472
+		base = self._base() / 't5'
+		ws, m_root, wt, _ = self._seed_env(base)
+		opts, seen_cmd = (self._seed_fake_idea_tools(base), [])
+		runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, seen_cmd), slot_ctx_fn=lambda _: nullcontext())
+		res_part = runner.run_target(wt / 'Catalog/Image.php')
+		self.assertTrue(res_part['valid'], res_part)
+		self.assertFalse(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
+		ctx, _ = MagentoWorkspaceRouter.resolve_context(wt, m_latest_root=ws)
+		probs, errs, _ = IdeaInspectionReportParser.collect_outputs(self._seed_prob_dir(base), {**ctx, 'scope_dir': m_root}, IdeaInspectionReportParser.SEVERITY_RANK['WARNING'])
+		self.assertEqual(([], (m_root / 'app/Foo.php').resolve().as_posix()), (errs, probs[0]['file']))
 	# 2026-12-31
 	# "Reject empty PHP file scopes in IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1450
@@ -140,11 +152,54 @@ class T200(unittest.TestCase):
 			got = [(Path(p['file']).name, p['line'], p['inspection'], p['description']) for p in probs]
 			self.assertEqual([('o.php', 5, 'PhpUndefinedClassInspection', 'Undefined class MissingClass'), ('o.php', 6, 'PhpUndefinedClassInspection', 'Undefined class MissingSee'), ('o.php', 7, 'PhpUnusedParameterInspection', "Unused parameter 'sb'"), ('o.php', 8, 'PhpUndefinedClassInspection', 'Undefined class MissingExec'), ('o.php', 8, 'PhpUndefinedMethodInspection', 'Undefined method run'), ('Ctx.php', 3, 'PhpUnusedParameterInspection', "Unused parameter 'x'")], got)
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		base = self._base() / 't8'
+		ws, _, wt, _ = self._seed_env(base)
+		img, note = (wt / 'Catalog/Image.php', wt / 'README.md')
+		note.write_text('# note\n', encoding='utf-8')
+		written = MagentoWorktreeAnalysisSandbox.write_file_receipts(ws, 'magento_phpstan', (img, wt / 'Catalog', note), {'level': '5', 'problem_count': 0, 'valid': True})
+		rp_img = MagentoWorktreeAnalysisSandbox.file_receipt_path(ws, 'magento_phpstan', img)
+		doc = json.loads(rp_img.read_text(encoding='utf-8'))
+		self.assertEqual((2, MagentoWorktreeAnalysisSandbox.file_sha256(img), img.resolve().as_posix(), 'magento_phpstan', True), (len(written), doc['file_sha256'], doc['target_file'], doc['tool'], doc['valid']))
+		runner = IdeaPhpInspectionRunner(opts={**self._seed_fake_idea_tools(base), 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, []), slot_ctx_fn=lambda _: nullcontext())
+		self.assertTrue(runner.run_target(img)['valid'] and (not MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING')))
+		idea_rp = MagentoWorktreeAnalysisSandbox.file_receipt_path(ws, 'magento_idea_inspect', img)
+		self.assertTrue(idea_rp.is_file() and MagentoWorktreeAnalysisSandbox.file_sha256(img) == json.loads(idea_rp.read_text(encoding='utf-8'))['file_sha256'])
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		base = self._base() / 't9'
+		ws, _, wt, _ = self._seed_env(base)
+		same = wt / 'Catalog/Same.php'
+		runner = IdeaPhpInspectionRunner(opts={**self._seed_fake_idea_tools(base), 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, []), slot_ctx_fn=lambda _: nullcontext())
+		self.assertTrue(runner.run_target(wt / 'Catalog')['valid'] and MagentoWorktreeAnalysisSandbox.file_receipt_path(ws, 'magento_idea_inspect', same).is_file())
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`T200.t4()`
+	# @used-by :meth:`T200.t5()`
+	# @used-by :meth:`T200.t8()`
+	# @used-by :meth:`T200.t9()`
+	@classmethod
+	def _base(cls) -> Path:
+		if None is cls._TMP:
+			td = tempfile.TemporaryDirectory()
+			atexit.register(td.cleanup)
+			cls._TMP = Path(td.name).resolve()
+		return cls._TMP
+	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :meth:`T200.t4()`
 	# @used-by :meth:`T200.t5()`
 	# @used-by :meth:`T200.t6()`
+	# @used-by :meth:`T200.t8()`
+	# @used-by :meth:`T200.t9()`
 	@staticmethod
 	def _fake_idea_run(cmd: list[str], kw: dict, seen_cmd: list[str]) -> SimpleNamespace:
 		seen_cmd.extend(cmd)
@@ -163,6 +218,8 @@ class T200(unittest.TestCase):
 	# @used-by :meth:`T200.t5()`
 	# @used-by :meth:`T200.t6()`
 	# @used-by :meth:`T200.t7()`
+	# @used-by :meth:`T200.t8()`
+	# @used-by :meth:`T200.t9()`
 	@classmethod
 	def _seed_env(cls, base: Path) -> tuple[Path, Path, Path, Path]:
 		ws = base / 'm'
@@ -186,6 +243,8 @@ class T200(unittest.TestCase):
 	# @used-by :meth:`T200.t4()`
 	# @used-by :meth:`T200.t5()`
 	# @used-by :meth:`T200.t6()`
+	# @used-by :meth:`T200.t8()`
+	# @used-by :meth:`T200.t9()`
 	@staticmethod
 	def _seed_fake_idea_tools(base: Path) -> dict[str, Path]:
 		jb = base / 'jb'

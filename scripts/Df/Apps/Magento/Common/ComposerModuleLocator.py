@@ -148,6 +148,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__max_ancestor_semver()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__highest_semver_tag()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__max_ancestor_semver()`
 	# @used-by tests/1–20/12.py::T12::t2
 	@staticmethod
 	def parse_semver(raw: str, *, allow_v: bool=False) -> tuple[int, int, int, int, str] | None:

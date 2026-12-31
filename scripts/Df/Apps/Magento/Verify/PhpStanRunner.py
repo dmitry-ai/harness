@@ -41,6 +41,7 @@ class PhpStanRunner:
 	# @used-by tests/121–140/134.py::T134::t6
 	# @used-by tests/121–140/134.py::T134::t7
 	# @used-by tests/121–140/134.py::T134::t8
+	# @used-by tests/121–140/134.py::T134::t9
 	def __init__(self, *, opts: dict[str, Any] | None=None, runner_fn: Callable[..., Any] | None=None) -> None:
 		self.__opts = dict(opts or {})
 		self.__runner = self.DEFAULT_RUNNER if None is runner_fn else runner_fn
@@ -96,6 +97,7 @@ class PhpStanRunner:
 	# @used-by tests/121–140/134.py::T134::t6
 	# @used-by tests/121–140/134.py::T134::t7
 	# @used-by tests/121–140/134.py::T134::t8
+	# @used-by tests/121–140/134.py::T134::t9
 	def run_targets(self, targets: Sequence[Path | str], *, level: str=DEFAULT_LEVEL, memory_limit: str=DEFAULT_MEMORY_LIMIT, timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
 		lv, mem = (str(level or self.DEFAULT_LEVEL).strip(), str(memory_limit or self.DEFAULT_MEMORY_LIMIT).strip())
 		eff_ml = self.DEFAULT_M_LATEST if None is self.__opts.get('m_latest_root') else self.__opts.get('m_latest_root')
@@ -178,6 +180,20 @@ class PhpStanRunner:
 		m = meta or {}
 		return {'cache_dir': str(m.get('cache_dir') or ''), 'command': list(cmd or ()), 'config_neon': str(m.get('config_neon') or ''), 'elapsed_seconds': float(m.get('elapsed_seconds') or 0.0), 'errors': list(errors), 'exit_code': exit_code, 'level': str(m.get('level') or PhpStanRunner.DEFAULT_LEVEL), 'magento_root': str(m.get('magento_root') or ''), 'memory_limit': str(m.get('memory_limit') or PhpStanRunner.DEFAULT_MEMORY_LIMIT), 'phpstan_exit_code': None, 'problem_count': 0, 'problems': [], 'valid': False, 'workspace_root': str(m.get('workspace_root') or '')}
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`PhpStanRunner.__record_receipt()`
+	@staticmethod
+	def __full_receipt_root(ctx: Mapping[str, Any], tfiles: tuple[Path, ...]) -> Path | None:
+		r: Path | None = None
+		if 1 == len(tfiles) and tfiles[0].is_dir():
+			tdir, ov = (tfiles[0].resolve(), ctx.get('worktree_overlay'))
+			wt_raw = ov.get('worktree_root') if isinstance(ov, Mapping) else None
+			wt_root = Path(wt_raw).resolve() if wt_raw else None
+			if tdir == wt_root if None is not wt_root else (tdir / 'composer.json').is_file():
+				r = wt_root or tdir
+		return r
+	# 2026-12-31
 	# "Adapt PhpStanRunner for isolated mage2pro worktree analysis":
 	# https://github.com/dmitry-ai/harness/issues/1451
 	# @used-by :meth:`PhpStanRunner.__run_locked()`
@@ -233,11 +249,16 @@ class PhpStanRunner:
 	@staticmethod
 	def __record_receipt(ctx: Mapping[str, Any], level: str, valid: bool) -> None:
 		tfiles = tuple(ctx.get('target_files') or ())
-		if valid and 1 == len(tfiles) and tfiles[0].is_dir():
-			tdir, ov = (tfiles[0].resolve(), ctx.get('worktree_overlay'))
-			wt_root = Path(ov['worktree_root']).resolve() if isinstance(ov, Mapping) and ov.get('worktree_root') else None
-			if None is wt_root or tdir == wt_root:
-				MagentoWorktreeAnalysisSandbox.write_receipt(ctx['workspace_root'], 'magento_phpstan', wt_root or tdir, {'level': level, 'problem_count': 0, 'valid': True})
+		# 2026-12-31
+		# "Support per-file Magento verification receipts in release and close gates":
+		# https://github.com/dmitry-ai/harness/issues/1472
+		if valid and tfiles:
+			payload = {'level': level, 'problem_count': 0, 'valid': True}
+			full_root = PhpStanRunner.__full_receipt_root(ctx, tfiles)
+			if None is not full_root:
+				MagentoWorktreeAnalysisSandbox.write_receipt(ctx['workspace_root'], 'magento_phpstan', full_root, payload)
+			else:
+				MagentoWorktreeAnalysisSandbox.write_file_receipts(ctx['workspace_root'], 'magento_phpstan', tfiles, payload)
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262

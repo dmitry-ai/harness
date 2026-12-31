@@ -20,6 +20,7 @@ class IssueCloseVerifier:
 	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/17.py::T17::t7
 	# @used-by tests/201–220/201.py::T201::t4
+	# @used-by tests/201–220/201.py::T201::t8
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t6
 	# @used-by tests/61–80/73.py::T73::t13
@@ -78,7 +79,10 @@ class IssueCloseVerifier:
 			if None is not err:
 				raise ValueError(err)
 		if opts['chk_receipts'] and touches:
-			r_err = AppRegistry.load_symbol('magento', 'release_verification_policy').audit_verification_receipts(self.__gate.root, project_root=opts['project_root'])
+			# 2026-12-31
+			# "Support per-file Magento verification receipts in release and close gates":
+			# https://github.com/dmitry-ai/harness/issues/1472
+			r_err = AppRegistry.load_symbol('magento', 'release_verification_policy').audit_verification_receipts(self.__gate.root, project_root=opts['project_root'], commit_sha=commit_sha)
 			if isinstance(r_err, str) and r_err:
 				raise ValueError(r_err)
 		if opts['chk_digits'] and (opts['allow_rel'] or (not is_mag)):
@@ -159,6 +163,7 @@ class IssueCloseVerifier:
 	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/17.py::T17::t7
 	# @used-by tests/201–220/201.py::T201::t4
+	# @used-by tests/201–220/201.py::T201::t8
 	# @used-by tests/61–80/73.py::T73::t13
 	# @used-by tests/61–80/73.py::T73::t9
 	def verify(self, repo: str, number: int, *, project_root: str | Path | None=None, visiting: set[int] | None=None, git_cache=None) -> dict:
@@ -232,6 +237,8 @@ class IssueCloseVerifier:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_close()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
 	# @used-by tests/181–200/193.py::T193::t8
+	# @used-by tests/201–220/201.py::T201::t4
+	# @used-by tests/201–220/201.py::T201::t8
 	@staticmethod
 	@contextmanager
 	def scoped_linkage(conversation_id: str | None=None, pending_related: Sequence[str]=(), *, skip: bool=False) -> Iterator[None]:

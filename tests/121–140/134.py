@@ -155,6 +155,27 @@ class T134(unittest.TestCase):
 		self.assertTrue((not r_empty['valid']) and r_host['valid'] and r_wt['valid'] and r_host['cache_dir'] != r_wt['cache_dir'] and '--autoload-file' in seen_cmd[1])
 		self.assertTrue(wt.resolve().as_posix() in wt_neon and wt_neon.index(wt.resolve().as_posix()) < wt_neon.index('generated/code'))
 		self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(env['ml'], 'magento_phpstan', wt))
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktreeAnalysisSandbox
+		env = self._seed_store(self._base() / 't9')
+		wt = env['root'] / 'wt-core'
+		(wt / 'Sub').mkdir(parents=True)
+		(wt / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
+		f1, f2 = (wt / 'Info.php', wt / 'Sub/Extra.php')
+		f1.write_text('<?php // edited\n', encoding='utf-8')
+		f2.write_text('<?php // sub\n', encoding='utf-8')
+		ok_out = json.dumps({'errors': [], 'files': [], 'totals': {'errors': 0, 'file_errors': 0}})
+		runner = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_kw: SimpleNamespace(returncode=0, stderr='', stdout=ok_out))
+		self.assertTrue(runner.run_targets((f1,))['valid'] and runner.run_targets((wt / 'Sub',))['valid'])
+		self.assertFalse(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(env['ml'], 'magento_phpstan', wt))
+		d1 = json.loads(MagentoWorktreeAnalysisSandbox.file_receipt_path(env['ml'], 'magento_phpstan', f1).read_text(encoding='utf-8'))
+		d2 = json.loads(MagentoWorktreeAnalysisSandbox.file_receipt_path(env['ml'], 'magento_phpstan', f2).read_text(encoding='utf-8'))
+		self.assertEqual((MagentoWorktreeAnalysisSandbox.file_sha256(f1), '5', True), (d1['file_sha256'], d1['payload']['level'], d1['valid']))
+		self.assertEqual((MagentoWorktreeAnalysisSandbox.file_sha256(f2), 'magento_phpstan'), (d2['file_sha256'], d2['tool']))
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
@@ -166,6 +187,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t6()`
 	# @used-by :meth:`T134.t7()`
 	# @used-by :meth:`T134.t8()`
+	# @used-by :meth:`T134.t9()`
 	@classmethod
 	def _base(cls) -> Path:
 		if None is cls._TMP:
@@ -183,6 +205,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t5()`
 	# @used-by :meth:`T134.t7()`
 	# @used-by :meth:`T134.t8()`
+	# @used-by :meth:`T134.t9()`
 	@staticmethod
 	def _seed_store(root: Path, *, full_static: bool=False) -> dict[str, Path]:
 		ml, m_dir = (root / 'ml', root / 'ml/m')

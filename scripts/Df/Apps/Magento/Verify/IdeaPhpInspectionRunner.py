@@ -51,6 +51,8 @@ class IdeaPhpInspectionRunner:
 	# @used-by tests/181–200/200.py::T200::t4
 	# @used-by tests/181–200/200.py::T200::t5
 	# @used-by tests/181–200/200.py::T200::t6
+	# @used-by tests/181–200/200.py::T200::t8
+	# @used-by tests/181–200/200.py::T200::t9
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
 	# @used-by tests/81–100/94.py::T94::t13
@@ -163,6 +165,8 @@ class IdeaPhpInspectionRunner:
 	# @used-by tests/181–200/200.py::T200::t4
 	# @used-by tests/181–200/200.py::T200::t5
 	# @used-by tests/181–200/200.py::T200::t6
+	# @used-by tests/181–200/200.py::T200::t8
+	# @used-by tests/181–200/200.py::T200::t9
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
 	# @used-by tests/81–100/94.py::T94::t13
@@ -277,12 +281,23 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.__merge_proc_result()`
 	@staticmethod
 	def __record_receipt(ctx: dict[str, Any], min_severity: str, valid: bool) -> None:
-		if valid and (not ctx.get('target_files')):
-			ov = ctx.get('worktree_overlay')
-			scope = Path(ctx['scope_dir']).resolve()
-			wt_root = Path(ov['worktree_root']).resolve() if isinstance(ov, dict) and ov.get('worktree_root') else None
-			if None is wt_root or scope == wt_root:
-				MagentoWorktreeAnalysisSandbox.write_receipt(ctx['workspace_root'], 'magento_idea_inspect', wt_root or scope, {'min_severity': min_severity, 'problem_count': 0, 'valid': True})
+		# 2026-12-31
+		# "Support per-file Magento verification receipts in release and close gates":
+		# https://github.com/dmitry-ai/harness/issues/1472
+		if valid:
+			payload = {'min_severity': min_severity, 'problem_count': 0, 'valid': True}
+			tfiles = tuple(ctx.get('target_files') or ())
+			if tfiles:
+				MagentoWorktreeAnalysisSandbox.write_file_receipts(ctx['workspace_root'], 'magento_idea_inspect', tfiles, payload)
+			else:
+				ov, scope = (ctx.get('worktree_overlay'), Path(ctx['scope_dir']).resolve())
+				wt_raw = ov.get('worktree_root') if isinstance(ov, dict) else None
+				wt_root = Path(wt_raw).resolve() if wt_raw else None
+				is_full = (scope == wt_root) if None is not wt_root else (scope / 'composer.json').is_file()
+				if is_full:
+					MagentoWorktreeAnalysisSandbox.write_receipt(ctx['workspace_root'], 'magento_idea_inspect', wt_root or scope, payload)
+				else:
+					MagentoWorktreeAnalysisSandbox.write_file_receipts(ctx['workspace_root'], 'magento_idea_inspect', (scope,), payload)
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094

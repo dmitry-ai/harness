@@ -259,6 +259,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Apps.Magento.Verify.IdeaPluginPruner.IdeaPluginPruner.__write_disabled_file()`
 # @used-by :meth:`Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox.MagentoWorktreeAnalysisSandbox.__copy_idea_metadata()`
 # @used-by :meth:`Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox.MagentoWorktreeAnalysisSandbox.prepare_idea_sandbox()`
+# @used-by :meth:`Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox.MagentoWorktreeAnalysisSandbox.write_file_receipts()`
 # @used-by :meth:`Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox.MagentoWorktreeAnalysisSandbox.write_receipt()`
 # @used-by :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.write_neon_config()`
 # @used-by :meth:`Df.Harness.Completion.CompactionHashVerifier.CompactionHashVerifier.__persist_read_digest()`

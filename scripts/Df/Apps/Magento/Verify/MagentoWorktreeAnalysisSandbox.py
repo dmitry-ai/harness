@@ -1,6 +1,9 @@
 # 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Mapping
+# 2026-12-31
+# "Support per-file Magento verification receipts in release and close gates":
+# https://github.com/dmitry-ai/harness/issues/1472
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -17,6 +20,22 @@ class MagentoWorktreeAnalysisSandbox:
 	__PHP_EXTS = frozenset({'.php', '.phtml'})
 	__SKIP_DIRS = frozenset({'.git', 'generated', 'node_modules', 'var', 'vendor', 'ꘖ', 'ꙮ'})
 	__SKIP_IDEA_FILES = frozenset({'workspace.xml'})
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_file_receipts()`
+	@classmethod
+	def __collect_php_targets(cls, targets: Sequence[Path | str]) -> list[Path]:
+		seen: set[str] = set()
+		out: list[Path] = []
+		for raw in targets:
+			for _, fp in cls.__scan_php_files(Path(raw).resolve()):
+				res = fp.resolve()
+				key = res.as_posix().lower()
+				if res.suffix.lower() in cls.__PHP_EXTS and key not in seen:
+					seen.add(key)
+					out.append(res)
+		return out
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
@@ -89,6 +108,14 @@ class MagentoWorktreeAnalysisSandbox:
 		macros['df.m'] = os.path.relpath(m_root, sb_idea).replace('\\', '/')
 		return ('\n'.join((f'{k}={macros[k]}' for k in sorted(macros))) + '\n').encode('utf-8')
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.file_receipt_path()`
+	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_file_receipts()`
+	@staticmethod
+	def __safe_tool(tool: str) -> str:
+		return ''.join((ch if ch.isalnum() or ch in ('_', '-') else '_' for ch in str(tool).strip().lower()))
+	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.prepare_idea_sandbox()`
@@ -99,6 +126,7 @@ class MagentoWorktreeAnalysisSandbox:
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.__collect_php_targets()`
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.tree_sha256()`
 	@classmethod
 	def __scan_php_files(cls, root: Path) -> list[tuple[str, Path]]:
@@ -116,12 +144,36 @@ class MagentoWorktreeAnalysisSandbox:
 		out.sort(key=lambda it: it[0].lower())
 		return out
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_file_receipts()`
+	# @used-by tests/121–140/134.py::T134::t9
+	# @used-by tests/181–200/200.py::T200::t8
+	# @used-by tests/181–200/200.py::T200::t9
+	@classmethod
+	def file_receipt_path(cls, workspace_root: Path | str, tool: str, target_file: Path | str) -> Path:
+		ws, tf = (Path(workspace_root).resolve(), Path(target_file).resolve())
+		h = hashlib.sha256(tf.as_posix().lower().encode('utf-8')).hexdigest()[:12]
+		return ws / 'ꘖ/data/magento-verify-receipts' / f'{cls.__safe_tool(tool)}-file-{h}.json'
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__scoped_receipt_error()`
+	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_file_receipts()`
+	# @used-by tests/121–140/134.py::T134::t9
+	# @used-by tests/181–200/200.py::T200::t8
+	@staticmethod
+	def file_sha256(target_file: Path | str) -> str:
+		return hashlib.sha256(Path(target_file).resolve().read_bytes()).hexdigest()
+	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by tests/121–140/134.py::T134::t8
+	# @used-by tests/121–140/134.py::T134::t9
 	# @used-by tests/181–200/200.py::T200::t2
 	# @used-by tests/181–200/200.py::T200::t4
 	# @used-by tests/181–200/200.py::T200::t5
+	# @used-by tests/181–200/200.py::T200::t8
 	@classmethod
 	def is_receipt_fresh(cls, workspace_root: Path | str, tool: str, target_root: Path | str, *, min_severity: str | None=None) -> bool:
 		rec = cls.read_receipt(workspace_root, tool, target_root)
@@ -183,6 +235,26 @@ class MagentoWorktreeAnalysisSandbox:
 		for rel, fp in cls.__scan_php_files(Path(target).resolve()):
 			h.update(rel.encode('utf-8') + b'\0' + fp.read_bytes() + b'\0')
 		return h.hexdigest()
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__record_receipt()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.__record_receipt()`
+	# @used-by tests/181–200/200.py::T200::t8
+	# @used-by tests/201–220/201.py::T201::t6
+	# @used-by tests/201–220/201.py::T201::t7
+	# @used-by tests/201–220/201.py::T201::t8
+	@classmethod
+	def write_file_receipts(cls, workspace_root: Path | str, tool: str, targets: Sequence[Path | str], payload: Mapping[str, Any]) -> list[Path]:
+		safe_tool, now, valid, pay = (cls.__safe_tool(tool), datetime.now(timezone.utc).isoformat(), bool(payload.get('valid', False)), dict(payload))
+		written: list[Path] = []
+		for fp in cls.__collect_php_targets(targets):
+			rp = cls.file_receipt_path(workspace_root, safe_tool, fp)
+			rp.parent.mkdir(parents=True, exist_ok=True)
+			doc = {'file_sha256': cls.file_sha256(fp), 'payload': pay, 'recorded_at': now, 'target_file': fp.as_posix(), 'tool': safe_tool, 'valid': valid}
+			dfh_replace_bytes(rp, json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True).encode('utf-8'))
+			written.append(rp)
+		return written
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442

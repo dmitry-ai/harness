@@ -9,14 +9,26 @@ from Df.Apps.Magento.Verify.IdeaInspectionReportParser import IdeaInspectionRepo
 from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktreeAnalysisSandbox
 import json
 import os
+# 2026-12-31
+# "Support per-file Magento verification receipts in release and close gates":
+# https://github.com/dmitry-ai/harness/issues/1472
+import subprocess
 import sys
 # 2026-12-31
 # "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 # https://github.com/dmitry-ai/harness/issues/1453
 class MagentoReleaseVerificationPolicy:
 	ASPECT_ID = 'magento.release_verification_receipts'
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	DEFAULT_GIT_RUNNER = staticmethod(subprocess.run)
 	MIN_IDEA_SEVERITY = 'WARNING'
 	MIN_PHPSTAN_LEVEL = 5
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	__PHP_EXTS = frozenset({'.php', '.phtml'})
 	__SKIP_DIRS = frozenset({'.git', 'generated', 'node_modules', 'var', 'vendor', 'ꘖ', 'ꙮ'})
 	# 2026-12-31
@@ -35,6 +47,43 @@ class MagentoReleaseVerificationPolicy:
 		cands.extend((Path(raw).resolve() for raw in (project_root, eff_ml) if None is not raw and str(raw).strip()))
 		return tuple(dict.fromkeys(cands))
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__scoped_php_files()`
+	@classmethod
+	def __filter_existing_php(cls, repo_p: Path, stdout: str) -> list[Path]:
+		found: dict[str, Path] = {}
+		for raw in stdout.splitlines():
+			clean = raw.strip().replace('\\', '/').lstrip('./')
+			if clean and not cls.__SKIP_DIRS.intersection(Path(clean).parts):
+				fp = (repo_p / clean).resolve()
+				if fp.is_file() and fp.suffix.lower() in cls.__PHP_EXTS and fp.is_relative_to(repo_p):
+					found[fp.as_posix().lower()] = fp
+		return sorted(found.values(), key=lambda p: p.as_posix().lower())
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__scoped_receipt_error()`
+	@staticmethod
+	def __format_scoped_error(repo_p: Path, spec: tuple[str, Callable[[Mapping[str, Any]], bool], str, str], missing: Sequence[Path]) -> str:
+		tool, _, req_label, cli_cmd = spec
+		rels = ', '.join((fp.relative_to(repo_p).as_posix() for fp in missing))
+		if 'magento_phpstan' == tool:
+			hint = ' '.join((f'"{fp.as_posix()}"' for fp in missing))
+		else:
+			hint = f'"{repo_p.as_posix()}" ' + ' '.join((f'--file "{fp.relative_to(repo_p).as_posix()}"' for fp in missing))
+		return f'Missing or stale {tool} receipt ({req_label}) for {repo_p.as_posix()} [{rels}]; run harness.py {cli_cmd} {hint}'
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__prev_ancestor_semver_tag()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__read_local_tag_shas()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__scoped_php_files()`
+	@classmethod
+	def __git_read(cls, repo_p: Path, *args: str) -> Any:
+		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0'}
+		return cls.DEFAULT_GIT_RUNNER(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, check=False, timeout=20, creationflags=cls.__NO_WINDOW)
+	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
@@ -46,6 +95,11 @@ class MagentoReleaseVerificationPolicy:
 			if not rdir.is_dir():
 				continue
 			for fp in sorted(rdir.glob(f'{tool}-*.json'), key=lambda p: p.name.lower()):
+				# 2026-12-31
+				# "Support per-file Magento verification receipts in release and close gates":
+				# https://github.com/dmitry-ai/harness/issues/1472
+				if fp.name.lower().startswith(f'{tool}-file-'):
+					continue
 				doc = cls.__read_json_dict(fp)
 				if None is not doc and True is doc.get('valid') and tool == doc.get('tool') and want_sha == doc.get('tree_sha256') and pred(doc):
 					r = True
@@ -80,6 +134,14 @@ class MagentoReleaseVerificationPolicy:
 		got = ranks.get(str(pay.get('min_severity') or '').strip().upper().replace('_', ' '))
 		return None is not req and None is not got and got <= req
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__prev_ancestor_semver_tag()`
+	@staticmethod
+	def __max_ancestor_semver(tag_shas: Mapping[str, str], ancs: set[str], head_sha: str) -> str | None:
+		cands = [(parsed, tag) for tag, sha in tag_shas.items() if sha != head_sha and sha in ancs and None is not (parsed := ComposerModuleLocator.parse_semver(tag, allow_v=True))]
+		return max(cands, key=lambda it: it[0])[1] if cands else None
+	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.__phpstan_level_ok()`
@@ -100,9 +162,26 @@ class MagentoReleaseVerificationPolicy:
 		pay = doc.get('payload') if isinstance(doc.get('payload'), Mapping) else {}
 		return cls.MIN_PHPSTAN_LEVEL <= cls.__parse_level(pay.get('level'))
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__scoped_php_files()`
+	@classmethod
+	def __prev_ancestor_semver_tag(cls, repo_p: Path) -> str | None:
+		head_p = cls.__git_read(repo_p, 'rev-parse', 'HEAD')
+		head_sha = head_p.stdout.strip() if 0 == head_p.returncode else ''
+		tag_shas = cls.__read_local_tag_shas(repo_p) if head_sha else {}
+		r: str | None = None
+		if tag_shas:
+			anc_p = cls.__git_read(repo_p, 'rev-list', 'HEAD')
+			if 0 == anc_p.returncode:
+				ancs = {ln.strip() for ln in anc_p.stdout.splitlines() if ln.strip()}
+				r = cls.__max_ancestor_semver(tag_shas, ancs, head_sha)
+		return r
+	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.__has_matching_receipt()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__verified_file_shas()`
 	@staticmethod
 	def __read_json_dict(fp: Path) -> Mapping[str, Any] | None:
 		try:
@@ -112,13 +191,86 @@ class MagentoReleaseVerificationPolicy:
 			r = None
 		return r
 	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__prev_ancestor_semver_tag()`
+	@classmethod
+	def __read_local_tag_shas(cls, repo_p: Path) -> dict[str, str]:
+		proc = cls.__git_read(repo_p, 'for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', 'refs/tags')
+		out: dict[str, str] = {}
+		if 0 == proc.returncode:
+			for line in proc.stdout.splitlines():
+				parts = line.split('\t')
+				if 3 == len(parts) and parts[2].strip():
+					target_sha = parts[1].strip() or parts[0].strip()
+					if target_sha:
+						out[parts[2].strip()] = target_sha
+		return out
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
+	@classmethod
+	def __scoped_php_files(cls, repo_p: Path, commit_sha: str | None) -> list[Path] | None:
+		r: list[Path] | None = None
+		if (repo_p / '.git').exists():
+			if None is not commit_sha and str(commit_sha).strip():
+				proc = cls.__git_read(repo_p, '-c', 'core.quotePath=false', 'diff-tree', '--root', '--no-commit-id', '--name-only', '--diff-filter=ACMR', '-r', str(commit_sha).strip())
+				r = cls.__filter_existing_php(repo_p, proc.stdout) if 0 == proc.returncode else None
+			elif None is not (prev_tag := cls.__prev_ancestor_semver_tag(repo_p)):
+				proc = cls.__git_read(repo_p, '-c', 'core.quotePath=false', 'diff', '--name-only', '--diff-filter=ACMR', f'{prev_tag}..HEAD')
+				r = cls.__filter_existing_php(repo_p, proc.stdout) if 0 == proc.returncode else None
+		return r
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
+	@classmethod
+	def __scoped_receipt_error(cls, wss: Sequence[Path], repo_p: Path, spec: tuple[str, Callable[[Mapping[str, Any]], bool], str, str], scoped: list[Path] | None) -> str | None:
+		tool, pred, req_label, cli_cmd = spec
+		if None is scoped:
+			r: str | None = f'Missing or stale {tool} receipt ({req_label}) for {repo_p.as_posix()}; run harness.py {cli_cmd} "{repo_p.as_posix()}"'
+		elif not scoped:
+			r = None
+		else:
+			shas = cls.__verified_file_shas(wss, tool, pred)
+			missing = [fp for fp in scoped if MagentoWorktreeAnalysisSandbox.file_sha256(fp) not in shas]
+			r = cls.__format_scoped_error(repo_p, spec, missing) if missing else None
+		return r
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__verified_file_shas()`
+	@staticmethod
+	def __valid_file_sha(doc: Mapping[str, Any] | None, tool: str, pred: Callable[[Mapping[str, Any]], bool]) -> str | None:
+		fsha = doc.get('file_sha256') if isinstance(doc, Mapping) else None
+		ok = isinstance(fsha, str) and bool(fsha) and True is doc.get('valid') and tool == doc.get('tool') and pred(doc)
+		return fsha if ok else None
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__scoped_receipt_error()`
+	@classmethod
+	def __verified_file_shas(cls, wss: Sequence[Path], tool: str, pred: Callable[[Mapping[str, Any]], bool]) -> set[str]:
+		shas: set[str] = set()
+		for ws in wss:
+			rdir = ws / 'ꘖ/data/magento-verify-receipts'
+			if rdir.is_dir():
+				for fp in sorted(rdir.glob(f'{tool}-file-*.json'), key=lambda p: p.name.lower()):
+					if None is not (fsha := cls.__valid_file_sha(cls.__read_json_dict(fp), tool, pred)):
+						shas.add(fsha)
+		return shas
+	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.validate_github_release()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__run_magento_release_checks()`
 	@classmethod
-	def audit_verification_receipts(cls, repo: Path | str, *, project_root: Path | str | None=None) -> str | None:
-		errs = cls.missing_receipt_errors(repo, project_root=project_root)
+	def audit_verification_receipts(cls, repo: Path | str, *, project_root: Path | str | None=None, commit_sha: str | None=None) -> str | None:
+		errs = cls.missing_receipt_errors(repo, project_root=project_root, commit_sha=commit_sha)
 		return '; '.join(errs) if errs else None
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
@@ -138,18 +290,23 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
+	# 2026-12-31
+	# "Support per-file Magento verification receipts in release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1472
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.audit_verification_receipts()`
 	# @used-by tests/201–220/201.py::T201::t1
 	# @used-by tests/201–220/201.py::T201::t5
+	# @used-by tests/201–220/201.py::T201::t6
+	# @used-by tests/201–220/201.py::T201::t7
 	@classmethod
-	def missing_receipt_errors(cls, repo: Path | str, *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None) -> list[str]:
+	def missing_receipt_errors(cls, repo: Path | str, *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None, commit_sha: str | None=None) -> list[str]:
 		repo_p, errs = (Path(repo).resolve(), [])
 		if ComposerModuleLocator.is_magento_composer_module(repo_p) and cls.__has_php_files(repo_p):
 			wss, want_sha = (cls.__candidate_workspaces(repo_p, project_root, m_latest_root), MagentoWorktreeAnalysisSandbox.tree_sha256(repo_p))
-			if not cls.__has_matching_receipt(wss, 'magento_phpstan', want_sha, cls.__phpstan_level_ok):
-				errs.append(f'Missing or stale magento_phpstan receipt (level >= {cls.MIN_PHPSTAN_LEVEL}) for {repo_p.as_posix()}; run harness.py magento-phpstan-check "{repo_p.as_posix()}"')
-			if not cls.__has_matching_receipt(wss, 'magento_idea_inspect', want_sha, cls.__idea_severity_ok):
-				errs.append(f'Missing or stale magento_idea_inspect receipt (min_severity <= {cls.MIN_IDEA_SEVERITY}) for {repo_p.as_posix()}; run harness.py magento-idea-inspect "{repo_p.as_posix()}"')
+			specs = (('magento_phpstan', cls.__phpstan_level_ok, f'level >= {cls.MIN_PHPSTAN_LEVEL}', 'magento-phpstan-check'), ('magento_idea_inspect', cls.__idea_severity_ok, f'min_severity <= {cls.MIN_IDEA_SEVERITY}', 'magento-idea-inspect'))
+			need = [sp for sp in specs if not cls.__has_matching_receipt(wss, sp[0], want_sha, sp[1])]
+			scoped = cls.__scoped_php_files(repo_p, commit_sha) if need else None
+			errs.extend((err for sp in need if None is not (err := cls.__scoped_receipt_error(wss, repo_p, sp, scoped))))
 		return errs
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
