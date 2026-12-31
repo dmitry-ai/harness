@@ -83,8 +83,8 @@ class PreToolDecisionComposer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__finalize_chain()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__step_gate_result()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.flush_deferred_advisories()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by :meth:`PreToolDecisionComposer.apply_gate_result()`
 	# @used-by tests/201–220/209.py::T209::t2

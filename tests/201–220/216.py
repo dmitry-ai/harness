@@ -2,11 +2,21 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+# 2026-12-31
+# "Defer PreToolUse advisory flush across RulesServerGate fail-fast":
+# https://github.com/dmitry-ai/harness/issues/1519
+from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
+from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
+from Df.Harness.Hook.RulesServerGate import RulesServerGate
+from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+from agent_tools import failfast_gate
 from agent_tools.gates import legacy_powershell
 import atexit
 import shutil
@@ -18,6 +28,7 @@ import unittest
 class T216(unittest.TestCase):
 	_ONLY_GATE = [g for g in PreToolRegistry.discover(tool_name='run_command') if 'agent_tools.gates.legacy_powershell' == g['module']]
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t216_')).resolve()
+	_WARM = (GateEnforcementPolicy, IssueFirstPreToolReceipt, StageAdapter, StallCircuitGate, TurnTelemetryRecorder)
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-31
 	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
@@ -133,6 +144,50 @@ class T216(unittest.TestCase):
 			res = gate.check('run_command', {'CommandLine': cmd}, {})
 			self.assertIsInstance(res, str, cmd)
 			self.assertIn('EXEC-1', res, cmd)
+	# 2026-12-31
+	# "Defer PreToolUse advisory flush across RulesServerGate fail-fast":
+	# https://github.com/dmitry-ai/harness/issues/1519
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		tdir = self._TMP / 't7_turns'
+		tdir.mkdir(exist_ok=True)
+		called: list[int] = []
+		adv_gate = {'check': lambda _n, _a, _p: {'advisory': {'hint': 'read rule', 'on_allow': lambda: called.append(1), 'override_reason': 'k7', 'rule_id': 'W3A1-TEST'}, 'decision': 'allow', 'reason': '[HARNESS HINT] read rule'}, 'module': 'x.adv', 'name': 'ADV-GATE', 'priority': 12, 'tools': frozenset({'run_command'})}
+		pay = {'conversationId': '33333333-1111-4111-8111-111111111111', 'cwd': str(self._TMP), 'toolCall': {'args': {'CommandLine': 'pytest tests/1.py'}, 'name': 'run_command'}}
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': pay['conversationId'], 'turn_id': 'ag-7', 'turn_key': 'tk216_ff', 'turns_dir': tdir}
+		with patch.object(PreToolRegistry, 'discover', return_value=[adv_gate]), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind), patch.object(failfast_gate, 'evaluate_pre_tool_use_test_failfast', return_value=('failfast blocked', None)):
+			denied = RulesServerGate(pay).run()
+		self.assertEqual('deny', denied['decision'])
+		self.assertEqual([], called)
+		self.assertFalse(AdvisoryBus.advisories_path(tdir, 'tk216_ff').exists())
+		with patch.object(PreToolRegistry, 'discover', return_value=[adv_gate]), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind), patch.object(failfast_gate, 'evaluate_pre_tool_use_test_failfast', return_value=(None, {'CommandLine': 'pytest -x tests/1.py'})):
+			ok = RulesServerGate(pay).run()
+		self.assertEqual('allow', ok['decision'])
+		self.assertEqual([1], called)
+		self.assertEqual({'CommandLine': 'pytest -x tests/1.py'}, ok['overwrite'])
+		self.assertIn('[HARNESS HINT]', ok['reason'])
+		self.assertEqual(1, len(AdvisoryBus.advisories_path(tdir, 'tk216_ff').read_text(encoding='utf-8').splitlines()))
+	# 2026-12-31
+	# "Defer PreToolUse advisory flush across RulesServerGate fail-fast":
+	# https://github.com/dmitry-ai/harness/issues/1519
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		tdir = self._TMP / 't8_turns'
+		tdir.mkdir(exist_ok=True)
+		called: list[int] = []
+		item = {'hint': 'once only', 'on_allow': lambda: called.append(1), 'override_reason': 'k8', 'rule_id': 'W3A1-DEDUP'}
+		pay = {'conversationId': '44444444-1111-4111-8111-111111111111', 'cwd': str(self._TMP)}
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': pay['conversationId'], 'turn_id': 'ag-8', 'turn_key': 'tk216_dedup', 'turns_dir': tdir}
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			r1 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [item], 'advisory_payload': pay})
+			r2 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [item], 'advisory_payload': pay})
+		self.assertIn('[HARNESS HINT]', r1['reason'])
+		self.assertNotIn('reason', r2)
+		self.assertEqual([1], called)
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=None):
+			r3 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [item], 'advisory_payload': pay})
+		self.assertIn('[HARNESS HINT]', r3['reason'])
+		self.assertEqual([1, 1], called)
 	# 2026-12-31
 	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
 	# https://github.com/dmitry-ai/harness/issues/1513

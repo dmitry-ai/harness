@@ -410,12 +410,17 @@ class PreToolRegistry:
 	def __finalize_chain(decision: dict, boxes: tuple[list, list[str], list[dict]], payload: dict, pending_deferrals: dict | None) -> dict:
 		lease_box, deferred_mods, advisories = boxes
 		PreToolRegistry.__finalize_deferrals(decision, lease_box, deferred_mods, pending_deferrals)
-		r = decision
-		if 'allow' == decision.get('decision') and advisories:
-			from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
-			for item in advisories:
-				adv = AdvisoryBus.publish_for_payload(payload, str(item.get('rule_id') or ''), str(item.get('hint') or ''), override_reason=str(item.get('override_reason') or ''))
-				r = PreToolDecisionComposer.merge_allow(r, adv)
+		# 2026-12-31
+		# "Defer PreToolUse advisory flush across RulesServerGate fail-fast":
+		# https://github.com/dmitry-ai/harness/issues/1519
+		if not ('allow' == decision.get('decision') and advisories):
+			r = decision
+		elif None is pending_deferrals:
+			r = PreToolRegistry.flush_deferred_advisories(decision, {'advisories': advisories, 'advisory_payload': payload})
+		else:
+			pending_deferrals.setdefault('advisories', []).extend(advisories)
+			pending_deferrals['advisory_payload'] = payload
+			r = decision
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.__finalize_chain()`
@@ -555,6 +560,24 @@ class PreToolRegistry:
 				gates.extend(PreToolRegistry.__load_extra_dir(Path(d), tool_name=tool_name))
 			gates.sort(key=lambda item: (item['priority'], item['name']))
 		return gates
+	# 2026-12-31
+	# "Defer PreToolUse advisory flush across RulesServerGate fail-fast":
+	# https://github.com/dmitry-ai/harness/issues/1519
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__run_pipeline()`
+	# @used-by :meth:`PreToolRegistry.__finalize_chain()`
+	# @used-by tests/201–220/216.py::T216::t8
+	@staticmethod
+	def flush_deferred_advisories(decision: dict, pending_deferrals: dict) -> dict:
+		r, advisories = (decision, pending_deferrals.get('advisories') or ())
+		if 'allow' == r.get('decision') and advisories:
+			from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
+			payload = pending_deferrals.get('advisory_payload') or {}
+			for item in advisories:
+				adv = AdvisoryBus.publish_for_payload(payload, str(item.get('rule_id') or ''), str(item.get('hint') or ''), override_reason=str(item.get('override_reason') or ''))
+				if adv.get('reason') and callable(cb := item.get('on_allow')):
+					cb()
+				r = PreToolDecisionComposer.merge_allow(r, adv)
+		return r
 	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
 	# @used-by unused
 	@classmethod

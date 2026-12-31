@@ -6,6 +6,7 @@ class RulesServerGate:
 	# @used-by tests/141–160/154.py::T154::t6
 	# @used-by tests/201–220/209.py::T209::t4
 	# @used-by tests/201–220/209.py::T209::t8
+	# @used-by tests/201–220/216.py::T216::t7
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
@@ -50,6 +51,12 @@ class RulesServerGate:
 		# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 		r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'), payload=self.__payload)
+		# 2026-12-31
+		# "Defer PreToolUse advisory flush across RulesServerGate fail-fast":
+		# https://github.com/dmitry-ai/harness/issues/1519
+		if 'allow' == r.get('decision') and pending.get('advisories'):
+			from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+			r = PreToolRegistry.flush_deferred_advisories(r, pending)
 		self.__flush_pending_deferrals(r, pending)
 		self.__flush_telemetry(name, args, r)
 		return r
@@ -85,6 +92,7 @@ class RulesServerGate:
 	# @used-by tests/141–160/154.py::T154::t6
 	# @used-by tests/201–220/209.py::T209::t4
 	# @used-by tests/201–220/209.py::T209::t8
+	# @used-by tests/201–220/216.py::T216::t7
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
