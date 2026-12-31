@@ -374,6 +374,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__parent_binding()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__resolve_binding()`
+	# @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.publish_for_payload()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__parent_bind()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_binding()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__payload_identity()`

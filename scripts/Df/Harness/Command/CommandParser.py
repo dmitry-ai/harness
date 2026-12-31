@@ -320,6 +320,7 @@ class CommandParser:
 		return LocalBindingResolver().expand_text(command)
 	# @used-by :meth:`Df.Harness.Git.GitReadAudit.GitReadAudit.__has_opt_locks_env()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
+	# @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.parse_override()`
 	@staticmethod
 	def extract_local_bindings(command: str) -> dict[str, dict[str, str]]:
 		resolver = LocalBindingResolver()
@@ -424,6 +425,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_harness_cli()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_harness_cli_cmd()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.match_excluded_cli()`
+	# @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.parse_override()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__turn_begin_root_arg()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__visited_cmd_cwds()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.extract()`

@@ -29,6 +29,7 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_unfinished_work_banner()`
 # @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_policy()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__format_begin_response()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__sync_handed_off_pointer()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__write_active_pointer()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`

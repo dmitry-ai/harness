@@ -5,8 +5,37 @@ from pathlib import Path
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import time
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+_ADV_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
+_METER_STEP_KB = 128
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`drain_advisories_fast()`
+def _adv_safe_key(turn_key: str) -> str:
+	return _ADV_KEY_RE.sub('_', str(turn_key or '').strip()).strip('_') or 'turn'
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_scan_transcript_delta()`
+def _consume_transcript_stream(fh, offset: int, steps: int, comps: int) -> tuple[int, int, int]:
+	carry = b''
+	while chunk := fh.read(65536):
+		buf = carry + chunk
+		parts = buf.split(b'\n')
+		carry = parts.pop()
+		for ln in parts:
+			offset += len(ln) + 1
+			if ln.strip():
+				steps += 1
+				comps += 1 if _is_checkpoint_jsonl_line(ln) else 0
+	return (offset, steps, comps)
 # 2026-12-31
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
@@ -22,6 +51,15 @@ def _fast_fsync_fd(fd: int, target: Path) -> None:
 			skip = False
 	if not skip:
 		os.fsync(fd)
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`_read_adv_cursor()`
+# @used-by :func:`_scan_transcript_delta()`
+# @used-by :func:`drain_advisories_fast()`
+def _fast_is_link(path: Path) -> bool:
+	return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
 # @used-by :func:`try_fast_exit()`
 def _fast_oc_db_pair(payload: dict, backend_override: Path | None) -> tuple[Path | None, Path | None]:
 	raw_db = str(payload.get('dbPath') or '').strip()
@@ -37,12 +75,14 @@ def _fast_oc_db_pair(payload: dict, backend_override: Path | None) -> tuple[Path
 			r = (cand / 'data/opencode', cand / 'data/opencode/opencode.db')
 	return r
 # @used-by :func:`try_fast_exit()`
-def _fast_oc_primary_covered(root: Path, backend: Path, db_p: Path, real_id: str, step: int, helpers: dict) -> bool:
+def _fast_oc_primary_covered(root: Path, backend: Path, db_p: Path, real_id: str, step: int, helpers: dict) -> tuple[Path, str] | None:
 	t_dir = helpers['default_turns_dir'](root)
 	st = _fast_oc_turn_covered(t_dir, backend, real_id, step, helpers['has_handoff']) if None is not t_dir else None
-	if None is not st and None is not t_dir and 'delivered' != st.get('status'):
-		_fast_oc_sync_primary_pointer(root, t_dir, backend, db_p, real_id, step, st, helpers)
-	return None is not st
+	r: tuple[Path, str] | None = None
+	if None is not st and None is not t_dir:
+		eff_dir = _fast_oc_sync_primary_pointer(root, t_dir, backend, db_p, real_id, step, st, helpers) if 'delivered' != st.get('status') else t_dir
+		r = (eff_dir, str(st.get('key') or ''))
+	return r
 # 2026-12-30
 # "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
 # https://github.com/dmitry-ai/harness/issues/1299
@@ -71,11 +111,12 @@ def _fast_oc_session_step(db_p: Path, cid: str) -> tuple[str, str, int | None, t
 		r = ('unavailable', '', None, ('', ''))
 	return r
 # @used-by :func:`_fast_oc_primary_covered()`
-def _fast_oc_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, db_p: Path, real_id: str, step: int, st: dict, helpers: dict) -> None:
+def _fast_oc_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, db_p: Path, real_id: str, step: int, st: dict, helpers: dict) -> Path:
 	tk = str(st.get('key') or '')
 	h_raw = str(st['handed_off_to'].get('project_root') or '').strip() if 'handed_off' == st.get('status') and isinstance(st.get('handed_off_to'), dict) else ''
 	h_path = Path(h_raw).resolve() if h_raw else None
 	skip, h_dir, t_st, s_sig = helpers['handoff_target'](t_dir, h_path, tk)
+	eff_dir = t_dir.resolve()
 	if not skip:
 		h_str, l_str = (str(h_path), str(t_dir.resolve())) if None is not h_path else (None, None)
 		eff_root, eff_dir = (h_path, h_dir.resolve()) if None is not h_dir and None is not h_path else (root.resolve(), t_dir.resolve())
@@ -83,6 +124,7 @@ def _fast_oc_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, db_p: 
 		helpers['write_ctx'](t_dir, real_id.lower(), doc)
 		if None is not h_dir:
 			helpers['write_ctx'](h_dir, real_id.lower(), doc)
+	return eff_dir
 # @used-by :func:`_fast_oc_primary_covered()`
 def _fast_oc_turn_covered(t_dir: Path, backend: Path, real_id: str, step: int, has_handoff) -> dict | None:
 	identity = ['opencode', str(backend.resolve()), real_id, f'oc-{real_id}-{step}']
@@ -123,9 +165,80 @@ def _fast_replace_retry(src: Path, target: Path) -> None:
 				raise
 			time.sleep(0.025)
 # 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_consume_transcript_stream()`
+def _is_checkpoint_jsonl_line(raw_line: bytes) -> bool:
+	r = False
+	if b'CHECKPOINT' in raw_line:
+		try:
+			parsed = json.loads(raw_line.decode('utf-8'))
+			r = isinstance(parsed, dict) and 'CHECKPOINT' == str(parsed.get('type') or '').upper()
+		except (UnicodeDecodeError, ValueError):
+			r = False
+	return r
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`format_covered_injection_fast()`
+def _maybe_meter_line(t_dir: Path, turn_key: str, t_path_raw: str) -> str:
+	r = ''
+	cur_p = t_dir / f'{_adv_safe_key(turn_key)}-advisories.cursor' if turn_key and t_dir.is_dir() else None
+	if t_path_raw and None is not cur_p and (not _fast_is_link(cur_p)):
+		cur = _read_adv_cursor(cur_p)
+		same = t_path_raw == cur['t_path']
+		prev_off, prev_st, prev_co = (cur['t_offset'], cur['t_steps'], cur['t_comps']) if same else (0, 0, 0)
+		new_off, steps, kb, comps = _scan_transcript_delta(Path(t_path_raw), prev_off, prev_st, prev_co)
+		bucket = kb // _METER_STEP_KB
+		emit = (0 < bucket and bucket > cur['meter_bucket']) or (0 < comps and comps > cur['compactions'])
+		if emit or new_off != prev_off or (not same and 0 < new_off):
+			cur.update({'compactions': max(cur['compactions'], comps), 'meter_bucket': max(cur['meter_bucket'], bucket), 't_comps': comps, 't_offset': new_off, 't_path': t_path_raw, 't_steps': steps})
+			atomic_write_json_fast(cur_p, cur)
+		if emit:
+			r = f'Context Meter: steps={steps}, transcript_kb={kb}, compactions={comps}'
+	return r
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`drain_advisories_fast()`
+def _read_adv_cursor(cursor_p: Path) -> dict:
+	r = {'compactions': 0, 'lines': 0, 'meter_bucket': 0, 't_comps': 0, 't_offset': 0, 't_path': '', 't_steps': 0}
+	if cursor_p.is_file() and (not _fast_is_link(cursor_p)):
+		try:
+			parsed = json.loads(cursor_p.read_bytes().decode('utf-8'))
+			if isinstance(parsed, dict):
+				r = {'compactions': int(parsed.get('compactions') or 0), 'lines': int(parsed.get('lines') or 0), 'meter_bucket': int(parsed.get('meter_bucket') or 0), 't_comps': int(parsed.get('t_comps') or 0), 't_offset': int(parsed.get('t_offset') or 0), 't_path': str(parsed.get('t_path') or ''), 't_steps': int(parsed.get('t_steps') or 0)}
+		except (OSError, ValueError):
+			pass
+	return r
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_maybe_meter_line()`
+def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tuple[int, int, int, int]:
+	r = (offset, steps, 0, comps)
+	try:
+		if tp.is_file() and (not _fast_is_link(tp)):
+			size = tp.stat().st_size
+			if size == offset:
+				r = (offset, steps, size // 1024, comps)
+			else:
+				if size < offset:
+					offset, steps, comps = (0, 0, 0)
+				with tp.open('rb') as fh:
+					fh.seek(offset)
+					new_off, new_st, new_co = _consume_transcript_stream(fh, offset, steps, comps)
+				r = (new_off, new_st, size // 1024, new_co)
+	except OSError:
+		r = (offset, steps, 0, comps)
+	return r
+# 2026-12-31
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
+# @used-by :func:`_maybe_meter_line()`
 # @used-by :func:`check_pre_invocation._fast_write_active_context()`
+# @used-by :func:`drain_advisories_fast()`
 def atomic_write_json_fast(target: Path, data: dict) -> None:
 	tmp = target.parent / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp'
 	flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
@@ -144,6 +257,42 @@ def atomic_write_json_fast(target: Path, data: dict) -> None:
 				pass
 	except OSError:
 		pass
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`format_covered_injection_fast()`
+# @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.drain()`
+def drain_advisories_fast(t_dir: Path, turn_key: str) -> list[dict]:
+	unseen: list[dict] = []
+	if turn_key and t_dir.is_dir():
+		safe = _adv_safe_key(turn_key)
+		adv_p, cur_p = (t_dir / f'{safe}-advisories.jsonl', t_dir / f'{safe}-advisories.cursor')
+		if adv_p.is_file() and (not _fast_is_link(adv_p)) and (not _fast_is_link(cur_p)):
+			try:
+				rows = [parsed for raw in adv_p.read_bytes().split(b'\n') if raw.strip() and isinstance((parsed := json.loads(raw.decode('utf-8'))), dict)]
+			except (OSError, UnicodeDecodeError, ValueError):
+				rows = []
+			cur = _read_adv_cursor(cur_p)
+			seen = max(0, int(cur.get('lines') or 0))
+			if seen < len(rows):
+				unseen = rows[seen:]
+				cur['lines'] = len(rows)
+				atomic_write_json_fast(cur_p, cur)
+	return unseen
+# 2026-12-31
+# "Implement AdvisoryBus with covered PreInvocation drain":
+# https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`check_pre_invocation._fast_ag_exit()`
+# @used-by :func:`try_fast_exit()`
+# @used-by tests/201–220/210.py::T210::t3
+# @used-by tests/201–220/210.py::T210::t4
+def format_covered_injection_fast(t_dir: Path, turn_key: str, t_path_raw: str='') -> dict:
+	rows = drain_advisories_fast(t_dir, turn_key)
+	parts = [f"[HARNESS ADVISORY] ({row.get('rule_id') or 'ADVISORY'}): {row.get('hint') or ''}" for row in rows if str(row.get('hint') or '').strip()]
+	meter = _maybe_meter_line(t_dir, turn_key, t_path_raw)
+	if meter:
+		parts.append(meter)
+	return {'injectSteps': [{'systemMessage': {'systemMessage': ' | '.join(parts)}}]} if parts else {}
 # @used-by :func:`check_pre_invocation._try_fast_exit()`
 def try_fast_exit(payload: dict, backend_override: Path | None, helpers: dict) -> dict | None:
 	raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
@@ -158,8 +307,11 @@ def try_fast_exit(payload: dict, backend_override: Path | None, helpers: dict) -
 			# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
 			# https://github.com/dmitry-ai/harness/issues/1299
 			p_status, real_id, step, (p_id, agent) = _fast_oc_session_step(db_p, raw_cid)
-			if 'primary' == p_status and None is not step and _fast_oc_primary_covered(root, backend, db_p, real_id, step, helpers):
-				r = {}
+			if 'primary' == p_status and None is not step and None is not (cov := _fast_oc_primary_covered(root, backend, db_p, real_id, step, helpers)):
+				# 2026-12-31
+				# "Implement AdvisoryBus with covered PreInvocation drain":
+				# https://github.com/dmitry-ai/harness/issues/1494
+				r = format_covered_injection_fast(cov[0], cov[1])
 			elif 'child' == p_status:
 				_fast_oc_write_child(root, (backend, db_p), (real_id, p_id, agent), helpers)
 				r = {}

@@ -185,7 +185,8 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 	return hashlib.sha256(raw).hexdigest()[:40]
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
-# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__format_begin_response()`
+# @used-by tests/201–220/210.py::T210::t6
 # @used-by tests/21–40/22.py::T22::t10
 # @used-by tests/21–40/22.py::T22::t11
 # @used-by tests/21–40/22.py::T22::t12
@@ -203,7 +204,15 @@ def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_i
 	# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
 	# https://github.com/dmitry-ai/harness/issues/1303
 	tail = _format_turn_begin_tail(canon_root, res, (turn_key, cid, platform))
-	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{tail}'}}]}
+	# 2026-12-31
+	# "Implement AdvisoryBus with covered PreInvocation drain":
+	# https://github.com/dmitry-ai/harness/issues/1494
+	advs = res.get('advisories') if isinstance(res.get('advisories'), list) else ()
+	adv_tail = ''
+	if advs:
+		from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
+		adv_tail = AdvisoryBus.format_advisory_tail(advs)
+	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{tail}{adv_tail}'}}]}
 # @used-by :func:`check_pre_invocation._latest_completed_user_step()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_step_and_target()`
 def dfh_latest_completed_user_step(conversations_dir: Path, conversation_id: str) -> int | None:

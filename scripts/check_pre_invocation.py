@@ -24,6 +24,7 @@ def _binding_violation_message(exc: ValueError, canon_root: Path, conversation_i
 	return dfh_binding_violation_message(exc, canon_root, conversation_id, backend)
 # @used-by :func:`_binding_violation_message()`
 # @used-by :func:`_expected_turn_key()`
+# @used-by :func:`_fast_ag_exit()`
 # @used-by :func:`_fast_write_active_context()`
 # @used-by :func:`_format_turn_begin_message()`
 # @used-by :func:`_is_tracked_and_non_umbrella()`
@@ -170,13 +171,15 @@ def _fast_path_from_raw(raw: str) -> Path:
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_ag_exit()`
-def _fast_primary_covered(root: Path, backend: Path, cid: str, t_path_raw: str='') -> bool:
+def _fast_primary_covered(root: Path, backend: Path, cid: str, t_path_raw: str='') -> tuple[Path, str] | None:
 	t_dir = _fast_default_turns_dir(root)
 	step = _fast_latest_user_step(backend, cid) if None is not t_dir else None
 	st = _fast_turn_covered(t_dir, backend, cid, step) if None is not t_dir and None is not step else None
-	if None is not st and None is not t_dir and None is not step and 'delivered' != st.get('status'):
-		_fast_sync_primary_pointer(root, t_dir, backend, cid, step, st, t_path_raw)
-	return None is not st
+	r: tuple[Path, str] | None = None
+	if None is not st and None is not t_dir and None is not step:
+		eff_dir = _fast_sync_primary_pointer(root, t_dir, backend, cid, step, st, t_path_raw) if 'delivered' != st.get('status') else t_dir
+		r = (eff_dir, str(st.get('key') or ''))
+	return r
 # @used-by :func:`_fast_ag_exit()`
 # @used-by :func:`_try_fast_exit()`
 def _fast_resolve_root(payload: dict) -> Path | None:
@@ -202,11 +205,12 @@ def _fast_summary_primary(backend: Path, cid: str) -> tuple[str, str, str]:
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_primary_covered()`
 # @used-by tests/81–100/81.py::T81::t1
-def _fast_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, cid: str, step: int, st: dict, t_path_raw: str) -> None:
+def _fast_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, cid: str, step: int, st: dict, t_path_raw: str) -> Path:
 	tk = str(st.get('key') or '')
 	h_raw = str(st['handed_off_to'].get('project_root') or '').strip() if 'handed_off' == st.get('status') and isinstance(st.get('handed_off_to'), dict) else ''
 	h_path = Path(h_raw).resolve() if h_raw else None
 	skip, h_dir, t_st, s_sig = _fast_handoff_target(t_dir, h_path, tk)
+	eff_dir = t_dir.resolve()
 	if not skip:
 		h_str, l_str = (str(h_path), str(t_dir.resolve())) if None is not h_path else (None, None)
 		eff_root, eff_dir = (h_path, h_dir.resolve()) if None is not h_dir and None is not h_path else (root.resolve(), t_dir.resolve())
@@ -215,6 +219,7 @@ def _fast_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, cid: str,
 		_fast_write_active_context(t_dir, cid, doc)
 		if None is not h_dir:
 			_fast_write_active_context(h_dir, cid, doc)
+	return eff_dir
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_primary_covered()`
 def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> dict | None:
@@ -343,8 +348,13 @@ def _fast_ag_exit(payload: dict, backend_override: Path | None) -> dict | None:
 			# https://github.com/dmitry-ai/harness/issues/1299
 			p_status, p_cid, ag = _fast_summary_primary(backend, cid)
 			# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
-			if 'primary' == p_status and _fast_primary_covered(root, backend, cid, t_path_raw):
-				r = {}
+			# 2026-12-31
+			# "Implement AdvisoryBus with covered PreInvocation drain":
+			# https://github.com/dmitry-ai/harness/issues/1494
+			if 'primary' == p_status and None is not (cov := _fast_primary_covered(root, backend, cid, t_path_raw)):
+				_ensure_scripts_on_path()
+				import pre_invocation_oc_fast
+				r = pre_invocation_oc_fast.format_covered_injection_fast(cov[0], cov[1], t_path_raw)
 			elif 'child' == p_status:
 				_fast_write_child_context(root, backend, cid, (p_cid, ag))
 				r = {}
@@ -375,6 +385,7 @@ def _turns_dir(canon_root: Path) -> Path:
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`git_fixture_cache._dispatch_hook()`
 # @used-by :func:`main()`
+# @used-by tests/201–220/210.py::T210::t5
 # @used-by tests/81–100/81.py::T81::t5
 # @used-by tests/81–100/81.py::T81::t6
 def evaluate_pre_invocation_payload(payload: dict, *, backend_override: Path | None=None) -> dict:

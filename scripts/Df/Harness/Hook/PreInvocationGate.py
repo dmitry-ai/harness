@@ -10,6 +10,7 @@ from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/201–220/210.py::T210::t8
 	# @used-by tests/21–40/26.py::T26::t1
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
@@ -56,10 +57,14 @@ class PreInvocationGate:
 					# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 					PreInvocationGate.__write_active_pointer(ctx, res)
 					# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
-					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id, platform=plat)
+					# 2026-12-31
+					# "Implement AdvisoryBus with covered PreInvocation drain":
+					# https://github.com/dmitry-ai/harness/issues/1494
+					r = PreInvocationGate.__format_begin_response(canon_root, res, conversation_id, plat)
 		return r
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/201–220/210.py::T210::t8
 	# @used-by tests/21–40/26.py::T26::t1
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()
@@ -70,6 +75,16 @@ class PreInvocationGate:
 		else:
 			r = self.__run_begin(ctx)
 		return r
+	# 2026-12-31
+	# "Implement AdvisoryBus with covered PreInvocation drain":
+	# https://github.com/dmitry-ai/harness/issues/1494
+	# @used-by :meth:`PreInvocationGate.__run_begin()`
+	@staticmethod
+	def __format_begin_response(canon_root: Path, res: dict, conversation_id: str, plat: str) -> dict:
+		from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
+		from Df.Harness.lib import journal as dfh_journal
+		advs = AdvisoryBus.drain(dfh_journal.dfh_turns_dir(canon_root, explicit_only=True), str(res['turn_key']))
+		return dfh_format_turn_begin_message(canon_root, {**res, 'advisories': advs} if advs else res, conversation_id=conversation_id, platform=plat)
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`PreInvocationGate.__sync_handed_off_pointer()`
