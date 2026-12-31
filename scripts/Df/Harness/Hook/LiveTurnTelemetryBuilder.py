@@ -300,6 +300,7 @@ class LiveTurnTelemetryBuilder:
 	# @used-by tests/221–240/222.py::T222::t3
 	# @used-by tests/221–240/222.py::T222::t4
 	# @used-by tests/221–240/222.py::T222::t6
+	# @used-by tests/221–240/225.py::T225::t6
 	@classmethod
 	def build(cls, turns_dir: Path, turn_key: str='', conversation_id: str='', *, runtime: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		tdir, rt = (Path(turns_dir), runtime if isinstance(runtime, Mapping) else {})

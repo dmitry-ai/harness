@@ -48,6 +48,7 @@ class AnswerPreparer:
 	# @used-by tests/21–40/37.py::T37::_make_preparer
 	# @used-by tests/21–40/37.py::T37::t9
 	# @used-by tests/221–240/225.py::T225::t4
+	# @used-by tests/221–240/225.py::T225::t6
 	# @used-by tests/61–80/66.py::T66::_mk_preparer
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops, self.pp = (_ops or {}, dfh_project_paths(root, exact_root=True))
@@ -316,7 +317,10 @@ class AnswerPreparer:
 		if self.value.get('primary_deliverables_sealed'):
 			from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
 			rc['sealed_primary_summary'] = BlockedReportScopeSpecification.sealed_primary_summary(self.value, self.turn, response=self.response)
-		self.value['readiness_check'] = rc
+		# 2026-12-31
+		# "Persist prepare_attempts and last_failed_prepare_gate in AnswerPreparer gate failures":
+		# https://github.com/dmitry-ai/harness/issues/1549
+		self.value.update({'last_failed_prepare_gate': gate_id, 'prepare_attempts': max(0, int(self.value.get('prepare_attempts') or 0)) + 1, 'readiness_check': rc})
 		persist_fn(self.path, self.value)
 		if None is cause:
 			raise ValueError(detail)
@@ -439,6 +443,7 @@ class AnswerPreparer:
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/221–240/225.py::T225::t4
+	# @used-by tests/221–240/225.py::T225::t6
 	# @used-by tests/61–80/66.py::T66::t5
 	def run(self) -> dict[str, Any]:
 		# 2026-12-31
