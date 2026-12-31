@@ -19,11 +19,14 @@ from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpeci
 from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+# 2026-12-31
+# "Route Magento sync store writes through atomic fsync streams":
+# https://github.com/dmitry-ai/harness/issues/1460
+from Df.Harness.lib.storage import dfh_replace_bytes, dfh_replace_stream
 import base64
 import gzip
 import json
 import os
-import shutil
 import tarfile
 import uuid
 # 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
@@ -40,6 +43,7 @@ class MagentoSnapshotReconciler:
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t8
 	# @used-by tests/1–20/17.py::T17::t5
+	# @used-by tests/201–220/202.py::T202::t3
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t2
 	# @used-by tests/21–40/38.py::T38::t4
@@ -225,6 +229,7 @@ class MagentoSnapshotReconciler:
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t8
+	# @used-by tests/201–220/202.py::T202::t3
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t2
 	# @used-by tests/21–40/38.py::T38::t6
@@ -256,7 +261,10 @@ class MagentoSnapshotReconciler:
 		for rel in res['missing']:
 			fpath = (dest / rel).resolve()
 			if fpath.is_file() and fpath.is_relative_to(dest):
-				fpath.write_text(WinAdaptationCatalog.apply_to_text(rel, fpath.read_text(encoding='utf-8', errors='replace')), encoding='utf-8', newline='\n')
+				# 2026-12-31
+				# "Route Magento sync store writes through atomic fsync streams":
+				# https://github.com/dmitry-ai/harness/issues/1460
+				dfh_replace_bytes(fpath, WinAdaptationCatalog.apply_to_text(rel, fpath.read_text(encoding='utf-8', errors='replace')).replace('\r\n', '\n').encode('utf-8'))
 				applied.append(rel)
 			else:
 				missing.append(rel)
@@ -344,13 +352,15 @@ class MagentoSnapshotReconciler:
 				if m.isdir():
 					target.mkdir(parents=True, exist_ok=True)
 				elif m.isfile():
-					target.parent.mkdir(parents=True, exist_ok=True)
-					src = tf.extractfile(m)
-					if None is not src:
-						# 2026-12-29
-						# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-						# https://github.com/dmitry-ai/harness/issues/1201
-						total_b = cls.__write_bounded_member(src, target, policy, (written + 1, total_b))
+					# 2026-12-31
+					# "Route Magento sync store writes through atomic fsync streams":
+					# https://github.com/dmitry-ai/harness/issues/1460
+					if None is not (src := tf.extractfile(m)):
+						with src:
+							# 2026-12-29
+							# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+							# https://github.com/dmitry-ai/harness/issues/1201
+							total_b = cls.__write_bounded_member(src, target, policy, (written + 1, total_b))
 						kept.add(clean.lower())
 						written += 1
 		return (written, seeded, kept)
@@ -427,8 +437,11 @@ class MagentoSnapshotReconciler:
 						rel_p = src_p.relative_to(local_dist)
 						tgt = (dest_res / rel_p).resolve()
 						if tgt.is_relative_to(dest_res) and '.git' not in {p.lower() for p in tgt.relative_to(dest_res).parts}:
-							tgt.parent.mkdir(parents=True, exist_ok=True)
-							shutil.copy2(src_p, tgt)
+							# 2026-12-31
+							# "Route Magento sync store writes through atomic fsync streams":
+							# https://github.com/dmitry-ai/harness/issues/1460
+							with src_p.open('rb') as src:
+								dfh_replace_stream(tgt, src)
 							kept.add(rel_p.as_posix().lower())
 							count += 1
 		return (count, kept)
@@ -460,11 +473,14 @@ class MagentoSnapshotReconciler:
 	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
 	@staticmethod
 	def __write_bounded_member(src: Any, target: Path, policy: SnapshotPolicySpecification, totals: tuple[int, int]) -> int:
-		cur_file, (total_files, cur_total) = (0, totals)
-		with target.open('wb') as out:
-			while chunk := src.read(65536):
-				cur_file, cur_total = (cur_file + len(chunk), cur_total + len(chunk))
-				if None is not (err := policy.check_budget(member_size=cur_file, total_files=total_files, total_bytes=cur_total)):
-					raise ValueError(err)
-				out.write(chunk)
-		return cur_total
+		# 2026-12-31
+		# "Route Magento sync store writes through atomic fsync streams":
+		# https://github.com/dmitry-ai/harness/issues/1460
+		state, total_files = ([0, totals[1]], totals[0])
+		# @used-by :meth:`MagentoSnapshotReconciler.__write_bounded_member()`
+		def _check(chunk: bytes) -> None:
+			state[0], state[1] = (state[0] + len(chunk), state[1] + len(chunk))
+			if None is not (err := policy.check_budget(member_size=state[0], total_files=total_files, total_bytes=state[1])):
+				raise ValueError(err)
+		dfh_replace_stream(target, src, on_chunk=_check, chunk_size=65536)
+		return state[1]

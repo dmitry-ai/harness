@@ -9,6 +9,10 @@ from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.VendorPathClassifier import VendorPathClassifier
 from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
+# 2026-12-31
+# "Route Magento sync store writes through atomic fsync streams":
+# https://github.com/dmitry-ai/harness/issues/1460
+from Df.Harness.lib.storage import dfh_replace_bytes
 import os
 import subprocess
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -26,6 +30,7 @@ class CoreBaselineStager:
 	# @used-by tests/101–120/104.py::T104::t7
 	# @used-by tests/101–120/104.py::T104::t8
 	# @used-by tests/101–120/104.py::T104::t9
+	# @used-by tests/201–220/202.py::T202::t2
 	def __init__(self, store_root: Path | str, config: MagentoProjectConfig, *, reference_provider: CleanCoreReferenceProvider | None=None, index_stage_fn: Callable[[Path, Mapping[str, bytes]], dict[str, str]] | None=None) -> None:
 		self.__store = Path(store_root).resolve()
 		self.__config = config
@@ -81,7 +86,10 @@ class CoreBaselineStager:
 		entries = {'.gitignore': eff_gi.encode('utf-8'), **{rel: blobs[rel] for rel in targets}}
 		try:
 			if gi_changed:
-				gi_path.write_bytes(entries['.gitignore'])
+				# 2026-12-31
+				# "Route Magento sync store writes through atomic fsync streams":
+				# https://github.com/dmitry-ai/harness/issues/1460
+				dfh_replace_bytes(gi_path, entries['.gitignore'])
 				wrote_gi = True
 			oids = self.__stage_fn(self.__store, entries)
 		except (OSError, subprocess.SubprocessError, ValueError) as exc:
@@ -102,6 +110,7 @@ class CoreBaselineStager:
 	# @used-by tests/101–120/104.py::T104::t7
 	# @used-by tests/101–120/104.py::T104::t8
 	# @used-by tests/101–120/104.py::T104::t9
+	# @used-by tests/201–220/202.py::T202::t2
 	def stage_baseline(self, rel_paths: Sequence[str], *, sort_gitignore: bool=False) -> dict[str, Any]:
 		targets, errs = self.__normalize_targets(rel_paths)
 		old_gi, eff_gi, gi_errs = self.__prepare_gitignore(targets, sort_gitignore=sort_gitignore)
@@ -160,7 +169,10 @@ class CoreBaselineStager:
 	@staticmethod
 	def __rollback_gitignore(gi_path: Path, old_bytes: bytes, errs: list[str]) -> None:
 		try:
-			gi_path.write_bytes(old_bytes)
+			# 2026-12-31
+			# "Route Magento sync store writes through atomic fsync streams":
+			# https://github.com/dmitry-ai/harness/issues/1460
+			dfh_replace_bytes(gi_path, old_bytes)
 		except OSError as rb_exc:
 			errs.append(f'GITIGNORE_ROLLBACK_FAILED: {rb_exc}')
 	# 2026-12-28

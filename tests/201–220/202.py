@@ -1,0 +1,132 @@
+# 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
+from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
+from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
+from Df.Apps.Magento.Sync.CoreBaselineStager import CoreBaselineStager
+from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
+from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
+from Df.Harness.Config.AtomicWriter import AtomicWriter
+from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+from Df.Harness.lib import storage
+import atexit
+import io
+import json
+import os
+import shutil
+import tarfile
+import tempfile
+import unittest
+# 2026-12-31
+# "Route Magento sync store writes through atomic fsync streams":
+# https://github.com/dmitry-ai/harness/issues/1460
+class T202(unittest.TestCase):
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t202_')).resolve()
+	atexit.register(shutil.rmtree, _TMP, True)
+	# 2026-12-31
+	# "Route Magento sync store writes through atomic fsync streams":
+	# https://github.com/dmitry-ai/harness/issues/1460
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		d = self._TMP / 't1'
+		dst = d / 'sub/out.bin'
+		seen_chunks: list[int] = []
+		storage.dfh_replace_stream(dst, io.BytesIO(b'hello world'), on_chunk=lambda c: seen_chunks.append(len(c)), chunk_size=5)
+		self.assertEqual((b'hello world', [5, 5, 1]), (dst.read_bytes(), seen_chunks))
+		# @used-by :meth:`T202.t1()`
+		def _boom(chunk: bytes) -> None:
+			if chunk:
+				raise ValueError('budget boom')
+		with self.assertRaises(ValueError):
+			storage.dfh_replace_stream(dst, io.BytesIO(b'corrupted'), on_chunk=_boom, chunk_size=4)
+		self.assertEqual((b'hello world', ['out.bin']), (dst.read_bytes(), sorted((p.name for p in dst.parent.iterdir()))))
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}), patch('Df.Harness.Config.AtomicWriter.os.fsync') as m_sync:
+			storage.dfh_replace_stream(dst, io.BytesIO(b'synced'))
+		self.assertEqual((b'synced', 1), (dst.read_bytes(), m_sync.call_count))
+	# 2026-12-31
+	# "Route Magento sync store writes through atomic fsync streams":
+	# https://github.com/dmitry-ai/harness/issues/1460
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		store, ref_root, cfg = self._seed_store(self._TMP / 't2')
+		clean_get = self._php("$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n")
+		(ref_root / '2.4.7-p4/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
+		(ref_root / '2.4.7-p4/lib/web/a.js').write_bytes(b'a\n')
+		unsorted = '*\n!*/\n# 2026-12-31 Dmitrii Fediuk https://github.com/o/r/issues/2\n!/pub/get.php\n# 2026-12-31 Dmitrii Fediuk https://github.com/o/r/issues/1\n!/lib/web/a.js'
+		(store / '.gitignore').write_text(unsorted, encoding='utf-8', newline='\n')
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T202.t2()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append(Path(path).resolve())
+			orig_init(inst, path, data, mode=mode)
+		prov = CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root)
+		with patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			res_win = WinAdaptationCatalog.apply_to_store(store, prov)
+			res_st = CoreBaselineStager(store, cfg, reference_provider=prov, index_stage_fn=lambda _r, _e: (_ for _ in ()).throw(OSError('stage boom'))).stage_baseline(('lib/web/a.js',), sort_gitignore=True)
+		self.assertTrue(['pub/get.php'] == res_win['applied'] and (not res_st['valid']) and unsorted == (store / '.gitignore').read_text(encoding='utf-8'))
+		self.assertTrue((store / 'pub/get.php').resolve() in seen and 2 <= seen.count((store / '.gitignore').resolve()))
+	# 2026-12-31
+	# "Route Magento sync store writes through atomic fsync streams":
+	# https://github.com/dmitry-ai/harness/issues/1460
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		store, ref_root, cfg = self._seed_store(self._TMP / 't3')
+		root, clean_get = (store.parent, self._php("$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"))
+		(ref_root / '2.4.7-p4/vendor/magento/module-email/Base.php').write_bytes(self._php('$b = 1;\n').encode('utf-8'))
+		inv = {'core_version': '2.4.7-p4', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+		tar_gz = self._make_tar_gz({'./composer.lock': (store / 'composer.lock').read_bytes(), './pub/get.php': clean_get.encode('utf-8')})
+		tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (on_chunk(tar_gz), (0, '', False))[1])
+		stream_paths, byte_paths = ([], [])
+		orig_s, orig_b = (storage.dfh_replace_stream, storage.dfh_replace_bytes)
+		# @used-by :meth:`T202.t3()`
+		def _s_spy(path: Path, src, *, on_chunk=None, chunk_size: int=65536) -> None:
+			stream_paths.append(Path(path).resolve())
+			orig_s(path, src, on_chunk=on_chunk, chunk_size=chunk_size)
+		# @used-by :meth:`T202.t3()`
+		def _b_spy(path: Path, data: bytes) -> None:
+			byte_paths.append(Path(path).resolve())
+			orig_b(path, data)
+		with patch('Df.Apps.Magento.Sync.MagentoSnapshotReconciler.dfh_replace_stream', side_effect=_s_spy), patch('Df.Apps.Magento.Sync.MagentoSnapshotReconciler.dfh_replace_bytes', side_effect=_b_spy):
+			res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(dry_run=False, mode='delta', reconcile_gitignore=False))
+		self.assertTrue(res['valid'] and 1 == res['seeded_files'] and (store / 'vendor/magento/module-email/Base.php').resolve() in stream_paths and (store / 'pub/get.php').resolve() in stream_paths and (store / 'pub/get.php').resolve() in byte_paths)
+	# 2026-12-31
+	# "Route Magento sync store writes through atomic fsync streams":
+	# https://github.com/dmitry-ai/harness/issues/1460
+	# @used-by :meth:`T202.t3()`
+	@staticmethod
+	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
+			for name, data in files.items():
+				info = tarfile.TarInfo(name=name)
+				info.size = len(data)
+				tf.addfile(info, io.BytesIO(data))
+		return buf.getvalue()
+	# 2026-12-31
+	# "Route Magento sync store writes through atomic fsync streams":
+	# https://github.com/dmitry-ai/harness/issues/1460
+	# @used-by :meth:`T202.t2()`
+	# @used-by :meth:`T202.t3()`
+	@staticmethod
+	def _php(body: str) -> str:
+		return '<' + '?php\n' + body
+	# 2026-12-31
+	# "Route Magento sync store writes through atomic fsync streams":
+	# https://github.com/dmitry-ai/harness/issues/1460
+	# @used-by :meth:`T202.t2()`
+	# @used-by :meth:`T202.t3()`
+	@staticmethod
+	def _seed_store(root: Path) -> tuple[Path, Path, MagentoProjectConfig]:
+		store, ref_root = (root / 'store', root / 'm2v')
+		ref_v = ref_root / '2.4.7-p4'
+		for d in (root / 'ꘖ/apps/magento', store / 'lib/web', store / 'pub', store / 'vendor/magento/module-email', ref_v / 'lib/web', ref_v / 'pub', ref_v / 'vendor/magento/module-email'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / 'ꘖ/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
+		lock = json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}, {'name': 'magento/module-email', 'version': '101.0.0'}]})
+		(store / 'composer.lock').write_text(lock, encoding='utf-8')
+		(ref_v / 'composer.lock').write_text(lock, encoding='utf-8')
+		return (store, ref_root, MagentoProjectConfig.load(root))

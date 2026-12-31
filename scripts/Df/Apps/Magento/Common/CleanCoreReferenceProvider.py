@@ -46,6 +46,7 @@ class CleanCoreReferenceProvider:
 	# @used-by tests/1–20/16.py::T16::t2
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t9
+	# @used-by tests/201–220/202.py::T202::t2
 	# @used-by tests/21–40/38.py::T38::t3
 	# @used-by tests/61–80/69.py::T69::t11
 	# @used-by tests/61–80/69.py::T69::t12

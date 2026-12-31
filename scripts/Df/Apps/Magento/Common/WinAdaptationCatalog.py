@@ -6,6 +6,10 @@ from typing import Any
 # 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 from Df.Apps.Magento.Common.MagentoMonorepoPathMapper import MagentoMonorepoPathMapper
 from Df.Apps.Magento.Common.WinAdaptationRecipes import WinAdaptationRecipes
+# 2026-12-31
+# "Route Magento sync store writes through atomic fsync streams":
+# https://github.com/dmitry-ai/harness/issues/1460
+from Df.Harness.lib.storage import dfh_replace_bytes
 # 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 class WinAdaptationCatalog:
 	CANONICAL_PATHS = ('pub/get.php', 'setup/src/Magento/Setup/Module/Di/Code/Reader/ClassesScanner.php', 'vendor/magento/framework/Image/Adapter/Gd2.php', 'vendor/magento/framework/Interception/PluginListGenerator.php', 'vendor/magento/framework/View/Element/Template/File/Validator.php', 'vendor/magento/module-catalog/Model/View/Asset/Image.php')
@@ -38,8 +42,10 @@ class WinAdaptationCatalog:
 			target = (root / rel).resolve()
 			r = 'unmatched'
 			if target.is_relative_to(root):
-				target.parent.mkdir(parents=True, exist_ok=True)
-				target.write_text(adapted, encoding='utf-8', newline='\n')
+				# 2026-12-31
+				# "Route Magento sync store writes through atomic fsync streams":
+				# https://github.com/dmitry-ai/harness/issues/1460
+				dfh_replace_bytes(target, adapted.replace('\r\n', '\n').encode('utf-8'))
 				r = 'applied'
 		elif cls.matches_canonical_adaptation(rel, adapted, clean_text=clean, allow_pre_adapted_clean=True):
 			r = 'already_adapted'
@@ -136,6 +142,7 @@ class WinAdaptationCatalog:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__apply_adaptations()`
 	# @used-by tests/1–20/12.py::T12::t8
+	# @used-by tests/201–220/202.py::T202::t2
 	# @used-by tests/21–40/39.py::T39::t1
 	# @used-by tests/61–80/69.py::T69::t10
 	@classmethod

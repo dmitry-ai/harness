@@ -1,5 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-31
+# "Route Magento sync store writes through atomic fsync streams":
+# https://github.com/dmitry-ai/harness/issues/1460
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -241,6 +245,10 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
 # @used-by :func:`agent_tools.storage.replace_bytes()`
 # @used-by :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.load()`
+# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__apply_one()`
+# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__rollback_gitignore()`
+# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__stage_all()`
+# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__apply_adaptations()`
 # @used-by :meth:`Df.Apps.Magento.Verify.IdeaPluginPruner.IdeaPluginPruner.__write_disabled_file()`
 # @used-by :meth:`Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox.MagentoWorktreeAnalysisSandbox.__copy_idea_metadata()`
 # @used-by :meth:`Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox.MagentoWorktreeAnalysisSandbox.prepare_idea_sandbox()`
@@ -308,9 +316,19 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by tests/121–140/129.py::T129::t12
 # @used-by tests/121–140/129.py::T129::t13
 # @used-by tests/121–140/139.py
+# @used-by tests/201–220/202.py::T202::t3
 # @used-by tests/41–60/59.py::T59::t11
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
+# 2026-12-31
+# "Route Magento sync store writes through atomic fsync streams":
+# https://github.com/dmitry-ai/harness/issues/1460
+# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__seed_delta_baseline()`
+# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__write_bounded_member()`
+# @used-by tests/201–220/202.py::T202::t1
+# @used-by tests/201–220/202.py::T202::t3
+def dfh_replace_stream(path: Path, src: Any, *, on_chunk: Callable[[bytes], Any] | None=None, chunk_size: int=65536) -> None:
+	AtomicWriter.replace_stream(path, src, on_chunk=on_chunk, chunk_size=chunk_size)
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
 # @used-by :func:`agent_tools.storage.write_immutable_bytes()`

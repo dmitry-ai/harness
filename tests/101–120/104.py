@@ -225,7 +225,10 @@ class T104(unittest.TestCase):
 		res = CoreBaselineStager(store, cfg, reference_provider=prov, index_stage_fn=_boom).stage_baseline(('lib/web/a.js',), sort_gitignore=True)
 		self.assertTrue((not res['valid']) and any(('timed out' in e for e in res['errors'])) and unsorted == (store / '.gitignore').read_text(encoding='utf-8'))
 		seen_calls: list[list[str]] = []
-		with patch.object(Path, 'write_bytes', side_effect=OSError('disk full')):
+		# 2026-12-31
+		# "Route Magento sync store writes through atomic fsync streams":
+		# https://github.com/dmitry-ai/harness/issues/1460
+		with patch.object(cbs_mod, 'dfh_replace_bytes', side_effect=OSError('disk full')):
 			r_wr = CoreBaselineStager(store, cfg, reference_provider=prov, index_stage_fn=lambda _r, ents: (seen_calls.append(list(ents)), {})[1]).stage_baseline(('lib/web/a.js',), sort_gitignore=True)
 		self.assertTrue((not r_wr['valid']) and any(('disk full' in e for e in r_wr['errors'])) and [] == seen_calls)
 	# 2026-12-28

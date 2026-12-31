@@ -53,6 +53,7 @@ class SshPosixTransport:
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t17
 	# @used-by tests/1–20/7.py::T7::t5
+	# @used-by tests/201–220/202.py::T202::t3
 	# @used-by tests/21–40/30.py::T30::_make_stub_orch
 	# @used-by tests/21–40/30.py::T30::t10
 	# @used-by tests/21–40/30.py::T30::t12
