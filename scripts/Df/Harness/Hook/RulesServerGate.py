@@ -7,6 +7,7 @@ class RulesServerGate:
 	# @used-by tests/201–220/209.py::T209::t4
 	# @used-by tests/201–220/209.py::T209::t8
 	# @used-by tests/201–220/216.py::T216::t7
+	# @used-by tests/201–220/217.py::T217::t3
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
@@ -93,6 +94,7 @@ class RulesServerGate:
 	# @used-by tests/201–220/209.py::T209::t4
 	# @used-by tests/201–220/209.py::T209::t8
 	# @used-by tests/201–220/216.py::T216::t7
+	# @used-by tests/201–220/217.py::T217::t3
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13

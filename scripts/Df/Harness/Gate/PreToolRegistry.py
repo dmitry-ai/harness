@@ -46,7 +46,10 @@ class PreToolRegistry:
 		# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 		'markdown_slop': frozenset({'edit_file', 'write_file'}),
 		# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-		'on_demand_rule_read': frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'}),
+		# 2026-12-31
+		# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+		# https://github.com/dmitry-ai/harness/issues/1520
+		'on_demand_rule_read': frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'}) | ShellCallNormalizer.SHELL_TOOLS,
 		# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 		'review_prompt': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
@@ -117,6 +120,10 @@ class PreToolRegistry:
 	# @used-by tests/201–220/209.py::T209::t7
 	# @used-by tests/201–220/216.py::T216::t4
 	# @used-by tests/201–220/216.py::T216::t5
+	# @used-by tests/201–220/217.py::T217::t2
+	# @used-by tests/201–220/217.py::T217::t3
+	# @used-by tests/201–220/217.py::T217::t4
+	# @used-by tests/201–220/217.py::T217::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -307,6 +314,10 @@ class PreToolRegistry:
 	# @used-by tests/201–220/209.py::T209::t7
 	# @used-by tests/201–220/216.py::T216::t4
 	# @used-by tests/201–220/216.py::T216::t5
+	# @used-by tests/201–220/217.py::T217::t2
+	# @used-by tests/201–220/217.py::T217::t3
+	# @used-by tests/201–220/217.py::T217::t4
+	# @used-by tests/201–220/217.py::T217::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -542,6 +553,7 @@ class PreToolRegistry:
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
 	# @used-by tests/201–220/209.py::T209::t4
 	# @used-by tests/201–220/216.py
+	# @used-by tests/201–220/217.py
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py

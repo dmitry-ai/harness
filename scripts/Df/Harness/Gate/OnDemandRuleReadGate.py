@@ -3,19 +3,45 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+# https://github.com/dmitry-ai/harness/issues/1520
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 # 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 class OnDemandRuleReadGate:
 	CODE_RULE_ID = 'rules/11-code-formatting.md'
 	NAME = 'ON-DEMAND-RULE-READ-GATE'
 	PRIORITY = 12
-	TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
+	# 2026-12-31
+	# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+	# https://github.com/dmitry-ai/harness/issues/1520
+	TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'}) | ShellCallNormalizer.SHELL_TOOLS
 	__DIR_ARG_KEYS = ('Cwd', 'DirectoryPath', 'workdir')
 	__MARKUP_SUFFIXES = frozenset({'.htm', '.html', '.ini', '.json', '.less', '.phtml', '.xml'})
 	__META_DIR_SEGMENTS = frozenset({'.agents', '.codex', '.gemini', '.git', 'ꘖ', 'ꙮ'})
 	__PATCH_FILE_PREFIXES = ('*** Add File:', '*** Delete File:', '*** Move to:', '*** Update File:')
 	__PATCH_KEYS = ('diff', 'input', 'patch', 'patchText')
-	__SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
+	__SHELL_TOOLS = ShellCallNormalizer.SHELL_TOOLS
 	__WRITE_PATH_KEYS = ('AbsolutePath', 'FilePath', 'Path', 'TargetFile', 'filePath', 'file_path', 'path')
+	# 2026-12-31
+	# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+	# https://github.com/dmitry-ai/harness/issues/1520
+	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
+	@classmethod
+	def __build_advisory(cls, binding: Mapping[str, Any], missing: list[str], wm: int, primary: Path) -> dict[str, Any]:
+		card = cls.__format_rule_card(missing, primary)
+		scope = f"child:{binding.get('actor_id') or binding.get('session_id') or ''}" if binding.get('is_child') else 'primary'
+		b_snap, m_snap = (dict(binding), sorted(missing))
+		ov = f"{scope}:{wm}:{','.join(m_snap)}"
+		return {'advisory': {'hint': card, 'on_allow': lambda b=b_snap, m=m_snap, w=wm: cls.__credit_missing(b, m, w), 'override_reason': ov, 'rule_id': cls.NAME}, 'decision': 'allow', 'reason': f'[HARNESS HINT] ({cls.NAME}): {card}'}
+	# 2026-12-31
+	# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+	# https://github.com/dmitry-ai/harness/issues/1520
+	# @used-by :meth:`OnDemandRuleReadGate.__build_advisory()`
+	@staticmethod
+	def __credit_missing(binding: Mapping[str, Any], rule_ids: list[str], watermark: int) -> None:
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		RuleReadWindowStore.from_binding(binding).record_reads(rule_ids, watermark=watermark)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.__resolve_base_cwd()`
 	@staticmethod
@@ -79,12 +105,18 @@ class OnDemandRuleReadGate:
 	@staticmethod
 	def __first_ws(ws: Any) -> str:
 		return next((u.strip() for u in ws if isinstance(u, str) and u.strip()), '') if isinstance(ws, (list, tuple)) else ''
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
-	@staticmethod
-	def __format_denial(missing: list[str], primary: Path) -> str:
-		paths = ', '.join(((primary / rid).as_posix() for rid in missing))
-		return f'ON-DEMAND-RULE-READ-GATE: Read required model_decision rule(s) in the current turn window before modifying code or running app deploy/sync: {paths}. Call read_file on the full rule file(s) without StartLine/EndLine/ByteOffset/offset/limit (or run worktree-begin --include-code-rules for code formatting), or obtain a SCOPE-1 grant on gate.on_demand_rule_read.'
+	# 2026-12-31
+	# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+	# https://github.com/dmitry-ai/harness/issues/1520
+	# @used-by :meth:`OnDemandRuleReadGate.__build_advisory()`
+	@classmethod
+	def __format_rule_card(cls, missing: list[str], primary: Path) -> str:
+		items: list[str] = []
+		for rid in missing:
+			fp = primary / rid
+			heads = cls.__rule_headings(fp)
+			items.append(f'{fp.as_posix()} [{heads}]' if heads else fp.as_posix())
+		return f"Auto-credited required model_decision rule(s): {'; '.join(items)}."
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.__is_full_rule_read()`
 	@staticmethod
@@ -129,14 +161,17 @@ class OnDemandRuleReadGate:
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
 	@classmethod
-	def __missing_required_rules(cls, binding: Mapping[str, Any], reqs: list[str]) -> list[str]:
+	def __missing_required_rules(cls, binding: Mapping[str, Any], reqs: list[str]) -> tuple[list[str], int]:
 		# 2026-12-27
 		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 		# https://github.com/dmitry-ai/harness/issues/1112
 		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
 		store = RuleReadWindowStore.from_binding(binding)
 		wm = store.watermark(binding)
-		return [rid for rid in reqs if not store.has_read(rid, watermark=wm)]
+		# 2026-12-31
+		# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+		# https://github.com/dmitry-ai/harness/issues/1520
+		return ([rid for rid in reqs if not store.has_read(rid, watermark=wm)], wm)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
 	@classmethod
@@ -189,6 +224,23 @@ class OnDemandRuleReadGate:
 			dp = Path(arg_d)
 			base = (base / dp).resolve() if None is not base and (not dp.is_absolute()) else dp.resolve()
 		return base
+	# 2026-12-31
+	# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+	# https://github.com/dmitry-ai/harness/issues/1520
+	# @used-by :meth:`OnDemandRuleReadGate.__format_rule_card()`
+	@staticmethod
+	def __rule_headings(path: Path) -> str:
+		heads: list[str] = []
+		if path.is_file():
+			try:
+				for ln in path.read_text(encoding='utf-8-sig', errors='replace').splitlines():
+					if ln.startswith('## '):
+						heads.append(ln[3:].strip())
+						if 4 <= len(heads):
+							break
+			except OSError:
+				heads = []
+		return ', '.join(heads)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.__is_governed_code_path()`
 	@staticmethod
@@ -218,6 +270,8 @@ class OnDemandRuleReadGate:
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :func:`agent_tools.gates.on_demand_rule_read.check()`
+	# @used-by tests/201–220/217.py::T217::t1
+	# @used-by tests/201–220/217.py::T217::t5
 	# @used-by tests/41–60/55.py::T55::t10
 	# @used-by tests/41–60/55.py::T55::t2
 	# @used-by tests/41–60/55.py::T55::t3
@@ -230,8 +284,8 @@ class OnDemandRuleReadGate:
 	# @used-by tests/81–100/98.py::T98::t6
 	# @used-by tests/81–100/98.py::T98::t9
 	@classmethod
-	def check_pre_tool(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any] | None=None, *, primary: Path | None=None) -> str | None:
-		r: str | None = None
+	def check_pre_tool(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any] | None=None, *, primary: Path | None=None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
 		if isinstance(payload, Mapping) and payload:
 			prim = cls.resolve_primary(primary)
 			cwd = cls.__resolve_base_cwd(args, payload)
@@ -242,9 +296,12 @@ class OnDemandRuleReadGate:
 			if reqs:
 				from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
 				binding = RuleReadWindowStore.resolve_actor_binding(payload)
-				missing = cls.__missing_required_rules(binding, reqs) if None is not binding else []
-				if missing:
-					r = cls.__format_denial(missing, prim)
+				# 2026-12-31
+				# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+				# https://github.com/dmitry-ai/harness/issues/1520
+				missing, wm = cls.__missing_required_rules(binding, reqs) if None is not binding else ([], 0)
+				if missing and None is not binding:
+					r = cls.__build_advisory(binding, missing, wm, prim)
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by tests/41–60/55.py::T55::t9
@@ -256,8 +313,13 @@ class OnDemandRuleReadGate:
 		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
 		return RuleReadWindowStore.current_watermark(turns_dir, turn_key, binding=binding)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by tests/201–220/217.py::T217::t1
+	# @used-by tests/201–220/217.py::T217::t2
+	# @used-by tests/201–220/217.py::T217::t3
+	# @used-by tests/201–220/217.py::T217::t5
 	# @used-by tests/41–60/55.py::T55::t1
 	# @used-by tests/41–60/55.py::T55::t10
+	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/41–60/55.py::T55::t5
 	# @used-by tests/41–60/55.py::T55::t8
 	# @used-by tests/41–60/55.py::T55::t9

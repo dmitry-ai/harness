@@ -194,12 +194,14 @@ class T55(unittest.TestCase):
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(StageAdapter, 'refresh_on_pre_tool_denial', return_value=None):
 				with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None):
 					with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
-						d_blk = reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)
-						self.assertEqual('deny', d_blk['decision'])
-						self.assertIn('ON-DEMAND-RULE-READ-GATE', d_blk['reason'])
-					grant = TurnAspectPolicy(grants={'gate.on_demand_rule_read': frozenset({'code_file'})}, policy_sha256='g-odr')
-					with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=grant):
-						self.assertEqual('allow', reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)['decision'])
+						# 2026-12-31
+						# "Convert OnDemandRuleReadGate to atomic advisory auto-credit":
+						# https://github.com/dmitry-ai/harness/issues/1520
+						d_adv = reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)
+						self.assertTrue('allow' == d_adv['decision'] and '[HARNESS HINT]' in d_adv['reason'] and 'ON-DEMAND-RULE-READ-GATE' in d_adv['reason'])
+						self.assertTrue(OnDemandRuleReadGate.has_rule_read(binding['turns_dir'], binding['turn_key'], 'rules/11-code-formatting.md', watermark=0))
+					with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+						self.assertEqual({'decision': 'allow'}, reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False))
 				with patch.object(PreToolRegistry, 'discover', return_value=[]):
 					self.assertEqual('allow', reg.run('read_file', {'Path': str(prim / 'rules/11-code-formatting.md')}, pay, record_stall=False)['decision'])
 				with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):

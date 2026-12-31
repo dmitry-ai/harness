@@ -172,7 +172,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.revoke()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.record_allowed_write()`
 # @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__persist_cursor()`
-# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.record_read()`
+# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.record_reads()`
 # @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.record_denial()`
 # @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.record_progress()`
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
@@ -204,6 +204,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
 # @used-by tests/121–140/139.py
 # @used-by tests/141–160/153.py
+# @used-by tests/201–220/217.py::T217::t4
 # @used-by tests/41–60/55.py::T55::t8
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):
@@ -283,7 +284,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Gate.QuotaCachePolicy.QuotaCachePolicy.record_pivot_breach()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__update_locked()`
 # @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__persist_cursor()`
-# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.record_read()`
+# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.record_reads()`
 # @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__write_state()`
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__query_and_cache_quota()`
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
