@@ -11,6 +11,10 @@ from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconc
 from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+# 2026-12-31
+# "Persist SuiteProfiler JSON output atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1461
+from Df.Harness.Perf.SuiteProfiler import SuiteProfiler
 from Df.Harness.lib import storage
 import atexit
 import io
@@ -92,6 +96,21 @@ class T202(unittest.TestCase):
 		with patch('Df.Apps.Magento.Sync.MagentoSnapshotReconciler.dfh_replace_stream', side_effect=_s_spy), patch('Df.Apps.Magento.Sync.MagentoSnapshotReconciler.dfh_replace_bytes', side_effect=_b_spy):
 			res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(dry_run=False, mode='delta', reconcile_gitignore=False))
 		self.assertTrue(res['valid'] and 1 == res['seeded_files'] and (store / 'vendor/magento/module-email/Base.php').resolve() in stream_paths and (store / 'pub/get.php').resolve() in stream_paths and (store / 'pub/get.php').resolve() in byte_paths)
+	# 2026-12-31
+	# "Persist SuiteProfiler JSON output atomically via dfh_replace_bytes":
+	# https://github.com/dmitry-ai/harness/issues/1461
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		out_f = (self._TMP / 't4/prof.json').resolve()
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T202.t4()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path).resolve(), data))
+			orig_init(inst, path, data, mode=mode)
+		args = SimpleNamespace(cprofile=False, cprofile_top=5, module=[], module_timeout=10.0, output=out_f, pattern='*.py', target=self._TMP, top=5, workers=1)
+		with patch.object(SuiteProfiler, 'profile', return_value={'valid': True}), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			rep = SuiteProfiler.run_cli(args)
+		self.assertTrue(out_f.as_posix() == rep['output_file'] and [out_f] == [p for p, _ in seen] and json.loads(out_f.read_text(encoding='utf-8'))['valid'])
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460

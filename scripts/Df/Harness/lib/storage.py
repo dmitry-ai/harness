@@ -299,6 +299,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__write_doc()`
+# @used-by :meth:`Df.Harness.Perf.SuiteProfiler.SuiteProfiler.run_cli()`
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__upsert_jsonl()`
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.write_bundle()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__upsert_project_file()`

@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.TestRunner.SuiteRunner import SuiteRunner
 from Df.Harness.lib.cli import dfh_default_workers
+# 2026-12-31
+# "Persist SuiteProfiler JSON output atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1461
+from Df.Harness.lib.storage import dfh_replace_bytes
 import json
 import os
 import platform
@@ -124,12 +128,15 @@ class SuiteProfiler:
 			lines.append(f"TopFile: {item['file']} run_s={item['run_s']} ({item['share_pct']}%) tests={item['tests_run']} popen={item['popen_count']}/{item['popen_s']}s")
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`agent_tools.perf.suite_profiler.run_perf_profile_cli()`
+	# @used-by tests/201–220/202.py::T202::t4
 	@staticmethod
 	def run_cli(args) -> dict[str, Any]:
 		report = SuiteProfiler(args.target, workers=args.workers, module_timeout=args.module_timeout, pattern=args.pattern, modules=args.module, enable_cprofile=bool(args.cprofile), top_n=args.top, cprofile_top=args.cprofile_top).profile()
 		if None is not args.output:
 			out_p = Path(args.output).resolve()
-			out_p.parent.mkdir(parents=True, exist_ok=True)
-			out_p.write_text(json.dumps(report, ensure_ascii=False, indent='\t') + '\n', encoding='utf-8')
+			# 2026-12-31
+			# "Persist SuiteProfiler JSON output atomically via dfh_replace_bytes":
+			# https://github.com/dmitry-ai/harness/issues/1461
+			dfh_replace_bytes(out_p, (json.dumps(report, ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
 			report['output_file'] = out_p.as_posix()
 		return report
