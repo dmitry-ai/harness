@@ -40,6 +40,7 @@ class ShellCallNormalizer:
 	# https://github.com/dmitry-ai/harness/issues/1491
 	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @used-by :meth:`Df.Harness.Aspect.FailfastMutator.FailfastMutator.mutate()`
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
@@ -63,6 +64,7 @@ class ShellCallNormalizer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`

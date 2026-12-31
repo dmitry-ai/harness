@@ -319,6 +319,7 @@ class CommandParser:
 	@staticmethod
 	def expand_local_vars(command: str) -> str:
 		return LocalBindingResolver().expand_text(command)
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__collect_gh_target_slugs()`
 	# @used-by :meth:`Df.Harness.Git.GitReadAudit.GitReadAudit.__has_opt_locks_env()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
 	# @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.parse_override()`

@@ -119,6 +119,7 @@ class AdvisoryBus:
 	# @used-by tests/201–220/220.py::T220::t3
 	# @used-by tests/201–220/220.py::T220::t4
 	# @used-by tests/201–220/220.py::T220::t5
+	# @used-by tests/221–240/237.py::T237::t5
 	@classmethod
 	def advisories_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}-advisories.jsonl'
@@ -154,6 +155,7 @@ class AdvisoryBus:
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__maybe_soft_redirect()`
 	# @used-by tests/201–220/210.py::T210::t2
 	@classmethod
 	def parse_override(cls, cmd: str, *, env: Mapping[str, str] | None=None) -> str:

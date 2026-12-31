@@ -216,6 +216,7 @@ class RepoOwnershipSpecification:
 				r = True
 				break
 		return r
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__collect_gh_target_slugs()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__extract_issue_slug()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`RepoOwnershipSpecification.__entry_matches_repo()`
@@ -276,6 +277,7 @@ class RepoOwnershipSpecification:
 	def governed_origin_slug(repo_root: Path, *, fallback_slug: str | None=None) -> str | None:
 		slug = RepoOwnershipSpecification.origin_slug(repo_root) or fallback_slug
 		return None if RepoOwnershipSpecification.is_upstream_readonly_repo(slug) else slug
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__maybe_soft_redirect()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_actions()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_dict()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
@@ -326,6 +328,7 @@ class RepoOwnershipSpecification:
 		explicit_slug, repo_root_raw, has_repo_root, _, pos_slug = RepoOwnershipSpecification.__scan_args_for_repo(args)
 		r = explicit_slug if None is not explicit_slug else pos_slug
 		return r if None is not r else RepoOwnershipSpecification.__resolve_origin_fallback(repo_root_raw, has_repo_root, payload)
+	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__collect_gh_target_slugs()`
 	# @used-by :meth:`RepoOwnershipSpecification.evaluate()`
 	@staticmethod
 	def resolve_target_repos(args: tuple[str, ...], *, payload: dict | None=None, facade_label: str='') -> list[str]:

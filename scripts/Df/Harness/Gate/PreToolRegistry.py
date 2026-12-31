@@ -36,7 +36,10 @@ class PreToolRegistry:
 		# "Remove shell command parsing from EpistemicConvergenceGate":
 		# https://github.com/dmitry-ai/harness/issues/1584
 		'epistemic_convergence': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
-		'external_write': frozenset({'run_command'}),
+		# 2026-12-31
+		# "Support read-only GraphQL and owned-repo soft-redirect in ExternalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1587
+		'external_write': ShellCallNormalizer.SHELL_TOOLS,
 		'git_write': frozenset({'run_command'}),
 		'issue_comment': frozenset({'write_file', 'edit_file'}),
 		'issue_first': frozenset({'run_command', 'write_file', 'edit_file'}),
@@ -155,6 +158,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/221–240/232.py
 	# @used-by tests/221–240/232.py::T232::t4
+	# @used-by tests/221–240/237.py::T237::t5
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -364,6 +368,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/221–240/232.py
 	# @used-by tests/221–240/232.py::T232::t4
+	# @used-by tests/221–240/237.py::T237::t5
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -606,6 +611,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/221–240/232.py
 	# @used-by tests/221–240/235.py::T235::t4
+	# @used-by tests/221–240/237.py
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py
