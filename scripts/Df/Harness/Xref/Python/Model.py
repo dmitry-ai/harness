@@ -1,6 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+# https://github.com/dmitry-ai/harness/issues/1568
+from Df.Harness.Xref.Python.CallGraphCache import CallGraphCache
 import ast
 import gc
 import os
@@ -13,6 +16,9 @@ class Model:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/1–20/1.py::T1::t7
+	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t8
+	# @used-by tests/81–100/87.py::T87::t9
 	def __init__(self, repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> None:
 		self.__repo_root, self.__overrides_map = (Path(repo_root).resolve(), overrides_map)
 	# @used-by :func:`agent_tools.xref.python_model.build_python_repo_index()`
@@ -20,17 +26,36 @@ class Model:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/1–20/1.py::T1::t7
-	def build_repo_index(self) -> dict:
-		idx = {'by_module': {}, 'classes': {}, 'files': {}, 'methods_by_name': {}, 'property_accessors': {}, 'repo_root': self.__repo_root, 'symbols': {}}
+	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t8
+	# @used-by tests/81–100/87.py::T87::t9
+	def build_repo_index(self, *, use_cache: bool=True) -> dict:
+		# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+		# https://github.com/dmitry-ai/harness/issues/1568
+		cache = CallGraphCache(self.__repo_root) if use_cache else None
+		idx = {'by_module': {}, 'cache': cache, 'classes': {}, 'files': {}, 'methods_by_name': {}, 'property_accessors': {}, 'repo_root': self.__repo_root, 'symbols': {}}
 		was_gc = gc.isenabled()
 		gc.disable()
 		try:
 			for rel, mod, src in Model.discover_files(self.__repo_root, overrides_map=self.__overrides_map):
-				Model.__register_file(rel, mod, src, idx)
+				finfo = cache.load_or_index((rel, mod), src, self.__stat_if_disk(rel), Model.index_file) if None is not cache else Model.index_file(rel, mod, src)
+				Model.__register_file(finfo, idx)
 		finally:
 			if was_gc:
 				gc.enable()
 		return idx
+	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+	# https://github.com/dmitry-ai/harness/issues/1568
+	# @used-by :meth:`Model.build_repo_index()`
+	def __stat_if_disk(self, rel: str) -> tuple[int, int] | None:
+		r: tuple[int, int] | None = None
+		if not (self.__overrides_map and rel in {Path(k).as_posix() for k in self.__overrides_map}):
+			try:
+				st = (self.__repo_root / rel).stat()
+				r = (st.st_mtime_ns, st.st_size)
+			except OSError:
+				r = None
+		return r
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`Model.__walk_class()`
 	@staticmethod
@@ -153,8 +178,10 @@ class Model:
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`Model.build_repo_index()`
 	@staticmethod
-	def __register_file(rel: str, mod: str, src: str, idx: dict) -> None:
-		finfo = Model.index_file(rel, mod, src)
+	def __register_file(finfo: dict, idx: dict) -> None:
+		# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+		# https://github.com/dmitry-ai/harness/issues/1568
+		rel, mod = (finfo['rel_path'], finfo['module'])
 		idx['files'][rel] = idx['by_module'][mod] = finfo
 		idx['classes'].update({f'{mod}.{cqn}': {**ci, 'module': mod, 'rel_path': rel} for cqn, ci in finfo['classes'].items()})
 		for dinfo in finfo['defs']:
@@ -289,9 +316,11 @@ class Model:
 		args = getattr(node, 'args', None)
 		return {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, *(x for x in (args.vararg, args.kwarg) if x))} if isinstance(args, ast.arguments) else set()
 	# @used-by :func:`agent_tools.xref.python_model.index_python_file()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__scan_cached_files()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.build()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
-	# @used-by :meth:`Model.__register_file()`
+	# @used-by :meth:`Model.build_repo_index()`
 	@staticmethod
 	def index_file(rel_posix: str, module_name: str, source: str) -> dict:
 		src, is_pkg = (source or '', rel_posix.endswith(('/__init__.py', '/.py')) or rel_posix in ('__init__.py', '.py'))

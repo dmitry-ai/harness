@@ -326,6 +326,9 @@ class Syncer:
 	# @used-by :meth:`Df.Harness.Xref.Engine.Engine.check()`
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
+	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t8
+	# @used-by tests/81–100/87.py::T87::t9
 	@staticmethod
 	def check_repo(repo_root: Path, *, files: list[str] | None=None, overrides_map: dict[str, str] | None=None) -> dict:
 		repo_index = Model(repo_root, overrides_map=overrides_map).build_repo_index()

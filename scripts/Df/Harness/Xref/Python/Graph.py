@@ -3,6 +3,9 @@ from __future__ import annotations
 from typing import Any
 # 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
+# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+# https://github.com/dmitry-ai/harness/issues/1568
+from Df.Harness.Xref.Python.CallGraphCache import CallGraphCache
 from Df.Harness.Xref.Python.Model import Model
 from Df.Harness.Xref.Python.Overrides import Overrides
 from Df.Harness.Xref.Python.ScopeEnv import ScopeEnv
@@ -23,19 +26,34 @@ class Graph:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	# @used-by tests/1–20/1.py::T1::t10
+	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t8
+	# @used-by tests/81–100/87.py::T87::t9
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index, self.__res = (repo_index, TypeResolver(repo_index))
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	# @used-by tests/1–20/1.py::T1::t10
-	def build(self) -> dict[str, set[tuple[str, str]]]:
+	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t8
+	# @used-by tests/81–100/87.py::T87::t9
+	def build(self, *, use_cache: bool=True) -> dict[str, set[tuple[str, str]]]:
 		used_by: dict[str, set[tuple[str, str]]] = {}
 		was_gc = gc.isenabled()
 		gc.disable()
 		try:
-			for finfo in self.__repo_index['files'].values():
-				self.__scan_file_calls(finfo, used_by)
+			# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+			# https://github.com/dmitry-ai/harness/issues/1568
+			cache = self.__repo_index.get('cache') if use_cache else None
+			if None is not cache:
+				self.__scan_cached_files(cache, used_by)
+			else:
+				unh = [f for f in self.__repo_index['files'].values() if None is f['tree'] and None is f['syntax_error']]
+				if unh:
+					CallGraphCache.hydrate_closure(self.__repo_index, unh, Model.index_file)
+				for finfo in self.__repo_index['files'].values():
+					self.__scan_file_calls(finfo, used_by)
 			Graph.__add_uses_edges(self.__repo_index, used_by)
 			self.__add_override_and_test_edges(used_by)
 		finally:
@@ -197,6 +215,30 @@ class Graph:
 					if pname in unann and (not alat.is_empty()):
 						hm = ctx['hints'].setdefault(sk, {})
 						hm[pname] = hm.get(pname, TypeLattice.UNKNOWN).join(alat)
+	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+	# https://github.com/dmitry-ai/harness/issues/1568
+	# @used-by :meth:`Graph.build()`
+	def __scan_cached_files(self, cache: CallGraphCache, used_by: dict[str, set[tuple[str, str]]]) -> None:
+		mod_sigs = {m: f.get('_export_sig', '') for m, f in self.__repo_index['by_module'].items()}
+		dirty: list[dict] = []
+		for finfo in self.__repo_index['files'].values():
+			cached = cache.get_edges(finfo, mod_sigs)
+			if None is cached:
+				dirty.append(finfo)
+			else:
+				for tgt, ck, kd in cached:
+					Graph.__add_edge(used_by, tgt, ck, kd)
+		if dirty:
+			CallGraphCache.hydrate_closure(self.__repo_index, dirty, Model.index_file)
+			for finfo in dirty:
+				local_used: dict[str, set[tuple[str, str]]] = {}
+				self.__scan_file_calls(finfo, local_used)
+				for tgt, callers in local_used.items():
+					used_by.setdefault(tgt, set()).update(callers)
+				dep_mods = CallGraphCache.collect_dep_modules(finfo, self.__repo_index, local_used)
+				cache.put_edges(finfo, (dep_mods, CallGraphCache.compute_dep_sig(dep_mods, mod_sigs)), local_used)
+		cache.flush()
+	# @used-by :meth:`Graph.__scan_cached_files()`
 	# @used-by :meth:`Graph.build()`
 	def __scan_file_calls(self, finfo: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
 		if None is not finfo['tree']:
@@ -242,6 +284,7 @@ class Graph:
 	# @used-by :meth:`Graph.__link_descriptor_owners()`
 	# @used-by :meth:`Graph.__link_many()`
 	# @used-by :meth:`Graph.__record_all_exports()`
+	# @used-by :meth:`Graph.__scan_cached_files()`
 	@staticmethod
 	def __add_edge(used_by: dict[str, set[tuple[str, str]]], target_key: str, caller_key: str, caller_kind: str) -> None:
 		if target_key != caller_key:

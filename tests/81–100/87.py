@@ -1,5 +1,8 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+# https://github.com/dmitry-ai/harness/issues/1568
+from contextlib import closing
 # 2026-12-30
 # "Extract XrefChecker self-hosted Python blob into xref_self_host_runner.py":
 # https://github.com/dmitry-ai/harness/issues/1380
@@ -12,11 +15,21 @@ from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Gate.XrefChecker import XrefChecker
 from Df.Harness.Xref.Java.Syncer import Syncer as JavaSyncer
 from Df.Harness.Xref.Js.Syncer import Syncer as JsSyncer
+# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+# https://github.com/dmitry-ai/harness/issues/1568
+from Df.Harness.Xref.Python.CallGraphCache import CallGraphCache
+from Df.Harness.Xref.Python.Graph import Graph
+from Df.Harness.Xref.Python.Model import Model
+from Df.Harness.Xref.Python.ScopeEnv import ScopeEnv
 from Df.Harness.Xref.Python.Syncer import Syncer as PythonSyncer
 from Df.Harness.lib import xref_self_host_runner
 import Df
+# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+# https://github.com/dmitry-ai/harness/issues/1568
+import ast
 import io
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -141,3 +154,61 @@ class T87(unittest.TestCase):
 				self.assertEqual(['A.java'], JavaSyncer(root).sync(apply=True)['changed_files'])
 			self.assertEqual([root / 'a.py', root / 'a.js', root / 'A.java'], [p for p, _ in seen])
 			self.assertTrue(all((b'\r' not in raw for _, raw in seen)))
+	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+	# https://github.com/dmitry-ai/harness/issues/1568
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = self._seed_py_repo(Path(td).resolve(), ('class Box:', '\t# @used-by :func:`b.run()`', '\tdef val(self) -> int:', '\t\treturn 1', '# @used-by :func:`b.run()`', 'def make() -> Box:', '\treturn Box()'), ('from a import make', '# @used-by unused', 'def run() -> int:', '\treturn make().val()'))
+			cold = Graph(Model(root).build_repo_index(use_cache=False)).build(use_cache=False)
+			self.assertEqual(cold, Graph(Model(root).build_repo_index()).build())
+			db_p = CallGraphCache.cache_path(root)
+			self.assertTrue(db_p.is_file())
+			with closing(sqlite3.connect(str(db_p))) as conn:
+				self.assertEqual('wal', str(conn.execute('PRAGMA journal_mode').fetchone()[0]).lower())
+			with patch.object(ast, 'parse', side_effect=AssertionError('must not parse')), patch.object(ScopeEnv, 'walk_function', side_effect=AssertionError('must not scan')):
+				self.assertEqual(cold, Graph(Model(root).build_repo_index()).build())
+				self.assertTrue(PythonSyncer.check_repo(root)['valid'])
+	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+	# https://github.com/dmitry-ai/harness/issues/1568
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = self._seed_py_repo(Path(td).resolve(), ('# @used-by :func:`b.run()`', 'def foo() -> int:', '\treturn 1'), ('from a import foo', '# @used-by unused', 'def run() -> int:', '\treturn foo()'))
+			self.assertTrue(PythonSyncer.check_repo(root)['valid'])
+			(root / 'scripts/a.py').write_text('\n'.join(('# @used-by :func:`b.run()`', 'def bar() -> int:', '\treturn 1', '')), encoding='utf-8')
+			self.assertEqual(Graph(Model(root).build_repo_index(use_cache=False)).build(use_cache=False), Graph(Model(root).build_repo_index()).build())
+			self.assertFalse(PythonSyncer.check_repo(root)['valid'])
+			(root / 'scripts/a.py').write_text('\n'.join(('# @used-by :func:`b.run()`', 'def foo() -> int:', '\treturn 1', '')), encoding='utf-8')
+			self.assertTrue(PythonSyncer.check_repo(root)['valid'])
+			ov = {'scripts/b.py': '\n'.join(('# @used-by unused', 'def run() -> int:', '\treturn 9', ''))}
+			self.assertFalse(PythonSyncer.check_repo(root, overrides_map=ov)['valid'])
+	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+	# https://github.com/dmitry-ai/harness/issues/1568
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = self._seed_py_repo(Path(td).resolve(), ('# @used-by :func:`b.run()`', 'def foo() -> int:', '\treturn 1'), ('from a import foo', '# @used-by unused', 'def run() -> int:', '\treturn foo()'))
+			cold = Graph(Model(root).build_repo_index(use_cache=False)).build(use_cache=False)
+			db_p = CallGraphCache.cache_path(root)
+			db_p.parent.mkdir(parents=True, exist_ok=True)
+			db_p.write_bytes(b'not a valid sqlite db')
+			self.assertEqual(cold, Graph(Model(root).build_repo_index()).build())
+			self.assertTrue(PythonSyncer.check_repo(root)['valid'])
+			db_p.unlink(missing_ok=True)
+			with closing(sqlite3.connect(str(db_p))) as conn:
+				conn.execute('PRAGMA user_version = 999')
+				conn.commit()
+			self.assertEqual(cold, Graph(Model(root).build_repo_index()).build())
+	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
+	# https://github.com/dmitry-ai/harness/issues/1568
+	# @used-by :meth:`T87.t10()`
+	# @used-by :meth:`T87.t8()`
+	# @used-by :meth:`T87.t9()`
+	@staticmethod
+	def _seed_py_repo(root: Path, a_lines: tuple[str, ...], b_lines: tuple[str, ...]) -> Path:
+		(root / 'scripts').mkdir(parents=True, exist_ok=True)
+		(root / 'scripts/a.py').write_text('\n'.join((*a_lines, '')), encoding='utf-8')
+		(root / 'scripts/b.py').write_text('\n'.join((*b_lines, '')), encoding='utf-8')
+		(root / 'scripts/c.py').write_text('\n'.join(('# @used-by unused', 'def solo() -> int:', '\treturn 0', '')), encoding='utf-8')
+		return root
