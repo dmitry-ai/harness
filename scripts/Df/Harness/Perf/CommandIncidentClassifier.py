@@ -8,8 +8,14 @@ import math
 import os
 import re
 class CommandIncidentClassifier:
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	__BENIGN_EXIT1_EXES = frozenset({'[', 'cmp', 'diff', 'egrep', 'fgrep', 'findstr', 'grep', 'rg', 'select-string', 'sls', 'test'})
+	__CD_PREFIX_EXES = frozenset({'cd', 'chdir', 'pop-location', 'popd', 'push-location', 'pushd', 'set-location', 'sl'})
 	__COL0_BRACE_RE = re.compile(r'(?m)^\{')
 	__ERR_FIELD_RE = re.compile(r'"error"\s*:\s*"([^"\\\r\n]{1,120})')
+	__GIT_DIFF_EXIT1_FLAGS = frozenset({'--exit-code', '--quiet'})
 	__INFRA_SUBS = frozenset({'runtime-promote', 'worktree-batch-land', 'worktree-land'})
 	__MAX_BG_LOG_BYTES = 524_288
 	__PROMO_FALSE_RE = re.compile(r'"promoted"\s*:\s*false\b', re.IGNORECASE)
@@ -146,6 +152,19 @@ class CommandIncidentClassifier:
 				hit = cls.classify_command_output(cmd, out_txt, parsed.get('exit_code'))
 				if None is not hit:
 					hits.append((step_idx, hit))
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	# @used-by :meth:`CommandIncidentClassifier.is_benign_search_or_diff_exit1()`
+	@classmethod
+	def __is_benign_exit1_inv(cls, inv: Any) -> bool:
+		r = inv.executable in cls.__BENIGN_EXIT1_EXES
+		if (not r) and 'git' == inv.executable:
+			from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+			sub_idx = GitWriteCommandInspector.parse_git_argv(inv.args)[0]
+			tail = inv.args[sub_idx + 1:] if None is not sub_idx and 'diff' == str(inv.args[sub_idx]).lower() else ()
+			r = any((a in cls.__GIT_DIFF_EXIT1_FLAGS for a in (tail[:tail.index('--')] if '--' in tail else tail)))
+		return r
 	# @used-by :meth:`CommandIncidentClassifier.__match_nested_results()`
 	# @used-by :meth:`CommandIncidentClassifier.classify_command_output()`
 	@classmethod
@@ -322,3 +341,16 @@ class CommandIncidentClassifier:
 				if None is not obj:
 					out.append(obj)
 		return out
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_real_cmd_failure()`
+	# @used-by tests/241–260/242.py::T242::t1
+	@classmethod
+	def is_benign_search_or_diff_exit1(cls, cmd: str, exit_code: int | None) -> bool:
+		r = False
+		if (not isinstance(exit_code, bool)) and 1 == exit_code:
+			from Df.Harness.Command.CommandParser import CommandParser
+			invs = CommandParser.parse_all(str(cmd or ''))
+			r = bool(invs) and all((i.executable in cls.__CD_PREFIX_EXES or cls.__is_benign_exit1_inv(i) for i in invs[:-1])) and cls.__is_benign_exit1_inv(invs[-1])
+		return r

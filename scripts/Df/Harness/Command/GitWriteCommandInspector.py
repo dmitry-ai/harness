@@ -350,6 +350,8 @@ class GitWriteCommandInspector:
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__resolve_invocation_repo()`
 	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.argv_violation()`
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inv_signature()`
+	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__is_benign_exit1_inv()`
 	# @used-by :meth:`GitWriteCommandInspector.expand_attached_global_opts()`
 	# @used-by :meth:`GitWriteCommandInspector.is_mutating_argv()`
 	@classmethod

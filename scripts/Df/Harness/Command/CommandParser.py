@@ -301,6 +301,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__deploy_rules_for_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.RedirectedActionResolver.RedirectedActionResolver.build_shell_key()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__is_mutating_inv()`
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inv_signature()`
 	# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.__invocation_label()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__turn_begin_root_arg()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__infra_subcommand()`
@@ -425,6 +426,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.__has_adhoc_http_client()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_managed_delete()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCommandGuard.WorktreeCommandGuard.__has_raw_wt_remove()`
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__cmd_signature()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_harness_cli()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_harness_cli_cmd()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.match_excluded_cli()`
@@ -434,6 +436,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__visited_cmd_cwds()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__infra_subcommand()`
+	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.is_benign_search_or_diff_exit1()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.classify_command()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__is_ok_cleanup_cmd()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__parse_invs()`

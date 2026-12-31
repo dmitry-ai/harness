@@ -15,6 +15,7 @@ _CLEAN_TEXT_RE = re.compile(r'(?i)(?:\bverified_clean\b|\bчисто\b|\bclean\b
 _CMD_HYGIENE_RE = re.compile(r'(?i)(?:работа\s+с\s+(?:командной\s+строкой|консолью|терминалом)|гигиена\s+(?:командной\s+строки|консоли|cli)|аудит\s+(?:командной\s+строки|консоли|cli)|ошибки\s+(?:командной\s+строки|консоли)|command[- ]line\s+(?:hygiene|audit|errors?|failures?|usage)|(?:cli|shell|console)\s+(?:hygiene|audit))')
 _JOURNAL_TRACK_RE = re.compile(r'(?i)(?:целостност\w*\s+журнал\w*|журнал\w*\s+ꙮ|аудит\s+журнал\w*|обход\w*\s+журнал\w*|journal\s*(?:&|and)?\s*reporting\s+integrity|journal\s+integrity|\bfile-3\b)')
 _KEYS = {
+	'cd_exes': frozenset({'cd', 'chdir', 'pop-location', 'popd', 'push-location', 'pushd', 'set-location', 'sl'}),
 	'edit_tools': ('apply_patch', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'),
 	'file3': ('file3_violations', 'journal_bypass', 'journal_violations', 'orphan_reservations', 'unprepared_delivery'),
 	'harness_clis': ('df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_step.py'),
@@ -45,6 +46,16 @@ class CommandHygieneAuditSpecification:
 		from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
 		return CommandIncidentClassifier.classify_command_output(cmd, out_txt, exit_code)
 	# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_cmd_result()`
+	@classmethod
+	def __cmd_signature(cls, cmd: str) -> str:
+		from Df.Harness.Command.CommandParser import CommandParser
+		invs = [i for i in CommandParser.parse_all(cmd) if (not i.is_non_exec) and i.executable not in _KEYS['cd_exes']]
+		parts = [cls.__inv_signature(i) for i in invs]
+		return '&&'.join(parts) if parts and all(parts) else ''
 	# @used-by :meth:`CommandHygieneAuditSpecification.detect_cli_failures()`
 	@staticmethod
 	def __collect_hook_timeout_incidents(tc: dict[str, Any], rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]:
@@ -55,66 +66,110 @@ class CommandHygieneAuditSpecification:
 	def __collect_trace_failures(cls, turn: dict[str, Any] | None, native: dict[str, Any] | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 		from Df.Harness.lib.hook_crash_ops import dfh_load_turn_rows
 		from Df.Harness.lib.trace import dfh_row_outputs
-		rows, hits, bg_map, last_edit = (dfh_load_turn_rows(native, turn), [], {}, '')
+		# 2027-01-01
+		# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1600
+		rows, state, last_edit = (dfh_load_turn_rows(native, turn), {'bg_map': {}, 'hits': [], 'ok_ords': {}, 'ord': (0, 0)}, '')
 		for pos, row in enumerate(rows):
 			calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
 			outs = dfh_row_outputs(rows, pos) if calls else []
 			for idx, call in enumerate(calls):
+				state['ord'] = (pos, idx)
 				last_edit = cls.__update_edit_kind(call, last_edit)
-				cls.__inspect_call(call, outs[idx] if idx < len(outs) else '\n'.join(outs), last_edit, bg_map, hits)
-		cls.__record_bg_failures(rows, bg_map, hits)
-		return (hits, rows)
+				cls.__inspect_call(call, outs[idx] if idx < len(outs) else '\n'.join(outs), last_edit, state)
+		cls.__record_bg_failures(rows, state)
+		return (cls.__filter_self_corrected(state['hits'], state['ok_ords']), rows)
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	# @used-by :meth:`CommandHygieneAuditSpecification.__collect_trace_failures()`
+	@staticmethod
+	def __filter_self_corrected(hits: list[dict[str, Any]], ok_ords: dict[str, tuple[int, int]]) -> list[dict[str, Any]]:
+		counts: dict[str, int] = {}
+		for h in hits:
+			if 'exit_nonzero' == h['kind'] and (sig := str(h.get('_sig') or '')):
+				counts[sig] = counts.get(sig, 0) + 1
+		out: list[dict[str, Any]] = []
+		for h in hits:
+			sig, h_ord = (str(h.get('_sig') or ''), h.get('_ord'))
+			if not ('exit_nonzero' == h['kind'] and bool(sig) and 1 == counts.get(sig, 0) and None is not h_ord and ok_ords.get(sig, (-1, -1)) > h_ord):
+				out.append({k: v for k, v in h.items() if not k.startswith('_')})
+		return out
 	# @used-by :meth:`CommandHygieneAuditSpecification.extract_companion_block()`
 	@staticmethod
 	def __has_doc5_meta_child(node: HeadingNode, is_mixed: bool) -> bool:
 		return any(((3 == ch.level and bool(nums) and 1 == nums[-1] and ('метадан' in ch.title.lower() or 'metadata' in ch.title.lower() or ('```json' in ch.full_body and any((k in ch.full_body for k in ('"Issue"', '"Project"', '"Time"')))))) if is_mixed else (2 == ch.level and bool(nums) and 0 == nums[-1]) for ch in node.children for tok in (HeadingNumberingSpecification.parse_heading_token(ch.title),) for nums in (tok['nums'] if None is not tok and 'arabic' == tok['family'] else (),)))
 	# @used-by :meth:`CommandHygieneAuditSpecification.__collect_trace_failures()`
 	@classmethod
-	def __inspect_call(cls, call: dict[str, Any], out_txt: str, last_edit: str, bg_map: dict[str, tuple[str, str]], hits: list[dict[str, Any]]) -> None:
+	def __inspect_call(cls, call: dict[str, Any], out_txt: str, last_edit: str, state: dict[str, Any]) -> None:
 		from Df.Harness.lib.trace import dfh_cmd_from_call
 		cmd = dfh_cmd_from_call(call)
 		if cmd:
-			cls.__inspect_cmd(cmd, out_txt, last_edit, bg_map, hits)
+			cls.__inspect_cmd(cmd, out_txt, last_edit, state)
 		elif _TOOL_ERR_HEAD_RE.search(out_txt):
 			cname = call.get('name') or 'tool'
 			if _PRETOOL_DENY_RE.search(out_txt):
-				hits.append({'detail': f'PreToolUse denial on {cname}', 'harness_cli_only': False, 'kind': 'pretool_denial'})
+				state['hits'].append({'detail': f'PreToolUse denial on {cname}', 'harness_cli_only': False, 'kind': 'pretool_denial'})
 			elif _TIMEOUT_RE.search(out_txt):
-				hits.append({'detail': f'timeout_fallback on {cname}', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
+				state['hits'].append({'detail': f'timeout_fallback on {cname}', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
 	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_call()`
 	@classmethod
-	def __inspect_cmd(cls, cmd: str, out_txt: str, last_edit: str, bg_map: dict[str, tuple[str, str]], hits: list[dict[str, Any]]) -> None:
+	def __inspect_cmd(cls, cmd: str, out_txt: str, last_edit: str, state: dict[str, Any]) -> None:
 		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 		out = OutcomeParser(out_txt).parse()
 		rc = out.get('exit_code')
 		if out.get('background_task_id'):
-			bg_map[str(out['background_task_id'])] = (cmd, last_edit)
+			state['bg_map'][str(out['background_task_id'])] = (cmd, last_edit)
 		elif None is rc and _PRETOOL_DENY_RE.search(out_txt):
-			hits.append({'detail': 'PreToolUse denial on run_command', 'harness_cli_only': False, 'kind': 'pretool_denial'})
+			state['hits'].append({'detail': 'PreToolUse denial on run_command', 'harness_cli_only': False, 'kind': 'pretool_denial'})
 		elif rc in (None, 124) and _TIMEOUT_RE.search(out_txt):
-			hits.append({'detail': 'timeout_fallback on run_command', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
+			state['hits'].append({'detail': 'timeout_fallback on run_command', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
 		elif None is not (promo := cls.__classify_infra_failure(cmd, out_txt, rc)):
-			hits.append(promo)
-		elif cls.__is_real_cmd_failure(cmd, out, last_edit):
-			is_to = bool(_TIMEOUT_RE.search(out_txt))
-			hits.append({'detail': f"{'timeout_fallback on ' + cmd[:90] if is_to else cmd[:100] + f' (exit {rc})'}", 'harness_cli_only': (not is_to) and cls.__is_harness_cli(cmd), 'kind': 'timeout_fallback' if is_to else 'exit_nonzero'})
-	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_cmd()`
-	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_hit()`
+			state['hits'].append(promo)
+		else:
+			# 2027-01-01
+			# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1600
+			cls.__record_cmd_result(cmd, out, out_txt, (last_edit, state, False))
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	# @used-by :meth:`CommandHygieneAuditSpecification.__cmd_signature()`
+	@staticmethod
+	def __inv_signature(inv: Any) -> str:
+		from Df.Harness.Command.CommandParser import CommandParser
+		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+		hit = CommandParser.classify_invocation(inv)
+		if None is not hit:
+			r = f'{hit[0]}:{hit[1]}'
+		elif inv.is_python and inv.python_target_kind in ('module', 'script') and inv.python_target:
+			r = f"py:{Path(str(inv.python_target).replace('\\', '/')).name.lower()}"
+		elif 'git' == inv.executable:
+			sub_idx = GitWriteCommandInspector.parse_git_argv(inv.args)[0]
+			r = f"git:{str(inv.args[sub_idx]).lower() if None is not sub_idx else ''}"
+		else:
+			r = str(inv.executable or '')
+		return r
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_cmd_result()`
 	@staticmethod
 	def __is_harness_cli(cmd: str) -> bool:
 		from Df.Harness.Command.CommandParser import CommandParser
 		return any((Path(str((inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable) or '').replace('\\', '/')).name.lower() in _KEYS['harness_clis'] for inv in CommandParser.parse_all(cmd)))
-	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_cmd()`
-	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_hit()`
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_cmd_result()`
 	@staticmethod
 	def __is_real_cmd_failure(cmd: str, out: dict[str, Any], last_edit: str) -> bool:
 		from Df.Harness.Grounding.Doc5RequirementChecker import Doc5RequirementChecker
+		# 2027-01-01
+		# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1600
+		from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
 		from Df.Harness.Tdd.CommandInspector import CommandInspector
 		rc = out.get('exit_code')
 		excl = Doc5RequirementChecker.match_excluded_cli(cmd)
 		is_diag = None is not excl and excl not in ('pytest', 'unittest')
 		is_red = bool(CommandInspector(cmd).classify_test_command().get('has_ordinary_test')) and (not out.get('is_invocation_error')) and 'prod' != last_edit
-		return None is not rc and 0 != rc and (not is_diag) and (not is_red)
+		is_benign = (not out.get('is_invocation_error')) and CommandIncidentClassifier.is_benign_search_or_diff_exit1(cmd, rc)
+		return None is not rc and 0 != rc and (not is_diag) and (not is_red) and (not is_benign)
 	# @used-by :meth:`CommandHygieneAuditSpecification.detect_cli_failures()`
 	# @used-by :meth:`CommandHygieneAuditSpecification.has_file3_violations()`
 	@staticmethod
@@ -148,26 +203,46 @@ class CommandHygieneAuditSpecification:
 		return r
 	# @used-by :meth:`CommandHygieneAuditSpecification.__collect_trace_failures()`
 	@classmethod
-	def __record_bg_failures(cls, rows: list[dict[str, Any]], bg_map: dict[str, tuple[str, str]], hits: list[dict[str, Any]]) -> None:
+	def __record_bg_failures(cls, rows: list[dict[str, Any]], state: dict[str, Any]) -> None:
 		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
-		for row in rows:
+		for pos, row in enumerate(rows):
 			m_fin = OutcomeParser.BG_TASK_FINISHED_RE.search(str(row.get('content') or '')) if row.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') else None
-			if None is not m_fin and m_fin.group(1).strip() in bg_map:
-				cmd, edit_k = bg_map[m_fin.group(1).strip()]
-				cls.__record_bg_hit(cmd, edit_k, m_fin.group(2), hits)
+			if None is not m_fin and m_fin.group(1).strip() in state['bg_map']:
+				state['ord'] = (pos, 0)
+				cmd, edit_k = state['bg_map'][m_fin.group(1).strip()]
+				cls.__record_bg_hit(cmd, edit_k, m_fin.group(2), state)
 	# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_failures()`
 	@classmethod
-	def __record_bg_hit(cls, cmd: str, edit_k: str, res_txt: str, hits: list[dict[str, Any]]) -> None:
+	def __record_bg_hit(cls, cmd: str, edit_k: str, res_txt: str, state: dict[str, Any]) -> None:
 		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 		out = OutcomeParser(res_txt).parse()
-		if out.get('exit_code') in (None, 124) and _TIMEOUT_RE.search(res_txt):
-			hits.append({'detail': f'timeout_fallback on {cmd[:90]}', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
-		elif None is not (promo := cls.__classify_infra_failure(cmd, res_txt, out.get('exit_code'))):
-			hits.append(promo)
+		rc = out.get('exit_code')
+		if rc in (None, 124) and _TIMEOUT_RE.search(res_txt):
+			state['hits'].append({'detail': f'timeout_fallback on {cmd[:90]}', 'harness_cli_only': False, 'kind': 'timeout_fallback'})
+		elif None is not (promo := cls.__classify_infra_failure(cmd, res_txt, rc)):
+			state['hits'].append(promo)
+		else:
+			# 2027-01-01
+			# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1600
+			cls.__record_cmd_result(cmd, out, res_txt, (edit_k, state, True))
+	# 2027-01-01
+	# "Exclude benign search exit-1 codes from CommandHygieneAuditSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1600
+	# @used-by :meth:`CommandHygieneAuditSpecification.__inspect_cmd()`
+	# @used-by :meth:`CommandHygieneAuditSpecification.__record_bg_hit()`
+	@classmethod
+	def __record_cmd_result(cls, cmd: str, out: dict[str, Any], out_txt: str, ctx: tuple[str, dict[str, Any], bool]) -> None:
+		edit_k, state, is_bg = ctx
+		rc = out.get('exit_code')
+		if 0 == rc and (not out.get('is_invocation_error')) and (not _TIMEOUT_RE.search(out_txt)):
+			if (sig := cls.__cmd_signature(cmd)):
+				state['ok_ords'][sig] = max(state['ok_ords'].get(sig, (-1, -1)), state['ord'])
 		elif cls.__is_real_cmd_failure(cmd, out, edit_k):
-			is_to = bool(_TIMEOUT_RE.search(res_txt))
-			hits.append({'detail': f'timeout_fallback on {cmd[:90]}' if is_to else f'{cmd[:100]} (bg exit nonzero)', 'harness_cli_only': (not is_to) and cls.__is_harness_cli(cmd), 'kind': 'timeout_fallback' if is_to else 'exit_nonzero'})
+			is_to = bool(_TIMEOUT_RE.search(out_txt))
+			det = f'timeout_fallback on {cmd[:90]}' if is_to else (f'{cmd[:100]} (bg exit nonzero)' if is_bg else f'{cmd[:100]} (exit {rc})')
+			state['hits'].append({'_ord': state['ord'], '_sig': '' if is_to else cls.__cmd_signature(cmd), 'detail': det, 'harness_cli_only': (not is_to) and cls.__is_harness_cli(cmd), 'kind': 'timeout_fallback' if is_to else 'exit_nonzero'})
 	# @used-by :meth:`CommandHygieneAuditSpecification.__collect_trace_failures()`
 	@classmethod
 	def __update_edit_kind(cls, call: dict[str, Any], last_edit: str) -> str:
@@ -178,6 +253,7 @@ class CommandHygieneAuditSpecification:
 		kind = classify_code_path(raw_p) if raw_p else ''
 		return 'test' if 'test' == kind else ('prod' if 'production' == kind else last_edit)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5CliHygieneCheck.Doc5CliHygieneCheck.evaluate()`
+	# @used-by tests/241–260/242.py::T242::t2
 	@classmethod
 	def audit_blocks(cls, blocks: list[dict[str, Any]], turn_context: dict[str, Any] | None, *, mode: str='problem') -> list[str]:
 		errs, cli_fails, has_f3, has_hygiene = ([], cls.detect_cli_failures(turn_context), cls.has_file3_violations(turn_context), False)
@@ -204,6 +280,9 @@ class CommandHygieneAuditSpecification:
 		_, body = HeadingNumberingSpecification.strip_heading_prefix(title or '')
 		return 'command_hygiene' if _CMD_HYGIENE_RE.search(body) else ('journal_reporting' if _JOURNAL_TRACK_RE.search(body) else None)
 	# @used-by :meth:`CommandHygieneAuditSpecification.audit_blocks()`
+	# @used-by tests/241–260/242.py::T242::t2
+	# @used-by tests/241–260/242.py::T242::t3
+	# @used-by tests/241–260/242.py::T242::t4
 	# @used-by tests/81–100/99.py::T99::t9
 	@classmethod
 	def detect_cli_failures(cls, turn_context: dict[str, Any] | None) -> list[dict[str, Any]]:
