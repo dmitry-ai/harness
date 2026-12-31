@@ -19,6 +19,7 @@ class IssueCloseVerifier:
 	# @used-by tests/161–180/166.py::T166::t10
 	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/17.py::T17::t7
+	# @used-by tests/201–220/201.py::T201::t4
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t6
 	# @used-by tests/61–80/73.py::T73::t13
@@ -61,17 +62,26 @@ class IssueCloseVerifier:
 		return [fp for d in dict.fromkeys(dirs) if d.is_dir() for fp in sorted(d.glob('release-*.json'))]
 	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 	# https://github.com/dmitry-ai/harness/issues/1316
+	# 2026-12-31
+	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1453
 	# @used-by :meth:`IssueCloseVerifier.__verify_magento_module_release()`
 	# @uses :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.audit_composer_version_digits()`
-	def __run_magento_release_checks(self, commit_sha: str, *, allow_rel: bool, chk_digits: bool) -> None:
+	# @uses :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.audit_verification_receipts()`
+	def __run_magento_release_checks(self, commit_sha: str, opts: dict[str, Any]) -> None:
 		from Df.Harness.App.AppRegistry import AppRegistry
 		spec = AppRegistry.load_symbol('magento', 'module_release_spec')
 		is_mag = bool(spec.is_magento_composer_module(self.__gate.root))
-		if (not allow_rel) and is_mag and spec.commit_touches_programming(self.__gate.root, commit_sha):
-			err = spec().verify_release_error(self.__gate.root, check_version_digits=chk_digits)
+		touches = is_mag and spec.commit_touches_programming(self.__gate.root, commit_sha)
+		if (not opts['allow_rel']) and touches:
+			err = spec().verify_release_error(self.__gate.root, check_version_digits=opts['chk_digits'])
 			if None is not err:
 				raise ValueError(err)
-		if chk_digits and (allow_rel or (not is_mag)):
+		if opts['chk_receipts'] and touches:
+			r_err = AppRegistry.load_symbol('magento', 'release_verification_policy').audit_verification_receipts(self.__gate.root, project_root=opts['project_root'])
+			if isinstance(r_err, str) and r_err:
+				raise ValueError(r_err)
+		if opts['chk_digits'] and (opts['allow_rel'] or (not is_mag)):
 			d_err = spec.audit_composer_version_digits(self.__gate.root, commit_sha=commit_sha)
 			if isinstance(d_err, str) and d_err:
 				raise ValueError(d_err)
@@ -100,8 +110,12 @@ class IssueCloseVerifier:
 			# https://github.com/dmitry-ai/harness/issues/1316
 			allow_rel = (bool(pol.presets) or 'magento.module_release' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', policy=pol)
 			chk_digits = not ((bool(pol.presets) or 'magento.composer_version_digits' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.composer_version_digits', 'any', policy=pol))
-			if (not allow_rel) or chk_digits:
-				self.__run_magento_release_checks(commit_sha, allow_rel=allow_rel, chk_digits=chk_digits)
+			# 2026-12-31
+			# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
+			# https://github.com/dmitry-ai/harness/issues/1453
+			chk_receipts = not ((bool(pol.presets) or 'magento.release_verification_receipts' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.release_verification_receipts', 'any', policy=pol))
+			if (not allow_rel) or chk_digits or chk_receipts:
+				self.__run_magento_release_checks(commit_sha, {'allow_rel': allow_rel, 'chk_digits': chk_digits, 'chk_receipts': chk_receipts, 'project_root': project_root})
 	# 2026-12-29
 	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
 	# https://github.com/dmitry-ai/harness/issues/1205
@@ -144,6 +158,7 @@ class IssueCloseVerifier:
 	# @used-by tests/161–180/166.py::T166::t10
 	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/17.py::T17::t7
+	# @used-by tests/201–220/201.py::T201::t4
 	# @used-by tests/61–80/73.py::T73::t13
 	# @used-by tests/61–80/73.py::T73::t9
 	def verify(self, repo: str, number: int, *, project_root: str | Path | None=None, visiting: set[int] | None=None, git_cache=None) -> dict:
@@ -228,6 +243,7 @@ class IssueCloseVerifier:
 	# @used-by tests/161–180/166.py::T166::_run_close_verify
 	# @used-by tests/161–180/166.py::T166::t10
 	# @used-by tests/161–180/166.py::T166::t11
+	# @used-by tests/201–220/201.py::T201::t4
 	@staticmethod
 	@contextmanager
 	def scoped_policy(policy: Any) -> Iterator[None]:

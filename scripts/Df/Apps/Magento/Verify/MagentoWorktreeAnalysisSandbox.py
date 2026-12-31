@@ -173,6 +173,7 @@ class MagentoWorktreeAnalysisSandbox:
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.is_receipt_fresh()`
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_receipt()`
 	# @used-by tests/181–200/200.py::T200::t2
@@ -188,6 +189,10 @@ class MagentoWorktreeAnalysisSandbox:
 	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__record_receipt()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.__record_receipt()`
 	# @used-by tests/181–200/200.py::T200::t2
+	# @used-by tests/201–220/201.py::T201::t1
+	# @used-by tests/201–220/201.py::T201::t3
+	# @used-by tests/201–220/201.py::T201::t4
+	# @used-by tests/201–220/201.py::T201::t5
 	@classmethod
 	def write_receipt(cls, workspace_root: Path | str, tool: str, target_root: Path | str, payload: Mapping[str, Any]) -> Path:
 		rp = cls.receipt_path(workspace_root, tool, target_root)

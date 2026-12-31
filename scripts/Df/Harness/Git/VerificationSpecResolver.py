@@ -11,6 +11,7 @@ class VerificationSpecResolver:
 	# @used-by :func:`agent_tools.polyglot_land.resolve_repo_verification_spec()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.run()`
 	# @used-by :meth:`Df.Harness.Git.RepoHealthChecker.RepoHealthChecker.check()`
+	# @used-by tests/201–220/201.py::T201::t2
 	def __init__(self, main_repo: Path, wt_path: Path | None=None, *, slug: str | None=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -45,6 +46,7 @@ class VerificationSpecResolver:
 	# @used-by :func:`agent_tools.polyglot_land.resolve_repo_verification_spec()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.run()`
 	# @used-by :meth:`Df.Harness.Git.RepoHealthChecker.RepoHealthChecker.check()`
+	# @used-by tests/201–220/201.py::T201::t2
 	def resolve(self) -> dict[str, Any] | None:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 		reg = load_registry()
@@ -56,7 +58,23 @@ class VerificationSpecResolver:
 				if str(key).strip().lower() == eff_slug and isinstance(val, dict):
 					found = self.__expand_spec(val, reg)
 					break
-		return found if None is not found else (self.__auto_node_spec(self.__wt_path) if None is not self.__wt_path else None)
+		# 2026-12-31
+		# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
+		# https://github.com/dmitry-ai/harness/issues/1453
+		return found if None is not found else ((self.__auto_node_spec(self.__wt_path) or self.__auto_magento_spec(self.__wt_path)) if None is not self.__wt_path else None)
+	# 2026-12-31
+	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
+	# https://github.com/dmitry-ai/harness/issues/1453
+	# @used-by :meth:`VerificationSpecResolver.resolve()`
+	# @uses :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.auto_verification_spec()`
+	@staticmethod
+	def __auto_magento_spec(wt_path: Path) -> dict[str, Any] | None:
+		if not (wt_path / 'composer.json').is_file():
+			r: dict[str, Any] | None = None
+		else:
+			from Df.Harness.App.AppRegistry import AppRegistry
+			r = AppRegistry.load_symbol('magento', 'release_verification_policy').auto_verification_spec(wt_path)
+		return r
 	# @used-by :meth:`VerificationSpecResolver.__expand_spec()`
 	@staticmethod
 	def __expand_token(raw: str, reg) -> str:

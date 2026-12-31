@@ -331,6 +331,7 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_upstream_magento_core_path()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__magento_spec()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__run_magento_release_checks()`
+	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_magento_spec()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Tdd.MagentoDiffClassifier.MagentoDiffClassifier.__load()`
 	# @used-by tests/101–120/101.py::T101::t1
@@ -342,6 +343,7 @@ class AppRegistry:
 	# @used-by tests/1–20/17.py::T17::t1
 	# @used-by tests/1–20/17.py::T17::t5
 	# @used-by tests/1–20/17.py::T17::t8
+	# @used-by tests/201–220/201.py::T201::t1
 	# @used-by tests/61–80/71.py
 	# @used-by tests/81–100/92.py::T92::t1
 	# @used-by tests/81–100/94.py::T94::t1

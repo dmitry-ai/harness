@@ -8,6 +8,10 @@ from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
 # 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 # https://github.com/dmitry-ai/harness/issues/1316
 from Df.Apps.Magento.Common.ComposerVersionPolicy import ComposerVersionPolicy
+# 2026-12-31
+# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
+# https://github.com/dmitry-ai/harness/issues/1453
+from Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy import MagentoReleaseVerificationPolicy
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.lib.worktree import dfh_git_config_file
 import configparser
@@ -380,6 +384,7 @@ class ModuleReleaseSpecification:
 	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 	# https://github.com/dmitry-ai/harness/issues/1316
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
+	# @used-by tests/201–220/201.py::T201::t3
 	@classmethod
 	def validate_github_release(cls, resolved: Path | None, eff_tag: str, payload: dict[str, Any], *, opts: dict[str, Any]) -> None:
 		is_mag, req_bump = (bool(opts.get('is_magento')), bool(opts.get('require_bump')))
@@ -392,5 +397,10 @@ class ModuleReleaseSpecification:
 				st = cls().evaluate_repo(resolved, offline=True, check_version_digits=chk_digits)
 				if (not st['version_valid']) or (not st['version_bumped']) or (not st['branch_pushed']) or (chk_digits and (not st['version_digits_valid'])):
 					raise RuntimeError(f"Magento module {resolved} failed release policy: {'; '.join(st['errors'])}")
+			# 2026-12-31
+			# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
+			# https://github.com/dmitry-ai/harness/issues/1453
+			if is_create and None is not resolved and MagentoReleaseVerificationPolicy.should_check_receipts(resolved, opts.get('project_root')) and None is not (r_err := MagentoReleaseVerificationPolicy.audit_verification_receipts(resolved, project_root=opts.get('project_root'))):
+				raise RuntimeError(f'Magento module {resolved} failed verification receipt policy: {r_err}')
 		if is_create and chk_digits and None is not resolved:
 			cls.__check_create_tag_digits(resolved, eff_tag)

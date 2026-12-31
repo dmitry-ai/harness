@@ -114,6 +114,20 @@
 		},
 		{
 			"allowed_surfaces": ["any"],
+			"class_name": "",
+			"default_lifetime": "turn",
+			"description": "Require fresh PHPStan level >= 5 and IDEA WARNING verification receipts before releasing or closing Magento modules / Требовать свежие квитанции PHPStan (>= 5) и IDEA (WARNING) при релизе и закрытии задач модулей Magento",
+			"id": "magento.release_verification_receipts",
+			"module_path": "",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 137,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-2",
+			"stages": [],
+			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
 			"class_name": "PhpTestHygieneCheck",
 			"default_lifetime": "turn",
 			"description": "Block PHP source-grep tests, non-TestCase mage2pro tests, unrestored ObjectManager mutations, and PHP version breaches",
@@ -277,6 +291,7 @@
 		"module_release_spec": "Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification:ModuleReleaseSpecification",
 		"phpstan_runner": "Df.Apps.Magento.Verify.PhpStanRunner:PhpStanRunner",
 		"phpunit_duration_gate": "Df.Apps.Magento.Verify.PhpUnitDurationGate:PhpUnitDurationGate",
+		"release_verification_policy": "Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy:MagentoReleaseVerificationPolicy",
 		"snapshot_reconciler": "Df.Apps.Magento.Sync.MagentoSnapshotReconciler:MagentoSnapshotReconciler",
 		"vendor_path_classifier": "Df.Apps.Magento.Common.VendorPathClassifier:VendorPathClassifier",
 		"win_adaptation_catalog": "Df.Apps.Magento.Common.WinAdaptationCatalog:WinAdaptationCatalog"
