@@ -2,7 +2,7 @@
   "rules-and-server-gate": {
     "PreToolUse": [
       {
-        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|exec|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|exec|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question|manage_task|manage_subagents",
         "hooks": [
           {
             "type": "command",
