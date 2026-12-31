@@ -6,6 +6,10 @@ from typing import Any
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.lib.native_ag_plan import dfh_shared_native_outputs
 from Df.Harness.lib.native_links import RETIRED_GENERATED_ROLE_FILES
+# 2026-12-31
+# "Persist worktree replay projections atomically with preimage rollback":
+# https://github.com/dmitry-ai/harness/issues/1459
+from Df.Harness.lib.storage import dfh_replace_bytes
 from Df.Harness.lib.worktree import dfh_git_exec
 # 2026-12-30
 # "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
@@ -33,6 +37,41 @@ class SharedNativeWorktreeSyncer:
 				if 0 != am.returncode:
 					r = am.stderr.strip() or am.stdout.strip() or 'Failed to amend shared native projection sync'
 		return r
+	# 2026-12-31
+	# "Persist worktree replay projections atomically with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1459
+	# @used-by :meth:`SharedNativeWorktreeSyncer.sync()`
+	@classmethod
+	def __apply_sync_writes(cls, wt: Path, expected: dict[str, bytes], changes: tuple[list[str], list[str]]) -> None:
+		drifted, retired = changes
+		preimages: list[tuple[Path, bool, bytes | None]] = []
+		created_dirs: list[Path] = []
+		try:
+			for rel in drifted:
+				dst = wt / rel
+				existed = dst.is_file()
+				preimages.append((dst, existed, dst.read_bytes() if existed else None))
+				cls.__capture_missing_dirs(wt, dst.parent, created_dirs)
+				dfh_replace_bytes(dst, expected[rel])
+			for rel in retired:
+				dst = wt / rel
+				if dst.is_file():
+					preimages.append((dst, True, dst.read_bytes()))
+				dst.unlink(missing_ok=True)
+		except BaseException as exc:
+			cls.__rollback_sync(preimages, created_dirs, exc)
+			raise
+	# 2026-12-31
+	# "Persist worktree replay projections atomically with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1459
+	# @used-by :meth:`SharedNativeWorktreeSyncer.__apply_sync_writes()`
+	@staticmethod
+	def __capture_missing_dirs(wt: Path, target_dir: Path, created_dirs: list[Path]) -> None:
+		cur = target_dir
+		while cur != wt and cur.is_relative_to(wt) and (not cur.exists()):
+			if cur not in created_dirs:
+				created_dirs.append(cur)
+			cur = cur.parent
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
@@ -75,6 +114,25 @@ class SharedNativeWorktreeSyncer:
 	@staticmethod
 	def __norm_rel(rel: str) -> str:
 		return str(rel or '').strip().replace('\\', '/').lstrip('./')
+	# 2026-12-31
+	# "Persist worktree replay projections atomically with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1459
+	# @used-by :meth:`SharedNativeWorktreeSyncer.__apply_sync_writes()`
+	@staticmethod
+	def __rollback_sync(preimages: list[tuple[Path, bool, bytes | None]], created_dirs: list[Path], exc: BaseException) -> None:
+		for dst, existed, old_bytes in reversed(preimages):
+			try:
+				if existed and None is not old_bytes:
+					dfh_replace_bytes(dst, old_bytes)
+				else:
+					dst.unlink(missing_ok=True)
+			except OSError as rb_exc:
+				exc.add_note(f'SharedNativeWorktreeSyncer rollback failed for {dst.as_posix()}: {rb_exc}')
+		for d in sorted(created_dirs, key=lambda p: len(p.parts), reverse=True):
+			try:
+				d.rmdir()
+			except OSError:
+				pass
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
@@ -152,6 +210,8 @@ class SharedNativeWorktreeSyncer:
 	# https://github.com/dmitry-ai/harness/issues/1393
 	# @used-by :meth:`SharedNativeWorktreeSyncer.sync_and_amend()`
 	# @used-by tests/161–180/180.py::T180::t1
+	# @used-by tests/161–180/180.py::T180::t5
+	# @used-by tests/161–180/180.py::T180::t6
 	@classmethod
 	def sync(cls, wt_path: Path, *, settings_fn: Any=None) -> dict[str, Any]:
 		wt = Path(wt_path).resolve()
@@ -160,12 +220,10 @@ class SharedNativeWorktreeSyncer:
 		else:
 			expected = cls.expected_outputs(wt, settings_fn=settings_fn)
 			drifted, retired = cls.__diff_against(wt, expected)
-			for rel in drifted:
-				dst = wt / rel
-				dst.parent.mkdir(parents=True, exist_ok=True)
-				dst.write_bytes(expected[rel])
-			for rel in retired:
-				(wt / rel).unlink(missing_ok=True)
+			# 2026-12-31
+			# "Persist worktree replay projections atomically with preimage rollback":
+			# https://github.com/dmitry-ai/harness/issues/1459
+			cls.__apply_sync_writes(wt, expected, (drifted, retired))
 			r = {'changed': bool(drifted or retired), 'removed': list(retired), 'written': list(drifted)}
 		return r
 	# 2026-12-30

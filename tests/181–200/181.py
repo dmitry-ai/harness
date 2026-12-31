@@ -5,6 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
+# 2026-12-31
+# "Persist worktree replay projections atomically with preimage rollback":
+# https://github.com/dmitry-ai/harness/issues/1459
+from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Git.BatchReplayEngine import BatchReplayEngine
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.TestModuleRelocator import TestModuleRelocator
@@ -120,6 +124,27 @@ class T181(unittest.TestCase):
 		with patch.object(BatchReplayEngine, 'replay_single_worktree_atomic', return_value=None) as m_fb, patch('agent_tools.python_integrity.verify_worktree_python_changes', return_value=[]), patch('agent_tools.xref_gate.verify_worktree_xref_changes', return_value=[]), patch.object(RepoGate, 'is_issue_tracked', return_value=False), patch('agent_tools.tdd.diff_executability.resolve_land_test_plan', return_value=plan), patch.object(DiffCohesionSpecification, 'check_worktree', return_value=None):
 			err, _, _, _ = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=False, workers=1, no_tests_reason='r', git_exec_fn=_git).verify()
 		self.assertTrue(None is err and 1 == m_fb.call_count and ('rebase', '--abort') in calls)
+	# 2026-12-31
+	# "Persist worktree replay projections atomically with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1459
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		root = self._TMP / 't6'
+		stg, old_rel = (root / 'stg', 'tests/161–180/180.py')
+		(stg / old_rel).parent.mkdir(parents=True, exist_ok=True)
+		(stg / old_rel).write_text('class T180:\n\tpass\n', encoding='utf-8')
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T181.t6()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path), data))
+			orig_init(inst, path, data, mode=mode)
+		eng = BatchReplayEngine(root, git_exec_fn=lambda _r, *a: SimpleNamespace(returncode=1 if 'cherry-pick' == a[0] else 0, stderr='conflict' if 'cherry-pick' == a[0] else '', stdout=''))
+		blobs = {f'c1:{old_rel}': 'class T180:\r\n\tdef t1(self):\r\n\t\treturn 1\r\n', f'c2:{old_rel}': 'class T180:\r\n\tdef t1(self):\r\n\t\treturn 2\r\n'}
+		d_seq = [SimpleNamespace(returncode=0, stdout=b'A\x00tests/161\xe2\x80\x93180/180.py\x00'), SimpleNamespace(returncode=0, stdout=b'M\x00tests/161\xe2\x80\x93180/180.py\x00')]
+		g_fn = lambda _s, *a: b'https://github.com/o/r/issues/1\n' if 'show' == a[0] else (f'{old_rel}\n'.encode('utf-8') if 'diff' == a[0] and '--diff-filter=U' in a else (b'tests/181\xe2\x80\x93200/181.py\n' if 'diff' == a[0] and '--cached' in a else b''))
+		with patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy), patch.object(RepoGate, 'run_read', side_effect=d_seq), patch.object(RepoGate, 'git', g_fn), patch.object(GitBatchBlobReader, 'read_batch_text', side_effect=lambda _r, sp: {k: blobs.get(k) for k in sp}), patch.object(Engine, 'sync_repo'):
+			err, counts = eng.replay_worktrees(stg, [{'branch': 'task/b1', 'commits': ['c1', 'c2'], 'xref_only': set()}], 'main')
+		self.assertTrue(None is err and [2] == counts and 2 == len(seen) and all((b'\r' not in raw and p == stg / 'tests/181–200/181.py' for p, raw in seen)))
 	# 2026-12-30
 	# "Implement atomic TestModuleRelocator replay across worktree landings":
 	# https://github.com/dmitry-ai/harness/issues/1394

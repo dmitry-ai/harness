@@ -254,6 +254,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__finalize_commit()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__rollback_commit()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
+# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__apply_sync_writes()`
+# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__rollback_sync()`
 # @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_existing_manifest()`
 # @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_kind()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__persist()`
@@ -269,6 +271,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 # @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__update_locked()`
+# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__write_relocated_test()`
+# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.relocate_in_tree()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__persist_if_dirty()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.sync_ledger()`
 # @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__rollback_written()`

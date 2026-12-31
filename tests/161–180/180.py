@@ -4,6 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2026-12-31
+# "Persist worktree replay projections atomically with preimage rollback":
+# https://github.com/dmitry-ai/harness/issues/1459
+from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Config.SharedNativeWorktreeSyncer import SharedNativeWorktreeSyncer
 from Df.Harness.Git.BatchReplayEngine import BatchReplayEngine
 from Df.Harness.Git.RepoGate import RepoGate
@@ -93,6 +97,50 @@ class T180(unittest.TestCase):
 		with patch.object(WorktreeDiffBaseSpecification, 'resolve', return_value='main'), patch.object(SharedNativeWorktreeSyncer, 'sync_if_relevant', side_effect=lambda p, b, **_k: (seen.append((p, b)) or 'projection sync boom')):
 			err, runs, _, _ = ver.verify()
 		self.assertTrue(None is not err and 'shared_native_sync' == err['stage'] and 0 == runs and [(wt, 'main')] == seen)
+	# 2026-12-31
+	# "Persist worktree replay projections atomically with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1459
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		wt = T180._seed_harness_wt(self._TMP / 't5')
+		old_ag, ret_f = (wt / 'agents/existing.md', wt / 'agents/af-worker.md')
+		old_ag.write_bytes(b'# old\n')
+		ret_f.write_bytes(b'# retired\n')
+		fake_out = {old_ag: '# new\n', wt / 'nested/new/a.md': '# created\n', wt / 'nested/new/upwork-aa.md': '# boom\n'}
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T180.t5()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			p = Path(path)
+			seen.append(p)
+			if 'upwork-aa.md' == p.name:
+				raise OSError('disk full')
+			orig_init(inst, path, data, mode=mode)
+		with patch('Df.Harness.Config.SharedNativeWorktreeSyncer.dfh_shared_native_outputs', return_value=fake_out), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			with self.assertRaises(OSError):
+				SharedNativeWorktreeSyncer.sync(wt)
+		self.assertTrue(old_ag in seen and b'# old\n' == old_ag.read_bytes() and b'# retired\n' == ret_f.read_bytes() and (not (wt / 'nested').exists()))
+	# 2026-12-31
+	# "Persist worktree replay projections atomically with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1459
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		wt = T180._seed_harness_wt(self._TMP / 't6')
+		old_ag = wt / 'platforms/codex/AGENTS.md'
+		r1, r2 = (wt / RETIRED_GENERATED_ROLE_FILES[0], wt / RETIRED_GENERATED_ROLE_FILES[1])
+		old_ag.write_bytes(b'# v1\n')
+		for fp, data in ((r1, b'ret1'), (r2, b'ret2')):
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_bytes(data)
+		orig_unlink = Path.unlink
+		# @used-by :meth:`T180.t6()`
+		def _boom_unlink(self_p: Path, missing_ok: bool=False) -> None:
+			if self_p == r2:
+				raise OSError('unlink boom')
+			orig_unlink(self_p, missing_ok=missing_ok)
+		with patch('Df.Harness.Config.SharedNativeWorktreeSyncer.dfh_shared_native_outputs', return_value={old_ag: '# v2\n'}), patch.object(Path, 'unlink', autospec=True, side_effect=_boom_unlink):
+			with self.assertRaises(OSError):
+				SharedNativeWorktreeSyncer.sync(wt)
+		self.assertEqual((b'# v1\n', b'ret1', b'ret2'), (old_ag.read_bytes(), r1.read_bytes(), r2.read_bytes()))
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
@@ -100,6 +148,8 @@ class T180(unittest.TestCase):
 	# @used-by :meth:`T180.t2()`
 	# @used-by :meth:`T180.t3()`
 	# @used-by :meth:`T180.t4()`
+	# @used-by :meth:`T180.t5()`
+	# @used-by :meth:`T180.t6()`
 	@staticmethod
 	def _seed_harness_wt(base: Path) -> Path:
 		for d in ('agents', 'platforms/codex', 'rules', 'scripts'):

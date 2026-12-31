@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
+# 2026-12-31
+# "Persist worktree replay projections atomically with preimage rollback":
+# https://github.com/dmitry-ai/harness/issues/1459
+from Df.Harness.lib.storage import dfh_replace_bytes
 import ast
 import io
 import tokenize
@@ -89,9 +93,10 @@ class TestModuleRelocator:
 			reserved.add(new_n)
 		new_rel = cls.target_rel_for(new_n)
 		new_src = cls.relocate_source(src_text, old_rel, new_rel)
-		dst = stg / new_rel
-		dst.parent.mkdir(parents=True, exist_ok=True)
-		dst.write_text(new_src, encoding='utf-8', newline='\n')
+		# 2026-12-31
+		# "Persist worktree replay projections atomically with preimage rollback":
+		# https://github.com/dmitry-ai/harness/issues/1459
+		dfh_replace_bytes(stg / new_rel, new_src.replace('\r\n', '\n').encode('utf-8'))
 		return (new_rel, new_src)
 	# 2026-12-30
 	# "Implement atomic TestModuleRelocator replay across worktree landings":

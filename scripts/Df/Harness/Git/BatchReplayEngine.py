@@ -15,6 +15,10 @@ from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Xref.Engine import Engine
 from Df.Harness.Xref.Python.Tags import Tags
 from Df.Harness.lib.shell import dfh_extract_issue_urls
+# 2026-12-31
+# "Persist worktree replay projections atomically with preimage rollback":
+# https://github.com/dmitry-ai/harness/issues/1459
+from Df.Harness.lib.storage import dfh_replace_bytes
 from Df.Harness.lib.worktree import dfh_git_exec
 import re
 # 2026-12-29
@@ -35,6 +39,7 @@ class BatchReplayEngine:
 	# @used-by tests/161–180/180.py::T180::t3
 	# @used-by tests/181–200/181.py::T181::t4
 	# @used-by tests/181–200/181.py::T181::t5
+	# @used-by tests/181–200/181.py::T181::t6
 	def __init__(self, main_repo: Path, *, git_exec_fn=None) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
@@ -202,6 +207,7 @@ class BatchReplayEngine:
 	# @used-by tests/121–140/139.py::T139::t1
 	# @used-by tests/161–180/180.py::T180::t3
 	# @used-by tests/181–200/181.py::T181::t4
+	# @used-by tests/181–200/181.py::T181::t6
 	def replay_worktrees(self, staging: Path, items: list[dict], base: str) -> tuple[str | None, list[int]]:
 		err, counts, reserved = (None, [], set())
 		for it in items:
@@ -238,8 +244,10 @@ class BatchReplayEngine:
 			reloc_map[rel] = new_rel
 		else:
 			new_rel, new_txt = TestModuleRelocator.remap_path_and_content(rel, txt, reloc_map)
-			(staging / new_rel).parent.mkdir(parents=True, exist_ok=True)
-			(staging / new_rel).write_text(new_txt, encoding='utf-8', newline='\n')
+			# 2026-12-31
+			# "Persist worktree replay projections atomically with preimage rollback":
+			# https://github.com/dmitry-ai/harness/issues/1459
+			dfh_replace_bytes(staging / new_rel, new_txt.replace('\r\n', '\n').encode('utf-8'))
 		return new_rel
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
