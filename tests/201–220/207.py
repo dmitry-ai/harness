@@ -3,6 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Arch.ArchReportContract import ARCH_ATOMICITY_CHECK_FIELDS
+from Df.Harness.Arch.MutationSurfaceAuditor import MutationSurfaceAuditor
+from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
+from Df.Harness.Arch.ReviewContextEnricher import ReviewContextEnricher
+from Df.Harness.Arch.ReviewInputProjector import ReviewInputProjector
+from Df.Harness.Arch.ReviewLedgerWriter import ReviewLedgerWriter
+from Df.Harness.Arch.ReviewValidator import ReviewValidator
+from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
 from Df.Harness.Cli.AtomicityAuditCli import AtomicityAuditCli
 from Df.Harness.lib import cli_registry_defs as crd
 import argparse
@@ -80,3 +88,83 @@ class T207(unittest.TestCase):
 		crd.dfh_ensure_builtin_plugins(target_cmd='atomicity-audit')
 		self.assertEqual(2, crd.REGISTRY['atomicity-audit']['exit_code_fn'](res))
 		self.assertEqual(0, crd.REGISTRY['atomicity-audit']['exit_code_fn']({'valid': True}))
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		repo = self._TMP / 't4'
+		repo.mkdir(parents=True, exist_ok=True)
+		(repo / 'mod.py').write_text('\n'.join(('def f(p, dst):', "\tp.write_text('x', encoding='utf-8')", '\tos.replace(p, dst)')) + '\n', encoding='utf-8', newline='\n')
+		with patch.object(ReviewContextEnricher, 'dirty_test_files', return_value=[]):
+			extras = ReviewContextEnricher.collect_extras('code_diff', repo, ['mod.py'])
+		merged = PrePrepareStaticGate.artifact_extras('code_diff', extras)
+		self.assertEqual(2, len(merged['mutation_and_resource_surface']))
+		pkg = {**merged, 'ast_manifest': {'mod.py': {}}, 'delta_verify_context': {'changed_modules_since_base': ['other.py'], 'round1_findings': []}}
+		compact = ReviewInputProjector.project(repo, pkg, full=False)
+		full_proj = ReviewInputProjector.project(repo, pkg, full=True)
+		self.assertEqual(2, len(compact['mutation_and_resource_surface']))
+		self.assertEqual(list(ARCH_ATOMICITY_CHECK_FIELDS), compact['atomicity_checks_contract']['fields'])
+		self.assertTrue(compact['atomicity_checks_contract']['required'] and full_proj['atomicity_checks_contract']['required'])
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		val = ReviewValidator()
+		pkg = {'mutation_and_resource_surface': [{'file': 'mod.py', 'kind': 'file_write', 'line': 2}, {'file': 'mod.py', 'kind': 'file_replace', 'line': 3}]}
+		base_v = self._arch_verdict('approved')
+		self.assertEqual([], val.validate(base_v, None))
+		self.assertEqual([], val.validate(base_v, {'mutation_and_resource_surface': []}))
+		self.assertTrue(any(('atomicity_checks is required' in e for e in val.validate(base_v, pkg))))
+		one_chk = {'durability_fsync': True, 'evidence': 'Uses AtomicWriter', 'failure_rollback': True, 'file': 'mod.py', 'line': 2, 'resource_cleanup': True}
+		self.assertTrue(any(('mod.py:3' in e for e in val.validate({**base_v, 'atomicity_checks': [one_chk]}, pkg))))
+		bad_chk = {**one_chk, 'durability_fsync': False, 'line': 3}
+		self.assertTrue(any(('unverified durability_fsync' in e for e in val.validate({**base_v, 'atomicity_checks': [one_chk, bad_chk]}, pkg))))
+		ok_chks = [one_chk, {**one_chk, 'line': 3}]
+		self.assertEqual([], val.validate({**base_v, 'atomicity_checks': ok_chks}, pkg))
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		val = ReviewValidator()
+		pkg = {'mutation_and_resource_surface': [{'file': 'mod.py', 'kind': 'file_write', 'line': 2}]}
+		ok_chk = {'durability_fsync': True, 'evidence': 'Verified', 'failure_rollback': True, 'file': 'mod.py', 'line': 2, 'resource_cleanup': True}
+		self.assertTrue(any(('duplicates mod.py:2' in e for e in val.validate({**self._arch_verdict('approved'), 'atomicity_checks': [ok_chk, ok_chk]}, pkg))))
+		self.assertTrue(any(('must be a JSON list' in e for e in val.validate({**self._arch_verdict('approved'), 'atomicity_checks': 'bad'}, pkg))))
+		self.assertTrue(any(('must be boolean' in e for e in val.validate({**self._arch_verdict('approved'), 'atomicity_checks': [{**ok_chk, 'resource_cleanup': 'yes'}]}, pkg))))
+		nc = self._arch_verdict('needs_changes', [{'description': 'Missing fsync', 'id': 'F1', 'rule_id': 'arch-2:atomicity_or_resource_leak', 'severity': 'significant', 'status': 'open', 'symbol': 'f', 'target': 'mod.py', 'violation_class': 'atomicity_or_resource_leak'}])
+		self.assertEqual([], val.validate(nc, pkg))
+		self.assertEqual([], val.validate({**nc, 'atomicity_checks': [{**ok_chk, 'durability_fsync': False}]}, pkg))
+		self.assertEqual([], MutationSurfaceAuditor.extract(None, ['mod.py']))
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		self.assertIn('arch-2:atomicity_or_resource_leak', ScopedBoundaryRulingSpecification.NEVER_WAIVABLE_RULE_IDS)
+		self.assertIn('atomicity_or_resource_leak', ScopedBoundaryRulingSpecification.NEVER_WAIVABLE_CLASSES)
+		repo = self._TMP / 't7'
+		repo.mkdir(parents=True, exist_ok=True)
+		(repo / 'mod.py').write_text('\n'.join(('def f(p, dst):', "\tp.write_text('x', encoding='utf-8')  # ATOMICITY-OK: temp", '\tos.replace(p, dst)')) + '\n', encoding='utf-8', newline='\n')
+		surf = MutationSurfaceAuditor.extract(repo, ['mod.py'])
+		proj = ReviewInputProjector.project(repo, {'mutation_and_resource_surface': surf}, full=False)
+		self.assertEqual((3, 2), (len(surf), proj['atomicity_checks_contract']['site_count']))
+		self.assertNotIn('atomicity_checks_contract', ReviewInputProjector.project(repo, {'mutation_and_resource_surface': [{'file': '', 'line': 0}]}, full=False))
+		pkg = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1483', 'mutation_and_resource_surface': [{'file': 'mod.py', 'kind': 'file_write', 'line': 2}], 'subject_kind': 'code_diff', 'subject_sha256': 'a' * 64}
+		f1 = {'description': 'Style nit', 'id': 'F1', 'rule_id': 'arch-1:overengineering', 'severity': 'significant', 'status': 'open', 'symbol': 'f', 'target': 'mod.py', 'violation_class': 'overengineering'}
+		idx = {'accepted_adr_precedents': {'mod.py|f|overengineering': {'precedent_key': 'mod.py|f|overengineering'}}}
+		v_miss = self._arch_verdict('needs_changes', [f1])
+		v_bad = {**v_miss, 'atomicity_checks': [{'durability_fsync': False, 'evidence': 'No fsync', 'failure_rollback': True, 'file': 'mod.py', 'line': 2, 'resource_cleanup': True}]}
+		v_ok = {**v_miss, 'atomicity_checks': [{'durability_fsync': True, 'evidence': 'AtomicWriter', 'failure_rollback': True, 'file': 'mod.py', 'line': 2, 'resource_cleanup': True}]}
+		self.assertEqual(('needs_changes', 'needs_changes', 'approved'), tuple((ReviewLedgerWriter._ReviewLedgerWriter__evaluate_round2_scope(idx, pkg, v)[0] for v in (v_miss, v_bad, v_ok))))
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :meth:`T207.t5()`
+	# @used-by :meth:`T207.t6()`
+	# @used-by :meth:`T207.t7()`
+	@staticmethod
+	def _arch_verdict(result: str, findings: list[dict] | None=None) -> dict:
+		return {'findings': findings if None is not findings else [], 'package': 'pkg.json', 'package_sha256': 'a' * 64, 'pattern_checks': [{'category': 'Architectural', 'evidence': 'Verified', 'outcome': 'grounded', 'overengineering_risk': 'low', 'participants_verified': True, 'pattern': 'Pipes and Filters'}], 'result': result, 'review_mode': 'falsifier', 'schema_version': 1, 'summary': 'Checked'}

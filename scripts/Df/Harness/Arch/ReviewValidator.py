@@ -3,6 +3,10 @@ from __future__ import annotations
 from typing import Any
 # 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
 from Df.Harness.Arch.ArchReportContract import ARCH_FINDING_CLASSES, ARCH_FINDING_SEVERITIES, ARCH_FINDING_STATUSES, ARCH_FINDING_TEXT_FIELDS, ARCH_RESULTS
+# 2026-12-31
+# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1483
+from Df.Harness.Arch.MutationSurfaceAuditor import MutationSurfaceAuditor
 # 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
@@ -142,6 +146,8 @@ class ReviewValidator:
 	# @used-by tests/121–140/129.py::T129::t6
 	# @used-by tests/121–140/129.py::T129::t9
 	# @used-by tests/201–220/204.py::T204::t1
+	# @used-by tests/201–220/207.py::T207::t5
+	# @used-by tests/201–220/207.py::T207::t6
 	# @used-by tests/61–80/74.py::T74::t1
 	# @used-by tests/61–80/74.py::T74::t2
 	# @used-by tests/61–80/74.py::T74::t3
@@ -163,6 +169,10 @@ class ReviewValidator:
 					r.extend(self.__validate_finding(idx, item))
 			# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 			r.extend(self.__validate_invariant_checks(verdict, package))
+			# 2026-12-31
+			# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+			# https://github.com/dmitry-ai/harness/issues/1483
+			r.extend(MutationSurfaceAuditor.validate_verdict(verdict, package))
 		return r
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`ReviewValidator.__validate_invariant_checks()`

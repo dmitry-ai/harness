@@ -8,6 +8,10 @@ from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
 # 2026-12-31
+# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1483
+from Df.Harness.Arch.MutationSurfaceAuditor import MutationSurfaceAuditor
+# 2026-12-31
 # "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
 # https://github.com/dmitry-ai/harness/issues/1463
 from Df.Harness.Arch.ReviewContextEnricher import ReviewContextEnricher
@@ -15,6 +19,15 @@ class ReviewInputProjector:
 	__DEFAULT_MAX_DIFF_BYTES = 24576
 	__HEAVY_MANIFEST_KEYS = frozenset({'dependency_order', 'transitive_consumers'})
 	__PER_FILE_MAX_DIFF_BYTES = 8192
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :meth:`ReviewInputProjector.project()`
+	@staticmethod
+	def __attach_atomicity_contract(out: dict[str, Any]) -> None:
+		surf = out.get('mutation_and_resource_surface')
+		if isinstance(surf, list) and None is not (payload := MutationSurfaceAuditor.contract_payload(surf)):
+			out['atomicity_checks_contract'] = payload
 	# @used-by :meth:`ReviewInputProjector.__project_delta_context()`
 	@staticmethod
 	def __build_code_diffs(store_root: Path, mod_hashes: Mapping[str, Any], prev_hashes: Mapping[str, Any], *, max_bytes: int=__DEFAULT_MAX_DIFF_BYTES) -> tuple[dict[str, str], list[str]]:
@@ -73,6 +86,8 @@ class ReviewInputProjector:
 		return out
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by tests/201–220/204.py::T204::t4
+	# @used-by tests/201–220/207.py::T207::t4
+	# @used-by tests/201–220/207.py::T207::t7
 	@staticmethod
 	def project(store_root: Path, pkg: Mapping[str, Any], *, full: bool=False) -> dict[str, Any]:
 		out = dict(pkg)
@@ -93,4 +108,8 @@ class ReviewInputProjector:
 			# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
 			# https://github.com/dmitry-ai/harness/issues/1463
 			ReviewContextEnricher.project_compact_extras(out)
+		# 2026-12-31
+		# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+		# https://github.com/dmitry-ai/harness/issues/1483
+		ReviewInputProjector.__attach_atomicity_contract(out)
 		return out

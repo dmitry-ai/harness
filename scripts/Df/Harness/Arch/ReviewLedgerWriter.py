@@ -11,6 +11,10 @@ from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 # "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
 # https://github.com/dmitry-ai/harness/issues/1093
 from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
+# 2026-12-31
+# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1483
+from Df.Harness.Arch.MutationSurfaceAuditor import MutationSurfaceAuditor
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
@@ -39,6 +43,7 @@ class ReviewLedgerWriter:
 		return ScopedBoundaryRulingSpecification.evaluate_verdict_override(index, pkg, verdict, orig_f)
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
+	# @used-by tests/201–220/207.py::T207::t7
 	@staticmethod
 	def __evaluate_round2_scope(index: Mapping[str, Any], pkg: Mapping[str, Any], verdict: Mapping[str, Any]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
 		raw_res = str(verdict['result'])
@@ -59,7 +64,18 @@ class ReviewLedgerWriter:
 				r = (d_res, d_prov, d_kept, [*pre_adv, *d_adv])
 			else:
 				r = (raw_res, 'direct_verdict', work_f, pre_adv)
-		return r
+		# 2026-12-31
+		# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+		# https://github.com/dmitry-ai/harness/issues/1483
+		return ReviewLedgerWriter.__guard_atomicity_promotion(pkg, verdict, r, orig_f)
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	# @used-by :meth:`ReviewLedgerWriter.__evaluate_round2_scope()`
+	@staticmethod
+	def __guard_atomicity_promotion(pkg: Mapping[str, Any], verdict: Mapping[str, Any], cand: tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]], orig_f: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
+		blocked = 'approved' == cand[0] and 'needs_changes' == str(verdict.get('result')) and bool(MutationSurfaceAuditor.validate_verdict({**dict(verdict), 'result': 'approved'}, pkg))
+		return ('needs_changes', 'direct_verdict', orig_f, []) if blocked else cand
 	# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
 	@staticmethod
 	def __is_duplicate_review(index: Mapping[str, Any], rev_entry: Mapping[str, Any]) -> bool:

@@ -8,6 +8,10 @@ from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
 from Df.Harness.App.AppRegistry import AppRegistry
+# 2026-12-31
+# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1483
+from Df.Harness.Arch.MutationSurfaceAuditor import MutationSurfaceAuditor
 from Df.Harness.Arch.PreflightSourceGuards import PreflightSourceGuards
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 import os
@@ -209,6 +213,7 @@ class ReviewContextEnricher:
 	# @used-by :meth:`ReviewContextEnricher.evaluate_and_collect()`
 	# @used-by tests/201–220/204.py::T204::t3
 	# @used-by tests/201–220/204.py::T204::t5
+	# @used-by tests/201–220/207.py::T207::t4
 	@classmethod
 	def collect_extras(cls, kind: str, repo: Path | None, target_rels: Sequence[str], opts: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		out: dict[str, Any] = {}
@@ -219,6 +224,11 @@ class ReviewContextEnricher:
 				out['companion_tests'] = tests
 			if (exemplars := cls.__collect_author_exemplars(repo_p, target_rels, o.get('root'))):
 				out['author_exemplars'] = exemplars
+			# 2026-12-31
+			# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+			# https://github.com/dmitry-ai/harness/issues/1483
+			if (surface := MutationSurfaceAuditor.extract(repo_p, target_rels)):
+				out['mutation_and_resource_surface'] = surface
 		return out
 	# 2026-12-31
 	# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
@@ -267,7 +277,10 @@ class ReviewContextEnricher:
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.artifact_extras()`
 	@staticmethod
 	def merge_artifact_extras(out: dict[str, Any], art: Mapping[str, Any]) -> dict[str, Any]:
-		for key in ('author_exemplars', 'companion_tests'):
+		# 2026-12-31
+		# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+		# https://github.com/dmitry-ai/harness/issues/1483
+		for key in ('author_exemplars', 'companion_tests', 'mutation_and_resource_surface'):
 			if isinstance(val := art.get(key), list) and val:
 				out[key] = list(val)
 		return out

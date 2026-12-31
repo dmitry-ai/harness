@@ -11,9 +11,12 @@ from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 class ScopedBoundaryRulingSpecification:
 	MAX_RULINGS_PER_ARTIFACT = 1
-	NEVER_WAIVABLE_CLASSES = frozenset({'data_flow_defect', 'invariant_violation', 'security_bypass', 'test_ratchet_violation'})
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	NEVER_WAIVABLE_CLASSES = frozenset({'atomicity_or_resource_leak', 'data_flow_defect', 'invariant_violation', 'security_bypass', 'test_ratchet_violation'})
 	NEVER_WAIVABLE_PREFIXES = ('code-1:', 'code-2:', 'code-3:', 'code-4:', 'exec-2:', 'link-')
-	NEVER_WAIVABLE_RULE_IDS = frozenset({'arch-2:contract_mismatch', 'arch-2:data_flow_defect', 'arch-2:external_spec_conformance', 'arch-2:invariant_violation', 'arch-2:isolation_breach', 'arch-2:liveness_no_self_lock', 'arch-2:producer_consumer_roundtrip', 'arch-2:runtime_budget', 'arch-2:source_of_truth_boundary', 'code-4:budget_exceeded', 'code-4:file_sloc', 'code-4:func_sloc', 'code-4:mccabe'})
+	NEVER_WAIVABLE_RULE_IDS = frozenset({'arch-2:atomicity_or_resource_leak', 'arch-2:contract_mismatch', 'arch-2:data_flow_defect', 'arch-2:external_spec_conformance', 'arch-2:invariant_violation', 'arch-2:isolation_breach', 'arch-2:liveness_no_self_lock', 'arch-2:producer_consumer_roundtrip', 'arch-2:runtime_budget', 'arch-2:source_of_truth_boundary', 'code-4:budget_exceeded', 'code-4:file_sloc', 'code-4:func_sloc', 'code-4:mccabe'})
 	__BLOCKING_SEVERITIES = frozenset({'critical', 'significant'})
 	__REQUIRED_LISTS = ('allowed_violation_classes', 'excluded_vector_tags', 'in_scope_guarantees', 'target_scope')
 	__REQUIRED_STRINGS = ('artifact_key', 'pivot_id', 'ruling_id')

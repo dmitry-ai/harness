@@ -2,6 +2,10 @@
 # 2026-12-08 "Extract zero-dependency leaf review contracts for Upwork and arch validators": https://github.com/dmitry-ai/harness/issues/637
 from __future__ import annotations
 class ArchReportContract:
+	# 2026-12-31
+	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1483
+	ARCH_ATOMICITY_CHECK_FIELDS = ('file', 'line', 'durability_fsync', 'failure_rollback', 'resource_cleanup', 'evidence')
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
 	# 2026-12-29
@@ -20,6 +24,10 @@ class ArchReportContract:
 	ARCH_FINDING_TEXT_FIELDS = ('id', 'target', 'description')
 	ARCH_RESULT_OPTIONS = ('approved', 'needs_changes')
 	ARCH_RESULTS = frozenset(ARCH_RESULT_OPTIONS)
+# 2026-12-31
+# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1483
+ARCH_ATOMICITY_CHECK_FIELDS = ArchReportContract.ARCH_ATOMICITY_CHECK_FIELDS
 ARCH_FINDING_CLASSES = ArchReportContract.ARCH_FINDING_CLASSES
 ARCH_FINDING_FIELDS = ArchReportContract.ARCH_FINDING_FIELDS
 ARCH_FINDING_SEVERITIES = ArchReportContract.ARCH_FINDING_SEVERITIES
