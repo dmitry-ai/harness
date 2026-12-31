@@ -243,6 +243,9 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.journal_upgrade._rewrite_journal_readme()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.project.dfh_rewrite_json_file()`
+# @used-by :func:`Df.Harness.lib.rule_splitter._rollback_split()`
+# @used-by :func:`Df.Harness.lib.rule_splitter._write_split_modules()`
+# @used-by :func:`Df.Harness.lib.rule_splitter._write_updated_project_map()`
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
 # @used-by :func:`agent_tools.storage.replace_bytes()`
@@ -324,6 +327,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by tests/121–140/129.py::T129::t13
 # @used-by tests/121–140/139.py
 # @used-by tests/201–220/202.py::T202::t3
+# @used-by tests/201–220/202.py::T202::t9
 # @used-by tests/41–60/59.py::T59::t11
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()

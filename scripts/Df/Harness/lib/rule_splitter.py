@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 from Df.Harness.Gate.RulesBudgetPolicy import RulesBudgetPolicy
+# 2026-12-31
+# "Make rule_splitter persistence atomic with BaseException rollback":
+# https://github.com/dmitry-ai/harness/issues/1467
+from Df.Harness.lib.storage import dfh_replace_bytes
 import re
 import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -25,6 +29,20 @@ def _partition_rule_sections(content: str) -> tuple[list[str], list[str]]:
 			else:
 				extracted.append(sec)
 	return (preserved, extracted)
+# 2026-12-31
+# "Make rule_splitter persistence atomic with BaseException rollback":
+# https://github.com/dmitry-ai/harness/issues/1467
+# @used-by :func:`dfh_split_rules()`
+def _rollback_split(created: list[Path], map_file: Path, preimage: bytes, exc: BaseException) -> None:
+	for path in reversed(created):
+		try:
+			path.unlink(missing_ok=True)
+		except OSError as rb_err:
+			exc.add_note(f'rollback unlink failed for {path}: {rb_err}')
+	try:
+		dfh_replace_bytes(map_file, preimage)
+	except OSError as rb_err:
+		exc.add_note(f'rollback restore failed for {map_file}: {rb_err}')
 # @used-by :func:`_write_split_modules()`
 def _used_rule_indices(rules_dir: Path) -> set[int]:
 	used: set[int] = set()
@@ -34,10 +52,8 @@ def _used_rule_indices(rules_dir: Path) -> set[int]:
 			used.add(int(m.group(1)))
 	return used
 # @used-by :func:`dfh_split_rules()`
-def _write_split_modules(rules_dir: Path, extracted: list[str]) -> list[str]:
-	used_indices = _used_rule_indices(rules_dir)
-	next_idx = 1
-	links: list[str] = []
+def _write_split_modules(rules_dir: Path, extracted: list[str], created: list[Path]) -> list[str]:
+	used_indices, next_idx, links = (_used_rule_indices(rules_dir), 1, [])
 	for sec in extracted:
 		while next_idx in used_indices and 9 >= next_idx:
 			next_idx += 1
@@ -45,13 +61,16 @@ def _write_split_modules(rules_dir: Path, extracted: list[str]) -> list[str]:
 			print('Warning: All indices 91-99 are used!')
 			break
 		title = sec.strip().split('\n')[0].lstrip('# ').strip()
-		filename = f'9{next_idx}-{dfh_slugify(title)}.md'
-		filepath = rules_dir / filename
+		filepath = rules_dir / f'9{next_idx}-{dfh_slugify(title)}.md'
 		mod_content = f'---\ntrigger: model_decision\ndescription: "{title}"\n---\n\n{sec.strip()}\n'
-		filepath.write_text(mod_content, encoding='utf-8')
+		# 2026-12-31
+		# "Make rule_splitter persistence atomic with BaseException rollback":
+		# https://github.com/dmitry-ai/harness/issues/1467
+		created.append(filepath)
+		dfh_replace_bytes(filepath, mod_content.encode('utf-8'))
 		print(f"Created modular rule: {filepath.name} ({len(mod_content.encode('utf-8'))} bytes)")
 		used_indices.add(next_idx)
-		links.append(f'- **{title}** \u2014 [.agents/rules/{filename}](<file:///{filepath.as_posix()}>)')
+		links.append(f'- **{title}** — [.agents/rules/{filepath.name}](<file:///{filepath.as_posix()}>)')
 		next_idx += 1
 	return links
 # @used-by :func:`dfh_split_rules()`
@@ -60,7 +79,10 @@ def _write_updated_project_map(map_file: Path, preserved: list[str], new_links: 
 	if new_links:
 		map_body += '\n\n# Additional Rule Modules\n' + '\n'.join(new_links) + '\n'
 	new_map = f'---\ntrigger: always_on\ndescription: "Project rules map"\n---\n\n{map_body.strip()}\n'
-	map_file.write_text(new_map, encoding='utf-8')
+	# 2026-12-31
+	# "Make rule_splitter persistence atomic with BaseException rollback":
+	# https://github.com/dmitry-ai/harness/issues/1467
+	dfh_replace_bytes(map_file, new_map.encode('utf-8'))
 	print(f"Updated 90-project.md: new size {len(new_map.encode('utf-8'))} bytes.")
 # @used-by :func:`_write_split_modules()`
 def dfh_slugify(title: str) -> str:
@@ -73,21 +95,30 @@ def dfh_slugify(title: str) -> str:
 	return r
 # 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 # @used-by :func:`dfh_split_rules_main()`
+# @used-by tests/201–220/202.py::T202::t8
+# @used-by tests/201–220/202.py::T202::t9
 def dfh_split_rules(rules_dir: Path, max_bytes: int=DEFAULT_MAX_MAP_BYTES, *, force: bool | None=None) -> bool:
-	r = False
-	map_file = rules_dir / '90-project.md'
+	r, map_file = (False, rules_dir / '90-project.md')
 	is_force = ('--force' in sys.argv) if None is force else bool(force)
 	if map_file.exists():
-		content = map_file.read_text(encoding='utf-8')
-		if len(content.encode('utf-8')) <= max_bytes and (not is_force):
-			print(f"90-project.md is within budget ({len(content.encode('utf-8'))} bytes <= {max_bytes}). No split needed.")
+		# 2026-12-31
+		# "Make rule_splitter persistence atomic with BaseException rollback":
+		# https://github.com/dmitry-ai/harness/issues/1467
+		preimage = map_file.read_bytes()
+		if len(preimage) <= max_bytes and (not is_force):
+			print(f'90-project.md is within budget ({len(preimage)} bytes <= {max_bytes}). No split needed.')
 		else:
-			preserved, extracted = _partition_rule_sections(content)
+			preserved, extracted = _partition_rule_sections(preimage.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n'))
 			if not extracted:
 				print('No detachable sections found in 90-project.md.')
 			else:
-				_write_updated_project_map(map_file, preserved, _write_split_modules(rules_dir, extracted))
-				r = True
+				created: list[Path] = []
+				try:
+					_write_updated_project_map(map_file, preserved, _write_split_modules(rules_dir, extracted, created))
+					r = True
+				except BaseException as exc:
+					_rollback_split(created, map_file, preimage, exc)
+					raise
 	return r
 # @used-by :mod:`split_project_rules`
 def dfh_split_rules_main(argv: list[str] | None=None) -> None:

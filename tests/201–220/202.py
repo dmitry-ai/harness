@@ -28,6 +28,10 @@ from Df.Harness.lib import storage
 # 2026-12-31
 # "Make dfh_rewrite_json_file atomic in lib/project.py": https://github.com/dmitry-ai/harness/issues/1466
 from Df.Harness.lib.project import dfh_rewrite_json_file
+# 2026-12-31
+# "Make rule_splitter persistence atomic with BaseException rollback":
+# https://github.com/dmitry-ai/harness/issues/1467
+from Df.Harness.lib.rule_splitter import dfh_split_rules
 import atexit
 import io
 import json
@@ -172,6 +176,49 @@ class T202(unittest.TestCase):
 			missing = dfh_rewrite_json_file(d / 'missing.json', [('/old', '/new')])
 		doc = json.loads(src.read_text(encoding='utf-8'))
 		self.assertTrue(ok and (not missing) and [src] == [p for p, _ in seen] and '/old/x' == doc['keep'] and '/new/a' == doc['path'])
+	# 2026-12-31
+	# "Make rule_splitter persistence atomic with BaseException rollback":
+	# https://github.com/dmitry-ai/harness/issues/1467
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		d = self._TMP / 't8'
+		d.mkdir(parents=True, exist_ok=True)
+		src = (d / '90-project.md').resolve()
+		orig_txt = '---\ntrigger: always_on\n---\n\n# Project\nBase\n\n# Deploy\nRun steps\n'
+		src.write_text(orig_txt, encoding='utf-8', newline='\n')
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T202.t8()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append(Path(path).resolve())
+			orig_init(inst, path, data, mode=mode)
+		with patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			ok = dfh_split_rules(d, max_bytes=10, force=True)
+		self.assertTrue(ok and src in seen and (d / '91-deploy.md').resolve() in seen)
+		(d / '91-deploy.md').unlink()
+		src.write_text(orig_txt, encoding='utf-8', newline='\n')
+		with patch('Df.Harness.lib.rule_splitter._write_updated_project_map', side_effect=KeyboardInterrupt('abort')), self.assertRaises(KeyboardInterrupt):
+			dfh_split_rules(d, max_bytes=10, force=True)
+		self.assertTrue((not (d / '91-deploy.md').exists()) and orig_txt == src.read_text(encoding='utf-8'))
+		with patch('Df.Harness.lib.rule_splitter.dfh_replace_bytes', side_effect=[None, OSError('map'), OSError('rb')]), self.assertRaises(OSError) as cm:
+			dfh_split_rules(d, max_bytes=10, force=True)
+		self.assertTrue(any(('rollback restore failed' in n for n in getattr(cm.exception, '__notes__', ()))))
+	# 2026-12-31
+	# "Make rule_splitter persistence atomic with BaseException rollback":
+	# https://github.com/dmitry-ai/harness/issues/1467
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		d = self._TMP / 't9'
+		d.mkdir(parents=True, exist_ok=True)
+		src, mod_f = ((d / '90-project.md').resolve(), (d / '91-deploy.md').resolve())
+		orig_raw = b'---\r\ntrigger: always_on\r\n---\r\n\r\n# Project\r\nBase\r\n\r\n# Deploy\r\nRun steps\r\n'
+		src.write_bytes(orig_raw)
+		self.assertTrue(dfh_split_rules(d, max_bytes=10, force=True) and (b'\r' not in mod_f.read_bytes()) and (b'\r' not in src.read_bytes()))
+		mod_f.unlink()
+		src.write_bytes(orig_raw)
+		orig_rep = storage.dfh_replace_bytes
+		with patch('Df.Harness.lib.rule_splitter.dfh_replace_bytes', side_effect=lambda p, b: (orig_rep(p, b), (_ for _ in ()).throw(KeyboardInterrupt('mid'))) if p == mod_f else orig_rep(p, b)), self.assertRaises(KeyboardInterrupt):
+			dfh_split_rules(d, max_bytes=10, force=True)
+		self.assertTrue((not mod_f.exists()) and orig_raw == src.read_bytes())
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460

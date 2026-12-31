@@ -30,6 +30,7 @@ class AtomicWriter:
 	# @used-by tests/201–220/202.py::T202::t5
 	# @used-by tests/201–220/202.py::T202::t6
 	# @used-by tests/201–220/202.py::T202::t7
+	# @used-by tests/201–220/202.py::T202::t8
 	# @used-by tests/81–100/85.py::T85::t12
 	# @used-by tests/81–100/87.py::T87::t7
 	def __init__(self, path: str | Path, data: bytes, *, mode: str='replace') -> None:
