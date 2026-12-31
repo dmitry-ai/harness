@@ -28,6 +28,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Arch.ResourceAtomicitySpecification.ResourceAtomicitySpecification.extract_mutation_surface()`
 # @used-by :meth:`Df.Harness.Arch.ResourceAtomicitySpecification.ResourceAtomicitySpecification.is_target_rel()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.evaluate()`
@@ -52,6 +53,8 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__git_head_resolver()`
 # @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_supported_rel()`
 # @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.analyze_source()`
+# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.analyze_source()`
+# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.has_escape_hint()`
 # @used-by :meth:`Df.Harness.Gate.PolyglotMemberStaticOrderAnalyzer.PolyglotMemberStaticOrderAnalyzer.analyze_source()`
 # @used-by :meth:`Df.Harness.Gate.PythonMemberOrderFixer.PythonMemberOrderFixer.__discover_files()`
 # @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__needs_head_baseline()`

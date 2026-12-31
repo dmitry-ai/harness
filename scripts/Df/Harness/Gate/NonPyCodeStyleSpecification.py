@@ -12,12 +12,19 @@ if TYPE_CHECKING:
 # 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 class NonPyCodeStyleSpecification:
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	# 2026-12-31
+	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+	# https://github.com/dmitry-ai/harness/issues/1499
+	LITERAL_UNICODE_EXTRA_EXTS = frozenset({'.c', '.cc', '.cpp', '.cxx', '.h', '.hpp', '.hxx', '.kt', '.kts', '.ps1', '.psd1', '.psm1'})
 	MAGENTO_EOF_EXTS = frozenset({'.html', '.js', '.json', '.less', '.mjs', '.php', '.phtml', '.xml'})
 	PARAM_CHECK_EXTS = frozenset({'.cjs', '.java', '.js', '.jsx', '.mjs', '.php', '.phtml', '.ts', '.tsx'})
 	# 2026-12-30
 	# "Extend code1.yoda check to polyglot code and SQL predicates":
 	# https://github.com/dmitry-ai/harness/issues/1387
-	EXTS = MAGENTO_EOF_EXTS | PARAM_CHECK_EXTS | frozenset({'.sql'})
+	# 2026-12-31
+	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+	# https://github.com/dmitry-ai/harness/issues/1499
+	EXTS = LITERAL_UNICODE_EXTRA_EXTS | MAGENTO_EOF_EXTS | PARAM_CHECK_EXTS | frozenset({'.sql'})
 	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 	__UPSTREAM_PREFIXES = ('app/', 'bin/', 'lib/', 'phpserver/', 'pub/', 'setup/', 'vendor/')
 	__WIN_ADAPTATION_NAMES = frozenset({'classesscanner.php', 'gd2.php', 'get.php', 'image.php', 'pluginlistgenerator.php', 'validator.php'})
@@ -31,6 +38,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by tests/181–200/187.py::T187::t6
 	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t4
+	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py
 	# @used-by tests/61–80/71.py::T71::t11
@@ -68,6 +76,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by tests/181–200/187.py::T187::t6
 	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t4
+	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py
 	# @used-by tests/61–80/71.py::T71::t11
@@ -119,6 +128,7 @@ class NonPyCodeStyleSpecification:
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.__is_candidate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck.Code1StringifiedCodeBlobCheck.__is_candidate()`
@@ -188,6 +198,7 @@ class NonPyCodeStyleSpecification:
 	def is_supported_rel(rel: str) -> bool:
 		return (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))) and df_path_suffix(rel) in NonPyCodeStyleSpecification.EXTS
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.evaluate()`

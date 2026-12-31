@@ -154,11 +154,15 @@ class T20(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1431
 		# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
 		# https://github.com/dmitry-ai/harness/issues/1432
-		# RATCHET-OK: Issues #1431 and #1432 add PHP checks to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
-		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
+		# 2026-12-31
+		# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+		# https://github.com/dmitry-ai/harness/issues/1499
+		# RATCHET-OK: Issue #1499 adds code1.literal_unicode to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
+		expected = frozenset({'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
 			'Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck',
+			'Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck',
 			'Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck',
 			'Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck',
 			'Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck',

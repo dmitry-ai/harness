@@ -52,6 +52,7 @@ class StagedGates:
 	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/201–220/205.py::T205::t11
 	# @used-by tests/201–220/205.py::T205::t12
+	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/22.py::T22::t8
@@ -221,6 +222,7 @@ class StagedGates:
 	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/201–220/205.py::T205::t11
 	# @used-by tests/201–220/205.py::T205::t12
+	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/81–100/100.py::T100::t20

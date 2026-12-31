@@ -40,7 +40,9 @@ class AspectCatalog:
 	# 2026-12-31
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code.operational_atomicity', 'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+	# https://github.com/dmitry-ai/harness/issues/1499
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code.operational_atomicity', 'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'})
@@ -66,7 +68,10 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1431
 	# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
 	# https://github.com/dmitry-ai/harness/issues/1432
-	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
+	# 2026-12-31
+	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+	# https://github.com/dmitry-ai/harness/issues/1499
+	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
@@ -80,7 +85,10 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1346
 	# "Enforce universal polyglot Stringified Code Blob ban":
 	# https://github.com/dmitry-ai/harness/issues/1347
-	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
+	# 2026-12-31
+	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+	# https://github.com/dmitry-ai/harness/issues/1499
+	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	REFUSAL_BANNER_ASPECT_IDS: frozenset[str] = frozenset({'file6.refusal_banner'})
 	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
@@ -174,6 +182,7 @@ class AspectCatalog:
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.evaluate()`
@@ -194,6 +203,10 @@ class AspectCatalog:
 			# "Populate bilingual semantic descriptions for atomic AspectCatalog entries":
 			# https://github.com/dmitry-ai/harness/issues/1284
 			AspectSpec(id='code1.member_static_order', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=245, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck', class_name='Code1MemberStaticOrderCheck', description='CODE-1 non-static (instance) before static class member ordering across Python, PHP, JavaScript, TypeScript, and Java / Порядок нестатических членов класса перед статическими CODE-1'),
+			# 2026-12-31
+			# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
+			# https://github.com/dmitry-ai/harness/issues/1499
+			AspectSpec(id='code1.literal_unicode', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=246, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck', class_name='Code1LiteralUnicodeCheck', description='CODE-1 literal UTF-8 Unicode characters instead of hex escape sequences across Python, JS/TS, PHP, Java, Kotlin, C/C++, and PowerShell / Литеральные символы UTF-8 вместо шестнадцатеричных escape-последовательностей CODE-1'),
 			# 2026-12-30
 			# "Enforce canonical technical term casing across all languages":
 			# https://github.com/dmitry-ai/harness/issues/1345
@@ -343,6 +356,7 @@ class AspectCatalog:
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by tests/121–140/130.py
 	# @used-by tests/1–20/20.py::T20::t7
+	# @used-by tests/201–220/213.py
 	# @used-by tests/21–40/25.py::T25::t1
 	# @used-by tests/21–40/25.py::T25::t7
 	# @used-by tests/21–40/36.py::T36::t2
@@ -449,6 +463,7 @@ class AspectCatalog:
 	# @used-by tests/1–20/20.py::T20::t8
 	# @used-by tests/1–20/3.py::T3::t5
 	# @used-by tests/201–220/204.py
+	# @used-by tests/201–220/213.py
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/21–40/26.py

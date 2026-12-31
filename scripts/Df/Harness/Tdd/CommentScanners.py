@@ -73,6 +73,10 @@ class CommentScanners:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_markup()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_block()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_c_family()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_js_step()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_php_step()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_ps_step()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_comment_start()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_comment_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
@@ -103,6 +107,7 @@ class CommentScanners:
 				i += 1
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_cpp_raw()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_c_lit()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_prefix_string()`
 	@staticmethod
 	def scan_cpp_raw(src: str, pos: int) -> int:
@@ -148,6 +153,7 @@ class CommentScanners:
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_js_regex()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js_token()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_js_lit()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_special_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ScriptCommentLexer.ScriptCommentLexer.__hash_here_or_regex()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Lexer.Lexer.__tokenize_js_atom()`
@@ -184,6 +190,10 @@ class CommentScanners:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_hash()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_block()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_c_family()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_js_step()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_php_step()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_ps_step()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_comment_start()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_comment_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
@@ -211,6 +221,7 @@ class CommentScanners:
 				end = tag_idx
 		return end
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_ps_herestring()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_ps_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ScriptCommentLexer.ScriptCommentLexer.__hash_here_or_regex()`
 	@staticmethod
 	def scan_ps_herestring(src: str, pos: int, quote: str) -> int:
@@ -229,6 +240,9 @@ class CommentScanners:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js_token()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_block()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_tag()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_c_quoted()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_php_step()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_ps_step()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_polyglot_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_prefix_string()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_string_step()`
@@ -269,6 +283,7 @@ class CommentScanners:
 				i += 1
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_triple_quote()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer.PolyglotLiteralUnicodeAnalyzer.__scan_c_triple()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_prefix_string()`
 	# @used-by :meth:`Df.Harness.Tdd.ExtCommentLexer.ExtCommentLexer.__fsharp_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ScriptCommentLexer.ScriptCommentLexer.__hash_quote_step()`
