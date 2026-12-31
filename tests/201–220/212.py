@@ -103,3 +103,15 @@ class T212(unittest.TestCase):
 		self.assertNotIn('--no-optional-locks', oc)
 		self.assertTrue('turn-begin' in cx and 'answer-prepare' in cx and 'Read rules in batches' in cx)
 		self.assertTrue('turn-begin' in oc and 'answer-prepare' in oc and '--platform codex' not in oc)
+	# 2026-12-31
+	# "Retire post-hoc http_fetch gate in AnswerChecksGate":
+	# https://github.com/dmitry-ai/harness/issues/1567
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		ok = {'verified': True}
+		ctx = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': TurnAspectPolicy.empty(), 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'hook_crash_chk': ok, 'http_chk': {'verified': False, 'violations': [{'commands': ['curl https://example.com']}]}, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': '# 1. Ok\nOk.  \n', 'role': 'primary', 'root': self._TMP, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'unfinished_work_banner_chk': ok, 'verification_observability_chk': ok, 'wf_errs': []}
+		issues, checks = AnswerChecksGate().run(ctx)
+		self.assertEqual([], issues)
+		self.assertFalse(checks['http_fetch'])
+		src_issues, _ = AnswerChecksGate().run({**ctx, 'source_errs': ['VERIFY-1 missing evidence']})
+		self.assertEqual(['source_grounding'], [it['gate_id'] for it in src_issues])

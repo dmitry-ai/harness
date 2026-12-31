@@ -325,7 +325,9 @@ class T37(unittest.TestCase):
 			# 2026-12-31
 			# "Retire post-hoc exec5 git read gate in AnswerChecksGate":
 			# https://github.com/dmitry-ai/harness/issues/1507
-			self.assertEqual({'code_lifecycle', 'http_fetch'}, {it['gate_id'] for it in issues})
+			# "Retire post-hoc http_fetch gate in AnswerChecksGate":
+			# https://github.com/dmitry-ai/harness/issues/1567
+			self.assertEqual({'code_lifecycle'}, {it['gate_id'] for it in issues})
 			self.assertEqual((False, False, False, True), (checks['exec5'], checks['http_fetch'], checks['code_lifecycle'], checks['heading_numbering']))
 	# 2026-12-29
 	# "Reorder StopChecksGate class body to place instance run before static helpers":

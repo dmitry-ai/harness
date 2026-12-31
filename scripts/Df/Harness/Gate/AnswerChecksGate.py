@@ -22,6 +22,7 @@ class AnswerChecksGate:
 	# @used-by tests/101–120/116.py::T116::t3
 	# @used-by tests/101–120/116.py::T116::t9
 	# @used-by tests/201–220/212.py::T212::t4
+	# @used-by tests/201–220/212.py::T212::t6
 	# @used-by tests/21–40/26.py::T26::t10
 	# @used-by tests/21–40/37.py
 	# @used-by tests/21–40/37.py::T37::t10
@@ -45,7 +46,6 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__evicted_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__hook_crash_messages()`
-	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__http_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__lifecycle_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__partial_read_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__plan_deliverable_messages()`
@@ -217,17 +217,6 @@ class AnswerChecksGate:
 	def __hook_crash_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('hook_crash_chk') or {}
 		return [] if chk.get('verified', True) else [str(chk.get('detail') or 'DOC-5 / EXEC-5 hook_crash_check: unhandled JSON hook failure in active turn')]
-	# @used-by :meth:`AnswerChecksGate.run()`
-	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
-	@staticmethod
-	def __http_messages(ctx: dict) -> list[str]:
-		chk = ctx['http_chk']
-		if chk.get('verified', True):
-			r: list[str] = []
-		else:
-			cmds = [cmd for item in chk.get('violations') or [] for cmd in item.get('commands', [])]
-			r = ['KB-3 / EXEC-1 violation in active turn (ad-hoc HTTP fetch in shell without persistent Evidence collection): ' + '; '.join(cmds)]
-		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
@@ -423,8 +412,10 @@ class AnswerChecksGate:
 		('hook_crash', 'turn.hook_crash', __hook_crash_messages),
 		('addon_observability', 'turn.addon_observability', __addon_observability_messages),
 		('verification_observability', 'turn.verification_observability', __verification_obs_messages),
+		# 2026-12-31
+		# "Retire post-hoc http_fetch gate in AnswerChecksGate":
+		# https://github.com/dmitry-ai/harness/issues/1567
 		('architecture', 'response.architecture', __architecture_messages),
-		('http_fetch', 'turn.http_fetch', __http_messages),
 		('compaction', 'turn.compaction', __compaction_messages),
 		('evicted_citations', 'turn.evicted_citations', __evicted_messages),
 		('delegation', 'turn.delegation', __delegation_messages),
