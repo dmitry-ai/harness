@@ -3,12 +3,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Widen Antigravity shell hook matchers with legacy parity":
+# https://github.com/dmitry-ai/harness/issues/1493
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 import hashlib
 import os
 # 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 class IssueFirstPreToolReceipt:
 	RECEIPT_KIND = 'issue_first_pretool'
-	SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
+	SHELL_TOOLS = ShellCallNormalizer.SHELL_TOOLS
 	WRITE_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	__PRE_INIT_ACTIONS = frozenset({'gh_repo_create', 'git_init', 'git_remote_add'})
 	__SKIP_EMPTY_EXTS = frozenset({'.csv', '.log', '.md', '.rst', '.tmp', '.txt'})

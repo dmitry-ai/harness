@@ -3,6 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Config.NativeProfile.Plan import Plan
 from Df.Harness.Gate.HookManifestOverlapSpecification import HookManifestOverlapSpecification
+from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
+from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+from Df.Harness.Issue.IssueFirstReceiptReconciler import IssueFirstReceiptReconciler
 from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
 from Df.Harness.lib.native_ag_plan import _merge_ag_hooks
 from Df.Harness.lib.native_links import dfh_json_bytes
@@ -54,3 +57,33 @@ class T121(unittest.TestCase):
 			_merge_ag_hooks(plan_c, 'ag', tmp / 'hooks.json', custom, tmp, tmp, {}, {'hook_hashes': {}})
 			self.assertEqual(1, len(plan_c.issues))
 			self.assertEqual('custom_only', custom['rules-and-server-gate']['PreToolUse'][0]['matcher'])
+	# 2026-12-31
+	# "Widen Antigravity shell hook matchers with legacy parity":
+	# https://github.com/dmitry-ai/harness/issues/1493
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		hooks = GlobalCustomizationManager.canonical_global_hooks()
+		pre_pat = re.compile(f"^(?:{hooks['rules-and-server-gate']['PreToolUse'][0]['matcher']})$")
+		post_pat = re.compile(f"^(?:{hooks['post-tool-delta-receipt']['PostToolUse'][0]['matcher']})$")
+		for tool in ('bash', 'exec', 'exec_command', 'run_command', 'shell'):
+			self.assertIsNotNone(pre_pat.match(tool), tool)
+			self.assertIsNotNone(post_pat.match(tool), tool)
+		with tempfile.TemporaryDirectory() as td:
+			tmp = Path(td).resolve()
+			legacy = GlobalCustomizationManager.legacy_pre_exec_matcher_global_hooks(tmp)
+			plan, profile = (Plan(), {'hook_hashes': {}})
+			plan.details['ag'] = {'added_entries': [], 'added_hooks': []}
+			merged = dict(legacy)
+			_merge_ag_hooks(plan, 'ag', tmp / 'hooks.json', merged, tmp, tmp, {}, profile)
+			self.assertEqual([], plan.issues)
+			self.assertEqual(hooks['rules-and-server-gate'], merged['rules-and-server-gate'])
+			self.assertEqual(hooks['post-tool-delta-receipt'], merged['post-tool-delta-receipt'])
+	# 2026-12-31
+	# "Widen Antigravity shell hook matchers with legacy parity":
+	# https://github.com/dmitry-ai/harness/issues/1493
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		expected = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell'})
+		self.assertEqual(expected, PostToolDeltaHook.SHELL_TOOLS)
+		self.assertEqual(expected, IssueFirstPreToolReceipt.SHELL_TOOLS)
+		self.assertEqual(expected, IssueFirstReceiptReconciler.SHELL_TOOLS)

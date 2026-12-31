@@ -3,7 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import sys
-_SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
+# 2026-12-31
+# "Widen Antigravity shell hook matchers with legacy parity":
+# https://github.com/dmitry-ai/harness/issues/1493
+_SHELL_TOOLS = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell'})
 # 2026-12-28
 # "Wire Antigravity PostToolUse Git-delta hook producer":
 # https://github.com/dmitry-ai/harness/issues/1162

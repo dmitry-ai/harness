@@ -169,6 +169,10 @@ class T111(unittest.TestCase):
 		self.assertEqual([], loaded)
 		self.assertTrue(check_post_tool_delta._should_dispatch({'stepIdx': 0, 'toolCall': {'args': {}, 'name': 'run_command'}}))
 		self.assertTrue(check_post_tool_delta._should_dispatch({'toolCall': {'args': {}, 'id': 'tc-1', 'name': 'bash'}}))
+		# 2026-12-31
+		# "Widen Antigravity shell hook matchers with legacy parity":
+		# https://github.com/dmitry-ai/harness/issues/1493
+		self.assertTrue(check_post_tool_delta._should_dispatch({'toolCall': {'args': {}, 'id': 'tc-2', 'name': 'exec'}}))
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
 	# https://github.com/dmitry-ai/harness/issues/1162
@@ -177,7 +181,10 @@ class T111(unittest.TestCase):
 		hooks = GlobalCustomizationManager.canonical_global_hooks()
 		self.assertIn('post-tool-delta-receipt', hooks)
 		pt = hooks['post-tool-delta-receipt']['PostToolUse']
-		self.assertEqual(('run_command', 10), (pt[0]['matcher'], pt[0]['hooks'][0]['timeout']))
+		# 2026-12-31
+		# "Widen Antigravity shell hook matchers with legacy parity":
+		# https://github.com/dmitry-ai/harness/issues/1493
+		self.assertEqual(('run_command|bash|exec_command|exec|shell', 10), (pt[0]['matcher'], pt[0]['hooks'][0]['timeout']))
 		self.assertIn('harness_hook_runner.py check_post_tool_delta.py', pt[0]['hooks'][0]['command'])
 		# 2026-12-29
 		# "Reorder T111 methods and replace live hooks.json read with synthetic fixture":

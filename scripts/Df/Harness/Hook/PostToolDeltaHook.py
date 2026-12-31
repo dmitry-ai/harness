@@ -2,12 +2,16 @@
 from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
+# 2026-12-31
+# "Widen Antigravity shell hook matchers with legacy parity":
+# https://github.com/dmitry-ai/harness/issues/1493
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 import json
 # 2026-12-28
 # "Wire Antigravity PostToolUse Git-delta hook producer":
 # https://github.com/dmitry-ai/harness/issues/1162
 class PostToolDeltaHook:
-	SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
+	SHELL_TOOLS = ShellCallNormalizer.SHELL_TOOLS
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
 	# https://github.com/dmitry-ai/harness/issues/1162

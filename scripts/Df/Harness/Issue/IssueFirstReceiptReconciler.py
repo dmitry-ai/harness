@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Widen Antigravity shell hook matchers with legacy parity":
+# https://github.com/dmitry-ai/harness/issues/1493
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 import hashlib
 # 2026-12-28
 # "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
@@ -10,7 +14,7 @@ import hashlib
 class IssueFirstReceiptReconciler:
 	POST_KIND = 'issue_first_posttool'
 	PRE_KIND = 'issue_first_pretool'
-	SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
+	SHELL_TOOLS = ShellCallNormalizer.SHELL_TOOLS
 	__PRE_INIT_ACTIONS = frozenset({'gh_repo_create', 'git_init', 'git_remote_add'})
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
