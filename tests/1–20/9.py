@@ -51,10 +51,15 @@ class T9(unittest.TestCase):
 			root = Path(td).resolve() / 'proj'
 			(root / 'ꘖ/data').mkdir(parents=True, exist_ok=True)
 			rep = {'errors': [], 'stages_verified': ['turn_begin'], 'valid': True}
+			fail_rep = {'errors': ['boom'], 'stages_verified': [], 'valid': False}
 			with patch('Df.Harness.lib.shadow_command._harness_repo_head', return_value='a' * 40):
-				self.assertIsNone(dfh_persist_shadow_replay_receipt(root, root, rep, exec_rename_domain=None, command=None))
-				saved = dfh_persist_shadow_replay_receipt(root, root, rep, exec_rename_domain=None, command=None, explicit_workspace=True)
-			self.assertIsNotNone(saved)
+				# 2026-12-31
+				# "Persist passing shadow-replay receipt by default in shadow_command":
+				# https://github.com/dmitry-ai/harness/issues/1595
+				self.assertIsNone(dfh_persist_shadow_replay_receipt(root, root, fail_rep, exec_rename_domain=None, command=None))
+				saved_fail = dfh_persist_shadow_replay_receipt(root, root, fail_rep, exec_rename_domain=None, command=None, explicit_workspace=True)
+				saved = dfh_persist_shadow_replay_receipt(root, root, rep, exec_rename_domain=None, command=None)
+			self.assertTrue(None is not saved_fail and None is not saved)
 			doc = json.loads(Path(str(saved)).read_text(encoding='utf-8'))
 			self.assertTrue(doc['valid'])
 			self.assertEqual('replay', doc['mode'])
