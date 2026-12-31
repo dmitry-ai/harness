@@ -135,6 +135,7 @@ class PreflightSourceGuards:
 	# 2026-12-29
 	# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1216
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_staged_per_file()`
 	# @used-by :meth:`PreflightSourceGuards.evaluate_python_modules()`
 	# @used-by tests/81–100/89.py::T89::t9
 	@classmethod

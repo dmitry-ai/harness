@@ -73,7 +73,10 @@ class PrePrepareStaticGate:
 			# https://github.com/dmitry-ai/harness/issues/1074
 			errs.extend(PreflightSourceGuards.evaluate_targets(repo_p, targets, opts))
 			# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
-			errs.extend((*dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets), *DiffCohesionSpecification.check_preflight(repo_p, targets, opts)))
+			# 2026-12-31
+			# "Run Tier-0 StagedGates preflight on target modules in PrePrepareStaticGate":
+			# https://github.com/dmitry-ai/harness/issues/1582
+			errs.extend((*dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets), *DiffCohesionSpecification.check_preflight(repo_p, targets, opts), *PrePrepareStaticGate.__filter_staged_per_file(repo_p, targets, opts)))
 		return errs
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.check()`
@@ -121,6 +124,19 @@ class PrePrepareStaticGate:
 				details = '; '.join((f"{it['code']}: {it['message']}" for it in res.get('issues') or ())) or 'empty declared_participants'
 				errs.append(f'SPEC_FIELDS_INCOMPLETE: {details}')
 		return errs
+	# 2026-12-31
+	# "Run Tier-0 StagedGates preflight on target modules in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1582
+	# @used-by :meth:`PrePrepareStaticGate.__filter_code_budgets()`
+	@staticmethod
+	def __filter_staged_per_file(repo_p: Path, targets: list[str], opts: Mapping[str, Any]) -> list[str]:
+		r: list[str] = []
+		pol = opts.get('policy')
+		if targets and (not PreflightSourceGuards.is_aspect_waived(repo_p, opts.get('root'), ('gate.arch_audit',), policy=pol)):
+			from Df.Harness.Gate.StagedGates import StagedGates
+			errs = StagedGates(repo_p, targets, use_index=False, policy=pol).verify_per_file(policy=pol, baseline_texts=opts.get('base_texts'))
+			r = [f'PROD_STATIC_ASPECT_VIOLATION: {e}' for e in errs]
+		return r
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.__collect_git_candidates()`
@@ -237,6 +253,7 @@ class PrePrepareStaticGate:
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
 	# @used-by tests/121–140/129.py::T129::t6
+	# @used-by tests/201–220/204.py::T204::t11
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/31.py::T31::t11
 	# @used-by tests/21–40/31.py::T31::t2

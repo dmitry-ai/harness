@@ -61,6 +61,7 @@ class StagedGates:
 	__STAGED_AGGREGATE_MAP = {'code.operational_atomicity': 'gate.arch_audit', 'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'code3.xref_removal_no_comment': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_staged_per_file()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/121–140/130.py::T130::t8
@@ -264,6 +265,7 @@ class StagedGates:
 			violations.extend(DiffPlanePuritySpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_staged_per_file()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by :meth:`StagedGates.__verify_per_file_cached()`
 	# @used-by tests/121–140/130.py::T130::t6

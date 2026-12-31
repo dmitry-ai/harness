@@ -388,6 +388,7 @@ class TurnAspectPolicy:
 	# @used-by tests/201–220/201.py::T201::t3
 	# @used-by tests/201–220/201.py::T201::t4
 	# @used-by tests/201–220/201.py::T201::t8
+	# @used-by tests/201–220/204.py::T204::t11
 	# @used-by tests/201–220/204.py::T204::t2
 	# @used-by tests/201–220/204.py::T204::t7
 	# @used-by tests/201–220/204.py::T204::t8

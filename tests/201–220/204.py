@@ -203,6 +203,23 @@ class T204(unittest.TestCase):
 				with self.assertRaises(ValueError):
 					ReviewStore.authenticate_report(Path(td), 'p', 'r', b'{"result":"tampered"}', 'pkg.json', native_evidence=ev, wait_timeout=0.0, platform=None, instance=None)
 	# 2026-12-31
+	# "Run Tier-0 StagedGates preflight on target modules in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1582
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / 'scripts').mkdir()
+			(repo / 'scripts/demo.py').write_text("X = '\\u2c0f'\n", encoding='utf-8')
+			with patch.object(PreflightSourceGuards, 'resolve_policy', return_value=TurnAspectPolicy.empty()):
+				bad = PrePrepareStaticGate.check('code_diff', repo=repo, target_rels=['scripts/demo.py'], base_texts={'scripts/demo.py': None})
+				self.assertFalse(bad['valid'])
+				self.assertTrue(any(('PROD_STATIC_ASPECT_VIOLATION' in v and 'code1.literal_unicode' in v for v in bad['violations'])), bad['violations'])
+				(repo / 'scripts/demo.py').write_text("X = 'Ⰿ'\n", encoding='utf-8')
+				ok = PrePrepareStaticGate.check('code_diff', repo=repo, target_rels=['scripts/demo.py'], base_texts={'scripts/demo.py': None})
+				self.assertTrue(ok['valid'], ok['violations'])
+	# 2026-12-31
 	# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1463
 	# @used-by :meth:`T204.t2()`
