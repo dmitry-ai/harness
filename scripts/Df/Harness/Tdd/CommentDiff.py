@@ -164,6 +164,7 @@ class CommentDiff:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.is_target_rel()`
 	# @used-by :meth:`Df.Harness.Gate.CanonicalTermCasingSpecification.CanonicalTermCasingSpecification.__code_text()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_code_comments()`
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.__lex_equivalent()`
 	@staticmethod
 	def detect_language(path: str | Path, *, content: str | None=None) -> str | None:
 		p = Path(str(path))
@@ -205,6 +206,7 @@ class CommentDiff:
 	# @used-by :meth:`Df.Harness.Gate.CanonicalTermCasingSpecification.CanonicalTermCasingSpecification.__code_text()`
 	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__cs_references_prod()`
 	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__cs_types_in_source()`
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.__lex_equivalent()`
 	@staticmethod
 	def lex_language(lang: str, source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		direct = CommentDiff.__DIRECT_LEXERS.get(lang)

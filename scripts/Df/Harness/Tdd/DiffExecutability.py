@@ -26,7 +26,10 @@ class DiffExecutability:
 	# 2026-12-29
 	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 	# https://github.com/dmitry-ai/harness/issues/1247
-	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'clean_core_restore', 'comment_only', 'mechanical_exempt', 'member_order_refactor', 'non_code', 'one_shot_data_patch', 'unchanged', 'upstream_core_patch', 'whitespace_only'})
+	# 2026-12-31
+	# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+	# https://github.com/dmitry-ai/harness/issues/1503
+	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'clean_core_restore', 'comment_only', 'literal_unicode_refactor', 'mechanical_exempt', 'member_order_refactor', 'non_code', 'one_shot_data_patch', 'unchanged', 'upstream_core_patch', 'whitespace_only'})
 	__NO_TESTS_SLOP_RE = re.compile(r'(?i)\b(?:hurry|faster|lazy|skip\s+tests?\s+(?:because|to\s+save)|bypass\s+(?:tdd|tests?|gate))\b')
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	# @used-by unused
@@ -82,11 +85,14 @@ class DiffExecutability:
 			# 2026-12-29
 			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 			# https://github.com/dmitry-ai/harness/issues/1247
-			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+			# 2026-12-31
+			# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+			# https://github.com/dmitry-ai/harness/issues/1503
+			from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
 			if None is not cw:
 				r = cw
-			elif MemberOrderRefactorSpecification.is_member_order_only(rel, old_txt, new_txt):
-				r = 'member_order_refactor'
+			elif None is not (pr := LiteralUnicodeRefactorSpecification.classify_pure_refactor(rel, old_txt, new_txt)):
+				r = pr
 			elif recipes and MechanicalExemption.matches_any_recipes(old_txt, new_txt, recipes):
 				r = 'mechanical_exempt'
 			else:
@@ -100,11 +106,14 @@ class DiffExecutability:
 		# 2026-12-29
 		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 		# https://github.com/dmitry-ai/harness/issues/1247
-		from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+		# 2026-12-31
+		# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+		# https://github.com/dmitry-ai/harness/issues/1503
+		from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
 		if None is not cw:
 			r = cw
-		elif MemberOrderRefactorSpecification.is_member_order_only(path, old_text, new_text):
-			r = 'member_order_refactor'
+		elif None is not (pr := LiteralUnicodeRefactorSpecification.classify_pure_refactor(path, old_text, new_text)):
+			r = pr
 		elif None is not (mg := MagentoDiffClassifier.classify(path, (old_text, new_text), ctx[0], ctx[2])):
 			r = mg
 		elif MechanicalExemption.is_mechanical_diff_exempt(old_text, new_text, repo_root=ctx[0], message=ctx[1], project_root=ctx[2]):
@@ -299,6 +308,7 @@ class DiffExecutability:
 	# @used-by tests/121–140/128.py
 	# @used-by tests/121–140/128.py::T128::t1
 	# @used-by tests/121–140/131.py::T131::t6
+	# @used-by tests/201–220/214.py::T214::t1
 	# @used-by tests/61–80/71.py::T71::t10
 	# @used-by tests/61–80/71.py::T71::t11
 	# @used-by tests/61–80/71.py::T71::t12
@@ -360,12 +370,14 @@ class DiffExecutability:
 	# @used-by :func:`agent_tools.tdd.diff_executability.is_non_executable_diff()`
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.is_diff_exempt()`
 	# @used-by tests/121–140/131.py::T131::t6
+	# @used-by tests/201–220/214.py::T214::t1
 	# @used-by tests/61–80/71.py::T71::t5
 	@staticmethod
 	def is_non_executable_diff(path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> bool:
 		return DiffExecutability.classify_text_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root) in DiffExecutability.NON_EXECUTABLE_CATEGORIES
 	# @used-by :func:`agent_tools.tdd.diff_executability.resolve_land_test_plan()`
 	# @used-by tests/121–140/131.py::T131::t6
+	# @used-by tests/201–220/214.py::T214::t1
 	@staticmethod
 	def resolve_land_test_plan(wt_path: Path, target_branch: str, *, run_tests: bool, no_tests_reason: str | None=None, project_root: Path | None=None, classify_range_fn=None) -> dict[str, Any]:
 		fn = classify_range_fn if None is not classify_range_fn else DiffExecutability.classify_git_range
@@ -374,7 +386,11 @@ class DiffExecutability:
 		# 2026-12-29
 		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 		# https://github.com/dmitry-ai/harness/issues/1247
-		needs_tests = bool(diff_info['is_executable']) or 0 < int((diff_info.get('category_counts') or {}).get('member_order_refactor') or 0)
+		# 2026-12-31
+		# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+		# https://github.com/dmitry-ai/harness/issues/1503
+		from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
+		needs_tests = bool(diff_info['is_executable']) or LiteralUnicodeRefactorSpecification.has_pure_refactor_counts(diff_info.get('category_counts'))
 		if needs_tests:
 			if run_tests:
 				should_run, skip_reason = (True, None)

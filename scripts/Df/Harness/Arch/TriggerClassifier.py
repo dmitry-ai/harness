@@ -70,6 +70,7 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__module_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/201–220/214.py::T214::t5
 	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=(), repo_root: Path | None=None, workspace_root: Path | None=None) -> dict:
 		norm = Path(rel_path).as_posix()
 		is_reg = TriggerClassifier.__is_registry_path(norm, old_text, new_text)
@@ -77,8 +78,11 @@ class TriggerClassifier:
 		# 2026-12-29
 		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 		# https://github.com/dmitry-ai/harness/issues/1247
-		from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
-		if ('production' != cls and (not is_reg)) or MemberOrderRefactorSpecification.is_member_order_only(norm, old_text, new_text):
+		# 2026-12-31
+		# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+		# https://github.com/dmitry-ai/harness/issues/1503
+		from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
+		if ('production' != cls and (not is_reg)) or LiteralUnicodeRefactorSpecification.is_pure_refactor(norm, old_text, new_text):
 			r = {'triggered': False, 'reasons': [], 'added_classes': [], 'added_cross_imports': [], 'added_sloc': 0, 'symbols': [], 'regression_escalated': False}
 		else:
 			old_sym = TriggerClassifier.extract_symbols(old_text or '', rel_path=norm)

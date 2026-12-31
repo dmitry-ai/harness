@@ -396,13 +396,8 @@ class MemberOrderRefactorSpecification:
 	# 2026-12-29
 	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 	# https://github.com/dmitry-ai/harness/issues/1247
-	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
-	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_code_change()`
 	# @used-by :meth:`Df.Harness.Gate.PythonMemberOrderFixer.PythonMemberOrderFixer.fix_python_source()`
-	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__classify_one()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_entry()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_text()`
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.classify_pure_refactor()`
 	# @used-by tests/121–140/131.py::T131::t1
 	# @used-by tests/121–140/131.py::T131::t11
 	# @used-by tests/121–140/131.py::T131::t12

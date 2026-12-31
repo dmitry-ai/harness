@@ -25,6 +25,7 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/201–220/214.py::T214::t5
 	# @used-by tests/61–80/75.py::T75::t14
 	# @used-by tests/61–80/75.py::T75::t5
 	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
@@ -222,8 +223,11 @@ class Enforcement:
 			# 2026-12-29
 			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 			# https://github.com/dmitry-ai/harness/issues/1247
-			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
-			r = CommentDiff(rel, head_txt, new_txt).classify() in ('comment_only', 'whitespace_only') or MemberOrderRefactorSpecification.is_member_order_only(rel, head_txt, new_txt)
+			# 2026-12-31
+			# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+			# https://github.com/dmitry-ai/harness/issues/1503
+			from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
+			r = CommentDiff(rel, head_txt, new_txt).classify() in ('comment_only', 'whitespace_only') or LiteralUnicodeRefactorSpecification.is_pure_refactor(rel, head_txt, new_txt)
 		return r
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod

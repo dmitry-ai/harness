@@ -372,6 +372,7 @@ class PolyglotLiteralUnicodeAnalyzer:
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.__eval_raw()`
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.is_literal_unicode_only()`
 	# @used-by :meth:`PolyglotLiteralUnicodeAnalyzer.decode_literal_escapes()`
 	# @used-by tests/201–220/213.py::T213::t2
 	# @used-by tests/201–220/213.py::T213::t3
@@ -393,6 +394,7 @@ class PolyglotLiteralUnicodeAnalyzer:
 	# 2026-12-31
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.is_literal_unicode_only()`
 	# @used-by tests/201–220/213.py::T213::t8
 	# @used-by tests/201–220/213.py::T213::t9
 	@classmethod
@@ -414,6 +416,7 @@ class PolyglotLiteralUnicodeAnalyzer:
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.__is_candidate()`
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.is_literal_unicode_only()`
 	# @used-by :meth:`PolyglotLiteralUnicodeAnalyzer.analyze_source()`
 	@classmethod
 	def has_escape_hint(cls, rel_path: str, source: str) -> bool:
@@ -422,6 +425,7 @@ class PolyglotLiteralUnicodeAnalyzer:
 	# 2026-12-31
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
+	# @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.__decode_py_re_match()`
 	# @used-by :meth:`PolyglotLiteralUnicodeAnalyzer.__append_bs()`
 	# @used-by :meth:`PolyglotLiteralUnicodeAnalyzer.__append_ps()`
 	@classmethod

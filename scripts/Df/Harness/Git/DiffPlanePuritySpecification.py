@@ -101,10 +101,13 @@ class DiffPlanePuritySpecification:
 			# 2026-12-29
 			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 			# https://github.com/dmitry-ai/harness/issues/1247
-			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+			# 2026-12-31
+			# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+			# https://github.com/dmitry-ai/harness/issues/1503
+			from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
 			if cw in ('comment_only', 'whitespace_only'):
 				r = 'comment_only'
-			elif 'unchanged' == cw or MemberOrderRefactorSpecification.is_member_order_only(rel, old_txt, new_txt):
+			elif 'unchanged' == cw or LiteralUnicodeRefactorSpecification.is_pure_refactor(rel, old_txt, new_txt):
 				r = None
 			else:
 				r = 'exec_test' if CodeClassifier.is_test_file(rel, content=eff) else 'exec_prod'
@@ -300,6 +303,7 @@ class DiffPlanePuritySpecification:
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/201–220/214.py::T214::t5
 	# @used-by tests/61–80/79.py::T79::t1
 	# @used-by tests/61–80/79.py::T79::t2
 	# @used-by tests/61–80/79.py::T79::t3

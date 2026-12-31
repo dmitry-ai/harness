@@ -38,8 +38,11 @@ class DiffCohesionSpecification:
 			# 2026-12-29
 			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 			# https://github.com/dmitry-ai/harness/issues/1247
-			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
-			if None is not base and (base == cur or CommentDiff(rel, base, cur).classify() in cls.__NO_CHANGE or MemberOrderRefactorSpecification.is_member_order_only(rel, base, cur)):
+			# 2026-12-31
+			# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
+			# https://github.com/dmitry-ai/harness/issues/1503
+			from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
+			if None is not base and (base == cur or CommentDiff(rel, base, cur).classify() in cls.__NO_CHANGE or LiteralUnicodeRefactorSpecification.is_pure_refactor(rel, base, cur)):
 				continue
 			out[rel] = cur
 		return out
@@ -185,6 +188,7 @@ class DiffCohesionSpecification:
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 	# @used-by :meth:`DiffCohesionSpecification.check_worktree()`
 	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/201–220/214.py::T214::t5
 	# @used-by tests/61–80/78.py::T78::t1
 	# @used-by tests/61–80/78.py::T78::t2
 	@classmethod
