@@ -12,13 +12,18 @@ import time
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 _ADV_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
+_HANDOFF_DIR = 'handoff-index'
+_HANDOFF_INDEX_FILE = 'index-v1.json'
 _METER_STEP_KB = 128
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_maybe_meter_line()`
 # @used-by :func:`_maybe_status_facts_line()`
+# @used-by :func:`_migrate_handoff_index()`
 # @used-by :func:`drain_advisories_fast()`
+# @used-by :func:`has_handoff_fast()`
+# @used-by :func:`write_handoff_marker_fast()`
 def _adv_safe_key(turn_key: str) -> str:
 	return _ADV_KEY_RE.sub('_', str(turn_key or '').strip()).strip('_') or 'turn'
 # 2026-12-31
@@ -55,11 +60,16 @@ def _fast_fsync_fd(fd: int, target: Path) -> None:
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_invalidate_handoff_index()`
 # @used-by :func:`_maybe_meter_line()`
 # @used-by :func:`_maybe_status_facts_line()`
-# @used-by :func:`_read_adv_cursor()`
+# @used-by :func:`_migrate_handoff_index()`
+# @used-by :func:`_read_json_dict_fast()`
 # @used-by :func:`_scan_transcript_delta()`
+# @used-by :func:`atomic_write_json_fast()`
 # @used-by :func:`drain_advisories_fast()`
+# @used-by :func:`has_handoff_fast()`
+# @used-by :func:`write_handoff_marker_fast()`
 def _fast_is_link(path: Path) -> bool:
 	return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
 # @used-by :func:`try_fast_exit()`
@@ -133,15 +143,13 @@ def _fast_oc_turn_covered(t_dir: Path, backend: Path, real_id: str, step: int, h
 	key = hashlib.sha256((json.dumps(identity, ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
 	st_p = t_dir / f'{key}.json'
 	r: dict | None = None
-	if st_p.is_file():
-		try:
-			st = json.loads(st_p.read_bytes().decode('utf-8'))
-		except (OSError, ValueError):
-			st = None
-		if isinstance(st, dict) and str(st.get('conversation_id') or '').strip().lower() == real_id.lower() and (st.get('native_turn_id') == f'oc-{real_id}-{step}' or step == st.get('native_start_step')):
-			status = st.get('status')
-			if status in ('delivered', 'handed_off', 'prepared') or (status in ('conflict', 'open') and (not has_handoff(t_dir, real_id.lower()))):
-				r = {**st, 'key': str(st.get('key') or key)}
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	if None is not (st := _read_json_dict_fast(st_p)) and str(st.get('conversation_id') or '').strip().lower() == real_id.lower() and (st.get('native_turn_id') == f'oc-{real_id}-{step}' or step == st.get('native_start_step')):
+		status = st.get('status')
+		if status in ('delivered', 'handed_off', 'prepared') or (status in ('conflict', 'open') and (not has_handoff(t_dir, real_id.lower()))):
+			r = {**st, 'key': str(st.get('key') or key)}
 	return r
 # @used-by :func:`try_fast_exit()`
 def _fast_oc_write_child(root: Path, db_pair: tuple[Path, Path], child: tuple[str, str, str], helpers: dict) -> None:
@@ -166,6 +174,17 @@ def _fast_replace_retry(src: Path, target: Path) -> None:
 			if 9 == attempt:
 				raise
 			time.sleep(0.025)
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`_migrate_handoff_index()`
+# @used-by :func:`write_handoff_marker_fast()`
+def _invalidate_handoff_index(idx_dir: Path) -> None:
+	if not _fast_is_link(idx_p := idx_dir / _HANDOFF_INDEX_FILE):
+		try:
+			idx_p.unlink(missing_ok=True)
+		except OSError:
+			pass
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
@@ -193,10 +212,12 @@ def _maybe_meter_line(t_dir: Path, turn_key: str, t_path_raw: str) -> str:
 		new_off, steps, kb, comps = _scan_transcript_delta(Path(t_path_raw), prev_off, prev_st, prev_co)
 		bucket = kb // _METER_STEP_KB
 		emit = (0 < bucket and bucket > cur['meter_bucket']) or (0 < comps and comps > cur['compactions'])
-		if emit or new_off != prev_off or (not same and 0 < new_off):
+		# 2026-12-31
+		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+		# https://github.com/dmitry-ai/harness/issues/1537
+		if emit:
 			cur.update({'compactions': max(cur['compactions'], comps), 'meter_bucket': max(cur['meter_bucket'], bucket), 't_comps': comps, 't_offset': new_off, 't_path': t_path_raw, 't_steps': steps})
 			atomic_write_json_fast(cur_p, cur)
-		if emit:
 			r = f'Context Meter: steps={steps}, transcript_kb={kb}, compactions={comps}'
 	return r
 # 2026-12-31
@@ -208,20 +229,48 @@ def _maybe_status_facts_line(t_dir: Path, turn_key: str) -> str:
 	if turn_key and t_dir.is_dir():
 		safe = _adv_safe_key(turn_key)
 		sf_p, cur_p = (t_dir / f'{safe}-status-facts.json', t_dir / f'{safe}-advisories.cursor')
-		if sf_p.is_file() and (not _fast_is_link(sf_p)) and (not _fast_is_link(cur_p)):
-			try:
-				doc = json.loads(sf_p.read_bytes().decode('utf-8'))
-			except (OSError, UnicodeDecodeError, ValueError):
-				doc = None
-			line = str(doc.get('line') or '').strip() if isinstance(doc, dict) else ''
-			sha = str(doc.get('sha256') or '').strip() if isinstance(doc, dict) else ''
-			if line and sha:
-				cur = _read_adv_cursor(cur_p)
-				if sha != cur.get('status_facts_sha'):
-					cur['status_facts_sha'] = sha
-					atomic_write_json_fast(cur_p, cur)
-					r = line
+		# 2026-12-31
+		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+		# https://github.com/dmitry-ai/harness/issues/1537
+		doc = _read_json_dict_fast(sf_p) if not _fast_is_link(cur_p) else None
+		line, sha = (str(doc.get('line') or '').strip(), str(doc.get('sha256') or '').strip()) if None is not doc else ('', '')
+		if line and sha and sha != (cur := _read_adv_cursor(cur_p)).get('status_facts_sha'):
+			cur['status_facts_sha'] = sha
+			atomic_write_json_fast(cur_p, cur)
+			r = line
 	return r
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`write_active_context_if_changed_fast()`
+def _merge_active_context_payload(target: Path, data: dict) -> tuple[bool, dict]:
+	prev = _read_json_dict_fast(target)
+	keep = None is not prev and ('aspect_policy_digest' not in data) and bool(data.get('turn_key')) and prev.get('turn_key') == data.get('turn_key') and (None is not data.get('state_sig')) and prev.get('state_sig') == data.get('state_sig') and isinstance(prev.get('aspect_policy_digest'), dict)
+	eff = {'aspect_policy_digest': prev['aspect_policy_digest'], **data} if keep and None is not prev else data
+	same = None is not prev and ({k: v for k, v in prev.items() if 'updated_at' != k} == {k: v for k, v in eff.items() if 'updated_at' != k})
+	return (same, eff)
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`has_handoff_fast()`
+def _migrate_handoff_index(t_dir: Path, cid: str) -> bool:
+	found, all_ok, idx_dir = (False, True, t_dir / _HANDOFF_DIR)
+	try:
+		for p in t_dir.iterdir():
+			if p.is_file() and (not _fast_is_link(p)) and '.json' == p.suffix and '-' not in p.stem and b'handed_off' in (raw := p.read_bytes()):
+				st = json.loads(raw.decode('utf-8'))
+				st_cid = str(st.get('conversation_id') or '').strip().lower() if isinstance(st, dict) and 'handed_off' == st.get('status') else ''
+				if st_cid:
+					all_ok = write_handoff_marker_fast(t_dir, st_cid) and all_ok
+					found = found or _adv_safe_key(st_cid) == cid
+		if not all_ok:
+			_invalidate_handoff_index(idx_dir)
+		else:
+			idx_dir.mkdir(exist_ok=True)
+			atomic_write_json_fast(idx_dir / _HANDOFF_INDEX_FILE, {'kind': 'handoff_index', 'schema_version': 1})
+	except (OSError, ValueError):
+		found = True
+	return found
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
@@ -233,13 +282,30 @@ def _read_adv_cursor(cursor_p: Path) -> dict:
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	r = {'compactions': 0, 'lines': 0, 'meter_bucket': 0, 'status_facts_sha': '', 't_comps': 0, 't_offset': 0, 't_path': '', 't_steps': 0}
-	if cursor_p.is_file() and (not _fast_is_link(cursor_p)):
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	if None is not (p := _read_json_dict_fast(cursor_p)):
 		try:
-			parsed = json.loads(cursor_p.read_bytes().decode('utf-8'))
-			if isinstance(parsed, dict):
-				r = {'compactions': int(parsed.get('compactions') or 0), 'lines': int(parsed.get('lines') or 0), 'meter_bucket': int(parsed.get('meter_bucket') or 0), 'status_facts_sha': str(parsed.get('status_facts_sha') or ''), 't_comps': int(parsed.get('t_comps') or 0), 't_offset': int(parsed.get('t_offset') or 0), 't_path': str(parsed.get('t_path') or ''), 't_steps': int(parsed.get('t_steps') or 0)}
-		except (OSError, ValueError):
+			r = {'compactions': int(p.get('compactions') or 0), 'lines': int(p.get('lines') or 0), 'meter_bucket': int(p.get('meter_bucket') or 0), 'status_facts_sha': str(p.get('status_facts_sha') or ''), 't_comps': int(p.get('t_comps') or 0), 't_offset': int(p.get('t_offset') or 0), 't_path': str(p.get('t_path') or ''), 't_steps': int(p.get('t_steps') or 0)}
+		except ValueError:
 			pass
+	return r
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`_fast_oc_turn_covered()`
+# @used-by :func:`_maybe_status_facts_line()`
+# @used-by :func:`_merge_active_context_payload()`
+# @used-by :func:`_read_adv_cursor()`
+def _read_json_dict_fast(path: Path) -> dict | None:
+	r: dict | None = None
+	if path.is_file() and (not _fast_is_link(path)):
+		try:
+			parsed = json.loads(path.read_bytes().decode('utf-8'))
+			r = parsed if isinstance(parsed, dict) else None
+		except (OSError, UnicodeDecodeError, ValueError):
+			r = None
 	return r
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
@@ -267,27 +333,33 @@ def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tup
 # https://github.com/dmitry-ai/harness/issues/1444
 # @used-by :func:`_maybe_meter_line()`
 # @used-by :func:`_maybe_status_facts_line()`
-# @used-by :func:`check_pre_invocation._fast_write_active_context()`
+# @used-by :func:`_migrate_handoff_index()`
 # @used-by :func:`drain_advisories_fast()`
+# @used-by :func:`write_active_context_if_changed_fast()`
+# @used-by :func:`write_handoff_marker_fast()`
 # @used-by :meth:`Df.Harness.Hook.LiveTurnTelemetryBuilder.LiveTurnTelemetryBuilder.write_status_facts_sidecar()`
-def atomic_write_json_fast(target: Path, data: dict) -> None:
-	tmp = target.parent / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp'
-	flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
-	try:
-		fd = os.open(str(tmp), flags, 0o600)
+# @used-by tests/201–220/210.py::T210::t10
+# @used-by tests/201–220/210.py::T210::t11
+def atomic_write_json_fast(target: Path, data: dict) -> bool:
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	r, tmp = (False, target.parent / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp')
+	if not _fast_is_link(target):
 		try:
-			with os.fdopen(fd, 'wb') as fh:
-				fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-				fh.flush()
-				_fast_fsync_fd(fh.fileno(), target)
-			_fast_replace_retry(tmp, target)
-		finally:
+			fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600)
 			try:
+				with os.fdopen(fd, 'wb') as fh:
+					fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+					fh.flush()
+					_fast_fsync_fd(fh.fileno(), target)
+				_fast_replace_retry(tmp, target)
+				r = True
+			finally:
 				tmp.unlink(missing_ok=True)
-			except OSError:
-				pass
-	except OSError:
-		pass
+		except OSError:
+			r = False
+	return r
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
@@ -315,22 +387,30 @@ def drain_advisories_fast(t_dir: Path, turn_key: str) -> list[dict]:
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`check_pre_invocation._fast_ag_exit()`
 # @used-by :func:`try_fast_exit()`
+# @used-by tests/201–220/210.py::T210::t11
 # @used-by tests/201–220/210.py::T210::t3
 # @used-by tests/201–220/210.py::T210::t4
 # @used-by tests/221–240/222.py::T222::t4
 def format_covered_injection_fast(t_dir: Path, turn_key: str, t_path_raw: str='') -> dict:
 	rows = drain_advisories_fast(t_dir, turn_key)
 	parts = [f"[HARNESS ADVISORY] ({row.get('rule_id') or 'ADVISORY'}): {row.get('hint') or ''}" for row in rows if str(row.get('hint') or '').strip()]
-	meter = _maybe_meter_line(t_dir, turn_key, t_path_raw)
-	if meter:
-		parts.append(meter)
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
-	facts = _maybe_status_facts_line(t_dir, turn_key)
-	if facts:
-		parts.append(facts)
+	parts.extend(ln for ln in (_maybe_meter_line(t_dir, turn_key, t_path_raw), _maybe_status_facts_line(t_dir, turn_key)) if ln)
 	return {'injectSteps': [{'systemMessage': {'systemMessage': ' | '.join(parts)}}]} if parts else {}
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`check_pre_invocation._fast_has_handoff()`
+def has_handoff_fast(t_dir: Path, cid: str) -> bool:
+	safe_cid, idx_dir = (_adv_safe_key(str(cid or '').strip().lower()), t_dir / _HANDOFF_DIR)
+	marker, idx_p = (idx_dir / f'{safe_cid}.json', idx_dir / _HANDOFF_INDEX_FILE)
+	if _fast_is_link(t_dir) or _fast_is_link(idx_dir) or _fast_is_link(marker) or _fast_is_link(idx_p) or marker.is_file():
+		r = True
+	else:
+		r = False if idx_p.is_file() else _migrate_handoff_index(t_dir, safe_cid)
+	return r
 # @used-by :func:`check_pre_invocation._try_fast_exit()`
 def try_fast_exit(payload: dict, backend_override: Path | None, helpers: dict) -> dict | None:
 	raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()
@@ -353,4 +433,28 @@ def try_fast_exit(payload: dict, backend_override: Path | None, helpers: dict) -
 			elif 'child' == p_status:
 				_fast_oc_write_child(root, (backend, db_p), (real_id, p_id, agent), helpers)
 				r = {}
+	return r
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`check_pre_invocation._fast_write_active_context()`
+def write_active_context_if_changed_fast(target: Path, data: dict) -> None:
+	same, eff = _merge_active_context_payload(target, data)
+	if not same:
+		atomic_write_json_fast(target, eff)
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+# @used-by :func:`Df.Harness.lib.completion_recovery._handoff_single_turn()`
+# @used-by :func:`_migrate_handoff_index()`
+def write_handoff_marker_fast(t_dir: Path, cid: str, target_root: str='') -> bool:
+	cid_low, idx_dir, r = (str(cid or '').strip().lower(), t_dir / _HANDOFF_DIR, False)
+	if cid_low and t_dir.is_dir() and (not _fast_is_link(t_dir)) and (not _fast_is_link(idx_dir)):
+		try:
+			idx_dir.mkdir(exist_ok=True)
+			r = atomic_write_json_fast(idx_dir / f'{_adv_safe_key(cid_low)}.json', {'conversation_id': cid_low, 'kind': 'handoff_marker', 'schema_version': 1, **({'target_root': target_root} if target_root else {})})
+		except OSError:
+			r = False
+		if not r:
+			_invalidate_handoff_index(idx_dir)
 	return r

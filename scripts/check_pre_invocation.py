@@ -25,6 +25,7 @@ def _binding_violation_message(exc: ValueError, canon_root: Path, conversation_i
 # @used-by :func:`_binding_violation_message()`
 # @used-by :func:`_expected_turn_key()`
 # @used-by :func:`_fast_ag_exit()`
+# @used-by :func:`_fast_has_handoff()`
 # @used-by :func:`_fast_write_active_context()`
 # @used-by :func:`_format_turn_begin_message()`
 # @used-by :func:`_is_tracked_and_non_umbrella()`
@@ -104,19 +105,15 @@ def _fast_handoff_target(t_dir: Path, h_path: Path | None, tk: str) -> tuple[boo
 	return (skip, h_dir, t_st, _fast_file_sig(sig_p))
 # @used-by :func:`_fast_turn_covered()`
 # @used-by :func:`_try_fast_exit()`
+# @used-by tests/201–220/210.py::T210::t12
+# @used-by tests/201–220/210.py::T210::t9
 def _fast_has_handoff(t_dir: Path, cid: str) -> bool:
-	cid_b = cid.encode('ascii')
-	r = False
-	try:
-		for p in t_dir.iterdir():
-			if p.is_file() and '.json' == p.suffix and '-' not in p.stem:
-				raw = p.read_bytes()
-				if b'handed_off' in raw and cid_b in raw.lower():
-					r = True
-					break
-	except OSError:
-		r = True
-	return r
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	_ensure_scripts_on_path()
+	import pre_invocation_oc_fast
+	return pre_invocation_oc_fast.has_handoff_fast(t_dir, cid)
 # @used-by :func:`_fast_default_turns_dir()`
 def _fast_is_dual_repo(root: Path) -> bool:
 	return (root / '_/ꘖ').exists() or (root / '_/ꙮ').exists() or ((root / '_').is_dir() and (root / 'code').is_dir())
@@ -242,6 +239,7 @@ def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> dict 
 # @used-by :func:`_fast_write_child_context()`
 # @used-by :func:`_try_fast_exit()`
 # @used-by tests/181–200/197.py::T197::t9
+# @used-by tests/201–220/210.py::T210::t10
 def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 	target = t_dir / f'{cid}-active-context.json'
 	if not _fast_is_link(target):
@@ -250,7 +248,10 @@ def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 		# https://github.com/dmitry-ai/harness/issues/1444
 		_ensure_scripts_on_path()
 		import pre_invocation_oc_fast
-		pre_invocation_oc_fast.atomic_write_json_fast(target, data)
+		# 2026-12-31
+		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+		# https://github.com/dmitry-ai/harness/issues/1537
+		pre_invocation_oc_fast.write_active_context_if_changed_fast(target, data)
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_ag_exit()`
 # @used-by tests/81–100/81.py::T81::t1

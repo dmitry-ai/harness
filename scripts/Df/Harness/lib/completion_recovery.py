@@ -26,6 +26,10 @@ from Df.Harness.lib.runtime_context import dfh_platform_name
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import os
+# 2026-12-31
+# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+# https://github.com/dmitry-ai/harness/issues/1537
+import pre_invocation_oc_fast
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`dfh_similar_project_exempt()`
 def _allowed_similar_peers(root_p: Path, reg: Any) -> list[Path]:
@@ -76,6 +80,7 @@ def _execute_checkpoint_recovery(root_p: Path, native: dict[str, Any], turn: dic
 	rec_key, rec_val = ('pre_checkpoint_records_preview', indexed_records[-5:]) if compact_mode else ('pre_checkpoint_records', inline_records)
 	return {'turn_key': key, 'recovered_at': receipt['recovered_at'], 'compact_mode': compact_mode, 'covered_checkpoint_step': receipt['covered_checkpoint_step'], 'checkpoint_steps': receipt['checkpoint_steps'], 'recovery_dir': rel_dir, 'recovery_file': rel_file, 'index_file': idx_rel, 'pre_checkpoint_record_count': len(raw_records), 'active_worktrees': ActiveWorktreeLocator.list_active_worktrees(root_p), 'unchanged_verified_files': list(value['compaction_check'].get('unchanged_verified_files') or []), 'compaction_check': dfh_compact_compaction_check(value['compaction_check'], index_file=idx_rel), rec_key: rec_val}
 # @used-by :func:`dfh_handoff_launcher_turn()`
+# @used-by tests/201–220/210.py::T210::t12
 def _handoff_single_turn(sf: Path, launcher_p: Path, target_p: Path, job_str: str | None, ops: dict[str, Any]) -> dict[str, Any] | None:
 	cur = _safe_read_open_turn(sf, ops.get('read') or dfh_read_meta)
 	r: dict[str, Any] | None = None
@@ -94,6 +99,10 @@ def _handoff_single_turn(sf: Path, launcher_p: Path, target_p: Path, job_str: st
 		t_turns = (ops.get('folder') or dfh_turns_folder)(target_p)
 		be_raw = str(cur.get('native_backend') or '').strip()
 		TurnTelemetryRepository.sync_handoff_pointer(sf.parent, target_p, t_turns, str(cur.get('conversation_id') or ''), key, native_start_step=cur.get('native_start_step'), backend=Path(be_raw) if be_raw else None, turn_id=cur.get('native_turn_id'))
+		# 2026-12-31
+		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+		# https://github.com/dmitry-ai/harness/issues/1537
+		pre_invocation_oc_fast.write_handoff_marker_fast(sf.parent, str(cur.get('conversation_id') or ''), str(target_p))
 		r = {'turn_key': key, 'conversation_id': cur.get('conversation_id'), 'launcher_root': str(launcher_p), 'target_root': str(target_p), 'job_id': job_str, 'status': 'handed_off'}
 	return r
 # @used-by :func:`dfh_handoff_launcher_turn()`

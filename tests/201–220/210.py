@@ -157,14 +157,98 @@ class T210(unittest.TestCase):
 			out_t = AdvisoryBus.publish(tdir, 'tk7', 'RULE-T', 'Lock busy hint')
 		self.assertEqual({'decision': 'allow', 'reason': '[HARNESS HINT] (RULE-T): Lock busy hint'}, out_t)
 	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		tdir = self._TMP / 't9'
+		tdir.mkdir(exist_ok=True)
+		cid = '99999999-9999-4999-8999-999999999999'
+		(tdir / 'legacy.json').write_text(json.dumps({'conversation_id': cid, 'status': 'handed_off'}), encoding='utf-8')
+		self.assertTrue(check_pre_invocation._fast_has_handoff(tdir, cid))
+		self.assertTrue((tdir / 'handoff-index/index-v1.json').is_file())
+		self.assertTrue((tdir / f'handoff-index/{cid}.json').is_file())
+		self.assertEqual([], [p.name for p in tdir.glob('*.json') if 'legacy.json' != p.name])
+		with patch.object(Path, 'iterdir', side_effect=AssertionError('must not scan turns_dir')):
+			self.assertTrue(check_pre_invocation._fast_has_handoff(tdir, cid))
+			self.assertFalse(check_pre_invocation._fast_has_handoff(tdir, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))
+		tfail = self._TMP / 't9_fail'
+		tfail.mkdir(exist_ok=True)
+		(tfail / 'legacy.json').write_text(json.dumps({'conversation_id': cid, 'status': 'handed_off'}), encoding='utf-8')
+		with patch.object(pre_invocation_oc_fast, 'atomic_write_json_fast', return_value=False):
+			self.assertTrue(check_pre_invocation._fast_has_handoff(tfail, cid))
+		self.assertFalse((tfail / 'handoff-index/index-v1.json').exists())
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		tdir = self._TMP / 't10'
+		tdir.mkdir(exist_ok=True)
+		cid = '10101010-1010-4101-8101-101010101010'
+		doc = {'aspect_policy_digest': {'policy_sha256': 'abc'}, 'conversation_id': cid, 'role': 'primary', 'state_sig': [1, 2], 'turn_key': 'tk1', 'updated_at': '2026-12-31T00:00:01+00:00'}
+		check_pre_invocation._fast_write_active_context(tdir, cid, doc)
+		no_pol = {k: v for k, v in doc.items() if 'aspect_policy_digest' != k}
+		with patch.object(pre_invocation_oc_fast, 'atomic_write_json_fast', wraps=pre_invocation_oc_fast.atomic_write_json_fast) as m_wr:
+			check_pre_invocation._fast_write_active_context(tdir, cid, {**no_pol, 'updated_at': '2026-12-31T00:00:09+00:00'})
+			self.assertEqual(0, m_wr.call_count)
+			check_pre_invocation._fast_write_active_context(tdir, cid, {**no_pol, 'role': 'updated', 'updated_at': '2026-12-31T00:00:10+00:00'})
+			self.assertEqual(1, m_wr.call_count)
+		saved = json.loads((tdir / f'{cid}-active-context.json').read_text(encoding='utf-8'))
+		self.assertEqual({'policy_sha256': 'abc'}, saved.get('aspect_policy_digest'))
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		tdir = self._TMP / 't11'
+		tdir.mkdir(exist_ok=True)
+		tp = tdir / 'small.jsonl'
+		tp.write_text('{"step": 1, "type": "TOOL"}\n', encoding='utf-8')
+		with patch.object(pre_invocation_oc_fast, 'atomic_write_json_fast', wraps=pre_invocation_oc_fast.atomic_write_json_fast) as m_wr:
+			self.assertEqual({}, pre_invocation_oc_fast.format_covered_injection_fast(tdir, 'tk11', str(tp)))
+			self.assertEqual(0, m_wr.call_count)
+			with tp.open('a', encoding='utf-8') as fh:
+				fh.write('{"pad":"' + ('x' * 135000) + '"}\n')
+			inj = pre_invocation_oc_fast.format_covered_injection_fast(tdir, 'tk11', str(tp))
+			self.assertIn('Context Meter:', inj['injectSteps'][0]['systemMessage']['systemMessage'])
+			self.assertEqual(1, m_wr.call_count)
+			with tp.open('a', encoding='utf-8') as fh:
+				fh.write('{"step": 2, "type": "TOOL"}\n')
+			self.assertEqual({}, pre_invocation_oc_fast.format_covered_injection_fast(tdir, 'tk11', str(tp)))
+			self.assertEqual(1, m_wr.call_count)
+	# 2026-12-31
+	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+	# https://github.com/dmitry-ai/harness/issues/1537
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		from Df.Harness.lib.completion_recovery import _handoff_single_turn
+		tdir, target = (self._TMP / 't12_launcher', self._TMP / 't12_target')
+		tdir.mkdir(exist_ok=True)
+		target.mkdir(exist_ok=True)
+		cid = '12121212-1212-4121-8121-121212121212'
+		sf = tdir / 'turn12.json'
+		sf.write_text(json.dumps({'conversation_id': cid, 'key': 'turn12', 'requests': [], 'status': 'open'}), encoding='utf-8')
+		with patch('Df.Harness.lib.completion_recovery.TurnTelemetryRepository.sync_handoff_pointer'), patch('Df.Harness.lib.completion_recovery.dfh_release_turn_steps'):
+			res = _handoff_single_turn(sf, self._TMP / 't12_lroot', target, 'job-12', {'directory': lambda *_: tdir, 'folder': lambda *_: target, 'persist': lambda p, v: p.write_text(json.dumps(v), encoding='utf-8')})
+		self.assertEqual('handed_off', (res or {}).get('status'))
+		self.assertTrue((tdir / f'handoff-index/{cid}.json').is_file())
+		with patch.object(Path, 'iterdir', side_effect=AssertionError('must not scan turns_dir')):
+			self.assertTrue(check_pre_invocation._fast_has_handoff(tdir, cid))
+	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
 	# @used-by :meth:`T210.t5()`
 	@staticmethod
 	def _seed_ag_dbs(be: Path, cid: str, step: int) -> None:
+		# 2026-12-31
+		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+		# https://github.com/dmitry-ai/harness/issues/1537
 		with sqlite3.connect(be / 'conversation_summaries.db') as conn:
+			conn.execute('PRAGMA synchronous=OFF')
 			conn.execute('CREATE TABLE IF NOT EXISTS conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT)')
 			conn.execute('INSERT INTO conversation_summaries VALUES (?, NULL)', (cid,))
 		with sqlite3.connect(be / 'conversations' / f'{cid}.db') as conn:
+			conn.execute('PRAGMA synchronous=OFF')
 			conn.execute('CREATE TABLE IF NOT EXISTS steps (idx INTEGER, step_type INTEGER, status INTEGER)')
 			conn.execute('INSERT INTO steps VALUES (?, 14, 3)', (step,))
