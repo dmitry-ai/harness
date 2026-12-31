@@ -25,9 +25,22 @@ class T74(unittest.TestCase):
 		self.assertEqual([], ReviewValidator().validate(self._verdict('approved', [resolved])))
 		minor_open = {**open_sig, 'severity': 'minor'}
 		self.assertEqual([], ReviewValidator().validate(self._verdict('approved', [minor_open])))
+	# 2026-12-31
+	# "Add author_style_divergence defect class to arch-auditor contract":
+	# https://github.com/dmitry-ai/harness/issues/1465
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		self.assertIn('author_style_divergence', ArchReportContract.ARCH_FINDING_CLASSES)
+		self.assertIn('author_style_divergence', ARCH_FINDING_CLASSES)
+		self.assertIn('arch-2:author_style_divergence', ReviewValidator.CANONICAL_RULE_IDS)
+		finding = {'description': 'Diverges from 11.6.6 plugin exemplar.', 'id': 'F-1', 'rule_id': 'arch-2:author_style_divergence', 'severity': 'significant', 'status': 'open', 'symbol': 'Image::afterGet', 'target': 'Catalog/Plugin/Image.php', 'violation_class': 'author_style_divergence'}
+		self.assertEqual([], ReviewValidator().validate(self._verdict('needs_changes', [finding])))
+		errs = ReviewValidator().validate(self._verdict('approved', [finding]))
+		self.assertTrue(any(('cannot contain open significant or critical findings' in err for err in errs)))
 	# 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
 	# @used-by :meth:`T74.t1()`
 	# @used-by :meth:`T74.t2()`
+	# @used-by :meth:`T74.t3()`
 	@staticmethod
 	def _verdict(result: str, findings: list[dict]) -> dict:
 		return {

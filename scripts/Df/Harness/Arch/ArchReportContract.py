@@ -10,7 +10,10 @@ class ArchReportContract:
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
 	# https://github.com/dmitry-ai/harness/issues/1235
-	ARCH_FINDING_CLASSES = frozenset({'atomicity_or_resource_leak', 'bundled_concerns', 'meaningless_or_harmful_test', 'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
+	# 2026-12-31
+	# "Add author_style_divergence defect class to arch-auditor contract":
+	# https://github.com/dmitry-ai/harness/issues/1465
+	ARCH_FINDING_CLASSES = frozenset({'atomicity_or_resource_leak', 'author_style_divergence', 'bundled_concerns', 'meaningless_or_harmful_test', 'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
 	ARCH_FINDING_FIELDS = ('id', 'target', 'violation_class', 'severity', 'description', 'status')
 	ARCH_FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
 	ARCH_FINDING_STATUSES = frozenset({'open', 'resolved'})

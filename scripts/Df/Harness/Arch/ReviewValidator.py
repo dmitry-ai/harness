@@ -21,6 +21,10 @@ class ReviewValidator:
 		# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
 		# https://github.com/dmitry-ai/harness/issues/1232
 		'arch-2:atomicity_or_resource_leak',
+		# 2026-12-31
+		# "Add author_style_divergence defect class to arch-auditor contract":
+		# https://github.com/dmitry-ai/harness/issues/1465
+		'arch-2:author_style_divergence',
 		'arch-2:contract_mismatch',
 		'arch-2:data_flow_defect',
 		'arch-2:external_spec_conformance',
@@ -139,6 +143,7 @@ class ReviewValidator:
 	# @used-by tests/121–140/129.py::T129::t9
 	# @used-by tests/61–80/74.py::T74::t1
 	# @used-by tests/61–80/74.py::T74::t2
+	# @used-by tests/61–80/74.py::T74::t3
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:
 		if not isinstance(verdict, dict):
 			r = ['verdict must be a JSON object']
