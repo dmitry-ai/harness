@@ -30,8 +30,11 @@ class TddCheckpointProjection:
 	# @used-by :meth:`TddCheckpointProjection.__extract_delta()`
 	@staticmethod
 	def __clear_finished_bg(row: Mapping[str, Any], unresolved_bg: dict[str, int]) -> None:
-		if unresolved_bg and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and (m_fin := OutcomeParser.BG_TASK_FINISHED_RE.search(str(row.get('content') or ''))):
-			unresolved_bg.pop(m_fin.group(1).strip(), None)
+		# 2026-12-31
+		# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+		# https://github.com/dmitry-ai/harness/issues/1469
+		if unresolved_bg and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and None is not (tid := OutcomeParser.extract_ended_bg_task_id(str(row.get('content') or ''))):
+			unresolved_bg.pop(tid, None)
 	# @used-by :meth:`TddCheckpointProjection.__run_fast_tail()`
 	# @used-by :meth:`TddCheckpointProjection.__run_segment()`
 	@classmethod
@@ -71,7 +74,10 @@ class TddCheckpointProjection:
 			cls.__clear_finished_bg(row, unresolved)
 			prev_bg = set(bg_idx)
 			has_cmd = EventsExtractor.extract_row_into(segment, pos, row, cwd, events, bg_idx, step_ts, sub_steps, denied) or has_cmd
-			unresolved.update({tid: pos for tid in bg_idx if tid not in prev_bg})
+			# 2026-12-31
+			# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+			# https://github.com/dmitry-ai/harness/issues/1469
+			unresolved.update({tid: pos for tid in bg_idx if tid not in prev_bg and cls.__is_tdd_relevant_bg(events[bg_idx[tid]])})
 			if None is first_inc and cls.__is_incomplete_planner_row(segment, pos, row):
 				first_inc = pos
 		cand = min((len(segment), *(unresolved.values()), *(() if None is first_inc else (first_inc,))))
@@ -126,6 +132,14 @@ class TddCheckpointProjection:
 					gen_count += 1
 			r = (not hit_barrier) and gen_count < len(calls)
 		return r
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`TddCheckpointProjection.__extract_delta()`
+	@staticmethod
+	def __is_tdd_relevant_bg(ev: Mapping[str, Any]) -> bool:
+		t_info = ev.get('test_info') or {}
+		return bool(ev.get('is_git_commit') or ev.get('git_rebase_action') or ((t_info.get('is_test_cmd') or t_info.get('has_worktree_land')) and (not t_info.get('rigged_failure'))))
 	# @used-by :meth:`TddCheckpointProjection.__run_segment()`
 	# @used-by :meth:`TddCheckpointProjection.evaluate_pre_tool_with_stats()`
 	@classmethod
@@ -319,6 +333,7 @@ class TddCheckpointProjection:
 			pass
 		return r
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
+	# @used-by tests/101–120/102.py
 	# @used-by tests/101–120/119.py
 	# @used-by tests/101–120/119.py::T119::t10
 	# @used-by tests/101–120/119.py::T119::t5
@@ -326,6 +341,9 @@ class TddCheckpointProjection:
 	def evaluate_pre_tool(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turns_dir: Path | None=None, turn_key: str | None=None) -> dict:
 		return cls.evaluate_pre_tool_with_stats(transcript_path, cwd=cwd, payload=payload, turns_dir=turns_dir, turn_key=turn_key)[0]
 	# @used-by :meth:`TddCheckpointProjection.evaluate_pre_tool()`
+	# @used-by tests/101–120/102.py::T102::_assert_tdd_bg_pins
+	# @used-by tests/101–120/102.py::T102::t12
+	# @used-by tests/101–120/102.py::T102::t13
 	@classmethod
 	def evaluate_pre_tool_with_stats(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turns_dir: Path | None=None, turn_key: str | None=None) -> tuple[dict, dict[str, int]]:
 		with TranscriptSpanReader.session():

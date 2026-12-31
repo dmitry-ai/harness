@@ -288,6 +288,7 @@ class EventsExtractor:
 		segment, _, start_ts = ActiveSegmentCache.select_antigravity_segment(transcript_path, rows) if rows else ([], [], None)
 		return (segment, start_ts)
 	# @used-by :func:`agent_tools.tdd.events._normalize_args_dict()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__track_relevant_bg()`
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
 	@staticmethod
 	def normalize_args_dict(raw_args) -> dict:

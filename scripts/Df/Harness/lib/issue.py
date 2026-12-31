@@ -131,6 +131,7 @@ def dfh_gh_api_call(endpoint: str, *, method: str='GET', payload: dict[str, Any]
 # @used-by :func:`agent_tools.issue_first_gate.is_df_github_issue_command()`
 # @used-by :meth:`Df.Harness.Git.IssueActionExtractor.IssueActionExtractor.__is_call_eligible()`
 # @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__is_issue_relevant_bg_cmd()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
 def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:

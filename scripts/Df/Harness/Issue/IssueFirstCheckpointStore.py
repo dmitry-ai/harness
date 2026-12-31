@@ -12,9 +12,18 @@ from Df.Harness.Hook.ActiveSegmentCache import ActiveSegmentCache
 from Df.Harness.Hook.LazyTranscriptRowProxy import LazyTranscriptRowProxy
 from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 from Df.Harness.Issue.IssueFirstBgScanner import IssueFirstBgScanner
+# 2026-12-31
+# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+# https://github.com/dmitry-ai/harness/issues/1469
+from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
+from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.lib.hook_trace_cache import MEM_CACHE, dfh_load_disk_index, dfh_resolve_effective_transcript, dfh_resolve_index_path
+# 2026-12-31
+# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+# https://github.com/dmitry-ai/harness/issues/1469
+from Df.Harness.lib.issue import dfh_is_df_issue_command_text
 from Df.Harness.lib.storage import dfh_replace_bytes
-from agent_tools.tdd.outcomes import _BG_TASK_FINISHED_RE, extract_bg_task_ids
 import hashlib
 import json
 import os
@@ -109,6 +118,13 @@ class IssueFirstCheckpointStore:
 		except OSError:
 			pass
 		return r
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`IssueFirstCheckpointStore.__track_relevant_bg()`
+	@staticmethod
+	def __is_issue_relevant_bg_cmd(cmd: str, cwd: Path | None=None) -> bool:
+		return bool(cmd) and (dfh_is_df_issue_command_text(cmd) or bool(RepoInitExtractor(0, cmd, ('https://github.com/_probe/_probe',), cwd=cwd, require_success=False).extract()))
 	# @used-by :meth:`IssueFirstCheckpointStore.__run_segment()`
 	# @used-by :meth:`IssueFirstCheckpointStore.extract_incremental_with_stats()`
 	@classmethod
@@ -206,7 +222,10 @@ class IssueFirstCheckpointStore:
 		base_evs = list(cp['events'])
 		prior_inits = [ev for ev in base_evs if 'repo_init' == ev.get('kind')]
 		delta_evs = IssueFirstBgScanner(delta_rows, cwd, IssueFirstPreToolEvaluator.build_code_write_event, IssueFirstPreToolEvaluator.build_issue_action_events, pending_repo_inits=prior_inits).extract()
-		step_ts, has_cmd, rel_cur = cls.__safe_cursor_for_slice(delta_rows, 0)
+		# 2026-12-31
+		# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+		# https://github.com/dmitry-ai/harness/issues/1469
+		step_ts, has_cmd, rel_cur = cls.__safe_cursor_for_slice(delta_rows, 0, cwd)
 		# 2026-12-28
 		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
 		# https://github.com/dmitry-ai/harness/issues/1107
@@ -231,7 +250,10 @@ class IssueFirstCheckpointStore:
 		start_pos, base_evs = (int(cp['checked_row_cursor']), list(cp['events'])) if None is not cp else (0, [])
 		prior_inits = [ev for ev in base_evs if 'repo_init' == ev.get('kind')] if None is not cp else list(pending_repo_inits)
 		delta_evs = IssueFirstBgScanner(segment[start_pos:], cwd, IssueFirstPreToolEvaluator.build_code_write_event, IssueFirstPreToolEvaluator.build_issue_action_events, pending_repo_inits=prior_inits).extract()
-		step_ts, has_cmd, new_cur = cls.__safe_cursor_for_slice(segment, start_pos)
+		# 2026-12-31
+		# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+		# https://github.com/dmitry-ai/harness/issues/1469
+		step_ts, has_cmd, new_cur = cls.__safe_cursor_for_slice(segment, start_pos, cwd)
 		# 2026-12-28
 		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
 		# https://github.com/dmitry-ai/harness/issues/1107
@@ -245,17 +267,20 @@ class IssueFirstCheckpointStore:
 				cls.__commit_and_save(cp_path, eff_t, cwd, segment, start_pos, new_cur, new_cur, cls.__segment_byte_offset(segment, new_cur), start_ts, base_evs, delta_merged, requests, cp, step_ts, has_cmd, rec_sig, new_cnt)
 			r = (base_evs + delta_merged, len(segment) - start_pos)
 		return r
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
 	# @used-by :meth:`IssueFirstCheckpointStore.__run_fast_tail()`
 	# @used-by :meth:`IssueFirstCheckpointStore.__run_segment()`
 	@classmethod
-	def __safe_cursor_for_slice(cls, segment: Sequence[Mapping[str, Any]], start_pos: int) -> tuple[dict[int, str], bool, int]:
-		step_ts, has_cmd, unresolved, first_inc = ({}, False, {}, None)
+	def __safe_cursor_for_slice(cls, segment: Sequence[Mapping[str, Any]], start_pos: int, cwd: Path | None=None) -> tuple[dict[int, str], bool, int]:
+		st: dict[str, Any] = {'cwd': cwd, 'first_inc': None, 'has_cmd': False, 'step_ts': {}, 'unresolved': {}}
 		for pos in range(start_pos, len(segment)):
 			row = segment[pos]
 			if isinstance(row, Mapping):
-				has_cmd, first_inc = cls.__scan_cursor_row(segment, pos, row, step_ts, unresolved, has_cmd, first_inc)
-		cand = min((len(segment), *(unresolved.values()), *(() if None is first_inc else (first_inc,))))
-		return (step_ts, has_cmd, max(start_pos, cand))
+				cls.__scan_cursor_row(segment, pos, row, st)
+		cand = min((len(segment), *(st['unresolved'].values()), *(() if None is st['first_inc'] else (st['first_inc'],))))
+		return (st['step_ts'], st['has_cmd'], max(start_pos, cand))
 	# @used-by :meth:`IssueFirstCheckpointStore.__commit_and_save()`
 	@classmethod
 	def __save_checkpoint(cls, cp_path: Path | None, eff_t: Path, cwd: Path | None, first_sig: list[Any] | None, anchor_sig: list[Any] | None, start_ts: str | None, cur: int, safe_off: int | None, events: list[dict], requests: list[dict], has_cmd: bool, rec_sig: list[Any], rec_cnt: int, last_ts: str | None, last_step: int, *, verified_hashes: tuple[str, str, int | None] | None=None) -> None:
@@ -266,29 +291,43 @@ class IssueFirstCheckpointStore:
 				dfh_replace_bytes(cp_path, (json.dumps(doc, ensure_ascii=False, separators=(',', ':'), sort_keys=True) + '\n').encode('utf-8'))
 			except OSError:
 				pass
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
 	# @used-by :meth:`IssueFirstCheckpointStore.__safe_cursor_for_slice()`
 	@classmethod
-	def __scan_cursor_row(cls, segment: Sequence[Mapping[str, Any]], pos: int, row: Mapping[str, Any], step_ts: dict[int, str], unresolved: dict[str, int], has_cmd: bool, first_inc: int | None) -> tuple[bool, int | None]:
+	def __scan_cursor_row(cls, segment: Sequence[Mapping[str, Any]], pos: int, row: Mapping[str, Any], st: dict[str, Any]) -> None:
 		step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
 		ts_val = str(row.get('created_at') or row.get('timestamp') or '').strip()
 		if ts_val:
-			step_ts[step_idx] = ts_val
-		if unresolved and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and (m_fin := _BG_TASK_FINISHED_RE.search(str(row.get('content') or ''))):
-			unresolved.pop(m_fin.group(1).strip(), None)
+			st['step_ts'][step_idx] = ts_val
+		if st['unresolved'] and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and None is not (tid := OutcomeParser.extract_ended_bg_task_id(str(row.get('content') or ''))):
+			st['unresolved'].pop(tid, None)
 		calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
 		if calls:
 			row_has_cmd = any((c.get('name') in ('run_command', 'invoke_subagent') for c in calls))
-			has_cmd = has_cmd or row_has_cmd
+			st['has_cmd'] = st['has_cmd'] or row_has_cmd
 			outs, gen_cnt, hit_b = cls.__collect_row_outputs(segment, pos, read_text=row_has_cmd)
-			unresolved.update({tid: pos for tid in (extract_bg_task_ids('\n'.join(outs)) if outs else ())})
-			if None is first_inc and 'PLANNER_RESPONSE' == row.get('type') and (not hit_b) and gen_cnt < len(calls):
-				first_inc = pos
-		return (has_cmd, first_inc)
+			if outs:
+				cls.__track_relevant_bg(calls, outs, pos, st)
+			if None is st['first_inc'] and 'PLANNER_RESPONSE' == row.get('type') and (not hit_b) and gen_cnt < len(calls):
+				st['first_inc'] = pos
 	# @used-by :meth:`IssueFirstCheckpointStore.__run_segment()`
 	@staticmethod
 	def __segment_byte_offset(segment: Sequence[Mapping[str, Any]], safe_cur: int) -> int | None:
 		row = segment[safe_cur - 1] if 0 < safe_cur else (segment[0] if segment else None)
 		return (row.span[0] + row.span[1] if 0 < safe_cur else row.span[0]) if isinstance(row, LazyTranscriptRowProxy) else None
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`IssueFirstCheckpointStore.__scan_cursor_row()`
+	@classmethod
+	def __track_relevant_bg(cls, calls: Sequence[Mapping[str, Any]], outs: Sequence[str], pos: int, st: dict[str, Any]) -> None:
+		for c_pos, call in enumerate(calls):
+			if 'run_command' == call.get('name'):
+				tids = OutcomeParser.extract_bg_task_ids('\n'.join(outs[c_pos:c_pos + 1] or outs))
+				if tids and cls.__is_issue_relevant_bg_cmd(str(EventsExtractor.normalize_args_dict(call.get('args', {})).get('CommandLine') or '').strip(), st['cwd']):
+					st['unresolved'].update(dict.fromkeys(tids, pos))
 	# @used-by :meth:`IssueFirstCheckpointStore.__load_raw_checkpoint()`
 	@classmethod
 	def __valid_header(cls, data: Mapping[str, Any], segment: Sequence[Mapping[str, Any]], start_ts: str | None) -> bool:
@@ -311,6 +350,7 @@ class IssueFirstCheckpointStore:
 			pass
 		return r
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by tests/101–120/102.py
 	# @used-by tests/101–120/119.py
 	# @used-by tests/101–120/119.py::T119::t11
 	# @used-by tests/101–120/119.py::T119::t6
@@ -318,6 +358,9 @@ class IssueFirstCheckpointStore:
 	def extract_incremental(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
 		return cls.extract_incremental_with_stats(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)[:2]
 	# @used-by :meth:`IssueFirstCheckpointStore.extract_incremental()`
+	# @used-by tests/101–120/102.py::T102::_assert_issue_bg_pins
+	# @used-by tests/101–120/102.py::T102::t15
+	# @used-by tests/101–120/102.py::T102::t17
 	@classmethod
 	def extract_incremental_with_stats(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict], dict[str, int]]:
 		r: tuple[list[dict], list[dict], dict[str, int]] = ([], [], {'parsed_delta_rows': 0})

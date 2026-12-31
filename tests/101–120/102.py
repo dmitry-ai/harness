@@ -33,6 +33,10 @@ from Df.Harness.Platform.Codex.TurnScanner import TurnScanner
 # "Add JsonlSplitlinesBanSpecification static AST guard":
 # https://github.com/dmitry-ai/harness/issues/1169
 from Df.Harness.Tdd.Enforcement import Enforcement
+# 2026-12-31
+# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+# https://github.com/dmitry-ai/harness/issues/1469
+from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.Tdd.TddCheckpointProjection import TddCheckpointProjection
 from Df.Harness.lib.codex_trace import SUBAGENT_PARENT_CACHE, _parse_codex_rollout_rows
 from pathlib import Path
@@ -40,15 +44,29 @@ from pathlib import Path
 # "Add JsonlSplitlinesBanSpecification static AST guard":
 # https://github.com/dmitry-ai/harness/issues/1169
 from unittest.mock import patch
+# 2026-12-31
+# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+# https://github.com/dmitry-ai/harness/issues/1469
+import atexit
 import hashlib
 import json
+# 2026-12-31
+# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+# https://github.com/dmitry-ai/harness/issues/1469
+import shutil
 import tempfile
 import unittest
 # 2026-12-28
 # "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
 # https://github.com/dmitry-ai/harness/issues/1142
 class T102(unittest.TestCase):
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t102_')).resolve()
 	_TRICKY = 'a\x85b\x1ec\u2028d\u2029e\rf'
+	_WARM = (TddCheckpointProjection.evaluate_pre_tool(_TMP / 'none.jsonl', cwd=_TMP), IssueFirstCheckpointStore.extract_incremental(_TMP / 'none.jsonl', cwd=_TMP))
+	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-28
 	# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1142
@@ -230,3 +248,175 @@ class T102(unittest.TestCase):
 		self.assertTrue(any(('JsonlSplitlinesBanSpecification' in v.message for v in StagedAstGuardsCheck().evaluate(ctx_bad))))
 		_, ctx_ok = StageAdapter.for_git_staged(rel, bad + 'Y = 2\n', baseline_text=bad)
 		self.assertEqual((), StagedAstGuardsCheck().evaluate(ctx_ok))
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root, tdir = self._dir('t12')
+		rows = [{'content': 'go', 'created_at': '2026-12-31T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, *self._bg_cmd_rows(1, 'find C:/work/clients -name foo', 'tid-find'), *self._bg_cmd_rows(3, 'git status', 'tid-st'), {'created_at': '2026-12-31T01:00:05Z', 'step_index': 5, 'tool_calls': [{'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nok', 'step_index': 6, 'type': 'GENERIC'}]
+		tx = self._write_tx(root, rows)
+		TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, turns_dir=tdir, turn_key='tk-t12')
+		cp = json.loads((tdir / 'tk-t12-tdd-checkpoint.json').read_text(encoding='utf-8'))
+		self.assertEqual((tx.stat().st_size, 6), (cp['safe_byte_offset'], cp['last_committed_step']))
+		rows.extend([{'created_at': '2026-12-31T01:00:07Z', 'step_index': 7, 'tool_calls': [{'args': {'CommandLine': 'echo hi'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nhi', 'step_index': 8, 'type': 'GENERIC'}])
+		self._write_tx(root, rows)
+		_, stats = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, turns_dir=tdir, turn_key='tk-t12')
+		self.assertEqual(2, stats['parsed_delta_rows'])
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		self.assertEqual('tid-1', OutcomeParser.extract_ended_bg_task_id('Task id "tid-1" finished with result:\nExit code: 0'))
+		self.assertEqual('tid-2', OutcomeParser.extract_ended_bg_task_id('Task id "tid-2" was canceled with result:\nCommand canceled'))
+		self.assertEqual('tid-3', OutcomeParser.extract_ended_bg_task_id('Task id "tid-3" terminated'))
+		root, tdir = self._dir('t13')
+		rows = [{'content': 'go', 'created_at': '2026-12-31T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, *self._bg_cmd_rows(1, 'pytest tests/a.py', 'tid-test'), {'content': 'Task id "tid-test" was canceled with result:\nCanceled', 'step_index': 3, 'type': 'SYSTEM_MESSAGE'}, {'created_at': '2026-12-31T01:00:04Z', 'step_index': 4, 'tool_calls': [{'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nok', 'step_index': 5, 'type': 'GENERIC'}]
+		tx = self._write_tx(root, rows)
+		TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, turns_dir=tdir, turn_key='tk-t13')
+		cp = json.loads((tdir / 'tk-t13-tdd-checkpoint.json').read_text(encoding='utf-8'))
+		self.assertEqual((tx.stat().st_size, 5), (cp['safe_byte_offset'], cp['last_committed_step']))
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		self._assert_tdd_bg_pins(('pytest tests/a.py',), 't14')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, tdir = self._dir('t15')
+		rows = [{'content': 'go', 'created_at': '2026-12-31T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, *self._bg_cmd_rows(1, 'find /tmp -name foo', 'tid-find'), *self._bg_cmd_rows(3, 'python scripts/df_github_issue.py create --repo o/r', 'tid-iss'), {'content': 'Task id "tid-iss" was canceled with result:\nCanceled', 'step_index': 5, 'type': 'SYSTEM_MESSAGE'}, {'created_at': '2026-12-31T01:00:06Z', 'step_index': 6, 'tool_calls': [{'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nok', 'step_index': 7, 'type': 'GENERIC'}]
+		tx = self._write_tx(root, rows, name='iss-ok.jsonl')
+		IssueFirstCheckpointStore.extract_incremental_with_stats(tx, cwd=root, turns_dir=tdir, turn_key='tk-t15a')
+		cp_ok = json.loads((tdir / 'tk-t15a-issue-first-checkpoint.json').read_text(encoding='utf-8'))
+		self.assertEqual((tx.stat().st_size, 7), (cp_ok['safe_byte_offset'], cp_ok['last_committed_step']))
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		self._assert_tdd_bg_pins(('git commit -m test',), 't16')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		self.assertEqual('tid-pytest', OutcomeParser.extract_ended_bg_task_id('Task id "tid-pytest" was canceled with result:\nAssertionError: Task id "tid-1" finished with result:\nExit code: 0'))
+		self.assertEqual('tid-fin', OutcomeParser.extract_ended_bg_task_id('Task id "tid-fin" finished with result:\nTask id "tid-2" was canceled'))
+		root, tdir = self._dir('t17')
+		repo = root / 'repo'
+		(repo / '.git').mkdir(parents=True)
+		(repo / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/acme/demo.git\n', encoding='utf-8')
+		for idx, cmd in enumerate(('cp -r .git ../copy/.git', 'gh repo create --public')):
+			tk = f'tk-t17-{idx}'
+			rows = [{'content': 'go', 'created_at': '2026-12-31T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, *self._bg_cmd_rows(1, cmd, f'tid-r{idx}'), {'created_at': '2026-12-31T01:00:03Z', 'step_index': 3, 'tool_calls': [{'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nok', 'step_index': 4, 'type': 'GENERIC'}]
+			tx = self._write_tx(root, rows, name=f'tx-r{idx}.jsonl')
+			IssueFirstCheckpointStore.extract_incremental_with_stats(tx, cwd=repo, turns_dir=tdir, turn_key=tk)
+			cp = json.loads((tdir / f'{tk}-issue-first-checkpoint.json').read_text(encoding='utf-8'))
+			self.assertEqual(0, cp['last_committed_step'], cmd)
+			self.assertLess(cp['safe_byte_offset'], tx.stat().st_size, cmd)
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		self._assert_tdd_bg_pins(('git rebase main',), 't18')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t19(self) -> None:
+		self._assert_tdd_bg_pins(('python scripts/harness.py worktree-land wt',), 't19')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t20(self) -> None:
+		self._assert_issue_bg_pins('python scripts/df_github_issue.py create --repo o/r', 't20')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :mod:`unittest`
+	def t21(self) -> None:
+		self._assert_issue_bg_pins('git init demo', 't21')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`T102.t20()`
+	# @used-by :meth:`T102.t21()`
+	def _assert_issue_bg_pins(self, cmd: str, prefix: str) -> None:
+		root, tdir = self._dir(prefix)
+		tk = f'tk-{prefix}'
+		act_rows = [{'content': 'go', 'created_at': '2026-12-31T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, *self._bg_cmd_rows(1, cmd, f'tid-{prefix}'), {'created_at': '2026-12-31T01:00:03Z', 'step_index': 3, 'tool_calls': [{'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nok', 'step_index': 4, 'type': 'GENERIC'}]
+		tx_a = self._write_tx(root, act_rows, name=f'iss-{prefix}.jsonl')
+		IssueFirstCheckpointStore.extract_incremental_with_stats(tx_a, cwd=root, turns_dir=tdir, turn_key=tk)
+		cp_a = json.loads((tdir / f'{tk}-issue-first-checkpoint.json').read_text(encoding='utf-8'))
+		self.assertEqual(0, cp_a['last_committed_step'], cmd)
+		self.assertLess(cp_a['safe_byte_offset'], tx_a.stat().st_size, cmd)
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`T102.t14()`
+	# @used-by :meth:`T102.t16()`
+	# @used-by :meth:`T102.t18()`
+	# @used-by :meth:`T102.t19()`
+	def _assert_tdd_bg_pins(self, cmds: tuple[str, ...], prefix: str) -> None:
+		root, tdir = self._dir(prefix)
+		for idx, cmd in enumerate(cmds):
+			tk = f'tk-{prefix}-{idx}'
+			rows = [{'content': 'go', 'created_at': '2026-12-31T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, *self._bg_cmd_rows(1, cmd, f'tid-{idx}'), {'created_at': '2026-12-31T01:00:03Z', 'step_index': 3, 'tool_calls': [{'args': {'CommandLine': 'echo later'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Exit code: 0\nlater', 'step_index': 4, 'type': 'GENERIC'}]
+			tx = self._write_tx(root, rows, name=f'tx-{idx}.jsonl')
+			TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, turns_dir=tdir, turn_key=tk)
+			cp = json.loads((tdir / f'{tk}-tdd-checkpoint.json').read_text(encoding='utf-8'))
+			self.assertEqual(0, cp['last_committed_step'], cmd)
+			self.assertLess(cp['safe_byte_offset'], tx.stat().st_size, cmd)
+			rows.append({'content': f'Task id "tid-{idx}" finished with result:\nExit code: 0\n', 'step_index': 5, 'type': 'SYSTEM_MESSAGE'})
+			self._write_tx(root, rows, name=f'tx-{idx}.jsonl')
+			TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, turns_dir=tdir, turn_key=tk)
+			cp_fin = json.loads((tdir / f'{tk}-tdd-checkpoint.json').read_text(encoding='utf-8'))
+			self.assertEqual(tx.stat().st_size, cp_fin['safe_byte_offset'], cmd)
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`T102._assert_issue_bg_pins()`
+	# @used-by :meth:`T102._assert_tdd_bg_pins()`
+	# @used-by :meth:`T102.t12()`
+	# @used-by :meth:`T102.t13()`
+	# @used-by :meth:`T102.t15()`
+	# @used-by :meth:`T102.t17()`
+	@staticmethod
+	def _bg_cmd_rows(step: int, cmd: str, tid: str) -> list[dict]:
+		return [{'created_at': f'2026-12-31T01:00:{step:02d}Z', 'step_index': step, 'tool_calls': [{'args': {'CommandLine': cmd}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'Tool is running as a background task with task id: {tid}', 'step_index': step + 1, 'type': 'GENERIC'}]
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`T102._assert_issue_bg_pins()`
+	# @used-by :meth:`T102._assert_tdd_bg_pins()`
+	# @used-by :meth:`T102.t12()`
+	# @used-by :meth:`T102.t13()`
+	# @used-by :meth:`T102.t15()`
+	# @used-by :meth:`T102.t17()`
+	@classmethod
+	def _dir(cls, name: str) -> tuple[Path, Path]:
+		root = cls._TMP / name
+		tdir = root / 'turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		return (root, tdir)
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`T102._assert_issue_bg_pins()`
+	# @used-by :meth:`T102._assert_tdd_bg_pins()`
+	# @used-by :meth:`T102.t12()`
+	# @used-by :meth:`T102.t13()`
+	# @used-by :meth:`T102.t15()`
+	# @used-by :meth:`T102.t17()`
+	@staticmethod
+	def _write_tx(root: Path, rows: list[dict], *, name: str='transcript_full.jsonl') -> Path:
+		tx = root / name
+		tx.write_bytes(('\n'.join((json.dumps(r, ensure_ascii=False) for r in rows)) + '\n').encode('utf-8'))
+		return tx

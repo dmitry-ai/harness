@@ -23,7 +23,6 @@ def _uri_to_local_path(uri: str) -> Path | None:
 	return OutcomeParser.uri_to_local_path(uri)
 # @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__register_bg_tasks()`
-# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__scan_cursor_row()`
 # @used-by :mod:`agent_tools.tdd.outcomes`
 def extract_bg_task_ids(text: str) -> list[str]:
 	return OutcomeParser.extract_bg_task_ids(text)

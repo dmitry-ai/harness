@@ -11,6 +11,10 @@ import re
 # @used-by :mod:`agent_tools.tdd.outcomes`
 class OutcomeParser:
 	BG_HEADER_SPLIT_RE = re.compile(r'(?m)^(?:Command output|Output|Log output):\s*$')
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	BG_TASK_CANCELED_RE = re.compile(r'Task\s+id\s+"([^"]+)"\s+(?:was\s+)?(?:canceled|cancelled|terminated|killed)\b', re.IGNORECASE)
 	BG_TASK_FINISHED_RE = re.compile(r'Task\s+id\s+"([^"]+)"\s+finished\s+with\s+result:\s*([\s\S]*)', re.IGNORECASE)
 	BG_TASK_ID_RE = re.compile(r'task\s+id:\s*([A-Za-z0-9_./:-]+)', re.IGNORECASE)
 	BG_TASK_LOG_RE = re.compile(r'(?:Task\s+logs\s+are\s+available\s+at|Log):\s*(file:///[^\s\'"<>]+)', re.IGNORECASE)
@@ -239,6 +243,7 @@ class OutcomeParser:
 		)
 	# @used-by :func:`agent_tools.tdd.outcomes.extract_bg_task_ids()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__scan_bg_calls()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__track_relevant_bg()`
 	# @used-by :meth:`OutcomeParser.__extract_bg_meta()`
 	@staticmethod
 	def extract_bg_task_ids(text: str) -> list[str]:
@@ -250,6 +255,18 @@ class OutcomeParser:
 				if tid and tid not in r:
 					r.append(tid)
 		return r
+	# 2026-12-31
+	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
+	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__scan_cursor_row()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__clear_finished_bg()`
+	# @used-by tests/101–120/102.py::T102::t13
+	# @used-by tests/101–120/102.py::T102::t17
+	@staticmethod
+	def extract_ended_bg_task_id(text: str) -> str | None:
+		raw = str(text or '')
+		hits = [m for rx in (OutcomeParser.BG_TASK_FINISHED_RE, OutcomeParser.BG_TASK_CANCELED_RE) if None is not (m := rx.search(raw))]
+		return min(hits, key=lambda m: m.start()).group(1).strip() if hits else None
 	# @used-by :func:`agent_tools.tdd.outcomes._infer_exit_code_from_log_text()`
 	# @used-by :meth:`OutcomeParser.__infer_from_log_files()`
 	# @used-by :meth:`OutcomeParser.parse()`
