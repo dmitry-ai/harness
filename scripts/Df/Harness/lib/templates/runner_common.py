@@ -125,6 +125,7 @@ def _read_snapshot_shas(store: Path) -> tuple[str, str]:
 # @used-by :func:`Df.Harness.lib.templates.git_main.main()`
 # @used-by :func:`Df.Harness.lib.templates.hook_runner_template._run_snapshot_or_live()`
 # @used-by tests/161–180/179.py::T179::t6
+# @used-by tests/201–220/212.py::T212::t2
 def _run_from_snapshot(store: Path, script_name: str, extra_argv: list[str], opts: dict) -> tuple[bool, int]:
 	cur_sha, prev_sha = _read_snapshot_shas(store)
 	r = (False, 0)
@@ -141,16 +142,18 @@ def _run_from_snapshot(store: Path, script_name: str, extra_argv: list[str], opt
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`_exec_release_script()`
+# @used-by tests/201–220/212.py::T212::t1
 def _run_release_path(script_path: Path, extra_argv: list[str], raw_stdin: str, capture_stdout: bool) -> tuple[str, int]:
-	scripts_dir = str(script_path.parent)
+	# 2026-12-31
+	# "Set GIT_OPTIONAL_LOCKS default in runner_common template":
+	# https://github.com/dmitry-ai/harness/issues/1501
+	os.environ.setdefault('GIT_OPTIONAL_LOCKS', '0')
+	scripts_dir, before_keys, buf, rc = (str(script_path.parent), set(sys.modules), io.StringIO() if capture_stdout else None, 0)
 	orig_path, orig_argv, orig_in, orig_out = (list(sys.path), list(sys.argv), sys.stdin, sys.stdout)
-	before_keys = set(sys.modules)
 	_purge_loaded(before_keys, script_path.stem)
-	buf = io.StringIO() if capture_stdout else None
 	sys.path, sys.argv, sys.stdin = ([scripts_dir, *[p for p in orig_path if p != scripts_dir]], [str(script_path), *extra_argv], io.StringIO(raw_stdin))
 	if None is not buf:
 		sys.stdout = buf
-	rc = 0
 	try:
 		runpy.run_path(str(script_path), run_name='__main__')
 	except SystemExit as se:
