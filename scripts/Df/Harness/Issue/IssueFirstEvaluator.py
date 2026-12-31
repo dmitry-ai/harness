@@ -17,6 +17,8 @@ class IssueFirstEvaluator:
 	# @used-by tests/101–120/109.py
 	# @used-by tests/121–140/138.py
 	# @used-by tests/121–140/138.py::T138::t3
+	# @used-by tests/121–140/138.py::T138::t4
+	# @used-by tests/121–140/138.py::T138::t5
 	# @used-by tests/61–80/68.py
 	def __init__(self, events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> None:
 		self.__events = events or ()
@@ -39,7 +41,7 @@ class IssueFirstEvaluator:
 		st['child_to_parent'][num] = parent_num
 		if parent_num not in st['active_parents']:
 			pinfo = self.__load_evidence_info(st['repo_slug'], parent_num, cand_repos)
-			pstate = self.__effective_issue_state(st['repo_slug'], parent_num, pinfo, ev_idx, closed_set=st['closed_parents'])
+			pstate = self.__effective_issue_state(st['repo_slug'], parent_num, pinfo, ev_idx, repo_state=st)
 			if 'open' == pstate and (pinfo or {}).get('is_triage_only'):
 				slug = st['repo_slug']
 				mode_lbl = str((pinfo or {}).get('deferred_mode') or 'triage_only')
@@ -61,10 +63,12 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`IssueFirstEvaluator.__activate_child_parent()`
 	# @used-by :meth:`IssueFirstEvaluator.__resolve_action_state()`
 	# @used-by :meth:`IssueFirstEvaluator.__seed_single_ref()`
-	def __effective_issue_state(self, slug: str, number: int, info: dict | None, ev_idx: int, *, closed_set: set[int] | None=None) -> str | None:
-		if None is not closed_set and number in closed_set:
-			r: str | None = 'closed'
-		else:
+	def __effective_issue_state(self, slug: str, number: int, info: dict | None, ev_idx: int, *, repo_state: dict | None=None) -> str | None:
+		# 2026-12-31
+		# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1522
+		r = self.__tracked_state(repo_state, number)
+		if None is r:
 			raw = str(info.get('state') or '').lower() if None is not info else ''
 			r = 'open' if 'closed' == raw and self.__last_close_idx.get((slug.lower(), int(number)), -1) > ev_idx else (raw or None)
 		return r
@@ -77,7 +81,10 @@ class IssueFirstEvaluator:
 			canon_slug = self.__known_repos.get(key, (slug, []))[0]
 			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 			# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
-			st = {'repo_slug': canon_slug, 'repo_root': repo_root or '', 'active_parents': dict(self.__seeded_parents.get(key) or {}), 'closed_parents': set(), 'established_parents': sorted(self.__seeded_parents.get(key) or ()), 'child_to_parent': dict(self.__seeded_children.get(key) or {}), 'unauthorized_write_steps': [], 'non_scaffold_write_seen': False, 'code_write_count': 0, 'production_write_count': 0, 'issue_action_count': 0}
+			# 2026-12-31
+			# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1522
+			st = {'repo_slug': canon_slug, 'repo_root': repo_root or '', 'active_parents': dict(self.__seeded_parents.get(key) or {}), 'closed_issues': set(), 'closed_parents': set(), 'established_parents': sorted(self.__seeded_parents.get(key) or ()), 'child_to_parent': dict(self.__seeded_children.get(key) or {}), 'open_issues': set(), 'unauthorized_write_steps': [], 'non_scaffold_write_seen': False, 'code_write_count': 0, 'production_write_count': 0, 'issue_action_count': 0}
 			self.__repos[key] = st
 		elif repo_root and (not st['repo_root']):
 			st['repo_root'] = repo_root
@@ -120,6 +127,12 @@ class IssueFirstEvaluator:
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
 	def __handle_create_action(self, st: dict, num: int, parent_num: int | None, step: int, sub_step: int | None, cand_repos: list[Path], ev_idx: int, *, ev_info: dict | None=None) -> None:
+		# 2026-12-31
+		# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1522
+		st['closed_issues'].discard(num)
+		st['closed_parents'].discard(num)
+		st['open_issues'].add(num)
 		if None is not parent_num:
 			self.__activate_child_parent(st, num, parent_num, step, sub_step, cand_repos, report_closed=True, ev_idx=ev_idx)
 		elif not (ev_info or {}).get('is_triage_only'):
@@ -144,15 +157,24 @@ class IssueFirstEvaluator:
 			raw_state = self.__resolve_action_state(ev, st, num, action, ev_info, ev_idx)
 			if 'create' == action:
 				self.__handle_create_action(st, num, parent_num, step, sub_step, cand_repos, ev_idx, ev_info=ev_info)
+			# 2026-12-31
+			# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1522
+			elif 'close' == action or ('edit' == action and 'closed' == raw_state):
+				self.__handle_close_action(st, num, parent_num)
 			elif action in ('fetch', 'edit', 'comment'):
 				self.__handle_open_action(st, num, parent_num, raw_state, step, sub_step, cand_repos, ev_idx, ev_info=ev_info)
-			elif 'close' == action:
-				self.__handle_close_action(st, num, parent_num)
 	# 2026-11-28 "Evaluate Issue-First parent state chronologically and recognize PowerShell foreach": https://github.com/dmitry-ai/harness/issues/437
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
 	def __handle_open_action(self, st: dict, num: int, parent_num: int | None, raw_state: str, step: int, sub_step: int | None, cand_repos: list[Path], ev_idx: int, *, ev_info: dict | None=None) -> None:
 		if 'open' == raw_state:
+			# 2026-12-31
+			# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1522
+			st['closed_issues'].discard(num)
+			st['closed_parents'].discard(num)
+			st['open_issues'].add(num)
 			if None is not parent_num:
 				self.__activate_child_parent(st, num, parent_num, step, sub_step, cand_repos, report_closed=False, ev_idx=ev_idx)
 			elif not (ev_info or {}).get('is_triage_only'):
@@ -165,7 +187,10 @@ class IssueFirstEvaluator:
 	def __index_future_issue_action(self, slug_key: str, ev: dict, idx: int) -> None:
 		num, action = (ev.get('number'), str(ev.get('action') or '').strip().lower())
 		if isinstance(num, int) and (not isinstance(num, bool)):
-			if 'close' == action:
+			# 2026-12-31
+			# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1522
+			if 'close' == action or ('edit' == action and 'closed' == str(ev.get('state') or '').strip().lower()):
 				self.__last_close_idx[(slug_key, int(num))] = idx
 			elif 'edit' == action and isinstance(ev.get('parent_number'), int) and (not isinstance(ev.get('parent_number'), bool)):
 				self.__last_parent_edit_idx[(slug_key, int(num))] = idx
@@ -231,7 +256,7 @@ class IssueFirstEvaluator:
 			elif 'close' == action:
 				raw_state = 'closed'
 			else:
-				raw_state = self.__effective_issue_state(st['repo_slug'], num, ev_info, ev_idx, closed_set=st['closed_parents']) or ''
+				raw_state = self.__effective_issue_state(st['repo_slug'], num, ev_info, ev_idx, repo_state=st) or ''
 		return raw_state
 	# @used-by :meth:`IssueFirstEvaluator.evaluate()`
 	def __seed_from_requests(self) -> None:
@@ -267,6 +292,8 @@ class IssueFirstEvaluator:
 	# @used-by tests/101–120/109.py
 	# @used-by tests/121–140/138.py
 	# @used-by tests/121–140/138.py::T138::t3
+	# @used-by tests/121–140/138.py::T138::t4
+	# @used-by tests/121–140/138.py::T138::t5
 	# @used-by tests/61–80/68.py
 	def evaluate(self) -> dict:
 		self.__collect_known_repos()
@@ -313,10 +340,15 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
 	@staticmethod
 	def __handle_close_action(st: dict, num: int, parent_num: int | None) -> None:
+		# 2026-12-31
+		# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1522
+		st['open_issues'].discard(num)
+		st['closed_issues'].add(num)
 		if num in st['active_parents']:
 			st['active_parents'].pop(num, None)
 			st['closed_parents'].add(num)
-		elif None is parent_num:
+		elif None is parent_num or num in st['established_parents']:
 			st['closed_parents'].add(num)
 	# @used-by :meth:`IssueFirstEvaluator.__handle_code_write()`
 	@staticmethod
@@ -350,4 +382,19 @@ class IssueFirstEvaluator:
 				# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 				def_mode = TriageIssuePolicy.deferred_design_mode(iss_obj)
 				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': None is not def_mode, 'deferred_mode': def_mode, 'path': str(ev_path)}
+		return r
+	# 2026-12-31
+	# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1522
+	# @used-by :meth:`IssueFirstEvaluator.__effective_issue_state()`
+	@staticmethod
+	def __tracked_state(repo_state: dict | None, number: int) -> str | None:
+		if None is repo_state:
+			r: str | None = None
+		elif number in repo_state['closed_issues']:
+			r = 'closed'
+		elif number in repo_state['open_issues']:
+			r = 'open'
+		else:
+			r = None
 		return r

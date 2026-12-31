@@ -7,6 +7,7 @@ from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.lib.hook_addon_ops import dfh_is_live_runtime_data_file
 import atexit
 import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -65,6 +66,53 @@ class T138(unittest.TestCase):
 		self.assertFalse(res['verified'])
 		self.assertEqual(1, len(res['violations']))
 		self.assertIn('app/etc/config.php', res['violations'][0])
+	# 2026-12-31
+	# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1522
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		proj = self._TMP_ROOT / 'reopen_parent'
+		ev_dir = proj / 'ꘖ/KB/Evidence/GitHub/acme__reopen-demo'
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		(ev_dir / 'issue-1497.json').write_text(json.dumps({'issue': {'number': 1497, 'state': 'closed'}}), encoding='utf-8')
+		(ev_dir / 'issue-1508.json').write_text(json.dumps({'issue': {'number': 1508, 'parent_number': 1497, 'state': 'closed'}}), encoding='utf-8')
+		base = [self._issue_ev(1, 'create', 1497), self._issue_ev(2, 'create', 1508, 1497), self._issue_ev(3, 'create', 1514, 1508), self._issue_ev(4, 'close', 1508, 1497)]
+		reopen = {'action': 'edit', 'kind': 'issue_action', 'number': 1508, 'parent_number': 1497, 'repo': 'acme/reopen-demo', 'state': 'open', 'step': 5}
+		tail = [self._issue_ev(6, 'create', 1518, 1508), self._issue_ev(7, 'close', 1508, 1497)]
+		ok = IssueFirstEvaluator([*base, reopen, *tail], project_root=proj).evaluate()
+		self.assertTrue(ok['verified'], ok['violations'])
+		ok_no_trail = IssueFirstEvaluator([*base, reopen, tail[0]], project_root=proj).evaluate()
+		self.assertTrue(ok_no_trail['verified'], ok_no_trail['violations'])
+		bad = IssueFirstEvaluator([*base, *tail], project_root=proj).evaluate()
+		self.assertFalse(bad['verified'])
+		self.assertIn('closed parent issue #1508', bad['violations'][0])
+	# 2026-12-31
+	# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1522
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		proj = self._TMP_ROOT / 'reopen_mem'
+		proj.mkdir(parents=True, exist_ok=True)
+		base = [self._issue_ev(1, 'create', 1497), self._issue_ev(2, 'create', 1508, 1497), self._issue_ev(3, 'create', 1514, 1508), self._issue_ev(4, 'close', 1508, 1497)]
+		reopen = {'action': 'edit', 'kind': 'issue_action', 'number': 1508, 'parent_number': 1497, 'repo': 'acme/reopen-demo', 'state': 'open', 'step': 5}
+		edit_close = {'action': 'edit', 'kind': 'issue_action', 'number': 1508, 'parent_number': 1497, 'repo': 'acme/reopen-demo', 'state': 'closed', 'step': 6}
+		reopen2 = {'action': 'edit', 'kind': 'issue_action', 'number': 1508, 'parent_number': 1497, 'repo': 'acme/reopen-demo', 'state': 'open', 'step': 7}
+		res = IssueFirstEvaluator([*base, reopen, edit_close, self._issue_ev(7, 'create', 1519, 1508)], project_root=proj).evaluate()
+		self.assertFalse(res['verified'])
+		self.assertIn('closed parent issue #1508', res['violations'][0])
+		ok_reopen = IssueFirstEvaluator([*base, reopen, edit_close, reopen2, self._issue_ev(8, 'create', 1519, 1508)], project_root=proj).evaluate()
+		self.assertTrue(ok_reopen['verified'], ok_reopen['violations'])
+	# 2026-12-31
+	# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1522
+	# @used-by :meth:`T138.t4()`
+	# @used-by :meth:`T138.t5()`
+	@staticmethod
+	def _issue_ev(step: int, action: str, num: int, parent_num: int | None=None) -> dict:
+		r: dict = {'action': action, 'kind': 'issue_action', 'number': num, 'repo': 'acme/reopen-demo', 'step': step}
+		if None is not parent_num:
+			r['parent_number'] = parent_num
+		return r
 	# 2026-12-29
 	# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
 	# https://github.com/dmitry-ai/harness/issues/1268
