@@ -16,6 +16,12 @@ import re
 # 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 class DiffPlanePuritySpecification:
 	NORMATIVE_PREFIXES = ('agents/', 'platforms/', 'references/', 'rules/', 'skills/')
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	__CS_DECL_KW = frozenset({'class', 'enum', 'interface', 'struct'})
+	__CS_IDENT_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+	__CS_SKIP_PREV = frozenset({',', '.', ':'})
 	__JS_IMPORT_RE = re.compile(r"""(?:require(?:\.resolve)?|import)\s*\(\s*['"](\.[^'"]*)['"]\s*\)|(?:from|\bimport)\s+['"](\.[^'"]*)['"]""")
 	__PATCH_STR_RE = re.compile(r"""['"]([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)['"]""")
 	__PHP_USE_RE = re.compile(r'\buse\s+(?:(?:function|const)\s+)?([A-Za-z_\\][A-Za-z0-9_\\]+)')
@@ -61,7 +67,10 @@ class DiffPlanePuritySpecification:
 			# 2026-12-29
 			# "Resolve JS and PHP test-to-production imports in DiffPlanePuritySpecification":
 			# https://github.com/dmitry-ai/harness/issues/1234
-			bad = [rel for rel, _, new_t in exec_tests if rel not in prod_used and (not cls.__test_references_prod(repo, rel, new_t or '', prod_targets))]
+			# 2026-12-31
+			# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+			# https://github.com/dmitry-ai/harness/issues/1496
+			bad = [rel for rel, _, new_t in exec_tests if rel not in prod_used and (not cls.__test_references_prod(repo, rel, new_t or '', prod_targets)) and (not cls.__cs_or_script_references_prod(rel, new_t or '', exec_prod))]
 			if bad:
 				r.append(f"UNRELATED_TEST_REFACTOR_DIFF: Staged executable test file(s) ({', '.join(bad[:6])}) do not reference staged production code via AST/patch/@used-by; split unrelated test refactors into a separate issue.")
 		return r
@@ -100,6 +109,43 @@ class DiffPlanePuritySpecification:
 			else:
 				r = 'exec_test' if CodeClassifier.is_test_file(rel, content=eff) else 'exec_prod'
 		return r
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	# @used-by :meth:`DiffPlanePuritySpecification.__check_tests()`
+	@classmethod
+	def __cs_or_script_references_prod(cls, rel: str, source: str, exec_prod: Sequence[tuple[str, str | None, str | None]]) -> bool:
+		low = rel.lower()
+		if low.endswith('.cs'):
+			r = cls.__cs_references_prod(source, exec_prod)
+		elif low.endswith(('.ps1', '.sh')):
+			r = cls.__script_references_prod(rel, source, exec_prod)
+		else:
+			r = False
+		return r
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	# @used-by :meth:`DiffPlanePuritySpecification.__cs_or_script_references_prod()`
+	@classmethod
+	def __cs_references_prod(cls, source: str, exec_prod: Sequence[tuple[str, str | None, str | None]]) -> bool:
+		types = {t for p, old_t, new_t in exec_prod if p.lower().endswith('.cs') for t in cls.__cs_types_in_source(new_t or old_t or '')}
+		t_lex = CommentDiff.lex_language('csharp', source)
+		return None is not t_lex and bool(types & set(t_lex[0]))
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	# @used-by :meth:`DiffPlanePuritySpecification.__cs_references_prod()`
+	@classmethod
+	def __cs_types_in_source(cls, source: str) -> set[str]:
+		lexed = CommentDiff.lex_language('csharp', source)
+		toks = lexed[0] if None is not lexed else ()
+		out: set[str] = set()
+		for i in range(len(toks) - 1):
+			if toks[i] in cls.__CS_DECL_KW and cls.__CS_IDENT_RE.fullmatch(toks[i + 1]):
+				if 0 == i or toks[i - 1] not in cls.__CS_SKIP_PREV:
+					out.add(toks[i + 1])
+		return out
 	# 2026-12-27
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"
 	# https://github.com/dmitry-ai/harness/issues/1060
@@ -217,6 +263,15 @@ class DiffPlanePuritySpecification:
 					out.add(node.module)
 					out.update((f'{node.module}.{al.name}' for al in node.names if al.name and '*' != al.name))
 		return out
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	# @used-by :meth:`DiffPlanePuritySpecification.__cs_or_script_references_prod()`
+	@staticmethod
+	def __script_references_prod(rel: str, source: str, exec_prod: Sequence[tuple[str, str | None, str | None]]) -> bool:
+		stripped = (DiffContractTokenExtractor.strip_code_comments(rel, source)[0] or '').replace('\\', '/').lower()
+		paths = (p.replace('\\', '/').lower() for p, _, _ in exec_prod)
+		return any((None is not re.search(rf'(?<![a-z0-9_.-]){re.escape(p)}(?![a-z0-9_./-])', stripped) for p in paths))
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`DiffPlanePuritySpecification.__test_references_prod()`
 	@classmethod
@@ -248,6 +303,8 @@ class DiffPlanePuritySpecification:
 	# @used-by tests/61–80/79.py::T79::t1
 	# @used-by tests/61–80/79.py::T79::t2
 	# @used-by tests/61–80/79.py::T79::t3
+	# @used-by tests/61–80/79.py::T79::t5
+	# @used-by tests/61–80/79.py::T79::t6
 	# @used-by tests/81–100/86.py::T86::t1
 	# @used-by tests/81–100/86.py::T86::t11
 	# @used-by tests/81–100/86.py::T86::t12

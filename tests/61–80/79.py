@@ -78,5 +78,42 @@ class T79(unittest.TestCase):
 				waive = TurnAspectPolicy(grants={'exec5.issue_atomic_scope': frozenset({'any'})}, policy_sha256='w6')
 				self.assertEqual([], StagedGates(root, [prod, doc], use_index=False, policy=waive).verify())
 			self.assertTrue(callable(DiffContract.check_staged_mixed_commit_warning))
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			prod, t_cs, t_ps, bad_cs, bad_ps = ('scripts/shim/git_shim_launcher.cs', 'tests/shim/GitShimLauncherTest.cs', 'tests/shim/build.ps1', 'tests/shim/OtherTest.cs', 'tests/shim/other.ps1')
+			blobs = {f'HEAD:{prod}': 'internal static class GitShimLauncher { }\n', f':{prod}': 'internal static class GitShimLauncher { int X() { return 1; } }\n', f'HEAD:{t_cs}': None, f':{t_cs}': 'class GitShimLauncherTest { void Run() { GitShimLauncher.X(); } }\n', f'HEAD:{t_ps}': None, f':{t_ps}': '& csc.exe scripts\\shim\\git_shim_launcher.cs tests\\shim\\GitShimLauncherTest.cs\n', f'HEAD:{bad_cs}': None, f':{bad_cs}': 'class OtherTest { void Run() { OtherHelper.Y(); } }\n', f'HEAD:{bad_ps}': None, f':{bad_ps}': '& csc.exe scripts\\shim\\unrelated.cs\n'}
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+				self.assertEqual([], DiffPlanePuritySpecification.verify_staged(root, [prod, t_cs, t_ps], use_index=True))
+				e_cs = DiffPlanePuritySpecification.verify_staged(root, [prod, bad_cs], use_index=True)
+				e_ps = DiffPlanePuritySpecification.verify_staged(root, [prod, bad_ps], use_index=True)
+			self.assertTrue(1 == len(e_cs) and 'UNRELATED_TEST_REFACTOR_DIFF' in e_cs[0])
+			self.assertTrue(1 == len(e_ps) and 'UNRELATED_TEST_REFACTOR_DIFF' in e_ps[0])
+	# 2026-12-31
+	# "Resolve C# and PowerShell test references in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1496
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			prod = 'scripts/shim/git.cs'
+			p_src = '// Helper class for git\ninternal static class GitShim<T, U> where T : class\n\twhere U : struct { const string S = "class FakeType"; }\n'
+			blobs = {
+				f'HEAD:{prod}': '', f':{prod}': p_src,
+				'HEAD:tests/shim/ForLoopTest.cs': None, ':tests/shim/ForLoopTest.cs': 'class ForLoopTest { void R() { for (int i = 0; i < 1; i++) {} } }\n',
+				'HEAD:tests/shim/CommentOnlyTest.cs': None, ':tests/shim/CommentOnlyTest.cs': '// GitShim\nclass CommentOnlyTest { const string S = "GitShim"; }\n',
+				'HEAD:tests/shim/ProjTest.ps1': None, ':tests/shim/ProjTest.ps1': '& msbuild scripts\\shim\\git.csproj other_scripts\\shim\\git.cs\n',
+				'HEAD:tests/shim/CommentTest.ps1': None, ':tests/shim/CommentTest.ps1': '# scripts\\shim\\git.cs\n<# scripts/shim/git.cs #>\nWrite-Output ok\n',
+			}
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+				for bad in ('tests/shim/ForLoopTest.cs', 'tests/shim/CommentOnlyTest.cs', 'tests/shim/ProjTest.ps1', 'tests/shim/CommentTest.ps1'):
+					errs = DiffPlanePuritySpecification.verify_staged(root, [prod, bad], use_index=True)
+					self.assertTrue(1 == len(errs) and 'UNRELATED_TEST_REFACTOR_DIFF' in errs[0], (bad, errs))
 if '__main__' == __name__:
 	unittest.main()

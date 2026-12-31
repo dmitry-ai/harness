@@ -203,6 +203,8 @@ class CommentDiff:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpDirectorySeparatorCheck.Code2PhpDirectorySeparatorCheck.__eval_raw()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpPrivatePropNamingCheck.Code2PhpPrivatePropNamingCheck.__lex_php()`
 	# @used-by :meth:`Df.Harness.Gate.CanonicalTermCasingSpecification.CanonicalTermCasingSpecification.__code_text()`
+	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__cs_references_prod()`
+	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__cs_types_in_source()`
 	@staticmethod
 	def lex_language(lang: str, source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		direct = CommentDiff.__DIRECT_LEXERS.get(lang)

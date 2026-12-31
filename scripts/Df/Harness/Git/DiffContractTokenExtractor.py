@@ -329,6 +329,7 @@ class DiffContractTokenExtractor:
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"
 	# https://github.com/dmitry-ai/harness/issues/1060
 	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__prod_contract_tokens()`
+	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__script_references_prod()`
 	@classmethod
 	def strip_code_comments(cls, rel: str, source: str | None) -> tuple[str | None, bool]:
 		if None is source:
