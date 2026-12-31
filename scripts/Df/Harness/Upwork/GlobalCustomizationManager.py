@@ -35,7 +35,9 @@ class GlobalCustomizationManager:
 			# 2026-12-31
 			# "Widen Antigravity shell hook matchers with legacy parity":
 			# https://github.com/dmitry-ai/harness/issues/1493
-			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|exec|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
+			# "Add manage_task and manage_subagents to Antigravity PreToolUse matcher":
+			# https://github.com/dmitry-ai/harness/issues/1571
+			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|exec|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question|manage_task|manage_subagents', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
 			# 2026-12-28
 			# "Wire Antigravity PostToolUse Git-delta hook producer":
 			# https://github.com/dmitry-ai/harness/issues/1162
@@ -75,6 +77,7 @@ class GlobalCustomizationManager:
 	# @used-by tests/121–140/121.py::T121::t1
 	# @used-by tests/121–140/121.py::T121::t2
 	# @used-by tests/121–140/121.py::T121::t3
+	# @used-by tests/121–140/121.py::T121::t5
 	@staticmethod
 	def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None) -> dict:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
@@ -157,6 +160,23 @@ class GlobalCustomizationManager:
 		return {
 			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
 			'post-tool-delta-receipt': {'PostToolUse': [{'matcher': 'run_command', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_post_tool_delta.py', 'timeout': 10}]}]},
+			'final-turn-gate': {
+				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 30}],
+				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 30}],
+			},
+		}
+	# 2026-12-31
+	# "Add manage_task and manage_subagents to Antigravity PreToolUse matcher":
+	# https://github.com/dmitry-ai/harness/issues/1571
+	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
+	# @used-by tests/121–140/121.py::T121::t5
+	@staticmethod
+	def legacy_pre_wait_matcher_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
+		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
+		python_cmd = dfh_python_cmd_prefix()
+		return {
+			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|exec|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
+			'post-tool-delta-receipt': {'PostToolUse': [{'matcher': 'run_command|bash|exec_command|exec|shell', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_post_tool_delta.py', 'timeout': 10}]}]},
 			'final-turn-gate': {
 				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 30}],
 				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 30}],

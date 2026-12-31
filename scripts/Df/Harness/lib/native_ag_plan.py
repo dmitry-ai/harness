@@ -45,6 +45,7 @@ def _manifest_filter_entries(entries: list, config: Path, legacy_dirs: list[Path
 # @used-by :func:`_plan_ag_hooks()`
 # @used-by tests/121–140/121.py::T121::t2
 # @used-by tests/121–140/121.py::T121::t3
+# @used-by tests/121–140/121.py::T121::t5
 def _merge_ag_hooks(plan: Any, name: str, path: Path, hooks: dict, primary: Path, config: Path, previous: dict, profile: dict) -> None:
 	from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
 	from agent_tools.upwork_project import canonical_global_hooks, legacy_direct_global_hooks, legacy_runner_global_hooks
@@ -55,7 +56,9 @@ def _merge_ag_hooks(plan: Any, name: str, path: Path, hooks: dict, primary: Path
 	# 2026-12-31
 	# "Widen Antigravity shell hook matchers with legacy parity":
 	# https://github.com/dmitry-ai/harness/issues/1493
-	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), GlobalCustomizationManager.pre_lazy_global_hooks(primary), GlobalCustomizationManager.legacy_timeout_global_hooks(primary), GlobalCustomizationManager.legacy_matcher_global_hooks(primary), GlobalCustomizationManager.legacy_pre_exec_matcher_global_hooks(primary), canonical_global_hooks(primary)]
+	# "Add manage_task and manage_subagents to Antigravity PreToolUse matcher":
+	# https://github.com/dmitry-ai/harness/issues/1571
+	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), GlobalCustomizationManager.pre_lazy_global_hooks(primary), GlobalCustomizationManager.legacy_timeout_global_hooks(primary), GlobalCustomizationManager.legacy_matcher_global_hooks(primary), GlobalCustomizationManager.legacy_pre_exec_matcher_global_hooks(primary), GlobalCustomizationManager.legacy_pre_wait_matcher_global_hooks(primary), canonical_global_hooks(primary)]
 	_retire_ag_hooks(hooks, owned_legacy, previous)
 	for hook, desired in canonical_global_hooks(primary, config_dir=config).items():
 		is_leg = hook in hooks and any((hooks[hook] == variant.get(hook) for variant in owned_legacy))
@@ -148,6 +151,7 @@ def _plan_ag_runner(plan: Any, config: Path, primary: Path, previous: dict, prof
 # @used-by :func:`dfh_shared_native_outputs()`
 # @used-by tests/101–120/111.py
 # @used-by tests/101–120/111.py::T111::t5
+# @used-by tests/121–140/121.py::T121::t5
 def _populate_ag_shared_outputs(out: dict, primary: Path, canon: Path, plats: dict) -> None:
 	from Df.Harness.Arch.NativeRole import NativeRole
 	from agent_tools.upwork_project import canonical_global_hooks

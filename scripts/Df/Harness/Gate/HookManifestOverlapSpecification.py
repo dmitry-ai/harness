@@ -251,6 +251,7 @@ class HookManifestOverlapSpecification:
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
 	# @used-by tests/101–120/111.py::T111::t5
 	# @used-by tests/121–140/121.py::T121::t1
+	# @used-by tests/121–140/121.py::T121::t5
 	@classmethod
 	def evaluate_manifest_json(cls, raw_json: str, rules_server_gate_source: str | None=None, *, source_label: str=HOOKS_JSON_PATH) -> list[str]:
 		try:

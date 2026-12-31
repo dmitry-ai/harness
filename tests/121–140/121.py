@@ -7,7 +7,7 @@ from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
 from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
 from Df.Harness.Issue.IssueFirstReceiptReconciler import IssueFirstReceiptReconciler
 from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
-from Df.Harness.lib.native_ag_plan import _merge_ag_hooks
+from Df.Harness.lib.native_ag_plan import _merge_ag_hooks, _populate_ag_shared_outputs
 from Df.Harness.lib.native_links import dfh_json_bytes
 import re
 import tempfile
@@ -87,3 +87,27 @@ class T121(unittest.TestCase):
 		self.assertEqual(expected, PostToolDeltaHook.SHELL_TOOLS)
 		self.assertEqual(expected, IssueFirstPreToolReceipt.SHELL_TOOLS)
 		self.assertEqual(expected, IssueFirstReceiptReconciler.SHELL_TOOLS)
+	# 2026-12-31
+	# "Add manage_task and manage_subagents to Antigravity PreToolUse matcher":
+	# https://github.com/dmitry-ai/harness/issues/1571
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		hooks = GlobalCustomizationManager.canonical_global_hooks()
+		pre_pat = re.compile(f"^(?:{hooks['rules-and-server-gate']['PreToolUse'][0]['matcher']})$")
+		for tool in ('manage_subagents', 'manage_task'):
+			self.assertIsNotNone(pre_pat.match(tool), tool)
+		self.assertIsNone(pre_pat.match('update_focus'))
+		# RATCHET-OK: Resolve arch-auditor F1 in T121::t5 (#1571) by replacing live repo hooks.json read with hermetic _populate_ag_shared_outputs emission
+		with tempfile.TemporaryDirectory() as td:
+			tmp = Path(td).resolve()
+			emitted: dict = {}
+			_populate_ag_shared_outputs(emitted, tmp, tmp, {})
+			hooks_raw = emitted[tmp / HookManifestOverlapSpecification.HOOKS_JSON_PATH]
+			self.assertEqual(dfh_json_bytes(GlobalCustomizationManager.canonical_global_hooks(tmp)).decode('utf-8'), hooks_raw)
+			self.assertEqual([], HookManifestOverlapSpecification.evaluate_manifest_json(hooks_raw))
+			legacy = GlobalCustomizationManager.legacy_pre_wait_matcher_global_hooks(tmp)
+			plan, profile = (Plan(), {'hook_hashes': {}})
+			plan.details['ag'] = {'added_entries': [], 'added_hooks': []}
+			merged = dict(legacy)
+			_merge_ag_hooks(plan, 'ag', tmp / 'hooks.json', merged, tmp, tmp, {}, profile)
+			self.assertEqual(([], hooks['rules-and-server-gate']), (plan.issues, merged['rules-and-server-gate']))

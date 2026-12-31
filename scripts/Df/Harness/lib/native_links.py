@@ -201,6 +201,7 @@ def dfh_is_static_projection_rel(rel: str) -> bool:
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.backup_payload()`
 # @used-by tests/101–120/111.py::T111::t5
 # @used-by tests/121–140/121.py::T121::t1
+# @used-by tests/121–140/121.py::T121::t5
 def dfh_json_bytes(data: Any) -> bytes:
 	return (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
