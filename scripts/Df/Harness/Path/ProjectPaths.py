@@ -663,6 +663,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.completion_core.dfh_turns_folder()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops._load_turn_state_optional()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
+	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_status_facts_part()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._read_turn_state_json()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__turns_dir_for_root()`

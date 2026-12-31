@@ -79,6 +79,24 @@ def _format_resolved_journals_part(canon_root: Path, res: Mapping) -> str:
 		except (OSError, ValueError):
 			r = ''
 	return r
+# 2026-12-31
+# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
+# https://github.com/dmitry-ai/harness/issues/1534
+# @used-by :func:`_format_turn_begin_tail()`
+def _format_status_facts_part(canon_root: Path, res: Mapping, ctx: tuple[str, str]) -> str:
+	_ = res
+	r = ''
+	try:
+		t_dir = dfh_project_paths(canon_root, exact_root=True).turns_dir
+		if t_dir.is_dir():
+			from Df.Harness.Hook.LiveTurnTelemetryBuilder import LiveTurnTelemetryBuilder
+			turn_key, cid = ctx
+			facts = LiveTurnTelemetryBuilder.format_status_facts(LiveTurnTelemetryBuilder.build(t_dir, turn_key, cid))
+			if facts:
+				r = f', {facts}'
+	except Exception:
+		r = ''
+	return r
 # 2026-12-30
 # "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
 # https://github.com/dmitry-ai/harness/issues/1303
@@ -90,7 +108,11 @@ def _format_turn_begin_tail(canon_root: Path, res: Mapping, ctx: tuple[str, str,
 	# 2026-12-30
 	# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
 	# https://github.com/dmitry-ai/harness/issues/1420
-	ap_part = _format_aspect_policy_part(res) + _format_resolved_journals_part(canon_root, res)
+	# 2026-12-31
+	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
+	# https://github.com/dmitry-ai/harness/issues/1534
+	turn_key, cid, platform = ctx
+	ap_part = _format_aspect_policy_part(res) + _format_resolved_journals_part(canon_root, res) + _format_status_facts_part(canon_root, res, (turn_key, cid))
 	if AspectPolicyPresenter.is_freestyle_res(res):
 		r = f'{loc_part}{ap_part}). {AspectPolicyPresenter.FREESTYLE_CHARTER}'
 	# 2026-12-30
@@ -100,7 +122,6 @@ def _format_turn_begin_tail(canon_root: Path, res: Mapping, ctx: tuple[str, str,
 		r = f'{loc_part}{ap_part}). {AspectPolicyPresenter.ANALYTICAL_CHARTER}'
 	else:
 		from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
-		turn_key, cid, platform = ctx
 		sim_peers = [str(p) for p in (res.get('similar_project_repos') or res.get('similar_projects') or ()) if str(p).strip()]
 		peer_part = f", similar_peers={','.join(sim_peers)}" if sim_peers else ''
 		wt_part = _format_active_worktrees_part(canon_root) + ap_part
@@ -193,6 +214,8 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # @used-by tests/21–40/22.py::T22::t13
 # @used-by tests/21–40/22.py::T22::t7
 # @used-by tests/21–40/22.py::T22::t9
+# @used-by tests/221–240/222.py::T222::t4
+# @used-by tests/221–240/222.py::T222::t5
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None, platform: str='antigravity') -> dict:
 	turn_key = str(res['turn_key'])
 	cid = str(res.get('conversation_id') or conversation_id or '').strip()

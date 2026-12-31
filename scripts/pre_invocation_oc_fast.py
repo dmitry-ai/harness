@@ -17,6 +17,7 @@ _METER_STEP_KB = 128
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`drain_advisories_fast()`
 def _adv_safe_key(turn_key: str) -> str:
 	return _ADV_KEY_RE.sub('_', str(turn_key or '').strip()).strip('_') or 'turn'
@@ -55,6 +56,7 @@ def _fast_fsync_fd(fd: int, target: Path) -> None:
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`_read_adv_cursor()`
 # @used-by :func:`_scan_transcript_delta()`
 # @used-by :func:`drain_advisories_fast()`
@@ -198,17 +200,44 @@ def _maybe_meter_line(t_dir: Path, turn_key: str, t_path_raw: str) -> str:
 			r = f'Context Meter: steps={steps}, transcript_kb={kb}, compactions={comps}'
 	return r
 # 2026-12-31
+# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
+# https://github.com/dmitry-ai/harness/issues/1534
+# @used-by :func:`format_covered_injection_fast()`
+def _maybe_status_facts_line(t_dir: Path, turn_key: str) -> str:
+	r = ''
+	if turn_key and t_dir.is_dir():
+		safe = _adv_safe_key(turn_key)
+		sf_p, cur_p = (t_dir / f'{safe}-status-facts.json', t_dir / f'{safe}-advisories.cursor')
+		if sf_p.is_file() and (not _fast_is_link(sf_p)) and (not _fast_is_link(cur_p)):
+			try:
+				doc = json.loads(sf_p.read_bytes().decode('utf-8'))
+			except (OSError, UnicodeDecodeError, ValueError):
+				doc = None
+			line = str(doc.get('line') or '').strip() if isinstance(doc, dict) else ''
+			sha = str(doc.get('sha256') or '').strip() if isinstance(doc, dict) else ''
+			if line and sha:
+				cur = _read_adv_cursor(cur_p)
+				if sha != cur.get('status_facts_sha'):
+					cur['status_facts_sha'] = sha
+					atomic_write_json_fast(cur_p, cur)
+					r = line
+	return r
+# 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`drain_advisories_fast()`
 def _read_adv_cursor(cursor_p: Path) -> dict:
-	r = {'compactions': 0, 'lines': 0, 'meter_bucket': 0, 't_comps': 0, 't_offset': 0, 't_path': '', 't_steps': 0}
+	# 2026-12-31
+	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
+	# https://github.com/dmitry-ai/harness/issues/1534
+	r = {'compactions': 0, 'lines': 0, 'meter_bucket': 0, 'status_facts_sha': '', 't_comps': 0, 't_offset': 0, 't_path': '', 't_steps': 0}
 	if cursor_p.is_file() and (not _fast_is_link(cursor_p)):
 		try:
 			parsed = json.loads(cursor_p.read_bytes().decode('utf-8'))
 			if isinstance(parsed, dict):
-				r = {'compactions': int(parsed.get('compactions') or 0), 'lines': int(parsed.get('lines') or 0), 'meter_bucket': int(parsed.get('meter_bucket') or 0), 't_comps': int(parsed.get('t_comps') or 0), 't_offset': int(parsed.get('t_offset') or 0), 't_path': str(parsed.get('t_path') or ''), 't_steps': int(parsed.get('t_steps') or 0)}
+				r = {'compactions': int(parsed.get('compactions') or 0), 'lines': int(parsed.get('lines') or 0), 'meter_bucket': int(parsed.get('meter_bucket') or 0), 'status_facts_sha': str(parsed.get('status_facts_sha') or ''), 't_comps': int(parsed.get('t_comps') or 0), 't_offset': int(parsed.get('t_offset') or 0), 't_path': str(parsed.get('t_path') or ''), 't_steps': int(parsed.get('t_steps') or 0)}
 		except (OSError, ValueError):
 			pass
 	return r
@@ -237,8 +266,10 @@ def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tup
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
 # @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`check_pre_invocation._fast_write_active_context()`
 # @used-by :func:`drain_advisories_fast()`
+# @used-by :meth:`Df.Harness.Hook.LiveTurnTelemetryBuilder.LiveTurnTelemetryBuilder.write_status_facts_sidecar()`
 def atomic_write_json_fast(target: Path, data: dict) -> None:
 	tmp = target.parent / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp'
 	flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
@@ -286,12 +317,19 @@ def drain_advisories_fast(t_dir: Path, turn_key: str) -> list[dict]:
 # @used-by :func:`try_fast_exit()`
 # @used-by tests/201–220/210.py::T210::t3
 # @used-by tests/201–220/210.py::T210::t4
+# @used-by tests/221–240/222.py::T222::t4
 def format_covered_injection_fast(t_dir: Path, turn_key: str, t_path_raw: str='') -> dict:
 	rows = drain_advisories_fast(t_dir, turn_key)
 	parts = [f"[HARNESS ADVISORY] ({row.get('rule_id') or 'ADVISORY'}): {row.get('hint') or ''}" for row in rows if str(row.get('hint') or '').strip()]
 	meter = _maybe_meter_line(t_dir, turn_key, t_path_raw)
 	if meter:
 		parts.append(meter)
+	# 2026-12-31
+	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
+	# https://github.com/dmitry-ai/harness/issues/1534
+	facts = _maybe_status_facts_line(t_dir, turn_key)
+	if facts:
+		parts.append(facts)
 	return {'injectSteps': [{'systemMessage': {'systemMessage': ' | '.join(parts)}}]} if parts else {}
 # @used-by :func:`check_pre_invocation._try_fast_exit()`
 def try_fast_exit(payload: dict, backend_override: Path | None, helpers: dict) -> dict | None:
