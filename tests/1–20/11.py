@@ -2,7 +2,6 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
-from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
 from Df.Harness.Gate.EpistemicConvergenceGate import EpistemicConvergenceGate
@@ -97,10 +96,10 @@ class T11(unittest.TestCase):
 			T11._write_cache(root, 'A7', 1000.0, T11._groups_quota(0.50, 0.04))
 			with patch('time.time', return_value=1010.0):
 				self.assertIsNone(PivotDivergenceSpecification.verify_pivot_builder(root, entry, builder_id=pid, parent_id=pid, native_ctx=n_ctx))
-			seen: dict = {}
-			with patch.object(ConvergenceLedger, 'check_prepare_allowed', side_effect=lambda *a, **kw: (seen.update(kw) or {'allowed': True})):
-				EpistemicConvergenceGate._EpistemicConvergenceGate__check_ledger_prepare({}, {'kind': 'code_diff'}, store=root, sess_root=root, repo_p=root, live_cid=pid, arg_cid=pid, payload={'instance': 'A7', 'model': 'gemini-4-neon', 'platform': 'antigravity'})
-			self.assertEqual(('A7', 'gemini-4-neon'), (seen['native_ctx'].get('instance'), seen['native_ctx'].get('model')))
+			# 2026-12-31
+			# "Remove shell command parsing from EpistemicConvergenceGate":
+			# https://github.com/dmitry-ai/harness/issues/1584
+			self.assertNotIn('run_command', EpistemicConvergenceGate.TOOLS)
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:

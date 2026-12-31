@@ -186,7 +186,6 @@ class ConvergenceLedger:
 				break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_ledger_prepare()`
 	# @used-by tests/21–40/31.py::T31::t12
 	# @used-by tests/21–40/31.py::T31::t13
 	@staticmethod

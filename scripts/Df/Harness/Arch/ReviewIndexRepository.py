@@ -61,6 +61,7 @@ class ReviewIndexRepository:
 	# @used-by tests/221–240/234.py::T234::t2
 	# @used-by tests/221–240/234.py::T234::t3
 	# @used-by tests/221–240/234.py::T234::t5
+	# @used-by tests/221–240/235.py::T235::t2
 	@staticmethod
 	def load(root: Path) -> dict[str, Any]:
 		path = ReviewIndexRepository.index_path(root)
@@ -87,6 +88,7 @@ class ReviewIndexRepository:
 	# @used-by tests/181–200/189.py::T189::__seed_env
 	# @used-by tests/21–40/24.py::T24::t4
 	# @used-by tests/221–240/234.py::T234::__seed_case
+	# @used-by tests/221–240/235.py::T235::__seed_pkg
 	# @used-by tests/61–80/70.py::T70::_seed_store_round1
 	# @used-by tests/61–80/70.py::T70::t14
 	# @used-by tests/61–80/70.py::T70::t16

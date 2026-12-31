@@ -29,7 +29,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.attached_quote()`
 	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.split_segments_with_ops()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
@@ -294,7 +293,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.attached_quote()`
 	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.split_segments_with_ops()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
 	# @used-by :meth:`Df.Harness.Gate.ProtectedPathMutationSpecification.ProtectedPathMutationSpecification.extract_heredocs()`

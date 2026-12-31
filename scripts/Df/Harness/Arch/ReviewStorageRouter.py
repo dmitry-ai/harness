@@ -328,7 +328,6 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__resolve_blob_store_root()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__select_unlinked_store()`
 	# @used-by :meth:`ReviewStorageRouter.iter_candidate_storage_roots()`
@@ -344,7 +343,6 @@ class ReviewStorageRouter:
 			owner = RepoOwnerResolver.resolve_repo_owner(target, allow_registry_scan=True, standalone_fallback=False) if None is not target else None
 			r = owner if None is not owner and cls.__is_temp_compatible(sess, owner) else sess
 		return r
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_prepare_cmd()`
 	# @used-by :meth:`ReviewStorageRouter.resolve_prepare_roots()`
 	# @used-by :meth:`ReviewStorageRouter.resolve_storage_root()`
 	@classmethod

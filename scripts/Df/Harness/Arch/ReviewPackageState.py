@@ -208,7 +208,6 @@ class ReviewPackageState:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.check_dispatch_allowed()`
 	# @used-by :meth:`Df.Harness.Arch.DeadDispatchReaper.DeadDispatchReaper.enforce_pending_dispatched()`
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_store_prepare()`
 	@staticmethod
 	def pending_dispatched(index: dict[str, Any], *, parent_id: str | None, issue_url: str | None, subject_kind: str | None, exclude_pkg_sha: str | None=None) -> list[dict[str, Any]]:
 		target = ReviewPackageState.scope_key(parent_id, issue_url, subject_kind)
@@ -234,6 +233,7 @@ class ReviewPackageState:
 	# @used-by :meth:`ReviewPackageState.pending_dispatched()`
 	# @used-by :meth:`ReviewPackageState.register_package()`
 	# @used-by tests/221–240/234.py::T234::__seed_case
+	# @used-by tests/221–240/235.py::T235::__seed_pkg
 	@staticmethod
 	def scope_key(parent_id: str | None, issue_url: str | None, subject_kind: str | None) -> str:
 		pid = ReviewPackageState.__norm(parent_id)

@@ -4,8 +4,6 @@ from __future__ import annotations
 from contextlib import closing
 from pathlib import Path
 from typing import Any
-import re
-import sqlite3
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
@@ -16,11 +14,15 @@ from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Gate.ArchPrepareCommandParser import ArchPrepareCommandParser
 # 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 from Df.Harness.lib.path_template import dfh_is_linked
+import re
+import sqlite3
 class EpistemicConvergenceGate:
 	NAME = 'EPISTEMIC-CONVERGENCE-GATE'
 	PRIORITY = 135
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	TOOLS = frozenset({'invoke_subagent', 'run_command', 'send_message', 'subagent'})
+	# 2026-12-31
+	# "Remove shell command parsing from EpistemicConvergenceGate":
+	# https://github.com/dmitry-ai/harness/issues/1584
+	TOOLS = frozenset({'invoke_subagent', 'send_message', 'subagent'})
 	__PKG_RE = re.compile(r'arch-reviews/packages/', re.I)
 	__TX_CID_RE = re.compile(r'(?:^|[\\/])brain[\\/]([0-9a-fA-F-]{36})[\\/]')
 	# @used-by :meth:`EpistemicConvergenceGate.__check_subagent()`
@@ -37,37 +39,6 @@ class EpistemicConvergenceGate:
 					res = ReviewStore.mark_packages_dispatched(root, refs, parent_id=cid)
 					if not res.get('allowed', True):
 						r = str(res.get('reason') or 'Dispatch blocked by convergence policy.')
-		return r
-	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
-	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
-	# @used-by :meth:`EpistemicConvergenceGate.__check_store_prepare()`
-	# @used-by tests/1–20/11.py::T11::t5
-	@staticmethod
-	def __check_ledger_prepare(index: dict[str, Any], cmd_info: dict[str, Any], *, store: Path, sess_root: Path | None, repo_p: Path | None, live_cid: str | None, arg_cid: str | None, payload: dict) -> str | None:
-		kind = str(cmd_info.get('kind') or 'design')
-		t_repo = repo_p.as_posix() if isinstance(repo_p, Path) else None
-		# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-		n_ctx = {'backend': payload.get('backend'), 'db_path': payload.get('dbPath') or payload.get('db_path'), 'instance': payload.get('instance'), 'model': payload.get('model') or payload.get('activeModel'), 'platform': payload.get('platform'), 'transcript_path': payload.get('transcriptPath') or payload.get('transcript_path')} if isinstance(payload, dict) else None
-		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
-		chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=arg_cid or live_cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()), store_root=store, sess_root=sess_root, pivot_builder_id=cmd_info.get('pivot_builder'), native_ctx=n_ctx)
-		return None if chk.get('allowed', True) else str(chk.get('reason') or 'arch-prepare blocked by convergence ledger.')
-	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-	# @used-by :meth:`EpistemicConvergenceGate.__check_run_command()`
-	@staticmethod
-	def __check_prepare_cmd(cmd_info: dict[str, Any], payload: dict) -> str | None:
-		root = cmd_info.get('project') or EpistemicConvergenceGate.__cwd_path(payload)
-		r: str | None = None
-		if None is not root:
-			kind = str(cmd_info.get('kind') or 'design')
-			try:
-				repo_p = ReviewStorageRouter.resolve_target_repo(root, cmd_info.get('repo'), kind=kind, issue_url=cmd_info.get('issue_url'))
-				store = ReviewStorageRouter.resolve_storage_root(root, repo_p, kind=kind, issue_url=cmd_info.get('issue_url')) if None is not repo_p else root
-			except ValueError as exc:
-				r = str(exc)
-			else:
-				r = EpistemicConvergenceGate.__check_store_prepare(store, root, repo_p, kind, cmd_info, payload)
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`EpistemicConvergenceGate.check()`
@@ -98,38 +69,10 @@ class EpistemicConvergenceGate:
 			r = EpistemicConvergenceGate.__check_dispatch({'TypeName': 'arch-auditor', 'Prompt': prompt}, payload)
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`EpistemicConvergenceGate.__check_run_command()`
-	@staticmethod
-	def __check_dispatch_cmd(cmd: str, payload: dict) -> str | None:
-		r: str | None = None
-		if 'arch-dispatch' in cmd:
-			from Df.Harness.Command.ShellLexer import ShellLexer
-			toks = [t.value for t in ShellLexer(cmd).tokenize() if 'word' == t.kind]
-			pkg_ref = EpistemicConvergenceGate.__cli_flag(toks, '--package')
-			rev_id = EpistemicConvergenceGate.__cli_flag(toks, '--reviewer')
-			if pkg_ref and rev_id:
-				r = EpistemicConvergenceGate.__check_warm_dispatch([pkg_ref], rev_id, payload, mark=False)
-		return r
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch_cmd()`
-	@staticmethod
-	def __cli_flag(toks: list[str], flag: str) -> str:
-		r = ''
-		for idx, tok in enumerate(toks):
-			cleaned = tok.strip('"\'')
-			if flag == cleaned and idx + 1 < len(toks):
-				r = toks[idx + 1].strip('"\'')
-				break
-			if cleaned.startswith(flag + '='):
-				r = cleaned.split('=', 1)[1].strip('"\'')
-				break
-		return r
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`EpistemicConvergenceGate.__check_send_message()`
 	# @used-by :meth:`EpistemicConvergenceGate.__check_subagent()`
 	@staticmethod
-	def __check_warm_dispatch(refs: list[str], recipient: str, payload: dict, *, mark: bool=True) -> str | None:
+	def __check_warm_dispatch(refs: list[str], recipient: str, payload: dict) -> str | None:
 		root = EpistemicConvergenceGate.__resolve_root_from_refs(refs, payload)
 		r: str | None = None
 		if None is not root:
@@ -140,11 +83,43 @@ class EpistemicConvergenceGate:
 				is_upward, err = EpistemicConvergenceGate.__warm_block_reason(index, refs, recipient)
 				if None is not err:
 					r = err
-				elif mark and (not is_upward):
+				elif not is_upward:
 					cid = EpistemicConvergenceGate.__conversation_id(payload)
 					res = ReviewStore.mark_packages_dispatched(root, refs, parent_id=cid, warm_reviewer_id=recipient)
 					if not res.get('allowed', True):
 						r = str(res.get('reason') or 'Dispatch blocked by convergence policy.')
+		return r
+	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch()`
+	# @used-by :meth:`EpistemicConvergenceGate.__check_warm_dispatch()`
+	# @used-by :meth:`EpistemicConvergenceGate.__sender_parent_id()`
+	@staticmethod
+	def __conversation_id(payload: dict) -> str | None:
+		cid = next((str(payload[k]) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if payload.get(k)), None)
+		tx_raw = payload.get('transcriptPath') or payload.get('transcript_path')
+		if None is cid and tx_raw:
+			m = EpistemicConvergenceGate.__TX_CID_RE.search(str(tx_raw))
+			cid = m.group(1) if None is not m else None
+		return cid
+	# @used-by :meth:`EpistemicConvergenceGate.__resolve_root_from_refs()`
+	@staticmethod
+	def __cwd_path(payload: dict) -> Path | None:
+		raw = str(payload.get('cwd') or '').strip()
+		return Path(raw).resolve() if raw else None
+	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+	# @used-by :meth:`EpistemicConvergenceGate.__check_warm_dispatch()`
+	@staticmethod
+	def __load_store_index(store: Path) -> tuple[dict[str, Any] | None, str | None]:
+		idx_p = ReviewIndexRepository.index_path(store)
+		if dfh_is_linked(idx_p):
+			r: tuple[dict[str, Any] | None, str | None] = (None, f'Linked arch-reviews index refused: {idx_p}')
+		elif not idx_p.is_file():
+			r = (None, None)
+		else:
+			try:
+				loaded = ReviewIndexRepository.load(store)
+				r = (loaded if isinstance(loaded, dict) else None, None)
+			except (OSError, ValueError):
+				r = (None, None)
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`EpistemicConvergenceGate.__sender_parent_id()`
@@ -159,6 +134,12 @@ class EpistemicConvergenceGate:
 			except (OSError, sqlite3.Error):
 				r = ''
 		return r
+	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch()`
+	# @used-by :meth:`EpistemicConvergenceGate.__check_warm_dispatch()`
+	@staticmethod
+	def __resolve_root_from_refs(refs: list[str], payload: dict) -> Path | None:
+		return ReviewStorageRouter.locate_package_root(EpistemicConvergenceGate.__cwd_path(payload), refs)
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`EpistemicConvergenceGate.__check_send_message()`
 	@staticmethod
@@ -191,80 +172,15 @@ class EpistemicConvergenceGate:
 				if (not warm.get('eligible')) or (not recipient) or act != recipient.lower():
 					r = (False, f"Warm delta continuation blocked ({warm.get('reset_reason') or 'reviewer_mismatch'}): start a cold arch-auditor via invoke_subagent instead of reusing {recipient or 'unknown'}.")
 		return r
-	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-	# @used-by :meth:`EpistemicConvergenceGate.__check_prepare_cmd()`
-	@staticmethod
-	def __check_store_prepare(store: Path, sess_root: Path | None, repo_p: Path | None, kind: str, cmd_info: dict[str, Any], payload: dict) -> str | None:
-		index, idx_err = EpistemicConvergenceGate.__load_store_index(store)
-		if None is not idx_err:
-			r: str | None = idx_err
-		else:
-			live_cid, arg_cid = (EpistemicConvergenceGate.__conversation_id(payload), cmd_info.get('parent_id'))
-			pending = ReviewPackageState.pending_dispatched(index, parent_id=arg_cid or live_cid, issue_url=cmd_info.get('issue_url'), subject_kind=kind) if None is not index else []
-			r = f"An arch-auditor package ({pending[0].get('package')}) is already DISPATCHED in this scope; record its verdict with arch-record-review or abort it with arch-abort-dispatch before running arch-prepare." if pending else EpistemicConvergenceGate.__check_ledger_prepare(index or {}, cmd_info, store=store, sess_root=sess_root, repo_p=repo_p, live_cid=live_cid, arg_cid=arg_cid, payload=payload)
-		return r
-	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-	# @used-by :meth:`EpistemicConvergenceGate.__check_store_prepare()`
-	# @used-by :meth:`EpistemicConvergenceGate.__check_warm_dispatch()`
-	@staticmethod
-	def __load_store_index(store: Path) -> tuple[dict[str, Any] | None, str | None]:
-		idx_p = ReviewIndexRepository.index_path(store)
-		if dfh_is_linked(idx_p):
-			r: tuple[dict[str, Any] | None, str | None] = (None, f'Linked arch-reviews index refused: {idx_p}')
-		elif not idx_p.is_file():
-			r = (None, None)
-		else:
-			try:
-				loaded = ReviewIndexRepository.load(store)
-				r = (loaded if isinstance(loaded, dict) else None, None)
-			except (OSError, ValueError):
-				r = (None, None)
-		return r
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`EpistemicConvergenceGate.check()`
-	@staticmethod
-	def __check_run_command(args: dict, payload: dict) -> str | None:
-		cmd = str(args.get('CommandLine') or '')
-		r = EpistemicConvergenceGate.__check_dispatch_cmd(cmd, payload)
-		if None is r:
-			for info in ArchPrepareCommandParser.parse_prepare_commands(cmd, cwd=EpistemicConvergenceGate.__cwd_path(payload)):
-				err = EpistemicConvergenceGate.__check_prepare_cmd(info, payload)
-				if None is not err:
-					r = err
-					break
-		return r
-	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch()`
-	# @used-by :meth:`EpistemicConvergenceGate.__check_store_prepare()`
-	# @used-by :meth:`EpistemicConvergenceGate.__check_warm_dispatch()`
-	# @used-by :meth:`EpistemicConvergenceGate.__sender_parent_id()`
-	@staticmethod
-	def __conversation_id(payload: dict) -> str | None:
-		cid = next((str(payload[k]) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if payload.get(k)), None)
-		tx_raw = payload.get('transcriptPath') or payload.get('transcript_path')
-		if None is cid and tx_raw:
-			m = EpistemicConvergenceGate.__TX_CID_RE.search(str(tx_raw))
-			cid = m.group(1) if None is not m else None
-		return cid
-	# @used-by :meth:`EpistemicConvergenceGate.__check_prepare_cmd()`
-	# @used-by :meth:`EpistemicConvergenceGate.__check_run_command()`
-	# @used-by :meth:`EpistemicConvergenceGate.__resolve_root_from_refs()`
-	@staticmethod
-	def __cwd_path(payload: dict) -> Path | None:
-		raw = str(payload.get('cwd') or '').strip()
-		return Path(raw).resolve() if raw else None
-	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-	# @used-by :meth:`EpistemicConvergenceGate.__check_dispatch()`
-	# @used-by :meth:`EpistemicConvergenceGate.__check_warm_dispatch()`
-	@staticmethod
-	def __resolve_root_from_refs(refs: list[str], payload: dict) -> Path | None:
-		return ReviewStorageRouter.locate_package_root(EpistemicConvergenceGate.__cwd_path(payload), refs)
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :func:`agent_tools.gates.epistemic_convergence.check()`
+	# @used-by tests/221–240/235.py::T235::t1
 	@staticmethod
 	def check(name: str, args: dict, payload: dict) -> str | None:
-		if 'run_command' == name:
-			r = EpistemicConvergenceGate.__check_run_command(args, payload)
-		elif 'invoke_subagent' == name:
+		# 2026-12-31
+		# "Remove shell command parsing from EpistemicConvergenceGate":
+		# https://github.com/dmitry-ai/harness/issues/1584
+		if 'invoke_subagent' == name:
 			r = EpistemicConvergenceGate.__check_dispatch(args, payload)
 		elif 'send_message' == name:
 			r = EpistemicConvergenceGate.__check_send_message(args, payload)

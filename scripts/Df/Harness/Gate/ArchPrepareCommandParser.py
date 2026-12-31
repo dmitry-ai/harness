@@ -88,7 +88,7 @@ class ArchPrepareCommandParser:
 			if norm not in found:
 				found.append(norm)
 		return found
-	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_run_command()`
+	# @used-by unused
 	@staticmethod
 	def parse_prepare_commands(command: str, *, cwd: Path | None=None) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []

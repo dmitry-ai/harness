@@ -32,9 +32,10 @@ class PreToolRegistry:
 		'code_style': frozenset({'write_file', 'edit_file'}),
 		# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 		'command_regex_ban': frozenset({'write_file', 'edit_file'}),
-		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
-		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-		'epistemic_convergence': frozenset({'invoke_subagent', 'run_command', 'send_message', 'subagent'}),
+		# 2026-12-31
+		# "Remove shell command parsing from EpistemicConvergenceGate":
+		# https://github.com/dmitry-ai/harness/issues/1584
+		'epistemic_convergence': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
 		'external_write': frozenset({'run_command'}),
 		'git_write': frozenset({'run_command'}),
 		'issue_comment': frozenset({'write_file', 'edit_file'}),
@@ -604,6 +605,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/228.py
 	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/221–240/232.py
+	# @used-by tests/221–240/235.py::T235::t4
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py

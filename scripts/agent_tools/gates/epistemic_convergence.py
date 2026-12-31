@@ -3,13 +3,17 @@
 from __future__ import annotations
 NAME = 'EPISTEMIC-CONVERGENCE-GATE'
 PRIORITY = 135
-# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-TOOLS = frozenset({'invoke_subagent', 'run_command', 'send_message', 'subagent'})
+# 2026-12-31
+# "Remove shell command parsing from EpistemicConvergenceGate":
+# https://github.com/dmitry-ai/harness/issues/1584
+TOOLS = frozenset({'invoke_subagent', 'send_message', 'subagent'})
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
 # @used-by :mod:`agent_tools.gates.epistemic_convergence`
+# @used-by tests/221–240/235.py::T235::t1
+# @used-by tests/221–240/235.py::T235::t2
+# @used-by tests/221–240/235.py::T235::t3
 def check(name: str, args: dict, payload: dict) -> str | None:
-	cmd_s = str(args.get('CommandLine') or '')
-	if 'run_command' == name and 'arch-prepare' not in cmd_s and 'arch-dispatch' not in cmd_s:
+	if name not in TOOLS:
 		r: str | None = None
 	elif 'invoke_subagent' == name and 'arch-auditor' != str(args.get('TypeName') or '').strip():
 		r = None
