@@ -8,6 +8,7 @@ from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.Evaluator import Evaluator
 from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+from Df.Harness.Tdd.Exemption import Exemption
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.lib.completion_checks import dfh_is_client_deliverable_path
 from Df.Harness.lib.issue import dfh_is_excluded_meta_rel
@@ -174,3 +175,22 @@ class T28(unittest.TestCase):
 			c_ev = [EventsExtractor.build_file_write_event(1, t_file, non_executable=False), EventsExtractor.build_command_event(2, f'python harness.py magento-phpunit-check "{t_file.as_posix()}"', ['Command exited with code 1.\nFAIL'], cwd=wt), EventsExtractor.build_file_write_event(3, wt / 'Catalog/A.php', non_executable=False), EventsExtractor.build_command_event(4, f'python harness.py magento-phpunit-check "{t_dir.as_posix()}" && python harness.py worktree-land "{wt.as_posix()}"', [land_out], cwd=wt)]
 			res_c = Evaluator(c_ev).evaluate()
 			self.assertTrue(res_c['verified'] and 'LANDED' == next(iter(res_c['scopes'].values()))['state'], res_c)
+	# 2026-12-31
+	# "Resolve worktree checkout in Exemption.is_write_event_exempt":
+	# https://github.com/dmitry-ai/harness/issues/1517
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = clone_template_git_repo(Path(td).resolve() / 'm')
+			gone_wt = root / 'ꘖ/data/worktrees/landed1'
+			live_wt = root / 'ꘖ/data/worktrees/live1'
+			live_wt.mkdir(parents=True)
+			(live_wt / '.git').write_text('gitdir: ../.git/worktrees/live1\n', encoding='utf-8')
+			self.assertFalse(Exemption.is_write_event_exempt(gone_wt / 'tests/1–20/1.py', str(root), git_non_exec_fn=lambda r, rel, **kw: r == root))
+			self.assertTrue(Exemption.is_write_event_exempt(live_wt / 'tests/1–20/1.py', str(root), git_non_exec_fn=lambda r, rel, **kw: r == live_wt and 'tests/1–20/1.py' == rel))
+			self.assertTrue(Exemption.is_write_event_exempt(root / 'tests/1–20/1.py', str(root), git_non_exec_fn=lambda r, rel, **kw: r == root and 'tests/1–20/1.py' == rel))
+			land_out = f'Command exited with code 0.\nCommand output:\n{{"landed": true, "main_repo": "{root.as_posix()}", "test_result": {{"ok": true, "valid": true}}, "test_runs": 1, "valid": true}}'
+			t_f = gone_wt / 'tests/1–20/1.py'
+			evs = [EventsExtractor.build_file_write_event(1, t_f), EventsExtractor.build_command_event(2, f'python -m pytest -x "{t_f.as_posix()}"', ['Command exited with code 1.\nFAILED'], cwd=gone_wt), EventsExtractor.build_file_write_event(3, gone_wt / 'scripts/a.py', non_executable=False), EventsExtractor.build_command_event(4, f'python harness.py worktree-land "{gone_wt.as_posix()}"', [land_out], cwd=root)]
+			res = Evaluator(evs).evaluate()
+			self.assertTrue(res['verified'], res)

@@ -19,6 +19,7 @@ class Evaluator:
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__evaluate_events()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by tests/21–40/28.py::T28::t10
+	# @used-by tests/21–40/28.py::T28::t11
 	# @used-by tests/21–40/28.py::T28::t3
 	# @used-by tests/21–40/28.py::T28::t9
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
@@ -31,6 +32,7 @@ class Evaluator:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by tests/21–40/28.py::T28::t10
+	# @used-by tests/21–40/28.py::T28::t11
 	# @used-by tests/21–40/28.py::T28::t3
 	# @used-by tests/21–40/28.py::T28::t9
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario

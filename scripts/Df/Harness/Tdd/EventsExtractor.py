@@ -177,6 +177,7 @@ class EventsExtractor:
 	# @used-by tests/101–120/119.py::T119::t14
 	# @used-by tests/101–120/119.py::T119::t7
 	# @used-by tests/21–40/28.py::T28::t10
+	# @used-by tests/21–40/28.py::T28::t11
 	# @used-by tests/21–40/28.py::T28::t3
 	# @used-by tests/21–40/28.py::T28::t9
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
@@ -204,6 +205,7 @@ class EventsExtractor:
 	# @used-by tests/101–120/119.py::T119::t14
 	# @used-by tests/101–120/119.py::T119::t7
 	# @used-by tests/21–40/28.py::T28::t10
+	# @used-by tests/21–40/28.py::T28::t11
 	# @used-by tests/21–40/28.py::T28::t3
 	# @used-by tests/21–40/28.py::T28::t9
 	@staticmethod

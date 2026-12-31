@@ -24,20 +24,23 @@ class Exemption:
 	def __is_same_repo_url(url: str, repo_slug: str | None) -> bool:
 		parsed = parse_issue_url(url)
 		return (not repo_slug) or (None is not parsed and parsed[0].lower() == repo_slug.lower())
+	# 2026-12-31
+	# "Resolve worktree checkout in Exemption.is_write_event_exempt":
+	# https://github.com/dmitry-ai/harness/issues/1517
 	# @used-by :meth:`Exemption.is_write_event_exempt()`
 	@staticmethod
-	def __resolve_scope_rel_path(fpath: Path, scope: Path) -> str:
+	def __resolve_scope_checkout(fpath: Path, scope: Path) -> tuple[Path, str]:
 		parts = fpath.parts
-		r = ''
+		r: tuple[Path, str] = (scope, '')
 		for idx in range(len(parts) - 3):
-			if ('ꘖ', 'data', 'worktrees') == parts[idx:idx + 3] and idx + 4 < len(parts):
-				r = Path(*parts[idx + 4:]).as_posix()
+			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) and idx + 4 < len(parts):
+				r = (Path(*parts[:idx + 4]), Path(*parts[idx + 4:]).as_posix())
 				break
-		if not r:
+		if not r[1]:
 			try:
-				r = fpath.resolve().relative_to(scope.resolve()).as_posix()
+				r = (scope, fpath.resolve().relative_to(scope.resolve()).as_posix())
 			except (OSError, ValueError):
-				r = ''
+				r = (scope, '')
 		return r
 	# @used-by :meth:`Exemption.__check_file_issue_urls()`
 	# @used-by :meth:`Exemption.__verify_single_file_issue_urls()`
@@ -74,14 +77,18 @@ class Exemption:
 		return fn(repo_root, rel_posix, disk_text=disk_text, use_index=use_index, message=message, project_root=project_root)
 	# @used-by :func:`agent_tools.tdd.exemption.is_write_event_exempt()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__init__()`
+	# @used-by tests/21–40/28.py::T28::t11
 	@staticmethod
 	def is_write_event_exempt(raw_path: str | Path, scope_str: str, *, project_root: Path | None=None, git_non_exec_fn=None) -> bool:
 		r = False
 		if raw_path and scope_str:
 			fpath, scope = (Path(str(raw_path)), Path(scope_str))
-			rel = Exemption.__resolve_scope_rel_path(fpath, scope)
-			if rel and (scope / '.git').exists():
-				r = Exemption.is_git_path_exempt(scope, rel, project_root=project_root, non_exec_fn=git_non_exec_fn)
+			# 2026-12-31
+			# "Resolve worktree checkout in Exemption.is_write_event_exempt":
+			# https://github.com/dmitry-ai/harness/issues/1517
+			checkout, rel = Exemption.__resolve_scope_checkout(fpath, scope)
+			if rel and (checkout / '.git').exists():
+				r = Exemption.is_git_path_exempt(checkout, rel, project_root=project_root, non_exec_fn=git_non_exec_fn)
 		return r
 	# 2026-12-29
 	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
