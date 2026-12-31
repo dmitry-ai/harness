@@ -1,6 +1,10 @@
 # 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-31
+# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+# https://github.com/dmitry-ai/harness/issues/1476
+from unittest.mock import patch
 from Df.Harness.Arch.PolyglotAtomicitySpecification import PolyglotAtomicitySpecification
 from Df.Harness.Arch.PythonAtomicitySpecification import PythonAtomicitySpecification
 from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
@@ -9,6 +13,11 @@ from Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck import CodeOperation
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+# 2026-12-31
+# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+# https://github.com/dmitry-ai/harness/issues/1476
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.StagedGates import StagedGates
 import atexit
 import shutil
 import tempfile
@@ -160,3 +169,34 @@ class T205(unittest.TestCase):
 		(d / 'app.mjs').write_text('\n'.join(('// comment', "fs.writeFileSync(p, 'x')", 'fs.renameSync(a, b)', '// ATOMICITY-OK: note')) + '\n', encoding='utf-8', newline='\n')
 		surf = ResourceAtomicitySpecification.extract_mutation_surface(d, ('app.mjs',))
 		self.assertEqual({'atomicity_ok', 'file_replace', 'file_write'}, {it['kind'] for it in surf})
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		d = self._TMP / 't11'
+		(d / 'state').mkdir(parents=True, exist_ok=True)
+		(d / 'a.ps1').write_text("Set-Content -Path $p -Value 'x'\n", encoding='utf-8', newline='\n')
+		(d / 'state/app.lock').write_text('1\n', encoding='utf-8', newline='\n')
+		(d / 'cfg.json').write_bytes(b'\x00\x00')
+		viols = StagedGates(d, ['a.ps1', 'state/app.lock', 'cfg.json'], use_index=False, policy=TurnAspectPolicy.empty()).verify_per_file()
+		self.assertTrue(any(('ATOMICITY_DIRECT_WRITE' in v for v in viols)))
+		self.assertTrue(any(('ATOMICITY_TRACKED_RUNTIME_STATE' in v for v in viols)))
+		self.assertTrue(any(('ATOMICITY_NUL_BYTE_CORRUPTION' in v for v in viols)))
+		waivable = AspectCatalog.default_registry().waivable_ids()
+		waived = TurnAspectPolicy(grants={'gate.arch_audit': frozenset({'any', 'code_file'})})
+		self.assertTrue('gate.arch_audit' in waivable and 'code.operational_atomicity' in waivable)
+		self.assertEqual([], StagedGates(d, ['a.ps1', 'state/app.lock', 'cfg.json'], use_index=False, policy=waived).verify_per_file())
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		d = self._TMP / 't12'
+		d.mkdir(parents=True, exist_ok=True)
+		with patch('Df.Harness.Gate.StagedGates.Enforcement.git_index_text', return_value=None), patch('Df.Harness.Gate.StagedGates.GitBatchBlobReader.read_batch_bytes', return_value={':cfg.json': b'\x00', 'HEAD:cfg.json': b'{}'}):
+			v_new = StagedGates(d, ['cfg.json'], use_index=True, policy=TurnAspectPolicy.empty()).verify_per_file()
+		with patch('Df.Harness.Gate.StagedGates.Enforcement.git_index_text', return_value=None), patch('Df.Harness.Gate.StagedGates.GitBatchBlobReader.read_batch_bytes', return_value={':cfg.json': b'\x00', 'HEAD:cfg.json': b'\x00'}):
+			v_old = StagedGates(d, ['cfg.json'], use_index=True, policy=TurnAspectPolicy.empty()).verify_per_file()
+		self.assertTrue(any(('ATOMICITY_NUL_BYTE_CORRUPTION' in v for v in v_new)))
+		self.assertEqual([], v_old)

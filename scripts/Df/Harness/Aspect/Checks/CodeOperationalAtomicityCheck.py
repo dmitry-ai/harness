@@ -62,6 +62,9 @@ class CodeOperationalAtomicityCheck:
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
 	# @used-by :meth:`CodeOperationalAtomicityCheck.__eval_source()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__filter_binary_rels()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__needs_head_baseline()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_files()`
 	@staticmethod
 	def is_target_rel(rel: str) -> bool:
 		return ResourceAtomicitySpecification.is_target_rel(rel) or bool(ResourceAtomicitySpecification.check_tracked_path(rel))

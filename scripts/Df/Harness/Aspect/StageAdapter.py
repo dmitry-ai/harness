@@ -293,7 +293,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__eval_text_file()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_files()`
 	# @used-by tests/101–120/102.py::T102::t11
 	# @used-by tests/121–140/125.py::T125::t5
 	# @used-by tests/121–140/126.py::T126::t2

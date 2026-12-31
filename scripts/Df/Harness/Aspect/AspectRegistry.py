@@ -14,8 +14,8 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__binary_engines()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/161–180/169.py::T169::_seed
@@ -43,6 +43,7 @@ class AspectRegistry:
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__binary_engines()`
 	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/141–160/153.py::T153::t7
@@ -79,8 +80,8 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__binary_engines()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/161–180/169.py::T169::_seed
@@ -107,6 +108,7 @@ class AspectRegistry:
 	# @uses :meth:`Df.Harness.Aspect.AspectSpec.AspectSpec.matches()`
 	def select(self, stage: Stage, target: TargetDescriptor) -> tuple[AspectSpec, ...]:
 		return tuple((s for s in self.all_specs() if s.matches(stage, target)))
+	# @used-by tests/201–220/205.py::T205::t11
 	# @used-by tests/21–40/25.py::T25::t1
 	# @used-by tests/21–40/36.py::T36::t2
 	def waivable_ids(self) -> frozenset[str]:

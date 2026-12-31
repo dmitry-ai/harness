@@ -11,6 +11,10 @@ from Df.Core.lib.fs import df_path_suffix
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
+# 2026-12-31
+# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+# https://github.com/dmitry-ai/harness/issues/1476
+from Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck import CodeOperationalAtomicityCheck
 from Df.Harness.Aspect.GateEngine import GateEngine
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageAdapter import StageAdapter
@@ -37,12 +41,17 @@ class StagedGates:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
-	__STAGED_AGGREGATE_MAP = {'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'code3.xref_removal_no_comment': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
+	__STAGED_AGGREGATE_MAP = {'code.operational_atomicity': 'gate.arch_audit', 'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'code3.xref_removal_no_comment': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/121–140/130.py::T130::t8
+	# @used-by tests/201–220/205.py::T205::t11
+	# @used-by tests/201–220/205.py::T205::t12
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/22.py::T22::t8
@@ -63,6 +72,24 @@ class StagedGates:
 		self.__staged_paths = list(staged_paths or ())
 		self.__use_index = use_index
 		self.__policy = policy
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
+	# @used-by :meth:`StagedGates.__verify_binary_files()`
+	def __binary_engines(self, reg: AspectRegistry, app_specs: tuple) -> tuple[GateEngine | None, GateEngine | None]:
+		app_eng: GateEngine | None = None
+		if self.__use_index and app_specs:
+			app_reg = AspectRegistry()
+			for spec in app_specs:
+				app_reg.register(spec)
+			app_eng = GateEngine(app_reg)
+		atom_spec = reg.get(CodeOperationalAtomicityCheck.ASPECT_ID)
+		atom_eng: GateEngine | None = None
+		if None is not atom_spec:
+			atom_reg = AspectRegistry()
+			atom_reg.register(atom_spec)
+			atom_eng = GateEngine(atom_reg)
+		return (app_eng, atom_eng)
 	# 2026-12-27
 	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 	# https://github.com/dmitry-ai/harness/issues/1131
@@ -89,13 +116,31 @@ class StagedGates:
 			if rel and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))):
 				out.append(rel)
 		return list(dict.fromkeys(out))
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
+	# @used-by :meth:`StagedGates.__verify_binary_files()`
+	def __read_binary_pair_map(self, bin_rels: list[str]) -> dict[str, tuple[bytes | None, bytes | None]]:
+		if self.__use_index:
+			specs = [spec for rel in bin_rels for spec in (f':{rel}', f'HEAD:{rel}')]
+			blobs = GitBatchBlobReader.read_batch_bytes(self.__repo_root, specs)
+			r = {rel: (blobs.get(f':{rel}'), blobs.get(f'HEAD:{rel}')) for rel in bin_rels}
+		else:
+			disk = {rel: fp.read_bytes() for rel in bin_rels if (fp := self.__repo_root / rel).is_file()}
+			heads = GitBatchBlobReader.read_batch_bytes(self.__repo_root, [f'HEAD:{rel}' for rel in disk]) if disk else {}
+			r = {rel: (raw, heads.get(f'HEAD:{rel}')) for rel, raw in disk.items()}
+		return r
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	def __read_staged_text(self, rel: str) -> str | None:
 		if self.__use_index:
 			r = Enforcement.git_index_text(self.__repo_root, rel)
 		else:
+			# 2026-12-31
+			# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+			# https://github.com/dmitry-ai/harness/issues/1476
 			fp = self.__repo_root / rel
-			r = fp.read_text(encoding='utf-8', errors='replace') if fp.is_file() else None
+			raw = fp.read_bytes() if fp.is_file() else None
+			r = raw.decode('utf-8', errors='replace') if None is not raw and b'\x00' not in raw else None
 		return r
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
@@ -120,23 +165,25 @@ class StagedGates:
 	# 2026-12-27
 	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 	# https://github.com/dmitry-ai/harness/issues/1131
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
 	# @used-by :meth:`StagedGates.verify_per_file()`
-	def __verify_binary_app_files(self, bin_rels: list[str], app_specs: tuple, eff_pol: TurnAspectPolicy) -> list[str]:
+	def __verify_binary_files(self, bin_rels: list[str], reg: AspectRegistry, app_specs: tuple, eff_pol: TurnAspectPolicy) -> list[str]:
 		out: list[str] = []
-		if bin_rels and self.__use_index:
-			app_reg = AspectRegistry()
-			for spec in app_specs:
-				app_reg.register(spec)
-			app_eng, repo_str = (GateEngine(app_reg), str(self.__repo_root))
-			specs: list[str] = []
-			for rel in bin_rels:
-				specs.extend((f':{rel}', f'HEAD:{rel}'))
-			blobs = GitBatchBlobReader.read_batch_bytes(self.__repo_root, specs)
-			for rel in bin_rels:
-				if None is not (raw_b := blobs.get(f':{rel}')):
-					surf = 'code_file' if self.__is_code_style_target(rel) else None
-					tgt, ctx = StageAdapter.for_git_staged(rel, '', baseline_text=None, repo_root=repo_str, surface=surf, extra={'baseline_bytes': blobs.get(f'HEAD:{rel}'), 'raw_bytes': raw_b}, policy=eff_pol)
+		app_eng, atom_eng = self.__binary_engines(reg, app_specs)
+		eff_rels = self.__filter_binary_rels(bin_rels, app_eng, atom_eng)
+		if eff_rels:
+			repo_str = str(self.__repo_root)
+			for rel, (raw_b, base_b) in self.__read_binary_pair_map(eff_rels).items():
+				if None is raw_b:
+					continue
+				surf = 'code_file' if self.__is_code_style_target(rel) else None
+				tgt, ctx = StageAdapter.for_git_staged(rel, '', baseline_text=None, repo_root=repo_str, surface=surf, extra={'baseline_bytes': base_b, 'raw_bytes': raw_b}, policy=eff_pol)
+				if None is not app_eng:
 					out.extend((v.message for v in app_eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']))
+				if None is not atom_eng and CodeOperationalAtomicityCheck.is_target_rel(rel):
+					out.extend((v.message for v in atom_eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']))
 		return out
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
@@ -172,6 +219,8 @@ class StagedGates:
 	# @used-by :meth:`StagedGates.verify()`
 	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/121–140/130.py::T130::t8
+	# @used-by tests/201–220/205.py::T205::t11
+	# @used-by tests/201–220/205.py::T205::t12
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/81–100/100.py::T100::t20
@@ -199,9 +248,12 @@ class StagedGates:
 			text = self.__read_staged_text(rel)
 			if None is not text:
 				violations.extend(self.__eval_text_file(rel, text, eval_ctx))
-			elif has_app:
+			else:
 				bin_rels.append(rel)
-		violations.extend(self.__verify_binary_app_files(bin_rels, app_specs, eff_pol))
+		# 2026-12-31
+		# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+		# https://github.com/dmitry-ai/harness/issues/1476
+		violations.extend(self.__verify_binary_files(bin_rels, reg, app_specs, eff_pol))
 		return violations
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`StagedGates.__expand_aggregate_policy()`
@@ -234,9 +286,22 @@ class StagedGates:
 					changed = True
 			r = TurnAspectPolicy(grants=eff_grants, restrictions=policy.restrictions, presets=policy.presets, policy_sha256=policy.policy_sha256, policy_verification_required=policy.policy_verification_required, pending_retry=policy.pending_retry) if changed else policy
 		return r
+	# 2026-12-31
+	# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1476
+	# @used-by :meth:`StagedGates.__verify_binary_files()`
+	@staticmethod
+	def __filter_binary_rels(bin_rels: list[str], app_eng: GateEngine | None, atom_eng: GateEngine | None) -> list[str]:
+		if None is not app_eng:
+			r = bin_rels
+		elif None is not atom_eng:
+			r = [rel for rel in bin_rels if CodeOperationalAtomicityCheck.is_target_rel(rel)]
+		else:
+			r = []
+		return r
 	# @used-by :meth:`StagedGates.__eval_text_file()`
 	# @used-by :meth:`StagedGates.__is_per_file_target()`
-	# @used-by :meth:`StagedGates.__verify_binary_app_files()`
+	# @used-by :meth:`StagedGates.__verify_binary_files()`
 	@staticmethod
 	def __is_code_style_target(rel: str) -> bool:
 		return rel.lower().endswith('.py') or NonPyCodeStyleSpecification.is_supported_rel(rel)
@@ -254,7 +319,10 @@ class StagedGates:
 	def __needs_head_baseline(rel: str) -> bool:
 		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 		from Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck import Code3XrefRemovalNoCommentCheck
-		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES or Code3XrefRemovalNoCommentCheck.is_target_rel(rel)
+		# 2026-12-31
+		# "Route atomicity targets and 0x00 blobs universally in StagedGates":
+		# https://github.com/dmitry-ai/harness/issues/1476
+		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES or Code3XrefRemovalNoCommentCheck.is_target_rel(rel) or CodeOperationalAtomicityCheck.is_target_rel(rel)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
