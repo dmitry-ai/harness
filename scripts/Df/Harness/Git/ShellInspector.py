@@ -15,6 +15,17 @@ class ShellInspector:
 	__HTTP_CODE_HINTS = ('httpx.client', 'httpx.get', 'httpx.post', 'invoke-restmethod', 'invoke-webrequest', 'requests.get', 'requests.head', 'requests.post', 'requests.request', 'requests.session', 'urllib.request', 'urlopen(')
 	__HTTP_EXES = frozenset({'curl', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr', 'wget'})
 	__LOCAL_HOSTS = frozenset({'127.0.0.1', '[::1]', 'localhost'})
+	# 2026-12-31
+	# "Emit deferred advisories for remote backup and external HTTP shell probes":
+	# https://github.com/dmitry-ai/harness/issues/1570
+	# @used-by :meth:`Df.Harness.Gate.ServerHygieneGate.ServerHygieneGate.__check_shell()`
+	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	# @used-by tests/221–240/232.py::T232::t1
+	def adhoc_external_http_commands(self, text: str) -> list[str]:
+		r: list[str] = []
+		if isinstance(text, str) and text.strip() and (not any((CommandParser.is_sanctioned_runner(c) for c in ShellInspector.__candidate_cmds(text)))) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
+			r.append(' '.join(text.strip().split())[:240])
+		return r
 	# @used-by :func:`agent_tools.shell_audit.classify_git_argv()`
 	def classify_git_argv(self, argv: list[str] | tuple[str, ...]) -> tuple[str | None, bool]:
 		tokens = list(argv)
@@ -45,15 +56,18 @@ class ShellInspector:
 	def unflagged_git_read_commands(self, text: str) -> list[str]:
 		return GitReadAudit(text).detect()
 	# @used-by :func:`agent_tools.shell_audit.unpersisted_http_fetch_commands()`
+	# @used-by tests/221–240/232.py::T232::t1
 	def unpersisted_http_fetch_commands(self, text: str) -> list[str]:
 		r = list(self.prohibited_cdp_bypass_commands(text))
-		if isinstance(text, str) and text.strip() and (not any((CommandParser.is_sanctioned_runner(c) for c in ShellInspector.__candidate_cmds(text)))) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
-			snippet = ' '.join(text.strip().split())[:240]
+		# 2026-12-31
+		# "Emit deferred advisories for remote backup and external HTTP shell probes":
+		# https://github.com/dmitry-ai/harness/issues/1570
+		for snippet in self.adhoc_external_http_commands(text):
 			if snippet not in r:
 				r.append(snippet)
 		return r
 	# @used-by :meth:`ShellInspector.__has_adhoc_http_client()`
-	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	# @used-by :meth:`ShellInspector.adhoc_external_http_commands()`
 	@staticmethod
 	def __candidate_cmds(text: str) -> list[str]:
 		cands = [text]
@@ -69,7 +83,7 @@ class ShellInspector:
 				cands.append(text[q_idx + 1:end])
 				pos = end + 1
 		return cands
-	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	# @used-by :meth:`ShellInspector.adhoc_external_http_commands()`
 	@staticmethod
 	def __has_adhoc_http_client(text: str) -> bool:
 		r = False
@@ -87,7 +101,7 @@ class ShellInspector:
 			low = text.lower()
 			r = any((h in low for h in ShellInspector.__HTTP_CODE_HINTS))
 		return r
-	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	# @used-by :meth:`ShellInspector.adhoc_external_http_commands()`
 	@staticmethod
 	def __has_external_url(text: str) -> bool:
 		low, pos, r = (text.lower(), 0, False)
