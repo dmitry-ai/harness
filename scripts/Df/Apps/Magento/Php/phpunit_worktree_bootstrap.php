@@ -2,6 +2,66 @@
 # 2026-12-30 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
 # https://github.com/dmitry-ai/harness/issues/1421
+if (!function_exists('df_phpunit_apply_override')) {
+	/**
+	 * 2026-12-31
+	 * "Support root Magento worktree autoloading in phpunit_worktree_bootstrap.php":
+	 * https://github.com/dmitry-ai/harness/issues/1478
+	 * @used-by \Df\Harness\PhpUnit\Test\PhpUnitBootstrap::t02()
+	 * @used-by scripts/Df/Apps/Magento/Php/phpunit_worktree_bootstrap.php
+	 * @param mixed $loader
+	 * @param mixed[] $mf
+	 */
+	function df_phpunit_apply_override($loader, array $mf, string $wtRoot, string $pkg):void {
+		$norm = static function(string $p):string {return strtolower(str_replace('\\', '/', rtrim($p, '/\\')));};
+		$collect = static function(string $kind) use($mf, $wtRoot):array {
+			$r = [];
+			foreach ([$mf['autoload'][$kind] ?? [], $mf['autoload-dev'][$kind] ?? []] as $map) {
+				if (is_array($map)) {
+					foreach ($map as $prefix => $rels) {
+						foreach ((array)$rels as $rel) {
+							$relTrim = trim((string)$rel, '/\\');
+							$r[(string)$prefix][] = '' === $relTrim ? $wtRoot : "$wtRoot/$relTrim";
+						}
+					}
+				}
+			}
+			return $r;
+		};
+		$wtLoader = new \Composer\Autoload\ClassLoader();
+		$needle = '' !== $pkg ? "/vendor/$pkg/" : '';
+		$isCl = $loader instanceof \Composer\Autoload\ClassLoader;
+		$keep = static function(array $dirs) use($needle, $norm):array {return
+			'' === $needle ? $dirs : array_values(array_filter($dirs, static function($d) use($needle, $norm):bool {return
+				false === strpos($norm((string)$d) . '/', $needle)
+			;}))
+		;};
+		$ex4 = $isCl ? $loader->getPrefixesPsr4() : [];
+		foreach ($collect('psr-4') as $prefix => $rawAbs) {
+			$abs = array_values(array_unique($rawAbs));
+			$wtLoader->addPsr4($prefix, $abs, true);
+			if ($isCl) {
+				$loader->setPsr4($prefix, array_merge($abs, $keep((array)($ex4[$prefix] ?? []))));
+			}
+		}
+		$ex0 = $isCl ? $loader->getPrefixes() : [];
+		foreach ($collect('psr-0') as $prefix => $rawAbs) {
+			$abs = array_values(array_unique($rawAbs));
+			$wtLoader->add($prefix, $abs, true);
+			if ($isCl) {
+				$cur = '' === $prefix ? $loader->getFallbackDirs() : (array)($ex0[$prefix] ?? []);
+				$loader->set($prefix, array_merge($abs, $keep($cur)));
+			}
+		}
+		$wtLoader->register(true);
+		foreach (array_merge((array)($mf['autoload']['files'] ?? []), (array)($mf['autoload-dev']['files'] ?? [])) as $rel) {
+			$relNorm = ltrim(str_replace('\\', '/', (string)$rel), '/');
+			if ('app/etc/noncomposercomponentregistration.php' !== strtolower($relNorm) && is_file($f = "$wtRoot/$relNorm")) {
+				require_once $f;
+			}
+		}
+	}
+}
 (static function():void {
 	if (!defined('DF_PHPUNIT_WORKTREE_BOOTSTRAPPED')) {
 		define('DF_PHPUNIT_WORKTREE_BOOTSTRAPPED', true);
@@ -16,40 +76,6 @@
 					}
 				}
 			}
-		};
-		$registerPsr4 = static function($loader, array $ctx, callable $norm):void {
-			$mf = $ctx['mf'];
-			$wtRoot = $ctx['wtRoot'];
-			$pkg = $ctx['pkg'];
-			$byPrefix = [];
-			foreach ([$mf['autoload']['psr-4'] ?? [], $mf['autoload-dev']['psr-4'] ?? []] as $map) {
-				if (is_array($map)) {
-					foreach ($map as $prefix => $rels) {
-						$pKey = (string)$prefix;
-						foreach ((array)$rels as $rel) {
-							$relTrim = ltrim((string)$rel, '/\\');
-							$byPrefix[$pKey][] = '' === $relTrim ? $wtRoot : "$wtRoot/$relTrim";
-						}
-					}
-				}
-			}
-			$wtLoader = new \Composer\Autoload\ClassLoader();
-			$needle = '' !== $pkg ? "/vendor/$pkg/" : '';
-			$existing = ($loader instanceof \Composer\Autoload\ClassLoader) ? $loader->getPrefixesPsr4() : [];
-			foreach ($byPrefix as $prefix => $rawAbs) {
-				$abs = array_values(array_unique($rawAbs));
-				$wtLoader->addPsr4($prefix, $abs, true);
-				if ($loader instanceof \Composer\Autoload\ClassLoader) {
-					$kept = [];
-					foreach ((array)($existing[$prefix] ?? []) as $dir) {
-						if ('' === $needle || false === strpos($norm((string)$dir) . '/', $needle)) {
-							$kept[] = $dir;
-						}
-					}
-					$loader->setPsr4($prefix, array_merge($abs, $kept));
-				}
-			}
-			$wtLoader->register(true);
 		};
 		$collectImports = static function(string $file):array {
 			$r = [];
@@ -199,14 +225,11 @@
 			define('BP', $mRoot);
 		}
 		$loader = ('' !== $mRoot && is_file("$mRoot/vendor/autoload.php")) ? (require "$mRoot/vendor/autoload.php") : null;
+		# 2026-12-31
+		# "Support root Magento worktree autoloading in phpunit_worktree_bootstrap.php":
+		# https://github.com/dmitry-ai/harness/issues/1478
 		if ($override) {
-			$registerPsr4($loader, ['mf' => $mf, 'pkg' => $pkg, 'wtRoot' => $wtRoot], $norm);
-			foreach (array_merge((array)($mf['autoload']['files'] ?? []), (array)($mf['autoload-dev']['files'] ?? [])) as $rel) {
-				$f = "$wtRoot/" . ltrim((string)$rel, '/\\');
-				if (is_file($f)) {
-					require_once $f;
-				}
-			}
+			df_phpunit_apply_override($loader, $mf, $wtRoot, $pkg);
 		}
 		if ('' !== $target) {
 			$prewarm($target, $collectImports);

@@ -204,6 +204,14 @@ class T92(unittest.TestCase):
 			boot_arg = Path(seen['cmd'][seen['cmd'].index('--bootstrap') + 1])
 			self.assertEqual('phpunit_worktree_bootstrap.php', boot_arg.name)
 			self.assertEqual((str(store), str(wt), 'mage2pro/core', str(tf)), (seen['env']['DF_PHPUNIT_MAGENTO_ROOT'], seen['env']['DF_PHPUNIT_WORKTREE_ROOT'], seen['env']['DF_PHPUNIT_PACKAGE_NAME'], seen['env']['DF_PHPUNIT_TARGET_FILE']))
+			# 2026-12-31
+			# "Support root Magento worktree autoloading in phpunit_worktree_bootstrap.php":
+			# https://github.com/dmitry-ai/harness/issues/1478
+			rwt, rtf = (base / 'wt-root', base / 'wt-root/app/code/Acme/M/Test/A.php')
+			rtf.parent.mkdir(parents=True)
+			(rwt / 'composer.json').write_text('{"name":"acme/m2","autoload":{"psr-0":{"":["app/code/"]}}}', encoding='utf-8')
+			rtf.write_text('<?php\n', encoding='utf-8')
+			self.assertTrue(PhpUnitDurationGate(opts={'magento_root': store}, runner_fn=_run).run_target(rtf, php_exe='php')['valid'] and (str(rwt), 'acme/m2') == (seen['env']['DF_PHPUNIT_WORKTREE_ROOT'], seen['env']['DF_PHPUNIT_PACKAGE_NAME']))
 	# 2026-12-30
 	# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
 	# https://github.com/dmitry-ai/harness/issues/1421
