@@ -92,6 +92,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__policy_grants()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/141–160/151.py::T151::t2
@@ -215,6 +216,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__policy_grants()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
@@ -325,6 +327,8 @@ class TurnAspectPolicy:
 	# @used-by tests/201–220/204.py::T204::t8
 	# @used-by tests/201–220/205.py::T205::t11
 	# @used-by tests/201–220/205.py::T205::t12
+	# @used-by tests/201–220/205.py::T205::t13
+	# @used-by tests/201–220/205.py::T205::t14
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10

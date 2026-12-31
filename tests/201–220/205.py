@@ -2,9 +2,17 @@
 from __future__ import annotations
 from pathlib import Path
 # 2026-12-31
+# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1481
+from types import SimpleNamespace
+# 2026-12-31
 # "Route atomicity targets and 0x00 blobs universally in StagedGates":
 # https://github.com/dmitry-ai/harness/issues/1476
 from unittest.mock import patch
+# 2026-12-31
+# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1481
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Arch.PolyglotAtomicitySpecification import PolyglotAtomicitySpecification
 from Df.Harness.Arch.PythonAtomicitySpecification import PythonAtomicitySpecification
 from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
@@ -18,6 +26,12 @@ from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 # https://github.com/dmitry-ai/harness/issues/1476
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.StagedGates import StagedGates
+# 2026-12-31
+# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1481
+from Df.Harness.Git.WorktreeAtomicityVerifier import WorktreeAtomicityVerifier
+from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+from agent_tools import python_integrity, xref_gate
 import atexit
 import shutil
 import tempfile
@@ -200,3 +214,38 @@ class T205(unittest.TestCase):
 			v_old = StagedGates(d, ['cfg.json'], use_index=True, policy=TurnAspectPolicy.empty()).verify_per_file()
 		self.assertTrue(any(('ATOMICITY_NUL_BYTE_CORRUPTION' in v for v in v_new)))
 		self.assertEqual([], v_old)
+	# 2026-12-31
+	# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1481
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		d = self._TMP / 't13'
+		(d / '.git').mkdir(parents=True, exist_ok=True)
+		(d / 'tests').mkdir(parents=True, exist_ok=True)
+		bad_py = '\n'.join(('def save(p):', "\tp.write_text('x', encoding='utf-8')")) + '\n'
+		(d / 'mod.py').write_text(bad_py, encoding='utf-8', newline='\n')
+		(d / 'cfg.json').write_bytes(b'\x00\x00')
+		(d / 'logo.png').write_bytes(b'\x89PNG\x00\x00')
+		(d / 'tests/fix.json').write_bytes(b'\x00\x00')
+		git_fn = lambda _r, *_a: SimpleNamespace(returncode=0, stdout='mod.py\x00cfg.json\x00logo.png\x00tests/fix.json\x00', stderr='')
+		with patch.object(GitBatchBlobReader, 'read_batch_bytes', return_value={'main:cfg.json': b'{}'}):
+			errs = WorktreeAtomicityVerifier.verify(d, 'main', git_exec_fn=git_fn, ctx={'policy': TurnAspectPolicy.empty()})
+		with patch.object(GitBatchBlobReader, 'read_batch_bytes', return_value={'main:mod.py': bad_py.encode('utf-8'), 'main:cfg.json': b'\x00'}):
+			ratcheted = WorktreeAtomicityVerifier.verify(d, 'main', git_exec_fn=git_fn, ctx={'policy': TurnAspectPolicy.empty()})
+		waived = WorktreeAtomicityVerifier.verify(d, 'main', git_exec_fn=git_fn, ctx={'policy': TurnAspectPolicy(grants={'code.operational_atomicity': frozenset({'code_file'})})})
+		self.assertEqual(2, len(errs))
+		self.assertTrue(any(('ATOMICITY_DIRECT_WRITE' in e for e in errs)) and any(('ATOMICITY_NUL_BYTE_CORRUPTION' in e for e in errs)))
+		self.assertEqual(([], []), (ratcheted, waived))
+	# 2026-12-31
+	# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1481
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		d = self._TMP / 't14'
+		(d / '.git').mkdir(parents=True, exist_ok=True)
+		(d / 'mod.py').write_text('\n'.join(('def save(p):', "\tp.write_text('x', encoding='utf-8')")) + '\n', encoding='utf-8', newline='\n')
+		git_fn = lambda _r, *a: SimpleNamespace(returncode=0, stdout='mod.py\n' if 'diff' in a else '', stderr='')
+		ver = WorktreeRebaseVerifier(d, d, 'task/w5b2', 'main', run_tests=False, workers=1, no_tests_reason='r', git_exec_fn=git_fn)
+		with patch('Df.Harness.Git.WorktreeRebaseVerifier.SharedNativeWorktreeSyncer.sync_if_relevant', return_value=None), patch.object(python_integrity, 'verify_worktree_python_changes', return_value=[]), patch.object(xref_gate, 'verify_worktree_xref_changes', return_value=[]), patch.object(GitBatchBlobReader, 'read_batch_bytes', return_value={}), patch('Df.Harness.Git.WorktreeAtomicityVerifier.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			fail, runs, _, _ = ver._WorktreeRebaseVerifier__verify_rebased()
+		self.assertTrue(None is not fail and 'atomicity_integrity' == fail['stage'] and 0 == runs and 'ATOMICITY_DIRECT_WRITE' in fail['error'])

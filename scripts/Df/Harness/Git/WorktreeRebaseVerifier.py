@@ -8,6 +8,10 @@ from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 # https://github.com/dmitry-ai/harness/issues/1393
 from Df.Harness.Config.SharedNativeWorktreeSyncer import SharedNativeWorktreeSyncer
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
+# 2026-12-31
+# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1481
+from Df.Harness.Git.WorktreeAtomicityVerifier import WorktreeAtomicityVerifier
 # 2026-12-27
 # "Resolve upstream origin diff base in WorktreeRebaseVerifier":
 # https://github.com/dmitry-ai/harness/issues/1129
@@ -40,6 +44,7 @@ class WorktreeRebaseVerifier:
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
+	# @used-by tests/201–220/205.py::T205::t14
 	# @used-by tests/61–80/70.py::T70::t8
 	# @used-by tests/61–80/78.py::T78::t10
 	# @used-by tests/61–80/78.py::T78::t4
@@ -296,6 +301,7 @@ class WorktreeRebaseVerifier:
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
+	# @used-by tests/201–220/205.py::T205::t14
 	def __verify_rebased(self) -> tuple[dict | None, int, dict | None, dict | None]:
 		from agent_tools.python_integrity import verify_worktree_python_changes
 		from agent_tools.xref_gate import verify_worktree_xref_changes
@@ -306,6 +312,11 @@ class WorktreeRebaseVerifier:
 			r = (self.__fail_land('python_integrity', '; '.join(py_errs[:5])), 0, None, None)
 		elif (xref_errs := verify_worktree_xref_changes(self.__wt_path, self.__diff_base)):
 			r = (self.__fail_land('xref_integrity', '; '.join(xref_errs[:5])), 0, None, None)
+		# 2026-12-31
+		# "Enforce WorktreeAtomicityVerifier in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1481
+		elif (atom_errs := WorktreeAtomicityVerifier.verify(self.__wt_path, self.__diff_base, git_exec_fn=self.__git_exec, ctx={'project_root': project_paths(self.__main_repo).root})):
+			r = (self.__fail_land('atomicity_integrity', '; '.join(atom_errs[:5])), 0, None, None)
 		else:
 			parent_err = self.__check_parent_requirement()
 			r = (self.__fail_land('parent_required', parent_err), 0, None, None) if None is not parent_err else self.__run_land_checks()

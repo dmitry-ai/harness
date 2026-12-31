@@ -30,6 +30,7 @@ class ResourceAtomicitySpecification:
 	# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1232
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_targets()`
 	# @used-by :meth:`ResourceAtomicitySpecification.audit_files()`
 	# @used-by tests/201–220/205.py::T205::t8
 	@classmethod
@@ -56,6 +57,7 @@ class ResourceAtomicitySpecification:
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.__eval_bytes()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_targets()`
 	# @used-by :meth:`ResourceAtomicitySpecification.check_files()`
 	@staticmethod
 	def check_raw_bytes(rel: str, data: bytes) -> list[str]:
@@ -84,6 +86,8 @@ class ResourceAtomicitySpecification:
 	# https://github.com/dmitry-ai/harness/issues/1470
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.is_target_rel()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_rels()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_targets()`
 	# @used-by :meth:`ResourceAtomicitySpecification.check_files()`
 	@staticmethod
 	def check_tracked_path(rel: str) -> list[str]:
@@ -128,6 +132,7 @@ class ResourceAtomicitySpecification:
 	# https://github.com/dmitry-ai/harness/issues/1470
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_ratchet_target()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.is_target_rel()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_rels()`
 	# @used-by :meth:`ResourceAtomicitySpecification.check_files()`
 	# @used-by :meth:`ResourceAtomicitySpecification.extract_mutation_surface()`
 	@classmethod
