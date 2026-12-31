@@ -141,6 +141,7 @@ class LiteralUnicodeRefactorSpecification:
 	# 2026-12-31
 	# "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
 	# https://github.com/dmitry-ai/harness/issues/1503
+	# @used-by :meth:`Df.Harness.Gate.LiteralUnicodeFixer.LiteralUnicodeFixer.fix_source()`
 	# @used-by :meth:`LiteralUnicodeRefactorSpecification.classify_pure_refactor()`
 	# @used-by tests/201–220/214.py::T214::t2
 	# @used-by tests/201–220/214.py::T214::t3

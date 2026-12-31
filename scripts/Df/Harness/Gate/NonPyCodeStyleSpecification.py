@@ -152,6 +152,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Gate.LiteralUnicodeFixer.LiteralUnicodeFixer.__walk_dir()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.__read_staged_code_text()`
 	# @used-by :meth:`Df.Harness.Tdd.MagentoDiffClassifier.MagentoDiffClassifier.classify()`

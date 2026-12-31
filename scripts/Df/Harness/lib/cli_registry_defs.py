@@ -32,6 +32,9 @@ IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 # https://github.com/dmitry-ai/harness/issues/1416
 JOURNAL_COMMANDS = frozenset({'journal-read', 'journal-resolve'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
+# 2026-12-31
+# "Add unicode-literal-fix CLI via LiteralUnicodeFixer": https://github.com/dmitry-ai/harness/issues/1506
+LITERAL_UNICODE_COMMANDS = frozenset({'unicode-literal-fix'})
 # 2026-12-29
 # "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 # https://github.com/dmitry-ai/harness/issues/1247
@@ -56,7 +59,8 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # https://github.com/dmitry-ai/harness/issues/1416
 # 2026-12-31
 # "Add lazy atomicity-audit CLI via AtomicityAuditCli": https://github.com/dmitry-ai/harness/issues/1482
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# "Add unicode-literal-fix CLI via LiteralUnicodeFixer": https://github.com/dmitry-ai/harness/issues/1506
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -162,7 +166,9 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-31
 	# "Add lazy atomicity-audit CLI via AtomicityAuditCli":
 	# https://github.com/dmitry-ai/harness/issues/1482
-	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'idea', 'journal', 'lite', 'member_order', 'waf') if None is group else (group,)
+	# "Add unicode-literal-fix CLI via LiteralUnicodeFixer":
+	# https://github.com/dmitry-ai/harness/issues/1506
+	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -192,7 +198,9 @@ def _register_cli_group(g: str) -> None:
 	# 2026-12-31
 	# "Add lazy atomicity-audit CLI via AtomicityAuditCli":
 	# https://github.com/dmitry-ai/harness/issues/1482
-	elif g in ('atomicity', 'browser_interact', 'member_order', 'waf'):
+	# "Add unicode-literal-fix CLI via LiteralUnicodeFixer":
+	# https://github.com/dmitry-ai/harness/issues/1506
+	elif g in ('atomicity', 'browser_interact', 'literal_unicode', 'member_order', 'waf'):
 		# 2026-12-30
 		# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 		# https://github.com/dmitry-ai/harness/issues/1325
@@ -225,6 +233,12 @@ def _register_tool_group(g: str) -> None:
 	elif 'browser_interact' == g:
 		from Df.Harness.Text.Browser.BrowserInteractor import BrowserInteractor
 		BrowserInteractor.register_commands(dfh_register_command)
+	# 2026-12-31
+	# "Add unicode-literal-fix CLI via LiteralUnicodeFixer":
+	# https://github.com/dmitry-ai/harness/issues/1506
+	elif 'literal_unicode' == g:
+		from Df.Harness.Gate.LiteralUnicodeFixer import LiteralUnicodeFixer
+		LiteralUnicodeFixer.register_commands(dfh_register_command)
 	elif 'member_order' == g:
 		from Df.Harness.Gate.PythonMemberOrderFixer import PythonMemberOrderFixer
 		PythonMemberOrderFixer.register_commands(dfh_register_command)
@@ -393,6 +407,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/201–220/203.py::T203::t5
 # @used-by tests/201–220/207.py::T207::t1
 # @used-by tests/201–220/207.py::T207::t3
+# @used-by tests/201–220/215.py::T215::t1
 # @used-by tests/41–60/59.py::T59::t6
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8
