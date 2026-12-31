@@ -473,6 +473,7 @@ class AspectCatalog:
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/21–40/26.py
+	# @used-by tests/21–40/31.py
 	# @used-by tests/21–40/37.py
 	# @used-by tests/221–240/221.py
 	# @used-by tests/41–60/45.py

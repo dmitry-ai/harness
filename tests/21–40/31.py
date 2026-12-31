@@ -9,15 +9,22 @@ from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Arch.SingleClassModuleSpecification import SingleClassModuleSpecification
 from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 from Df.Harness.Arch.WorktreePivotResetter import WorktreePivotResetter
+# 2026-12-31
+# "Eliminate cold StagedGates import latency in T31": https://github.com/dmitry-ai/harness/issues/1597
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.StagedGates import StagedGates
 from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 from Df.Harness.lib.code_size_ops import dfh_build_ast_module_manifest
 import tempfile
 import unittest
 # 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 class T31(unittest.TestCase):
+	# 2026-12-31
+	# "Eliminate cold StagedGates import latency in T31": https://github.com/dmitry-ai/harness/issues/1597
+	_WARM = (StagedGates, AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS))
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
