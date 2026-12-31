@@ -27,6 +27,10 @@ from Df.Harness.lib.cli_registry_defs import dfh_add_registered_parsers
 from agent_tools.worktree_flow import dispatch_worktree_land
 import argparse
 import atexit
+# 2026-12-31
+# "Attach incremental turn-hygiene preflight summary in WorktreeLander":
+# https://github.com/dmitry-ai/harness/issues/1559
+import json
 import os
 import shutil
 import tempfile
@@ -223,9 +227,29 @@ class T208(unittest.TestCase):
 			r_imp = dispatch_worktree_land(SimpleNamespace(**{**base, 'batch': False, 'worktree': [w1, w2]}))
 		self.assertTrue(r_exp['valid'] and r_imp['valid'] and [[w1, w2], [w1, w2]] == seen)
 	# 2026-12-31
+	# "Attach incremental turn-hygiene preflight summary in WorktreeLander":
+	# https://github.com/dmitry-ai/harness/issues/1559
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		repo = self._make_harness_repo('t11')
+		wt, tdir = (self._TMP / 't11_wt', repo / 'ꘖ/data/turns')
+		wt.mkdir(parents=True, exist_ok=True)
+		tdir.mkdir(parents=True, exist_ok=True)
+		tk = LandingTicket(actor_conversation_id='', branch='task/t11', conversation_id='c11', created_at='2026-12-31T00:00:00+00:00', head_sha='1' * 40, options={}, owner='t', pid=1, platform='antigravity', repo=str(repo), status='queued', ticket_id='tk-11', turn_key='tk11', worktree_path=str(wt))
+		(tdir / 'tk11.json').write_text(json.dumps({'issue_first_check': {'verified': True, 'violations': []}, 'tdd_check': {'verified': True, 'violations': []}}), encoding='utf-8')
+		ok_m = {'head': '1' * 40, 'landed': True, 'removed': True, 'test_result': {'ok': True, 'total_tests': 1}, 'valid': True}
+		cfg = {'cleanup_fn': None, 'git_exec_fn': None, 'health_fn': None, 'no_tests_reason': None, 'polyglot_test_fn': None, 'post_merge_fn': None, 'promote_snapshot': False, 'push': False, 'remove': True, 'run_tests': False, 'snapshot_store': None, 'tag': False, 'target_branch': 'main', 'workers': 1}
+		with patch.object(LandTimeoutEscalationSpecification, 'run_guarded', side_effect=lambda *_a, **kw: kw['run_fn']()), patch.object(RepoGate, 'git', return_value=b''), patch.object(MainGeneratedManifestCleaner, 'clean_dirty_generated', return_value=[]), patch.object(DirtyMainChecker, 'find_blocking', return_value=[]), patch.object(WorktreeRebaseVerifier, 'verify', return_value=(None, 0, None, None)), patch.object(WorktreeMerger, 'merge', side_effect=lambda: dict(ok_m)), patch('Df.Harness.Git.WorktreeLander.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir), patch('Df.Harness.Git.WorktreeLander.ExecutionReceiptRepository.record', return_value={}), patch('Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.mirror_landing'):
+			r_ok = WorktreeLander.land_single_under_lease(repo, tk, cfg)
+			(tdir / 'tk11.json').write_text(json.dumps({'issue_first_check': {'verified': False, 'violations': ['missing parent']}, 'tdd_check': {'verified': False, 'violations': ['missing red']}}), encoding='utf-8')
+			r_warn = WorktreeLander.land_single_under_lease(repo, tk, cfg)
+		self.assertTrue(r_ok['turn_hygiene_preflight']['clean'] and r_ok['turn_hygiene_preflight']['worktree_cleaned'])
+		self.assertTrue((not r_warn['turn_hygiene_preflight']['clean']) and (not r_warn['turn_hygiene_preflight']['issue_first_ok']) and (not r_warn['turn_hygiene_preflight']['tdd_ok']) and 2 == len(r_warn['turn_hygiene_preflight']['warnings']))
+	# 2026-12-31
 	# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
 	# https://github.com/dmitry-ai/harness/issues/1490
 	# @used-by :meth:`T208.t1()`
+	# @used-by :meth:`T208.t11()`
 	# @used-by :meth:`T208.t2()`
 	# @used-by :meth:`T208.t3()`
 	# @used-by :meth:`T208.t4()`

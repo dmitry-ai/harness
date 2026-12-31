@@ -5,6 +5,10 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Attach incremental turn-hygiene preflight summary in WorktreeLander":
+# https://github.com/dmitry-ai/harness/issues/1559
+import json
 import os
 import time
 # 2026-12-29
@@ -199,6 +203,22 @@ class WorktreeLander:
 		wait_s = max(0.0, float(shell_b if None is not shell_b else cfg.get('wait_timeout', 600.0)))
 		now_v = clk.monotonic() if None is not clk else time.monotonic()
 		return {'cfg': cfg, 'clk': clk, 'deadline': now_v + wait_s, 'last_ep': int(lease_mgr.status()['queue_epoch']), 'lease_mgr': lease_mgr, 'poll_s': max(0.01, float(cfg.get('poll_interval', 0.5))), 'shell_b': shell_b, 'wait_s': wait_s}
+	# 2026-12-31
+	# "Attach incremental turn-hygiene preflight summary in WorktreeLander":
+	# https://github.com/dmitry-ai/harness/issues/1559
+	# @used-by :meth:`WorktreeLander.__turn_hygiene_preflight()`
+	@staticmethod
+	def __load_turn_state_safe(tdir: Path | None, tk_id: str) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if None is not tdir and tk_id:
+			sf = tdir / f'{tk_id}.json'
+			if sf.is_file() and (not sf.is_symlink()):
+				try:
+					raw = json.loads(sf.read_text(encoding='utf-8'))
+					r = raw if isinstance(raw, dict) else None
+				except (OSError, ValueError):
+					r = None
+		return r
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
@@ -247,6 +267,25 @@ class WorktreeLander:
 		except TimeoutError:
 			r = None
 		return r
+	# 2026-12-31
+	# "Attach incremental turn-hygiene preflight summary in WorktreeLander":
+	# https://github.com/dmitry-ai/harness/issues/1559
+	# @used-by :meth:`WorktreeLander.land_single_under_lease()`
+	@staticmethod
+	def __turn_hygiene_preflight(main_repo: Path, wt_path: Path, ticket: LandingTicket, res: dict) -> dict[str, Any]:
+		cleaned = bool(res.get('removed')) or (not wt_path.exists())
+		tdir = ExecutionReceiptRepository.resolve_turns_dir(wt_path) or ExecutionReceiptRepository.resolve_turns_dir(main_repo)
+		st = WorktreeLander.__load_turn_state_safe(tdir, str(ticket.turn_key or '').strip()) or {}
+		ifc, tc = (st.get('issue_first_check') or {}, st.get('tdd_check') or {})
+		if_ok, tdd_ok = (False is not ifc.get('verified', True), False is not tc.get('verified', True))
+		warns: list[str] = []
+		if not if_ok:
+			warns.append(f"issue_first: {'; '.join((str(v) for v in (ifc.get('violations') or ())[:2])) or 'unverified'}")
+		if not tdd_ok:
+			warns.append(f"tdd: {'; '.join((str(v) for v in (tc.get('violations') or ())[:2])) or 'unverified'}")
+		if not cleaned:
+			warns.append(f'worktree_cleanup: {wt_path.name} still exists on disk')
+		return {'clean': not warns, 'issue_first_ok': if_ok, 'tdd_ok': tdd_ok, 'warnings': warns, 'worktree_cleaned': cleaned}
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
@@ -269,6 +308,7 @@ class WorktreeLander:
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_single_land()`
+	# @used-by tests/201–220/208.py::T208::t11
 	# @used-by tests/201–220/208.py::T208::t6
 	@classmethod
 	def land_single_under_lease(cls, main_repo: Path, ticket: LandingTicket, cfg: Mapping[str, Any]) -> dict:
@@ -280,6 +320,11 @@ class WorktreeLander:
 		res = cls.__annotate(raw, land_mode='cooperative_batch', optimistic_retries=0, total_test_runs=int(raw.get('test_runs') or 0))
 		res['ticket_id'] = ticket.ticket_id
 		lander.__record_land_receipt(res, started_ts=started_ts, ticket=ticket)
+		# 2026-12-31
+		# "Attach incremental turn-hygiene preflight summary in WorktreeLander":
+		# https://github.com/dmitry-ai/harness/issues/1559
+		if res.get('valid') and res.get('landed'):
+			res['turn_hygiene_preflight'] = cls.__turn_hygiene_preflight(main_repo, wt_p, ticket, res)
 		return res
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
