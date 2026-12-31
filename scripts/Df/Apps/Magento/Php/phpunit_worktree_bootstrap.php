@@ -191,6 +191,13 @@
 		if ($override && '' !== $mRoot) {
 			$markAutoloadFiles($mRoot, $pkg, $norm);
 		}
+		# 2026-12-31
+		# "Define BP constant in phpunit_worktree_bootstrap.php":
+		# https://github.com/dmitry-ai/harness/issues/1477
+		# @used-by scripts/Df/Apps/Magento/Php/Test/PhpUnitBootstrap.php
+		if ('' !== $mRoot && !defined('BP')) {
+			define('BP', $mRoot);
+		}
 		$loader = ('' !== $mRoot && is_file("$mRoot/vendor/autoload.php")) ? (require "$mRoot/vendor/autoload.php") : null;
 		if ($override) {
 			$registerPsr4($loader, ['mf' => $mf, 'pkg' => $pkg, 'wtRoot' => $wtRoot], $norm);

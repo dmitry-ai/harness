@@ -219,6 +219,10 @@ class T92(unittest.TestCase):
 			imp_tf.write_text('<?php\nuse Acme\\Demo\\Model\\Foo;\n', encoding='utf-8')
 			boot1, env1 = PhpUnitWorktreeBootstrap.resolve_bootstrap(imp_tf, store, {})
 			self.assertTrue(None is not boot1 and boot1.is_file() and 'phpunit_worktree_bootstrap.php' == boot1.name)
+			# 2026-12-31
+			# "Define BP constant in phpunit_worktree_bootstrap.php":
+			# https://github.com/dmitry-ai/harness/issues/1477
+			self.assertTrue((boot1.parent / 'Test/PhpUnitBootstrap.php').is_file() and 'Df.Apps.Magento.Php.phpunit_worktree_bootstrap' == '.'.join(boot1.relative_to(self._WT / 'scripts').with_suffix('').parts))
 			self.assertEqual({'DF_PHPUNIT_MAGENTO_ROOT': str(store), 'DF_PHPUNIT_TARGET_FILE': str(imp_tf)}, env1)
 			m_root = PhpUnitWorktreeBootstrap.resolve_magento_root(imp_tf, None, ('vendor/bin/phpunit',))
 			self.assertEqual(store, m_root)
