@@ -49,7 +49,8 @@ def ensure_repo_hooks(root: Path) -> Path | None:
 def git(root: Path, *args) -> bytes:
 	return GitRepoGate(root).git(*args)
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__policy_root_env()`
-# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__run_main()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_guarded_worktree_remove()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__run_system_git()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 def is_agent_git_context(env: dict[str, str] | None=None, *, ancestor_names: list[str] | tuple[str, ...] | None=None) -> bool:
 	return AgentContextDetector(env, ancestor_names=ancestor_names).detect()
@@ -68,6 +69,7 @@ def remove_isolated_worktree(root: Path, wt_dir: Path) -> None:
 	WorktreeCommitTransaction(GitRepoGate(root, strict=True)).remove(wt_dir)
 # @used-by :func:`run_git_hook()`
 # @used-by :func:`verify_git_write_invocation()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_guarded_worktree_remove()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_commit_command()`

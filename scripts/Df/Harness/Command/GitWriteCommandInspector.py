@@ -247,6 +247,7 @@ class GitWriteCommandInspector:
 		if (not r) and lows[0] in cls.__ENV_SETTER_CMDS:
 			r = any((key == w or w.startswith(f'{key}=') or f'env:{key}' == w or f'$env:{key}' == w for w in lows[1:]))
 		return r
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_guarded_worktree_remove()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	@classmethod
 	def expand_attached_global_opts(cls, argv: list[str] | tuple[str, ...]) -> list[str]:
@@ -336,6 +337,7 @@ class GitWriteCommandInspector:
 				tokens = tokens[1:]
 		return tokens
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__prepare()`
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_guarded_worktree_remove()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__extract_git_repo()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__git_subcommand()`
