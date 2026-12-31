@@ -263,6 +263,24 @@ class T66(unittest.TestCase):
 			spec = LandedRepoResolutionSpecification.for_turns([tdir], self._CID, lambda p: str(p).lower())
 			self.assertTrue(spec.is_entry_resolved(entries['cmd:exe:gh:x'], ExecutionReceiptRepository.parse_iso_ts('2026-12-30T11:04:10+00:00')))
 			self.assertEqual(['cmd:exe:curl:x'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk66', conversation_id=self._CID)])
+	# 2026-12-31
+	# "Resolve nested-repo landings for superseded cleanups in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1518
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root = self._tmp_root('t16')
+		tdir, ws, sib = (root / 'ꘖ/data/turns', root / 'ws', root / 'ws2')
+		tdir.mkdir(parents=True, exist_ok=True)
+		nested, wt_m, wt_l = (ws / 'Ⰿ/≻/♕/⛯', ws / 'ꘖ/data/worktrees/w_meta', ws / 'ꘖ/data/worktrees/w_late')
+		entries = {'file:m': {'denied_at': '2026-12-31T10:00:00+00:00', 'gate_name': 'EXEC-5-ISSUE-FIRST-GATE', 'repo_root': wt_m.as_posix(), 'resolved': False, 'target_display': 'm', 'target_key': 'file:m', 'tool_name': 'write_file'}, 'file:l': {'denied_at': '2026-12-31T10:06:30+00:00', 'gate_name': 'EXEC-5-ISSUE-FIRST-GATE', 'repo_root': wt_l.as_posix(), 'resolved': False, 'target_display': 'l', 'target_key': 'file:l', 'tool_name': 'write_file'}}
+		UnresolvedActionLedger.ledger_path(tdir, 'tk66').write_text(json.dumps({'conversation_id': self._CID, 'entries': entries, 'turn_key': 'tk66'}), encoding='utf-8')
+		rec_p = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
+		base_recs = [{'branch': 'task/w_meta', 'conversation_id': self._CID, 'kind': 'worktree_cleanup', 'main_repo': ws.as_posix(), 'ok': True, 'ts': '2026-12-31T10:01:00+00:00', 'worktree_path': wt_m.as_posix()}, {'branch': 'task/w_late', 'conversation_id': self._CID, 'kind': 'worktree_cleanup', 'main_repo': ws.as_posix(), 'ok': True, 'ts': '2026-12-31T10:07:00+00:00', 'worktree_path': wt_l.as_posix()}, {'branch': 'task/s', 'conversation_id': self._CID, 'kind': 'worktree_land', 'main_repo': sib.as_posix(), 'ok': True, 'ts': '2026-12-31T10:05:00+00:00', 'worktree_path': (sib / 'ꘖ/data/worktrees/s').as_posix()}]
+		rec_p.write_text('\n'.join((json.dumps(r) for r in base_recs)) + '\n', encoding='utf-8')
+		with patch.object(ExecutionReceiptRepository, 'resolve_turns_dir', return_value=tdir):
+			self.assertEqual(['file:l', 'file:m'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk66', conversation_id=self._CID)])
+			rec_p.write_text(rec_p.read_text(encoding='utf-8') + json.dumps({'branch': 'task/c', 'conversation_id': self._CID, 'kind': 'worktree_land', 'main_repo': nested.as_posix(), 'ok': True, 'ts': '2026-12-31T10:06:00+00:00', 'worktree_path': (ws / 'ꘖ/data/worktrees/c').as_posix()}) + '\n', encoding='utf-8')
+			self.assertEqual(['file:l'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk66', conversation_id=self._CID)])
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :meth:`T66.t1()`
 	# @used-by :meth:`T66.t10()`
@@ -333,6 +351,7 @@ class T66(unittest.TestCase):
 	# @used-by :meth:`T66.t13()`
 	# @used-by :meth:`T66.t14()`
 	# @used-by :meth:`T66.t15()`
+	# @used-by :meth:`T66.t16()`
 	# @used-by :meth:`T66.t2()`
 	# @used-by :meth:`T66.t3()`
 	# @used-by :meth:`T66.t4()`

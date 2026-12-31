@@ -185,10 +185,15 @@ class LandedRepoResolutionSpecification:
 	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
 	# https://github.com/dmitry-ai/harness/issues/1176
 	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
-	@staticmethod
-	def __apply_superseded_cleanups(times: dict[str, float], cleanups: Sequence[tuple[str, str, float]]) -> None:
+	@classmethod
+	def __apply_superseded_cleanups(cls, times: dict[str, float], cleanups: Sequence[tuple[str, str, float]]) -> None:
+		# 2026-12-31
+		# "Resolve nested-repo landings for superseded cleanups in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1518
+		repos = {k: ts for k, ts in times.items() if not cls.__is_worktree_path(k)}
 		for m_key, w_key, c_ts in cleanups:
-			land_ts = times.get(m_key)
+			m_pref = f'{m_key}/'
+			land_ts = max((ts for k, ts in repos.items() if k == m_key or k.startswith(m_pref)), default=None) if m_key else None
 			if None is not land_ts and land_ts >= c_ts:
 				times[w_key] = max(times.get(w_key, -1.0), c_ts)
 	# 2026-12-28
@@ -248,6 +253,7 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`LandedRepoResolutionSpecification.__apply_superseded_cleanups()`
 	# @used-by :meth:`LandedRepoResolutionSpecification.__matches_landed_path()`
 	@staticmethod
 	def __is_worktree_path(path_str: str) -> bool:
