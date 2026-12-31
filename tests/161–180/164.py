@@ -27,6 +27,10 @@ from Df.Harness.lib import text_review as _tr
 from Df.Harness.lib.request_binding import dfh_text_project_id
 from agent_tools import metrics as _m
 from agent_tools.gates import review_prompt as _rp
+# 2026-12-31
+# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+# https://github.com/dmitry-ai/harness/issues/1488
+import atexit
 import importlib
 import json
 import tempfile
@@ -35,85 +39,99 @@ _WARM = (importlib.import_module('Df.Harness.Workflow.HealthAuditor'), importlib
 # 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 # https://github.com/dmitry-ai/harness/issues/1317
 class T164(unittest.TestCase):
+	# 2026-12-31
+	# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+	# https://github.com/dmitry-ai/harness/issues/1488
+	_TMP: Path | None = None
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			pkg_rel, state = T164._seed_pkg_and_prior(root)
-			with patch.object(HashCollector, 'collect', return_value={}), patch.object(Classifier, 'classify', return_value={'risk': 'routine'}):
-				with self.assertRaises(ValueError) as ctx:
-					PackageReader(root, pkg_rel, state=state, analysis_fn=lambda _r: {'claims': []}).read_package()
-			self.assertNotIn('two independent A.A', str(ctx.exception))
-			self.assertIn('independent A.A falsifier', str(ctx.exception))
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root = self._tmp_root('t1')
+		pkg_rel, state = T164._seed_pkg_and_prior(root)
+		with patch.object(HashCollector, 'collect', return_value={}), patch.object(Classifier, 'classify', return_value={'risk': 'routine'}):
+			with self.assertRaises(ValueError) as ctx:
+				PackageReader(root, pkg_rel, state=state, analysis_fn=lambda _r: {'claims': []}).read_package()
+		self.assertNotIn('two independent A.A', str(ctx.exception))
+		self.assertIn('independent A.A falsifier', str(ctx.exception))
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			state = {'job_id': 'j1', 'questions': {}, 'requests': [], 'reviews': [], 'stages': {}}
-			with patch.object(QuestionRegistry, 'current', return_value=True):
-				with self.assertRaises(ValueError) as ctx:
-					ReviewAuthorizer(root, state, analysis_fn=lambda _r: {}, check_project_fn=lambda _r, **_k: {'valid': True}).authorize()
-			self.assertNotIn('two independent reviewers', str(ctx.exception))
-			self.assertIn('independent adversarial falsifier', str(ctx.exception))
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root = self._tmp_root('t2')
+		state = {'job_id': 'j1', 'questions': {}, 'requests': [], 'reviews': [], 'stages': {}}
+		with patch.object(QuestionRegistry, 'current', return_value=True):
+			with self.assertRaises(ValueError) as ctx:
+				ReviewAuthorizer(root, state, analysis_fn=lambda _r: {}, check_project_fn=lambda _r, **_k: {'valid': True}).authorize()
+		self.assertNotIn('two independent reviewers', str(ctx.exception))
+		self.assertIn('independent adversarial falsifier', str(ctx.exception))
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, reqs = (Path(td).resolve(), [{'id': 'q1', 'text': 'Audit'}])
-			pkg = {'evidence_inputs': {}, 'kb_inputs': {}, 'operation': 'op-42', 'requests': reqs, 'response': {'sha256': 'r-sha'}, 'risk': 'significant', 'subject_sha256': 's-sha'}
-			prep = {'authored_rel': 'a.txt', 'data': {'result': 'approved', 'review_mode': 'falsifier'}, 'independent': True, 'native': {'model_verification': 'verified'}, 'package': pkg, 'package_path': 'p.json', 'package_sha': 'p-sha', 'proof_paths': [], 'report_rel': 'r.json', 'review_id': 'rev-1', 'root': root}
-			captured: dict = {'reviews': []}
-			fake_su = lambda _r, _m, fn: SimpleNamespace(update=lambda: (fn(captured) or captured))
-			with patch.object(VerdictPreparer, 'prepare', return_value=prep), patch.object(HashCollector, 'collect', return_value={}), patch.object(HashCollector, 'utc_now', return_value='2026-12-30T00:00:00Z'), patch.object(_su, 'StateUpdater', side_effect=fake_su):
-				VerdictRecorder(root, 'r.json', parent_id='p1', reviewer_id='rev-1', package_reader=lambda *_a, **_k: pkg).record()
-			self.assertEqual('op-42', captured['reviews'][0].get('operation'))
-			self.assertEqual(reqs, captured['reviews'][0].get('requests'))
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root, reqs = (self._tmp_root('t3'), [{'id': 'q1', 'text': 'Audit'}])
+		pkg = {'evidence_inputs': {}, 'kb_inputs': {}, 'operation': 'op-42', 'requests': reqs, 'response': {'sha256': 'r-sha'}, 'risk': 'significant', 'subject_sha256': 's-sha'}
+		prep = {'authored_rel': 'a.txt', 'data': {'result': 'approved', 'review_mode': 'falsifier'}, 'independent': True, 'native': {'model_verification': 'verified'}, 'package': pkg, 'package_path': 'p.json', 'package_sha': 'p-sha', 'proof_paths': [], 'report_rel': 'r.json', 'review_id': 'rev-1', 'root': root}
+		captured: dict = {'reviews': []}
+		fake_su = lambda _r, _m, fn: SimpleNamespace(update=lambda: (fn(captured) or captured))
+		with patch.object(VerdictPreparer, 'prepare', return_value=prep), patch.object(HashCollector, 'collect', return_value={}), patch.object(HashCollector, 'utc_now', return_value='2026-12-30T00:00:00Z'), patch.object(_su, 'StateUpdater', side_effect=fake_su):
+			VerdictRecorder(root, 'r.json', parent_id='p1', reviewer_id='rev-1', package_reader=lambda *_a, **_k: pkg).record()
+		self.assertEqual('op-42', captured['reviews'][0].get('operation'))
+		self.assertEqual(reqs, captured['reviews'][0].get('requests'))
 	# 2026-12-30 "Accept fenced canonical JSON equivalence in NativeProofVerifier":
 	# https://github.com/dmitry-ai/harness/issues/1335
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			(root / 'n.json').write_text(json.dumps({'ok': True}), encoding='utf-8')
-			(root / 'a.json').write_text('{"result": "approved", "summary": "ok"}', encoding='utf-8')
-			fenced = '```json\n{"summary":"ok","result":"approved"}\n```'
-			tampered = '```json\n{"summary":"changed","result":"approved"}\n```'
-			entry = {'authored_response': 'a.json', 'native_evidence': 'n.json', 'package': 'p-inputs.json'}
-			with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': df_sha256(fenced.encode('utf-8'))}):
-				obs = NativeProofVerifier(root, entry).verify()
-			self.assertEqual(fenced, obs['final_response'])
-			with patch.object(_m, 'verify_native_proof', return_value={'final_response': tampered, 'final_response_sha256': df_sha256(tampered.encode('utf-8'))}):
-				with self.assertRaises(ValueError):
-					NativeProofVerifier(root, entry).verify()
-			with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': '0' * 64}):
-				with self.assertRaises(ValueError):
-					NativeProofVerifier(root, entry).verify()
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root = self._tmp_root('t4')
+		(root / 'n.json').write_text(json.dumps({'ok': True}), encoding='utf-8')
+		(root / 'a.json').write_text('{"result": "approved", "summary": "ok"}', encoding='utf-8')
+		fenced = '```json\n{"summary":"ok","result":"approved"}\n```'
+		tampered = '```json\n{"summary":"changed","result":"approved"}\n```'
+		entry = {'authored_response': 'a.json', 'native_evidence': 'n.json', 'package': 'p-inputs.json'}
+		with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': df_sha256(fenced.encode('utf-8'))}):
+			obs = NativeProofVerifier(root, entry).verify()
+		self.assertEqual(fenced, obs['final_response'])
+		with patch.object(_m, 'verify_native_proof', return_value={'final_response': tampered, 'final_response_sha256': df_sha256(tampered.encode('utf-8'))}):
+			with self.assertRaises(ValueError):
+				NativeProofVerifier(root, entry).verify()
+		with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': '0' * 64}):
+			with self.assertRaises(ValueError):
+				NativeProofVerifier(root, entry).verify()
 	# 2026-12-30
 	# "Enforce upwork-aa cross-platform read-only isolation in ReviewerIsolationPreToolGate":
 	# https://github.com/dmitry-ai/harness/issues/1340
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			daily = Path(td).resolve() / 'daily'
-			proj_a, proj_b = (daily / 'proj_a', daily / 'proj_b')
-			tdir = proj_a / 'ꘖ/data/turns'
-			tdir.mkdir(parents=True)
-			(proj_b / 'ꘖ').mkdir(parents=True)
-			(proj_a / 'ok.md').write_text('ok', encoding='utf-8')
-			(proj_b / 'secret.md').write_text('sib', encoding='utf-8')
-			cid = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-			(tdir / f'{cid}-active-context.json').write_text(json.dumps({'agent': 'upwork-aa', 'canon_root': str(proj_a), 'conversation_id': cid, 'role': 'child'}), encoding='utf-8')
-			gate, pay = (ReviewerIsolationPreToolGate(), {'conversationId': cid, 'cwd': str(proj_a)})
-			self.assertTrue(all((None is not gate.check(t, {}, pay) for t in ('apply_patch', 'edit', 'patch', 'write'))))
-			self.assertTrue(all((None is not gate.check(t, {'command': 'echo hi > out.txt'}, pay) for t in ('bash', 'exec_command', 'shell_command'))))
-			self.assertIsNotNone(gate.check('read', {'filePath': str(proj_b / 'secret.md')}, pay))
-			self.assertIsNotNone(gate.check('view_file', {'file_path': str(proj_b / 'secret.md')}, pay))
-			self.assertIsNone(gate.check('read', {'filePath': str(proj_a / 'ok.md')}, pay))
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		daily = self._tmp_root('t5') / 'daily'
+		proj_a, proj_b = (daily / 'proj_a', daily / 'proj_b')
+		tdir = proj_a / 'ꘖ/data/turns'
+		tdir.mkdir(parents=True)
+		(proj_b / 'ꘖ').mkdir(parents=True)
+		(proj_a / 'ok.md').write_text('ok', encoding='utf-8')
+		(proj_b / 'secret.md').write_text('sib', encoding='utf-8')
+		cid = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+		(tdir / f'{cid}-active-context.json').write_text(json.dumps({'agent': 'upwork-aa', 'canon_root': str(proj_a), 'conversation_id': cid, 'role': 'child'}), encoding='utf-8')
+		gate, pay = (ReviewerIsolationPreToolGate(), {'conversationId': cid, 'cwd': str(proj_a)})
+		self.assertTrue(all((None is not gate.check(t, {}, pay) for t in ('apply_patch', 'edit', 'patch', 'write'))))
+		self.assertTrue(all((None is not gate.check(t, {'command': 'echo hi > out.txt'}, pay) for t in ('bash', 'exec_command', 'shell_command'))))
+		self.assertIsNotNone(gate.check('read', {'filePath': str(proj_b / 'secret.md')}, pay))
+		self.assertIsNotNone(gate.check('view_file', {'file_path': str(proj_b / 'secret.md')}, pay))
+		self.assertIsNone(gate.check('read', {'filePath': str(proj_a / 'ok.md')}, pay))
 	# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
 	# https://github.com/dmitry-ai/harness/issues/1341
 	# @used-by :mod:`unittest`
@@ -133,57 +151,63 @@ class T164(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1343
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, op, checked = T164._seed_text_env(Path(td).resolve(), with_prior=True)
-			with patch.object(Workspace, 'refresh_check', return_value=(checked, '[bad](https://example.com/a%20b)')), patch.object(Workspace, 'operation', return_value=(op, {})):
-				with self.assertRaises(ValueError) as ctx_bad:
-					ReviewPreparer(root, 'chk-1', 'p1').prepare()
-			self.assertIn('%20', str(ctx_bad.exception))
-			with patch.object(Workspace, 'refresh_check', return_value=(checked, '[ok](https://example.com/clean)')), patch.object(Workspace, 'operation', return_value=(op, {})):
-				res = ReviewPreparer(root, 'chk-1', 'p1').prepare()
-			self.assertEqual(1, res['required_independent_reviewers'])
-			self.assertEqual('significant', res['risk'])
-			self.assertEqual({'links_checked': True}, res.get('tier0_preflight'))
-			self.assertIn('falsifier', _tr.dfh_text_report_contract()['instruction'].lower())
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root, op, checked = T164._seed_text_env(self._tmp_root('t7'), with_prior=True)
+		with patch.object(Workspace, 'refresh_check', return_value=(checked, '[bad](https://example.com/a%20b)')), patch.object(Workspace, 'operation', return_value=(op, {})):
+			with self.assertRaises(ValueError) as ctx_bad:
+				ReviewPreparer(root, 'chk-1', 'p1').prepare()
+		self.assertIn('%20', str(ctx_bad.exception))
+		with patch.object(Workspace, 'refresh_check', return_value=(checked, '[ok](https://example.com/clean)')), patch.object(Workspace, 'operation', return_value=(op, {})):
+			res = ReviewPreparer(root, 'chk-1', 'p1').prepare()
+		self.assertEqual(1, res['required_independent_reviewers'])
+		self.assertEqual('significant', res['risk'])
+		self.assertEqual({'links_checked': True}, res.get('tier0_preflight'))
+		self.assertIn('falsifier', _tr.dfh_text_report_contract()['instruction'].lower())
 	# 2026-12-30
 	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
 	# https://github.com/dmitry-ai/harness/issues/1343
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, op, checked = T164._seed_text_env(Path(td).resolve(), with_prior=True)
-			with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
-				pkg = ReviewPreparer(root, 'chk-1', 'p1').prepare()
-				with self.assertRaises(ValueError) as ctx_a:
-					TextReviewAuthorizer(root, 'chk-1').authorize()
-			self.assertNotIn('need two reviewers', str(ctx_a.exception))
-			self.assertIn('falsifier', str(ctx_a.exception))
-			prep = {'authored_rel': 'a.txt', 'candidate': 'Clean.', 'data': {'result': 'approved', 'review_mode': 'falsifier'}, 'independent': True, 'native': {'model_verification': 'verified'}, 'package': pkg, 'package_path': pkg['package'], 'package_sha': pkg['package_sha256'], 'proof_paths': [], 'report_rel': 'r.json', 'review_id': 'rev-2'}
-			with patch('Df.Harness.Text.ReviewRecorder.prepare_verdict_record', return_value=prep), patch('Df.Harness.Text.ReviewRecorder.resolve_addressed_reviews', return_value=([], [])):
-				rec = ReviewRecorder(root, 'r.json', parent_id='p1', reviewer_id='rev-2', native_evidence='n.json').record()
-			self.assertEqual((op['id'], op['requests']), (rec.get('operation'), rec.get('requests')))
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root, op, checked = T164._seed_text_env(self._tmp_root('t8'), with_prior=True)
+		with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
+			pkg = ReviewPreparer(root, 'chk-1', 'p1').prepare()
+			with self.assertRaises(ValueError) as ctx_a:
+				TextReviewAuthorizer(root, 'chk-1').authorize()
+		self.assertNotIn('need two reviewers', str(ctx_a.exception))
+		self.assertIn('falsifier', str(ctx_a.exception))
+		prep = {'authored_rel': 'a.txt', 'candidate': 'Clean.', 'data': {'result': 'approved', 'review_mode': 'falsifier'}, 'independent': True, 'native': {'model_verification': 'verified'}, 'package': pkg, 'package_path': pkg['package'], 'package_sha': pkg['package_sha256'], 'proof_paths': [], 'report_rel': 'r.json', 'review_id': 'rev-2'}
+		with patch('Df.Harness.Text.ReviewRecorder.prepare_verdict_record', return_value=prep), patch('Df.Harness.Text.ReviewRecorder.resolve_addressed_reviews', return_value=([], [])):
+			rec = ReviewRecorder(root, 'r.json', parent_id='p1', reviewer_id='rev-2', native_evidence='n.json').record()
+		self.assertEqual((op['id'], op['requests']), (rec.get('operation'), rec.get('requests')))
 	# 2026-12-30
 	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
 	# https://github.com/dmitry-ai/harness/issues/1343
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, op, checked = T164._seed_text_env(Path(td).resolve(), with_prior=False)
-			with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
-				pkg = ReviewPreparer(root, 'chk-1', 'p1', {'risk': 'significant'}).prepare()
-				pkg_r = ReviewPreparer(root, 'chk-1', 'p1').prepare()
-			T164._seed_text_approval(root, pkg, ('rev-1', 'rev-2'))
-			ap1 = {'package': pkg['package'], 'package_sha256': pkg['package_sha256'], 'review_ids': ['id-rev-1'], 'risk': 'significant', 'subject_sha256': pkg['subject_sha256']}
-			ap2 = {**ap1, 'review_ids': ['id-rev-1', 'id-rev-2']}
-			self.assertEqual(1, len(ApprovalIntegrityChecker(root, ap1, require_live_proof=False).check()['reviews']))
-			self.assertEqual(2, len(ApprovalIntegrityChecker(root, ap2, require_live_proof=False).check()['reviews']))
-			with self.assertRaises(ValueError):
-				ApprovalIntegrityChecker(root, {**ap1, 'review_ids': []}, require_live_proof=False).check()
-			T164._write_prior_finding(root, op)
-			with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
-				with self.assertRaises(ValueError) as ctx_r:
-					ReviewPackageReader(root, pkg_r['package']).read()
-			self.assertIn('falsifier', str(ctx_r.exception))
+		# 2026-12-31
+		# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1488
+		root, op, checked = T164._seed_text_env(self._tmp_root('t9'), with_prior=False)
+		with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
+			pkg = ReviewPreparer(root, 'chk-1', 'p1', {'risk': 'significant'}).prepare()
+			pkg_r = ReviewPreparer(root, 'chk-1', 'p1').prepare()
+		T164._seed_text_approval(root, pkg, ('rev-1', 'rev-2'))
+		ap1 = {'package': pkg['package'], 'package_sha256': pkg['package_sha256'], 'review_ids': ['id-rev-1'], 'risk': 'significant', 'subject_sha256': pkg['subject_sha256']}
+		ap2 = {**ap1, 'review_ids': ['id-rev-1', 'id-rev-2']}
+		self.assertEqual(1, len(ApprovalIntegrityChecker(root, ap1, require_live_proof=False).check()['reviews']))
+		self.assertEqual(2, len(ApprovalIntegrityChecker(root, ap2, require_live_proof=False).check()['reviews']))
+		with self.assertRaises(ValueError):
+			ApprovalIntegrityChecker(root, {**ap1, 'review_ids': []}, require_live_proof=False).check()
+		T164._write_prior_finding(root, op)
+		with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
+			with self.assertRaises(ValueError) as ctx_r:
+				ReviewPackageReader(root, pkg_r['package']).read()
+		self.assertIn('falsifier', str(ctx_r.exception))
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :meth:`T164.t1()`
@@ -238,6 +262,26 @@ class T164(unittest.TestCase):
 		if with_prior:
 			T164._write_prior_finding(root, op)
 		return (root, op, checked)
+	# 2026-12-31
+	# "Reuse class-scoped TemporaryDirectory in T164 to eliminate per-test duration spikes":
+	# https://github.com/dmitry-ai/harness/issues/1488
+	# @used-by :meth:`T164.t1()`
+	# @used-by :meth:`T164.t2()`
+	# @used-by :meth:`T164.t3()`
+	# @used-by :meth:`T164.t4()`
+	# @used-by :meth:`T164.t5()`
+	# @used-by :meth:`T164.t7()`
+	# @used-by :meth:`T164.t8()`
+	# @used-by :meth:`T164.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._TMP:
+			td = tempfile.TemporaryDirectory()
+			atexit.register(td.cleanup)
+			cls._TMP = Path(td.name).resolve()
+		r = cls._TMP / name
+		r.mkdir(parents=True, exist_ok=True)
+		return r
 	# 2026-12-30
 	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
 	# https://github.com/dmitry-ai/harness/issues/1343
