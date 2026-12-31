@@ -18,6 +18,7 @@ class PathUriCodec:
 	# @used-by :func:`Df.Harness.lib.uri.dfh_local_uri_to_path()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_exec_cwd()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__uri_matches_target()`
+	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__normalize_cwd()`
 	@staticmethod
 	def local_uri_to_path(value: Any, *, require_absolute: bool=False) -> Path:
 		raw = os.fspath(value) if isinstance(value, os.PathLike) else value

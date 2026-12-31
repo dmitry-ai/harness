@@ -40,6 +40,7 @@ class ShellCallNormalizer:
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__run_chain()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__tool_matches()`
+	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_write_targets()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_issue_first_receipt()`
@@ -58,6 +59,7 @@ class ShellCallNormalizer:
 	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.record_stall_outcome()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.record_unresolved_action()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__run_chain()`
+	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_issue_first_receipt()`

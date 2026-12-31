@@ -11,6 +11,9 @@ class RulesServerGate:
 	# @used-by tests/201–220/219.py
 	# @used-by tests/201–220/219.py::T219::t4
 	# @used-by tests/201–220/219.py::T219::t5
+	# @used-by tests/201–220/220.py
+	# @used-by tests/201–220/220.py::T220::t4
+	# @used-by tests/201–220/220.py::T220::t5
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
@@ -101,6 +104,9 @@ class RulesServerGate:
 	# @used-by tests/201–220/219.py
 	# @used-by tests/201–220/219.py::T219::t4
 	# @used-by tests/201–220/219.py::T219::t5
+	# @used-by tests/201–220/220.py
+	# @used-by tests/201–220/220.py::T220::t4
+	# @used-by tests/201–220/220.py::T220::t5
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13

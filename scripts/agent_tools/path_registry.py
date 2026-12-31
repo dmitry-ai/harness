@@ -92,6 +92,7 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_indexed()`
 # @used-by tests/201–220/213.py
 # @used-by tests/201–220/219.py
+# @used-by tests/201–220/220.py
 # @used-by tests/21–40/34.py::T34::t1
 # @used-by tests/21–40/34.py::T34::t2
 # @used-by tests/21–40/34.py::T34::t3

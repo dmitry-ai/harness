@@ -6,5 +6,7 @@ NAME = TddPreToolGate.NAME
 PRIORITY = TddPreToolGate.PRIORITY
 TOOLS = TddPreToolGate.TOOLS
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
+# @used-by tests/201–220/220.py::T220::t1
+# @used-by tests/201–220/220.py::T220::t2
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	return TddPreToolGate().check(name, args, payload)

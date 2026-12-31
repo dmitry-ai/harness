@@ -4,6 +4,11 @@ from pathlib import Path
 from typing import Callable
 # 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2026-12-31
+# "Convert TddPreToolGate shell checks to deferred AdvisoryBus hints":
+# https://github.com/dmitry-ai/harness/issues/1528
+from Df.Harness.Codec.PathUriCodec import PathUriCodec
+from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.Evaluator import Evaluator
@@ -20,19 +25,24 @@ import difflib
 class Enforcement:
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
+	# @used-by tests/201–220/220.py::T220::t2
 	def __init__(self, *, event_extractor: Callable | None=None, diff_non_exec_fn: Callable | None=None) -> None:
 		self.__event_extractor, self.__diff_non_exec_fn = (event_extractor, diff_non_exec_fn)
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
+	# @used-by tests/201–220/220.py::T220::t2
 	def evaluate_pre_tool_use(self, name: str, args: dict, payload: dict) -> str | None:
 		r = None
 		if not ServiceExempt().is_exempt(name, args, payload):
-			cwd_raw = str(payload.get('cwd') or '').strip()
-			cwd = Path(cwd_raw).resolve() if cwd_raw else None
+			# 2026-12-31
+			# "Convert TddPreToolGate shell checks to deferred AdvisoryBus hints":
+			# https://github.com/dmitry-ai/harness/issues/1528
+			cwd = Enforcement.__normalize_cwd(str(payload.get('cwd') or '').strip())
 			if name in ('write_file', 'edit_file'):
 				r = self.__eval_pre_write(name, args, cwd, payload)
 			elif 'run_command' == name:
-				r = self.__eval_pre_run_command(str(args.get('CommandLine') or ''), cwd, payload)
+				exec_cwd = Enforcement.__resolve_exec_cwd(args, cwd)
+				r = self.__eval_pre_run_command(str(args.get('CommandLine') or ''), cwd, payload, exec_cwd=exec_cwd)
 		return r
 	# @used-by :meth:`Enforcement.__eval_pre_write()`
 	def __eval_pre_code_write(self, name: str, args: dict, target_path: Path, cls: str, cwd: Path | None, payload: dict) -> str | None:
@@ -51,9 +61,13 @@ class Enforcement:
 				r = Enforcement.__eval_pre_prod_write(target_path, sc_state)
 		return r
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
-	def __eval_pre_run_command(self, cmd: str, cwd: Path | None, payload: dict) -> str | None:
-		prod_targets = CommandInspector.shell_code_write_targets(cmd, cwd=cwd)
-		del_targets = CommandInspector.shell_test_delete_targets(cmd, cwd=cwd)
+	def __eval_pre_run_command(self, cmd: str, cwd: Path | None, payload: dict, *, exec_cwd: Path | None=None) -> str | None:
+		# 2026-12-31
+		# "Convert TddPreToolGate shell checks to deferred AdvisoryBus hints":
+		# https://github.com/dmitry-ai/harness/issues/1528
+		target_cwd = exec_cwd or cwd
+		prod_targets = CommandInspector.shell_code_write_targets(cmd, cwd=target_cwd)
+		del_targets = CommandInspector.shell_test_delete_targets(cmd, cwd=target_cwd)
 		if (not prod_targets) and (not del_targets):
 			r = None
 		else:
@@ -216,6 +230,20 @@ class Enforcement:
 			if fit_errs:
 				r = 'EXEC-2 TDD-ANTI-FITTING-GATE: Production code was already edited in this cycle; do not weaken or rewrite test assertions to fit the code! ' + '; '.join(fit_errs[:2])
 		return r
+	# 2026-12-31
+	# "Convert TddPreToolGate shell checks to deferred AdvisoryBus hints":
+	# https://github.com/dmitry-ai/harness/issues/1528
+	# @used-by :meth:`Enforcement.__resolve_exec_cwd()`
+	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
+	@staticmethod
+	def __normalize_cwd(raw: str, fallback: Path | None=None) -> Path | None:
+		r = fallback
+		val = str(raw or '').strip().strip('"\'')
+		if val:
+			uri_p = PathUriCodec.local_uri_to_path(val) if val.lower().startswith('file:') else None
+			cand = uri_p if None is not uri_p else HostPathNormalizer(val).normalize()
+			r = cand.resolve() if cand.is_absolute() else ((fallback / cand).resolve() if None is not fallback else cand.resolve())
+		return r
 	# @used-by :meth:`Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Enforcement.__eval_shell_test_deletes()`
 	@staticmethod
@@ -225,6 +253,14 @@ class Enforcement:
 		except ValueError:
 			r = target_path.name
 		return r
+	# 2026-12-31
+	# "Convert TddPreToolGate shell checks to deferred AdvisoryBus hints":
+	# https://github.com/dmitry-ai/harness/issues/1528
+	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
+	@staticmethod
+	def __resolve_exec_cwd(args: dict, fallback: Path | None) -> Path | None:
+		raw = next((str(args[k]).strip() for k in ('Cwd', 'DirectoryPath', 'cwd', 'workdir') if isinstance(args.get(k), str) and args[k].strip()), '')
+		return Enforcement.__normalize_cwd(raw, fallback) if raw else fallback
 	# @used-by :meth:`Enforcement.compute_edited_content()`
 	@staticmethod
 	def __resolve_new_text(name: str, args: dict, old_disk: str | None) -> str | None:
