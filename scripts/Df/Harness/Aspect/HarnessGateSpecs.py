@@ -79,6 +79,9 @@ class HarnessGateSpecs:
 		'stall_circuit': ('gate.stall_circuit',),
 		'subagent_concurrency': ('gate.subagent_concurrency',),
 		'subprocess_hygiene': ('gate.subprocess_hygiene',),
+		# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
+		# https://github.com/dmitry-ai/harness/issues/1540
+		'tag_immutability': ('git.tag_immutability',),
 		'tdd': ('gate.tdd',),
 		'worktree_isolation': ('gate.worktree_isolation',),
 		'xref': ('gate.xref',),
@@ -186,6 +189,8 @@ class HarnessGateSpecs:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.refresh_on_pre_tool_denial()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_pre_tool_module()`
 	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/221–240/223.py::T223::t10
+	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/41–60/50.py::T50::t6
 	# @used-by tests/41–60/55.py::T55::t7
 	@classmethod

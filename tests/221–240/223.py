@@ -4,10 +4,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Cli.GitShim import GitShim
+from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Git.HookRunner import HookRunner
 from Df.Harness.Git.LocalTagRefReader import LocalTagRefReader
 from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
@@ -173,14 +177,53 @@ class T223(unittest.TestCase):
 				git_calls.clear()
 				self.assertIsNone(TagImmutabilitySpecification.verify_push_remote_tags(repo, ['origin', 'dev'], remote_tags_fn=rem_fn))
 				self.assertEqual(([], []), (rem_calls, git_calls))
+	# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
+	# https://github.com/dmitry-ai/harness/issues/1540
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		repo = self._mk_repo('t9')
+		self.assertIn('tag_immutability', PreToolRegistry.BUILTIN_TOOLS_MANIFEST)
+		self.assertIn('tag_immutability', GateEnforcementPolicy.NON_WAIVABLE_PRE_TOOL_MODULES)
+		self.assertEqual(('git.tag_immutability',), HarnessGateSpecs.aspect_ids_for_pre_tool('tag_immutability'))
+		subset = [g for g in PreToolRegistry.discover(tool_name='run_command') if g['module'] in ('agent_tools.gates.git_write', 'agent_tools.gates.tag_immutability')]
+		self.assertEqual(2, len(subset))
+		pol_gw = TurnAspectPolicy(grants={'gate.git_write': frozenset({'any'})}, policy_sha256='gw1')
+		pol_ti = TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'shell'})}, policy_sha256='ti1')
+		with patch.object(PreToolRegistry, 'discover', return_value=subset), patch.object(FreestyleReadOnlyGuard, 'fast_path_decision', return_value=None), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None), patch.object(StageAdapter, 'refresh_on_pre_tool_denial', return_value=None):
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_gw):
+				d_tag = PreToolRegistry().run('run_command', {'CommandLine': 'git tag -d 11.7.4'}, {'cwd': str(repo)}, record_stall=False)
+				d_push = PreToolRegistry().run('run_command', {'CommandLine': 'git push origin :refs/tags/11.7.4'}, {'cwd': str(repo)}, record_stall=False)
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_ti):
+				a_tag = PreToolRegistry().run('run_command', {'CommandLine': 'git tag -d 11.7.4'}, {'cwd': str(repo)}, record_stall=False)
+				d_nv = PreToolRegistry().run('run_command', {'CommandLine': 'git commit --no-verify -m x'}, {'cwd': str(repo)}, record_stall=False)
+		self.assertTrue('deny' == d_tag['decision'] and 'tag_immutability' in str(d_tag.get('reason')) and 'deny' == d_push['decision'])
+		self.assertTrue('allow' == a_tag['decision'] and 'deny' == d_nv['decision'])
+	# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
+	# https://github.com/dmitry-ai/harness/issues/1540
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from Df.Harness.Gate.TagImmutabilityGate import TagImmutabilityGate
+		repo = self._mk_repo('t10')
+		gate = TagImmutabilityGate()
+		self.assertIsNone(gate.check('run_command', {'CommandLine': 'echo hello'}, {}))
+		self.assertIsNone(gate.check('write_file', {'CommandLine': 'git tag -d 11.7.4'}, {}))
+		subset = [g for g in PreToolRegistry.discover(tool_name='run_command') if 'agent_tools.gates.tag_immutability' == g['module']]
+		seen: list[tuple[str, tuple[str, ...]]] = []
+		pol_ti = TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'any'})}, policy_sha256='ti2')
+		ref_fn = lambda _p, mk, _s, _r: (seen.append((str(mk), HarnessGateSpecs.aspect_ids_for_pre_tool(mk))), pol_ti)[1]
+		with patch.object(PreToolRegistry, 'discover', return_value=subset), patch.object(FreestyleReadOnlyGuard, 'fast_path_decision', return_value=None), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None), patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()), patch.object(StageAdapter, 'refresh_on_pre_tool_denial', side_effect=ref_fn):
+			res = PreToolRegistry().run('run_command', {'CommandLine': '$t = "11.7.4"; git push origin :refs/tags/$t'}, {'cwd': str(repo)}, record_stall=False)
+		self.assertEqual(('allow', [('tag_immutability', ('git.tag_immutability',))]), (res['decision'], seen))
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
+	# @used-by :meth:`T223.t10()`
 	# @used-by :meth:`T223.t4()`
 	# @used-by :meth:`T223.t5()`
 	# @used-by :meth:`T223.t6()`
 	# @used-by :meth:`T223.t7()`
 	# @used-by :meth:`T223.t8()`
+	# @used-by :meth:`T223.t9()`
 	@classmethod
 	def _mk_repo(cls, name: str) -> Path:
 		repo = cls._TMP / name

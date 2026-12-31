@@ -77,6 +77,9 @@ class PreToolRegistry:
 		'subagent_concurrency': frozenset({'invoke_subagent', 'subagent'}),
 		# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
 		'subprocess_hygiene': frozenset({'write_file', 'edit_file', 'run_command'}),
+		# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
+		# https://github.com/dmitry-ai/harness/issues/1540
+		'tag_immutability': frozenset({'run_command'}),
 		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),
 		# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 		'worktree_isolation': frozenset({'write_file', 'edit_file', 'run_command'}),
@@ -135,6 +138,8 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t12
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/21–40/36.py::T36::t17
+	# @used-by tests/221–240/223.py::T223::t10
+	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -190,6 +195,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.stall_circuit.check()`
 	# @uses :func:`agent_tools.gates.subagent_concurrency.check()`
 	# @uses :func:`agent_tools.gates.subprocess_hygiene.check()`
+	# @uses :func:`agent_tools.gates.tag_immutability.check()`
 	# @uses :func:`agent_tools.gates.tdd.check()`
 	# @uses :func:`agent_tools.gates.worktree_isolation.check()`
 	# @uses :func:`agent_tools.gates.xref.check()`
@@ -335,6 +341,8 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t12
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/21–40/36.py::T36::t17
+	# @used-by tests/221–240/223.py::T223::t10
+	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -571,6 +579,8 @@ class PreToolRegistry:
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py
+	# @used-by tests/221–240/223.py::T223::t10
+	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py
