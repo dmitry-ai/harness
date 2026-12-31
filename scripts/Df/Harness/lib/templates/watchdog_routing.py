@@ -5,18 +5,27 @@
 from __future__ import annotations
 # 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
 # https://github.com/dmitry-ai/harness/issues/1410
-from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _skip_py_flags, _split_compound_safe_cmds, _wt_path_parts
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+from pathlib import Path
+from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _skip_py_flags, _split_compound_safe_cmds, _wd_cid_safe, _wd_decode_path, _wd_is_link, _wd_read_json, _wd_turns_under, _wd_ws_roots, _wt_path_parts
 import json
 import os
 # __HARNESS_TEMPLATE_BODY__
 _WATCHDOG_DEFAULTS = {'check_markdown_slop.py': 25.0, 'check_post_tool_delta.py': 8.0, 'check_pre_invocation.py': 25.0, 'check_rules_and_server_gate.py': 25.0, 'check_stop_gate.py': 25.0}
 _WATCHDOG_DENY_REASON = 'REJECTED (HOOK-WATCHDOG-TIMEOUT): PreToolUse exceeded watchdog budget; mutating call denied fail-closed.'
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+_WATCHDOG_EMERGENCY_SUBCMDS = frozenset({'emergency-disable', 'emergency-enable', 'emergency-status'})
 _WATCHDOG_READONLY_TOOLS = frozenset({'find_by_name', 'grep_search', 'list_dir', 'read_file', 'view_file'})
 _WATCHDOG_RECOVERY_SUBCMDS = frozenset({'answer-check', 'answer-prepare', 'install-global', 'journal-sync', 'recover-checkpoint', 'recover-turn-violation', 'runtime-promote', 'runtime-status', 'turn-begin'})
 _WATCHDOG_SELF_REPAIR_GIT = frozenset({'add', 'apply', 'commit', 'diff', 'rev-parse', 'status'})
 # 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
 # https://github.com/dmitry-ai/harness/issues/1410
 _WATCHDOG_SELF_REPAIR_HARNESS = frozenset({'arch-prepare', 'arch-record-review', 'worktree-land', 'xref-check', 'xref-sync'})
+_WATCHDOG_SHELL_TOOLS = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell'})
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
@@ -38,10 +47,42 @@ def _all_pytest_targets_in_wt(args: list[str]) -> bool:
 			pos.append(a)
 			j += 1
 	return ok and bool(pos) and all((_is_self_repair_worktree_path(a) or _is_self_repair_worktree_dir(a) for a in pos))
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`_watchdog_allow_reason()`
+def _is_emergency_recovery_command(cmd: str, data: dict | None) -> bool:
+	segs = _split_compound_safe_cmds(cmd) if _is_primary_emergency_caller(data) else []
+	return bool(segs) and all((_is_emergency_recovery_toks(toks) for toks in segs))
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`_is_emergency_recovery_command()`
+def _is_emergency_recovery_toks(toks: list[str]) -> bool:
+	r = False
+	if 3 <= len(toks) and toks[0].replace('\\', '/').rsplit('/', 1)[-1].lower() in _WATCHDOG_PY_EXES:
+		i = _skip_py_flags(toks)
+		if i + 1 < len(toks) and toks[i + 1] in _WATCHDOG_EMERGENCY_SUBCMDS:
+			sp, fb, st = (Path(toks[i]), globals().get('FALLBACK_PRIMARY'), globals().get('RUNTIME_STORE'))
+			res = _wd_decode_path(toks[i]) if sp.is_absolute() and (not _wd_is_link(sp)) and (not any((_wd_is_link(a) for a in sp.parents[:4] if a.exists()))) else None
+			r = None is not res and 'harness.py' == res.name.lower() and ((bool(fb) and res == _wd_decode_path(f'{fb}/scripts/harness.py')) or (bool(st) and None is not (rel_d := _wd_decode_path(f'{st}/releases')) and res.is_relative_to(rel_d) and 'scripts' == res.parent.name.lower()))
+	return r
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`_is_emergency_recovery_command()`
+def _is_primary_emergency_caller(data: dict | None) -> bool:
+	r = False
+	if isinstance(data, dict) and (not any((data.get(k) for k in ('parentConversationId', 'parent_conversation_id', 'parentId', 'parent_id')))):
+		roles = {str(data.get(k) or '').strip().lower() for k in ('agent', 'agent_name', 'role')}
+		safe = '' if roles & _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES else _wd_cid_safe(data)
+		ptrs = [ptr for root in (_wd_ws_roots(data) if safe else ()) if None is not (td := _wd_turns_under(root, True)) and isinstance(ptr := _wd_read_json(td / f'{safe}-active-context.json'), dict)]
+		r = bool(ptrs) and all(((not p.get('parent_cid')) and 'primary' == str(p.get('role') or '').strip().lower() and (not ({str(p.get(k) or '').strip().lower() for k in ('agent', 'agent_name', 'role')} & _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES)) for p in ptrs))
+	return r
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_watchdog_tool_decision()`
+# @used-by :func:`_watchdog_allow_reason()`
 def _is_recovery_command(cmd: str) -> bool:
 	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
 	# https://github.com/dmitry-ai/harness/issues/1410
@@ -61,7 +102,7 @@ def _is_recovery_toks(toks: list[str]) -> bool:
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_watchdog_tool_decision()`
+# @used-by :func:`_watchdog_allow_reason()`
 def _is_recovery_write_path(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
 	r = False
@@ -167,7 +208,7 @@ def _is_scratch_file(raw_path: str) -> bool:
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_watchdog_tool_decision()`
+# @used-by :func:`_watchdog_allow_reason()`
 def _is_self_repair_worktree_command(cmd: str) -> bool:
 	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
 	# https://github.com/dmitry-ai/harness/issues/1410
@@ -189,7 +230,7 @@ def _is_self_repair_worktree_dir(raw_path: str) -> bool:
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`_all_pytest_targets_in_wt()`
 # @used-by :func:`_is_safe_arch_prepare_args()`
-# @used-by :func:`_watchdog_tool_decision()`
+# @used-by :func:`_watchdog_allow_reason()`
 def _is_self_repair_worktree_path(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
 	r = False
@@ -217,10 +258,27 @@ def _is_self_repair_worktree_toks(toks: list[str]) -> bool:
 			elif i + 2 < len(toks) and 'harness.py' == toks[i].replace('\\', '/').rsplit('/', 1)[-1].lower() and toks[i + 1] in _WATCHDOG_SELF_REPAIR_HARNESS and _is_safe_harness_wt_cmd(toks[i + 1], toks[i + 2:]):
 				r = True
 	return r
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`_watchdog_tool_decision()`
+def _watchdog_allow_reason(tname: str, targs: dict, raw_pc: tuple[str, str], data: dict | None) -> str | None:
+	is_we, is_sh = (tname in ('write_file', 'edit_file'), tname in _WATCHDOG_SHELL_TOOLS)
+	if tname in _WATCHDOG_READONLY_TOOLS:
+		r: str | None = 'timeout_fallback'
+	elif (is_we and _is_recovery_write_path(raw_pc[0])) or (is_sh and (_is_recovery_command(raw_pc[1]) or _is_emergency_recovery_command(raw_pc[1], data))):
+		r = 'timeout_recovery_allow'
+	elif (is_we and _is_self_repair_worktree_path(raw_pc[0])) or (is_sh and _is_self_repair_worktree_command(raw_pc[1])):
+		r = 'timeout_self_repair_allow'
+	elif None is not (umode := _watchdog_unrestricted_mode(tname, targs, raw_pc, data)):
+		r = 'timeout_recovery_allow' if 'emergency' == umode else 'timeout_analytical_allow'
+	else:
+		r = 'timeout_analytical_allow' if _watchdog_analytical_allow(tname, targs, raw_pc, data) else None
+	return r
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_watchdog_tool_decision()`
+# @used-by :func:`_watchdog_allow_reason()`
 def _watchdog_analytical_allow(tname: str, targs: dict, raw_pc: tuple[str, str], data: dict | None) -> bool:
 	r = False
 	try:
@@ -233,7 +291,7 @@ def _watchdog_analytical_allow(tname: str, targs: dict, raw_pc: tuple[str, str],
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`Df.Harness.lib.templates.hook_runner_template.main()`
+# @used-by :func:`Df.Harness.lib.templates.hook_runner_template._run_snapshot_or_live()`
 # @used-by tests/161–180/179.py::T179::t5
 def _watchdog_seconds(script_name: str) -> float | None:
 	raw = os.environ.get('HARNESS_HOOK_WATCHDOG_SECONDS', '').strip()
@@ -250,6 +308,7 @@ def _watchdog_seconds(script_name: str) -> float | None:
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`Df.Harness.lib.templates.runner_common._timeout_fallback_exit()`
 # @used-by tests/161–180/179.py::T179::t13
+# @used-by tests/161–180/179.py::T179::t16
 # @used-by tests/161–180/179.py::T179::t5
 def _watchdog_timeout_response(script_name: str, raw_stdin: str) -> tuple[str, int, str]:
 	if script_name in ('check_post_tool_delta.py', 'check_pre_invocation.py'):
@@ -271,17 +330,22 @@ def _watchdog_tool_decision(data: dict | None) -> tuple[str, int, str]:
 	tc = data.get('toolCall') if isinstance(data, dict) and isinstance(data.get('toolCall'), dict) else None
 	tname = str(tc.get('name') or '').strip() if None is not tc else ''
 	targs = tc.get('args') if None is not tc and isinstance(tc.get('args'), dict) else {}
-	raw_p = str(targs.get('Path') or targs.get('TargetFile') or targs.get('AbsolutePath') or targs.get('path') or '')
-	raw_c = str(targs.get('CommandLine') or targs.get('command') or '')
+	raw_p = str(targs.get('Path') or targs.get('TargetFile') or targs.get('AbsolutePath') or targs.get('filePath') or targs.get('file_path') or targs.get('path') or '')
+	raw_c = str(targs.get('CommandLine') or targs.get('command') or targs.get('cmd') or '')
 	allow = json.dumps({'decision': 'allow'})
-	if tname in _WATCHDOG_READONLY_TOOLS:
-		r = (allow, 0, 'timeout_fallback')
-	elif (tname in ('write_file', 'edit_file') and _is_recovery_write_path(raw_p)) or ('run_command' == tname and _is_recovery_command(raw_c)):
-		r = (allow, 0, 'timeout_recovery_allow')
-	elif (tname in ('write_file', 'edit_file') and _is_self_repair_worktree_path(raw_p)) or ('run_command' == tname and _is_self_repair_worktree_command(raw_c)):
-		r = (allow, 0, 'timeout_self_repair_allow')
-	elif _watchdog_analytical_allow(tname, targs, (raw_p, raw_c), data):
-		r = (allow, 0, 'timeout_analytical_allow')
-	else:
-		r = (json.dumps({'decision': 'deny', 'reason': _WATCHDOG_DENY_REASON}), 0, 'timeout_deny')
+	# 2026-12-31
+	# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+	# https://github.com/dmitry-ai/harness/issues/1479
+	tag = _watchdog_allow_reason(tname, targs, (raw_p, raw_c), data)
+	return (allow, 0, tag) if None is not tag else (json.dumps({'decision': 'deny', 'reason': _WATCHDOG_DENY_REASON}), 0, 'timeout_deny')
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`_watchdog_allow_reason()`
+def _watchdog_unrestricted_mode(tname: str, targs: dict, raw_pc: tuple[str, str], data: dict | None) -> str | None:
+	try:
+		mode = _is_unrestricted_turn_active(data)[0]
+		r = mode if None is not mode and _is_unrestricted_tool_safe(tname, targs, raw_pc, mode) else None
+	except Exception:
+		r = None
 	return r

@@ -36,6 +36,10 @@ import unittest
 class T111(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t111_')).resolve()
 	_WT = Path(__file__).resolve().parents[2]
+	# 2026-12-31
+	# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+	# https://github.com/dmitry-ai/harness/issues/1479
+	_WD_FN = staticmethod(runtime_launcher_templates.dfh_compile_runner_common()['_watchdog_timeout_response'])
 	_WARM = (_warm_atp.resolve_turn_context({'conversationId': 'conv-w', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_ipe.resolve_target(_TMP_ROOT / 'w.py'), _warm_pp(_TMP_ROOT), _warm_rg(_TMP_ROOT).is_issue_tracked(), _warm_ros.governed_origin_slug(_TMP_ROOT), _warm_cc(_TMP_ROOT / 'w.py').classify(), _warm_rea.receipt_actor({}), _warm_irr.pair_receipts((), (), None), GlobalCustomizationManager.canonical_global_hooks(), IssueFirstPostToolReceipt.merge_targets((), ()), IssueFirstPreToolReceipt.load_and_apply([], _TMP_ROOT, {'conversation_id': 'w', 'turn_key': 'w'}), PostToolDeltaHook.evaluate({}), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, ('scripts/check_post_tool_delta.py',)), native_ag_plan._populate_ag_shared_outputs({}, _TMP_ROOT, _TMP_ROOT, {}))
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-28
@@ -81,21 +85,22 @@ class T111(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1363
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		ns = runtime_launcher_templates.dfh_compile_runner_common()
-		fn = ns['_watchdog_timeout_response']
-		cid, _, t_dir, _ = self._seed_ana('ana_t11', 'freestyle', handoff=False)
-		mk = lambda c, r_cid=cid, d=t_dir: fn('check_rules_and_server_gate.py', json.dumps({'conversationId': r_cid, 'cwd': str(d), 'toolCall': {'args': {'CommandLine': c}, 'name': 'run_command'}}))[2]
-		self.assertEqual('timeout_analytical_allow', mk('git status'))
-		# 2026-12-30
-		# "Admit read-only journal commands in analytical watchdog template":
-		# https://github.com/dmitry-ai/harness/issues/1411
-		self.assertEqual('timeout_analytical_allow', mk('cat ꙮ/≺/1.md'))
+		# 2026-12-31
+		# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+		# https://github.com/dmitry-ai/harness/issues/1479
+		cid, _, t_dir, _ = self._seed_ana('ana_t11', 'analytical', handoff=False)
+		turns = t_dir / 'ꘖ/data/turns'
+		mk = lambda c, r_cid=cid: self._WD_FN('check_rules_and_server_gate.py', json.dumps({'conversationId': r_cid, 'cwd': str(t_dir), 'toolCall': {'args': {'CommandLine': c}, 'name': 'run_command'}}))[2]
+		self.assertEqual(('timeout_analytical_allow', 'timeout_analytical_allow'), (mk('git status'), mk('cat ꙮ/≺/1.md')))
 		for bad in ('git status && rm -rf x', 'cat a | bash', 'python record_step.py', 'python harness.py freestyle-enable .', 'python harness.py magento-deploy run .', 'ssh u@h ls', 'scp a u@h:b', 'rm -rf src', 'git checkout -- a', 'rg --pre sh x', 'find . -delete', 'rm ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
 			self.assertEqual('timeout_deny', mk(bad), bad)
-		cid_rev, _, r_dir, _ = self._seed_ana('ana_t11_rev', 'freestyle', handoff=False, role='arch-auditor')
-		self.assertEqual('timeout_deny', mk('git status', r_cid=cid_rev, d=r_dir))
-		cid_em, _, e_dir, _ = self._seed_ana('ana_t11_em', 'emergency', handoff=False)
-		self.assertEqual('timeout_analytical_allow', mk('git status', r_cid=cid_em, d=e_dir))
+		cid_fs, cid_rev, cid_em = ('22222222-2222-4222-8222-000000000001', '22222222-2222-4222-8222-000000000002', '22222222-2222-4222-8222-000000000003')
+		for c, role, mode in ((cid_fs, 'primary', 'freestyle'), (cid_rev, 'arch-auditor', 'freestyle'), (cid_em, 'primary', 'emergency')):
+			(turns / f'{c}-active-context.json').write_text(json.dumps({'conversation_id': c, 'role': role, 'turns_dir': str(turns)}), encoding='utf-8')
+			(turns / f'{c}-{mode}.json').write_text(json.dumps({'conversation_id': c, 'status': 'active'}), encoding='utf-8')
+		self.assertEqual(('timeout_analytical_allow', 'timeout_analytical_allow', 'timeout_deny', 'timeout_recovery_allow'), (mk('ssh u@h ls', cid_fs), mk('cat ꙮ/≺/1.md', cid_fs), mk('git status', cid_rev), mk('git status', cid_em)))
+		for bad_fs in ('python record_step.py', 'python harness.py freestyle-enable .', 'rm ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
+			self.assertEqual('timeout_deny', mk(bad_fs, cid_fs), bad_fs)
 	# 2026-12-30
 	# "Allow safe diagnostic timeout_analytical_allow recovery in hook watchdog for active analytical
 	# turns":

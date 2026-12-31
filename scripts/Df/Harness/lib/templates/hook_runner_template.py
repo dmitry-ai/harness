@@ -6,6 +6,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from Df.Harness.lib.templates.runner_common import _exec_release_script, _run_from_snapshot
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+from Df.Harness.lib.templates.watchdog_analytical import _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _wd_record_emergency_fast_path
 from Df.Harness.lib.templates.watchdog_routing import _watchdog_seconds
 import json
 import os
@@ -98,7 +102,8 @@ _EVENT_BY_SCRIPT = {'check_markdown_slop.py': 'PreToolUse', 'check_post_tool_del
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`_run_live_hook()`
-# @used-by :func:`main()`
+# @used-by :func:`_run_snapshot_or_live()`
+# @used-by :func:`_try_unrestricted_fast_path()`
 # @used-by tests/161–180/179.py::T179::t9
 def _append_hook_timing(store: Path, script_name: str, payload: dict, overrides: dict | None=None) -> None:
 	try:
@@ -327,10 +332,25 @@ def _write_timing_locked(lp: Path, line: bytes) -> None:
 	finally:
 		os.close(fd)
 # __HARNESS_SECTION_MAIN__
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`_try_unrestricted_fast_path()`
+def _parse_fast_tool(raw_stdin: str) -> tuple[dict | None, str, dict, tuple[str, str]]:
+	try:
+		data = json.loads(raw_stdin) if raw_stdin.strip() else None
+	except ValueError:
+		data = None
+	tc = data.get('toolCall') if isinstance(data, dict) and isinstance(data.get('toolCall'), dict) else None
+	tname = str(tc.get('name') or '').strip() if None is not tc else ''
+	targs = tc.get('args') if None is not tc and isinstance(tc.get('args'), dict) else {}
+	raw_p = str(targs.get('Path') or targs.get('TargetFile') or targs.get('AbsolutePath') or targs.get('filePath') or targs.get('file_path') or targs.get('path') or '')
+	raw_c = str(targs.get('CommandLine') or targs.get('command') or targs.get('cmd') or '')
+	return (data, tname, targs, (raw_p, raw_c))
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`main()`
+# @used-by :func:`_run_snapshot_or_live()`
 def _run_live_hook(script_name: str, extra_argv: list[str], raw_stdin: str, ctx: tuple[Path, float]) -> int | None:
 	store, t0 = ctx
 	r: int | None = None
@@ -343,27 +363,60 @@ def _run_live_hook(script_name: str, extra_argv: list[str], raw_stdin: str, ctx:
 			r = lrc
 			break
 	return r
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`main()`
+def _run_snapshot_or_live(script_name: str, extra_argv: list[str], raw_stdin: str, ctx: tuple[Path, float]) -> int:
+	store, t0 = ctx
+	meta: dict = {}
+	handled, rc = _run_from_snapshot(store, script_name, extra_argv, {'capture_stdout': True, 'meta': meta, 'raw_stdin': raw_stdin, 't0': t0, 'watchdog_s': _watchdog_seconds(script_name)})
+	if handled:
+		_append_hook_timing(store, script_name, {'elapsed_ms': (time.perf_counter() - t0) * 1000.0, 'out': str(meta.get('out') or ''), 'raw_stdin': raw_stdin, 'rc': rc, 'snapshot_sha': str(meta.get('sha') or '')})
+		r = rc
+	else:
+		live_rc = _run_live_hook(script_name, extra_argv, raw_stdin, ctx)
+		if None is live_rc:
+			sys.stderr.write(f'Harness hook script not found: {script_name}\n')
+			r = 2
+		else:
+			r = live_rc
+	return r
+# 2026-12-31
+# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+# https://github.com/dmitry-ai/harness/issues/1479
+# @used-by :func:`main()`
+def _try_unrestricted_fast_path(script_name: str, raw_stdin: str, ctx: tuple[Path, float]) -> int | None:
+	r: int | None = None
+	if script_name in ('check_markdown_slop.py', 'check_rules_and_server_gate.py') and raw_stdin.strip():
+		data, tname, targs, raw_pc = _parse_fast_tool(raw_stdin)
+		mode, eff, owner = _is_unrestricted_turn_active(data)
+		if None is not mode and _is_unrestricted_tool_safe(tname, targs, raw_pc, mode):
+			if 'emergency' == mode and None is not eff and owner:
+				_wd_record_emergency_fast_path(eff, owner)
+			out = '{"decision":"allow"}\n'
+			sys.stdout.write(out)
+			_append_hook_timing(ctx[0], script_name, {'elapsed_ms': (time.perf_counter() - ctx[1]) * 1000.0, 'out': out, 'raw_stdin': raw_stdin, 'rc': 0, 'snapshot_sha': f'fast-{mode}'})
+			r = 0
+	return r
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :mod:`Df.Harness.lib.templates.hook_runner_template`
 # @used-by tests/161–180/179.py::T179::t10
+# @used-by tests/161–180/179.py::T179::t17
 def main() -> None:
 	t0 = time.perf_counter()
 	if 2 > len(sys.argv):
 		raise SystemExit(2)
 	script_name, extra_argv = (Path(sys.argv[1]).name, list(sys.argv[2:]))
 	raw_stdin = '' if sys.stdin.isatty() else sys.stdin.read()
-	store, meta = (Path(os.environ.get('HARNESS_RUNTIME_STORE') or RUNTIME_STORE), {})
-	handled, rc = _run_from_snapshot(store, script_name, extra_argv, {'capture_stdout': True, 'meta': meta, 'raw_stdin': raw_stdin, 't0': t0, 'watchdog_s': _watchdog_seconds(script_name)})
-	if handled:
-		_append_hook_timing(store, script_name, {'elapsed_ms': (time.perf_counter() - t0) * 1000.0, 'out': str(meta.get('out') or ''), 'raw_stdin': raw_stdin, 'rc': rc, 'snapshot_sha': str(meta.get('sha') or '')})
-		exit_rc: int | None = rc
-	else:
-		exit_rc = _run_live_hook(script_name, extra_argv, raw_stdin, (store, t0))
-		if None is exit_rc:
-			sys.stderr.write(f'Harness hook script not found: {script_name}\n')
-			exit_rc = 2
+	store = Path(os.environ.get('HARNESS_RUNTIME_STORE') or RUNTIME_STORE)
+	# 2026-12-31
+	# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+	# https://github.com/dmitry-ai/harness/issues/1479
+	fast_rc = _try_unrestricted_fast_path(script_name, raw_stdin, (store, t0))
+	exit_rc = fast_rc if None is not fast_rc else _run_snapshot_or_live(script_name, extra_argv, raw_stdin, (store, t0))
 	if 0 != exit_rc:
 		raise SystemExit(exit_rc)
 if '__main__' == __name__:

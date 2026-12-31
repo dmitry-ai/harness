@@ -123,7 +123,7 @@ def _read_snapshot_shas(store: Path) -> tuple[str, str]:
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`Df.Harness.lib.templates.git_main.main()`
-# @used-by :func:`Df.Harness.lib.templates.hook_runner_template.main()`
+# @used-by :func:`Df.Harness.lib.templates.hook_runner_template._run_snapshot_or_live()`
 # @used-by tests/161–180/179.py::T179::t6
 def _run_from_snapshot(store: Path, script_name: str, extra_argv: list[str], opts: dict) -> tuple[bool, int]:
 	cur_sha, prev_sha = _read_snapshot_shas(store)

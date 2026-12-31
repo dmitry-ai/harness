@@ -99,8 +99,8 @@ def _make_synced_namespace(modules: tuple[ModuleType, ...]) -> dict[str, object]
 				mod.__dict__.update(items)
 	return _SyncedTemplateNamespace(modules)
 # 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+# @used-by tests/101–120/111.py
 # @used-by tests/101–120/111.py::T111::t10
-# @used-by tests/101–120/111.py::T111::t11
 # @used-by tests/101–120/111.py::T111::t12
 # @used-by tests/101–120/111.py::T111::t6
 # @used-by tests/161–180/179.py::T179::t2

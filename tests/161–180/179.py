@@ -129,6 +129,53 @@ class T179(unittest.TestCase):
 		with mock.patch.dict(hook_runner_template.__dict__, {'TIMING_MAX_BYTES': 10}), mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}, clear=False), mock.patch('os.replace', side_effect=_flaky_replace), mock.patch('os.fsync') as m_fsync, mock.patch('time.sleep'):
 			hook_runner_template._write_timing_bytes(lp, b'{"new":2}\n', bak)
 		self.assertEqual((2, 0, b'{"old":1234567890}\n', b'{"new":2}\n'), (attempts[0], m_fsync.call_count, bak.read_bytes(), lp.read_bytes()))
+	# 2026-12-31
+	# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+	# https://github.com/dmitry-ai/harness/issues/1479
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root, h_py, cid, ch_cid = (self._TMP / 't16', self._WT / 'scripts/harness.py', '55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666')
+		turns = root / 'ꘖ/data/turns'
+		turns.mkdir(parents=True, exist_ok=True)
+		(turns / f'{cid}-active-context.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary', 'turns_dir': str(turns)}), encoding='utf-8')
+		(turns / f'{ch_cid}-active-context.json').write_text(json.dumps({'agent': 'research', 'conversation_id': ch_cid, 'parent_cid': cid, 'role': 'child', 'turns_dir': str(turns)}), encoding='utf-8')
+		mk = lambda n, a, ex={}: watchdog_routing._watchdog_timeout_response('check_rules_and_server_gate.py', json.dumps({'conversationId': cid, 'cwd': str(root), 'toolCall': {'args': a, 'name': n}, **ex}))[2]
+		with mock.patch.dict(watchdog_routing.__dict__, {'FALLBACK_PRIMARY': str(self._WT)}):
+			self.assertEqual('timeout_recovery_allow', mk('bash', {'CommandLine': f'python "{h_py}" emergency-enable . --reason x'}))
+			for bad_em in (('python harness.py emergency-enable . --reason x', {}), (f'python "{h_py}" emergency-enable . --reason x', {'conversationId': ch_cid}), (f'python "{h_py}" emergency-enable . --reason x', {'parentConversationId': cid}), (f'python "{h_py}" emergency-enable . --reason x', {'cwd': str(self._TMP / 'no_ptr')})):
+				self.assertEqual('timeout_deny', mk('bash', {'CommandLine': bad_em[0]}, bad_em[1]), bad_em)
+		(turns / f'{cid}-emergency.json').write_text(json.dumps({'bypassed_gates': [], 'conversation_id': cid, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+		self.assertEqual('timeout_recovery_allow', mk('exec', {'CommandLine': 'git commit -m ok'}))
+		for bad in (('run_command', {'CommandLine': 'git commit -m x'}, {'conversationId': ch_cid}), ('run_command', {'CommandLine': 'git commit -m x'}, {'role': 'arch-auditor'}), ('browser_navigate', {'url': 'https://example.com'}, {}), ('mcp_foo', {'x': 1}, {}), ('run_command', {'CommandLine': 'python harness.py arch-prepare .'}, {}), ('run_command', {'CommandLine': 'git commit -m x'}, {'cwd': str(root / 'Profile')}), ('run_command', {'CommandLine': 'python run.py freestyle enable'}, {}), ('run_command', {'CommandLine': 'x=free; y=style-enable; python harness.py "$x$y" .'}, {})):
+			self.assertEqual('timeout_deny', mk(*bad), bad)
+		(turns / f'{cid}-emergency.json').unlink()
+		(turns / f'{cid}-freestyle.json').write_text(json.dumps({'status': 'active'}), encoding='utf-8')
+		self.assertEqual('timeout_analytical_allow', mk('write_file', {'Path': str(root / 'notes.md')}))
+		for bad in (('write_file', {'Path': str(root / 'ꙮ/≺/1–20/1.md')}, {}), ('write_file', {'Path': 'C:\\x\\ua66e\\1.md'}, {}), ('run_command', {'CommandLine': 'python record_step.py'}, {}), ('write_file', {'Path': 'a.md'}, {'cwd': str(root / 'ꙮ')})):
+			self.assertEqual('timeout_deny', mk(*bad), bad)
+	# 2026-12-31
+	# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
+	# https://github.com/dmitry-ai/harness/issues/1479
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		root, cid, turns = (self._TMP / 't17', '77777777-7777-4777-8777-777777777777', self._TMP / 't17/ꘖ/data/turns')
+		turns.mkdir(parents=True, exist_ok=True)
+		(turns / f'{cid}-active-context.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary', 'turns_dir': str(turns)}), encoding='utf-8')
+		em_p = turns / f'{cid}-emergency.json'
+		em_p.write_text(json.dumps({'bypassed_gates': [], 'conversation_id': cid, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+		ok_pay, bad_pay = (json.dumps({'conversationId': cid, 'cwd': str(root), 'toolCall': {'args': {'CommandLine': 'git status'}, 'name': 'run_command'}}), json.dumps({'conversationId': cid, 'cwd': str(root), 'toolCall': {'args': {'CommandLine': 'python harness.py freestyle-enable .'}, 'name': 'run_command'}}))
+		out, patches = (io.StringIO(), {'RUNTIME_STORE': str(root / 'store'), 'TIMING_BACKUP_FILENAME': 't.bak', 'TIMING_DIAGNOSTIC_DECISIONS': ('deny',), 'TIMING_LOG_FILENAME': 't.jsonl', 'TIMING_MAX_BYTES': 4096, 'TIMING_MAX_DIAGNOSTIC_CHARS': 80, 'TIMING_OPTIONAL_DIAGNOSTIC_FIELDS': ('cwd',), 'TIMING_SCHEMA_FIELDS': ('ts', 'script', 'event', 'cid', 'ms', 'decision', 'sha')})
+		with mock.patch.dict(hook_runner_template.__dict__, patches), mock.patch.object(hook_runner_template, '_run_from_snapshot', return_value=(True, 0)) as m_snap, mock.patch.object(sys, 'argv', ['runner', 'check_rules_and_server_gate.py']), mock.patch.object(sys, 'stdout', out):
+			with mock.patch.object(sys, 'stdin', io.StringIO(ok_pay)):
+				hook_runner_template.main()
+			rec = json.loads(em_p.read_text(encoding='utf-8'))
+			self.assertEqual((0, '{"decision":"allow"}\n', ['EMERGENCY-FAST-PATH'], True, True), (m_snap.call_count, out.getvalue(), rec['bypassed_gates'], bool(rec.get('updated_at')), (turns / f'{cid}-emergency.lock').is_file()))
+			with mock.patch.object(sys, 'stdin', io.StringIO(bad_pay)):
+				hook_runner_template.main()
+			self.assertEqual(1, m_snap.call_count)
+		em_p.write_text(json.dumps({'bypassed_gates': [], 'conversation_id': cid, 'schema_version': 1, 'status': 'revoked'}), encoding='utf-8')
+		watchdog_analytical._wd_write_emergency_locked(turns, cid)
+		self.assertEqual(([], 'revoked'), ((d := json.loads(em_p.read_text(encoding='utf-8')))['bypassed_gates'], d['status']))
 	# 2026-12-30
 	# "Extract runtime watchdog and launcher templates into native modules":
 	# https://github.com/dmitry-ai/harness/issues/1384
