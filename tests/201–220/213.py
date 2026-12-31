@@ -11,13 +11,17 @@ from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecificat
 from Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer import PolyglotLiteralUnicodeAnalyzer
 from Df.Harness.Gate.StagedGates import StagedGates
 from Df.Harness.Tdd.Enforcement import Enforcement
+# 2026-12-31 "Pre-warm cold style gate imports in T213": https://github.com/dmitry-ai/harness/issues/1530
+from agent_tools import path_registry
 import tempfile
 import unittest
 # 2026-12-31
 # "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 # https://github.com/dmitry-ai/harness/issues/1499
 class T213(unittest.TestCase):
-	_WARM = (AspectCatalog.build_registry(), AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS))
+	# 2026-12-31
+	# "Pre-warm cold style gate imports in T213": https://github.com/dmitry-ai/harness/issues/1530
+	_WARM = (AspectCatalog.build_registry(), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), CodeStylePreToolGate().check('write_file', {'Content': 'x\n', 'Path': str(Path('.').resolve() / 'a.ps1')}, {'cwd': str(Path('.').resolve())}), NonPyCodeStyleSpecification(Path('.').resolve(), 'a.ps1', 'x\n').violations(), StageAdapter.resolve_live_policy(Path('.').resolve()), StagedGates(Path('.').resolve(), [], use_index=False).verify_per_file(), path_registry.load_registry())
 	# 2026-12-31
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
