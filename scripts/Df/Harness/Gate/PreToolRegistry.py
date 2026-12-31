@@ -609,6 +609,7 @@ class PreToolRegistry:
 	# https://github.com/dmitry-ai/harness/issues/1519
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__run_pipeline()`
 	# @used-by :meth:`PreToolRegistry.__finalize_chain()`
+	# @used-by tests/201–220/216.py::T216::t10
 	# @used-by tests/201–220/216.py::T216::t8
 	# @used-by tests/201–220/216.py::T216::t9
 	@staticmethod

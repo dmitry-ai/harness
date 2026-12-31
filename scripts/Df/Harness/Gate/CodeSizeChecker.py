@@ -9,6 +9,9 @@ from Df.Harness.lib.code_params_ops import PROD_FUNC_PARAMS_LIMIT, TEST_FUNC_PAR
 # "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 # https://github.com/dmitry-ai/harness/issues/1074
 from Df.Harness.lib.code_size_ops import PROD_FILE_SLOC_LIMIT, PROD_FUNC_SLOC_LIMIT, PROD_MCCABE_LIMIT, TEST_FILE_SLOC_LIMIT, TEST_FUNC_SLOC_LIMIT, TEST_MCCABE_LIMIT, dfh_check_python_size, dfh_is_legacy_oversized_baseline
+# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+# https://github.com/dmitry-ai/harness/issues/1565
+import hashlib
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class CodeSizeChecker:
 	PROD_FILE_SLOC_LIMIT = PROD_FILE_SLOC_LIMIT
@@ -26,6 +29,7 @@ class CodeSizeChecker:
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
 	# @used-by tests/1–20/3.py::T3::t4
+	# @used-by tests/201–220/216.py::T216::t10
 	# @used-by tests/21–40/21.py::T21::t1
 	# @used-by tests/21–40/21.py::T21::t2
 	# @used-by tests/21–40/21.py::T21::t9
@@ -45,6 +49,7 @@ class CodeSizeChecker:
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
 	# @used-by tests/1–20/3.py::T3::t4
+	# @used-by tests/201–220/216.py::T216::t10
 	# @used-by tests/21–40/21.py::T21::t1
 	# @used-by tests/21–40/21.py::T21::t2
 	# @used-by tests/21–40/21.py::T21::t9
@@ -65,7 +70,21 @@ class CodeSizeChecker:
 	# @used-by :meth:`CodeSizeChecker.check()`
 	def check_params(self) -> list[str]:
 		return dfh_check_python_params(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path))
+	# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1565
+	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__format_decision()`
+	@staticmethod
+	def format_full_summary(rel: str, violations: list[str] | tuple[str, ...]) -> str:
+		return f"{rel} ({len(violations)} CODE-4 issue(s)): {'; '.join(violations)}"
 	# @used-by unused
 	@staticmethod
 	def is_legacy_oversized_baseline(path: str | Path, baseline_source: str | None) -> bool:
 		return dfh_is_legacy_oversized_baseline(baseline_source, is_test=CodeClassifier.is_test_file(path))
+	# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1565
+	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__format_decision()`
+	# @used-by tests/201–220/216.py::T216::t10
+	@staticmethod
+	def violation_signature(rel: str, violations: list[str] | tuple[str, ...]) -> str:
+		digest = hashlib.sha256('\n'.join(violations).encode('utf-8')).hexdigest()[:12]
+		return f'{rel}:{digest}'

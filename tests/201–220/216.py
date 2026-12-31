@@ -8,6 +8,10 @@ from unittest.mock import patch
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+# https://github.com/dmitry-ai/harness/issues/1565
+from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
+from Df.Harness.Gate.CodeSizePreToolGate import CodeSizePreToolGate
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
@@ -16,6 +20,9 @@ from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
 from Df.Harness.Hook.RulesServerGate import RulesServerGate
 from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+# https://github.com/dmitry-ai/harness/issues/1565
+from Df.Harness.Tdd.Enforcement import Enforcement
 from agent_tools import failfast_gate
 from agent_tools.gates import legacy_powershell
 import atexit
@@ -205,6 +212,43 @@ class T216(unittest.TestCase):
 		self.assertIn('first file', r1.get('reason') or '')
 		self.assertNotIn('reason', r2)
 		self.assertIn('second file', r3.get('reason') or '')
+	# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1565
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		wt, tdir = (self._TMP / 't10_wt', self._TMP / 't10_turns')
+		(wt / 'scripts').mkdir(parents=True, exist_ok=True)
+		tdir.mkdir(exist_ok=True)
+		(wt / '.git').write_text('gitdir: /repo/.git/worktrees/t10_wt\n', encoding='utf-8')
+		src = ''.join((f'def f{i}(a, b, c, d, e):\n\treturn a\n' for i in range(4)))
+		with patch.object(Enforcement, 'git_head_text', return_value=None):
+			res = CodeSizePreToolGate().check('write_file', {'Content': src, 'Path': str(wt / 'scripts/m.py')}, {'cwd': str(wt)})
+		self.assertIsInstance(res, dict)
+		adv = res['advisory']
+		self.assertEqual(('allow', CodeSizePreToolGate.NAME), (res['decision'], adv['rule_id']))
+		self.assertTrue(all((f'f{i}' in adv['hint'] for i in range(4))), adv['hint'])
+		self.assertEqual(CodeSizeChecker.violation_signature('scripts/m.py', CodeSizeChecker('scripts/m.py', src).check()), adv['dedupe_key'])
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': 'cid10', 'turn_id': 'ag-10', 'turn_key': 'tk216_s2b', 'turns_dir': tdir}
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+			r1 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [adv], 'advisory_payload': {'cwd': str(wt)}})
+			r2 = PreToolRegistry.flush_deferred_advisories({'decision': 'allow'}, {'advisories': [adv], 'advisory_payload': {'cwd': str(wt)}})
+		self.assertTrue(('f3' in (r1.get('reason') or '')) and ('reason' not in r2))
+	# 2026-12-31 "Route linked-worktree CodeSizePreToolGate checks through AdvisoryBus":
+	# https://github.com/dmitry-ai/harness/issues/1565
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		wt, main_repo = (self._TMP / 't11_wt', self._TMP / 't11_main')
+		(wt / 'scripts').mkdir(parents=True, exist_ok=True)
+		(main_repo / '.git').mkdir(parents=True, exist_ok=True)
+		(main_repo / 'scripts').mkdir(parents=True, exist_ok=True)
+		(wt / '.git').write_text('gitdir: /repo/.git/worktrees/t11_wt\n', encoding='utf-8')
+		src = ''.join((f'def f{i}(a, b, c, d, e):\n\treturn a\n' for i in range(4)))
+		gate = CodeSizePreToolGate()
+		with patch.object(Enforcement, 'git_head_text', return_value=None):
+			self.assertIsInstance(gate.check('write_file', {'Content': src, 'Path': str(main_repo / 'scripts/m.py')}, {'cwd': str(main_repo)}), str)
+			self.assertIsInstance(gate.check('write_file', {'Content': 'def broken(:\n', 'Path': str(wt / 'scripts/b.py')}, {'cwd': str(wt)}), str)
+			self.assertIsInstance(gate.check('write_file', {'Content': 'def f():\n\treturn UNDEF_NAME\n', 'Path': str(wt / 'scripts/u.py')}, {'cwd': str(wt)}), str)
+			self.assertIsNone(gate.check('write_file', {'Content': 'def ok(x):\n\treturn x\n', 'Path': str(wt / 'scripts/ok.py')}, {'cwd': str(wt)}))
 	# 2026-12-31
 	# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
 	# https://github.com/dmitry-ai/harness/issues/1513
