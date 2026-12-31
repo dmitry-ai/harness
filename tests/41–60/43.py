@@ -293,3 +293,23 @@ class T43(unittest.TestCase):
 		)
 		for src in bad:
 			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+	# 2026-12-31
+	# "Decode printable Unicode escapes in NlParserBanSpecification ratchet signatures":
+	# https://github.com/dmitry-ai/harness/issues/1510
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		bs = chr(92)
+		base = f"import re\n_P = re.compile(r'{bs}U00000434{bs}u0430{bs}u0432{bs}u0430{bs}u0439{bs}u2014|{bs}u0441{bs}u0434{bs}u0435{bs}u043b{bs}u0430{bs}u0439')\n"
+		lit = "import re\n_P = re.compile(r'давай—|сделай')\n"
+		added = "import re\n_P = re.compile(r'давай—|сделай|игнор')\n"
+		even_ok = f"import re\n_P = re.compile(r'{bs}{bs}u0434авай')\n"
+		even_base = f"import re\n_P = re.compile(r'давай|{bs}{bs}u0438гнор')\n"
+		even_cand = f"import re\n_P = re.compile(r'давай|{bs}игнор')\n"
+		ascii_sur = f"import re\n_P = re.compile(r'давай{bs}u007c{bs}ud800')\n"
+		self.assertEqual([], NlParserBanSpecification.evaluate_source(lit, rel_path=self._REL, baseline_source=base))
+		self.assertTrue(NlParserBanSpecification.evaluate_source(added, rel_path=self._REL, baseline_source=base))
+		self.assertEqual([], NlParserBanSpecification.evaluate_source(even_ok, rel_path=self._REL))
+		self.assertTrue(NlParserBanSpecification.evaluate_source(even_cand, rel_path=self._REL, baseline_source=even_base))
+		self.assertTrue(NlParserBanSpecification.evaluate_source(ascii_sur, rel_path=self._REL))
+		self.assertEqual([], NlParserBanSpecification.evaluate_source(ascii_sur, rel_path=self._REL, baseline_source=ascii_sur))
+		self.assertEqual([], NlParserBanSpecification.evaluate_source(f"import re\n_P = re.compile(r'слово{bs}u007cтекст{bs}ud800')\n", rel_path=self._REL))

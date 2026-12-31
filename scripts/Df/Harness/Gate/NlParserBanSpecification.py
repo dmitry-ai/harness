@@ -28,7 +28,10 @@ class NlParserBanSpecification:
 	__SELF_PATH = 'scripts/Df/Harness/Gate/NlParserBanSpecification.py'
 	__TARGET_PREFIXES = ('apps/', 'platforms/', 'scripts/')
 	__UNESCAPED_PIPE_RE = re.compile(r'(?<!\\)(?:\\\\)*\|')
-	__UNICODE_ESC_RE = re.compile(r'\\u(04[0-9a-fA-F]{2})')
+	# 2026-12-31
+	# "Decode printable Unicode escapes in NlParserBanSpecification ratchet signatures":
+	# https://github.com/dmitry-ai/harness/issues/1510
+	__UNICODE_ESC_RE = re.compile(r'(\\+)(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))')
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__filter_ratchet()`
 	@classmethod
@@ -49,7 +52,10 @@ class NlParserBanSpecification:
 	# @used-by :meth:`NlParserBanSpecification.__regex_units()`
 	@classmethod
 	def __decode_cyrillic(cls, text: str) -> str:
-		return cls.__UNICODE_ESC_RE.sub(lambda m: chr(int(m.group(1), 16)), text)
+		# 2026-12-31
+		# "Decode printable Unicode escapes in NlParserBanSpecification ratchet signatures":
+		# https://github.com/dmitry-ai/harness/issues/1510
+		return cls.__UNICODE_ESC_RE.sub(lambda m: m.group(1)[:-1] + chr(cp) if 1 == len(m.group(1)) % 2 and 0x80 <= (cp := int(m.group(2) or m.group(3), 16)) <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF) else m.group(0), text)
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__node_nlp_libs()`
 	@classmethod
@@ -186,13 +192,17 @@ class NlParserBanSpecification:
 	@classmethod
 	def __regex_units(cls, sym: str, pat: str, msg: str) -> list[tuple[str, str]]:
 		scope = sym or 'inline'
-		cyr = cls.__CYR_WORD_RE.findall(cls.__decode_cyrillic(cls.__strip_unescaped_range_classes(pat)))
-		low = pat.lower()
+		# 2026-12-31
+		# "Decode printable Unicode escapes in NlParserBanSpecification ratchet signatures":
+		# https://github.com/dmitry-ai/harness/issues/1510
+		dec = cls.__decode_cyrillic(pat)
+		cyr = cls.__CYR_WORD_RE.findall(cls.__strip_unescaped_range_classes(dec))
+		low = dec.lower()
 		units = [(f're_sym:{sym}', msg)] if sym else []
 		units.extend(((f're_cyr:{scope}:{w.lower()}', msg) for w in cyr))
 		units.extend(((f're_en:{scope}:{t}', msg) for t in cls.__EN_INTENT_TOKENS if t in low))
-		units.extend(((f're_br:{scope}:{a}', msg) for a in cls.__regex_atoms(pat)))
-		return units or [(f're_raw:{scope}:{pat}', msg)]
+		units.extend(((f're_br:{scope}:{a}', msg) for a in cls.__regex_atoms(dec)))
+		return units or [(f're_raw:{scope}:{dec}', msg)]
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__baseline_finding_counts()`
 	# @used-by :meth:`NlParserBanSpecification.evaluate_source()`
@@ -245,6 +255,7 @@ class NlParserBanSpecification:
 	# @used-by tests/41–60/43.py::T43::t15
 	# @used-by tests/41–60/43.py::T43::t16
 	# @used-by tests/41–60/43.py::T43::t17
+	# @used-by tests/41–60/43.py::T43::t18
 	# @used-by tests/41–60/43.py::T43::t2
 	# @used-by tests/41–60/43.py::T43::t3
 	# @used-by tests/41–60/43.py::T43::t4
