@@ -19,6 +19,11 @@ from Df.Harness.Perf.SuiteProfiler import SuiteProfiler
 # "Persist SuiteWorker JSON output atomically via dfh_replace_bytes":
 # https://github.com/dmitry-ai/harness/issues/1462
 from Df.Harness.Perf.SuiteWorker import SuiteWorker
+# 2026-12-31
+# "Persist TimesheetBuilder JSON reports atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1464
+from Df.Harness.Perf.TimesheetBuilder import TimesheetBuilder
+from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
 from Df.Harness.lib import storage
 import atexit
 import io
@@ -129,6 +134,22 @@ class T202(unittest.TestCase):
 		with patch.object(SuiteWorker, 'run', return_value={'file': 'x.py', 'tests_run': 1}), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
 			rc = SuiteWorker.main([str(self._TMP / 'x.py'), str(self._TMP), str(out_f), '0'])
 		self.assertTrue(0 == rc and [out_f] == [p for p, _ in seen] and 1 == json.loads(out_f.read_text(encoding='utf-8'))['tests_run'])
+	# 2026-12-31
+	# "Persist TimesheetBuilder JSON reports atomically via dfh_replace_bytes":
+	# https://github.com/dmitry-ai/harness/issues/1464
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		out_f = (self._TMP / 't6/ts.json').resolve()
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T202.t6()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path).resolve(), data))
+			orig_init(inst, path, data, mode=mode)
+		src = {'conversation_id': 'c1', 'summary_db': None, 'trace_path': self._TMP / 't.jsonl', 'turn_start_step': None}
+		args = SimpleNamespace(conversation=None, instance=None, journal_step=None, output=out_f, platform=None, project=None, summary_db=None, top_gaps=5, trace=None, turn_end_step=None, turn_start_step=None)
+		with patch.object(TimesheetCommon, 'resolve_trace_source', return_value=src), patch.object(TimesheetBuilder, 'build', return_value={'valid': True}), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			rep = TimesheetBuilder.run_cli(args)
+		self.assertTrue(out_f.as_posix() == rep['output_file'] and [out_f] == [p for p, _ in seen] and json.loads(out_f.read_text(encoding='utf-8'))['valid'])
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460

@@ -8,6 +8,10 @@ from Df.Harness.Perf.AntigravityTimesheetAnalyzer import AntigravityTimesheetAna
 from Df.Harness.Perf.CodexTimesheetAnalyzer import CodexTimesheetAnalyzer
 from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
+# 2026-12-31
+# "Persist TimesheetBuilder JSON reports atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1464
+from Df.Harness.lib.storage import dfh_replace_bytes
 import json
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class TimesheetBuilder:
@@ -113,6 +117,7 @@ class TimesheetBuilder:
 			r = [row for pos, row in enumerate(rows) if (None is start_step or int(row.get('step_index', pos)) >= start_step) and (None is end_step or int(row.get('step_index', pos)) <= end_step)]
 		return r
 	# @used-by :func:`agent_tools.perf.timesheet.run_perf_timesheet_cli()`
+	# @used-by tests/201–220/202.py::T202::t6
 	@staticmethod
 	def run_cli(args) -> dict[str, Any]:
 		src = TimesheetCommon.resolve_trace_source(trace=args.trace, conversation=args.conversation, project=args.project, journal_step=args.journal_step, instance=args.instance, platform=args.platform, summary_db=args.summary_db, turn_start_step=args.turn_start_step)
@@ -120,7 +125,9 @@ class TimesheetBuilder:
 		report = TimesheetBuilder(src['trace_path'], conversation_id=src['conversation_id'], summary_db=src['summary_db'], conversation_db=getattr(args, 'conversation_db', None), timing_store_dir=getattr(args, 'timing_store', None), turn_start_step=src['turn_start_step'], turn_end_step=args.turn_end_step, top_gaps_limit=args.top_gaps).build()
 		if None is not args.output:
 			out_p = Path(args.output).resolve()
-			out_p.parent.mkdir(parents=True, exist_ok=True)
-			out_p.write_text(json.dumps(report, ensure_ascii=False, indent='\t') + '\n', encoding='utf-8')
+			# 2026-12-31
+			# "Persist TimesheetBuilder JSON reports atomically via dfh_replace_bytes":
+			# https://github.com/dmitry-ai/harness/issues/1464
+			dfh_replace_bytes(out_p, (json.dumps(report, ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
 			report['output_file'] = out_p.as_posix()
 		return report
