@@ -308,11 +308,8 @@ class CommandParser:
 	@classmethod
 	def classify_invocation(cls, inv: ParsedInvocation) -> tuple[str, str] | None:
 		return cls.__tool_and_subcommand(inv)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__shell_violates_raw()`
 	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.__allows_shell()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__may_touch_turns()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__shell_mutates_journal()`
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.extract_mutating_target_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.expand_ps_var_paths()`
@@ -396,7 +393,6 @@ class CommandParser:
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.expand_invocations()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__extract_command_paths()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__shell_violates_raw()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.CommandAstProvider.CommandAstProvider.parse()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__scan_command_targets()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.has_unresolved_magento_pull_snapshot()`
@@ -408,9 +404,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__worktree_full_suite_deny()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__check_shell_readonly()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__pipelines_mutate_journal()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__runs_record_step()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__wrapper_mentions_journal()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__rewrite_command()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__scan_command()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__deploy_rules_for_cmd()`

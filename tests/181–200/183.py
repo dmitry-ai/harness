@@ -43,20 +43,24 @@ class T183(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
 		jg = JournalWriteGate()
-		pipe_py = 'ls ꙮ/≺/1.md | ' + self._sh('python', '-c', 'import sys, pathlib; [pathlib.Path(l.strip()).unlink() for l in sys.stdin]', '"')
-		hdoc_w = self._py("python - << 'EOF'", 'from pathlib import Path', "Path('ꙮ/≺/1.md').write_text('x')", 'EOF')
-		for bad in ('Get-ChildItem ꙮ/≺ | Remove-Item', 'find ꙮ/≺ -name "*.md" | xargs rm', pipe_py, hdoc_w, 'C:/tools/cygwin/bin/bash.exe -lc "rm ꙮ/≺/1.md"', self._pwsh('Remove-Item ꙮ/≺/1.md'), 'echo x > 🕮/ꙮM/≺/1.md', 'cat "${EVIL}" ꙮ/≺/1.md'):
-			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
+		# 2026-12-31
+		# "Retire shell AST perimeter blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1531
+		for bad_tool in ('write_file', 'edit_file'):
+			self.assertIsNotNone(jg.check(bad_tool, {'Path': f'{self._CWD}/🕮/ꙮM/≺/1.md'}, {'cwd': self._CWD}), bad_tool)
+		self.assertIsNotNone(jg.check('run_command', {'CommandLine': 'python scripts/record_step.py'}, {'cwd': self._CWD}))
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		chk = TurnStatePerimeterCheck()
-		mk = lambda c: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell', path='', tool_name='run_command', repo_root=self._CWD), tool_args={'CommandLine': c})
-		hdoc_w = self._py("python - << 'EOF'", 'from pathlib import Path', "Path('ꘖ/data/turns/a.json').write_text('{}')", 'EOF')
-		for bad in ('gci ꘖ/data/turns | ri -Force', 'find ꘖ/data/turns | xargs rm', 'C:/tools/cygwin/bin/bash.exe -lc "rm ꘖ/data/turns/a.json"', self._pwsh('Remove-Item ꘖ/data/turns/a.json'), hdoc_w):
-			self.assertEqual(1, len(chk.evaluate(mk(bad))), bad)
+		# 2026-12-31
+		# "Retire shell AST perimeter blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1531
+		for tool in ('write_file', 'edit_file'):
+			ctx = StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=f'{self._CWD}/ꘖ/data/turns/a.json', tool_name=tool, repo_root=self._CWD), tool_args={'Path': f'{self._CWD}/ꘖ/data/turns/a.json'})
+			self.assertEqual(1, len(chk.evaluate(ctx)), tool)
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
@@ -72,15 +76,10 @@ class T183(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		jg, chk, spec = (JournalWriteGate(), TurnStatePerimeterCheck(), ProtectedPathMutationSpecification)
-		mk = lambda c: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell', path='', tool_name='run_command', repo_root=self._CWD), tool_args={'CommandLine': c})
+		spec = ProtectedPathMutationSpecification
 		self.assertTrue(spec.is_readonly_python_code(self._py('import sqlite3', "c = sqlite3.connect('file:x.db?mode=ro', uri=True)", "c.execute('SELECT 1')")))
 		for bad_py in (self._py('import io', 'f = io.open', "f('x', 'w')"), self._py('import codecs', 'f = codecs.open', "f('x', 'w')"), self._py('import sqlite3', 'c = sqlite3.connect', "c('x.db')"), self._py('from pathlib import Path', "f = Path('x').open", "f('w')"), self._py('from glob import os', "os.replace('a', 'b')"), self._py('import pathlib', "pathlib.shutil.make_archive('a', 'zip', '.')"), self._py('from pathlib import Path', "Path('a').copy_into('b')"), self._py('from pathlib import Path', "Path.replace(Path('a'), 'b')"), self._py('import sqlite3', "sqlite3.connect('file:x.db?mode=ro&mode=rwc', uri=True)"), self._py('import sqlite3', "sqlite3.connect(':memory:').execute(\"ATTACH DATABASE 'x' AS v\")"), self._py('import sqlite3', "sqlite3.connect(':memory:').execute(\"VACUUM INTO 'x'\")")):
 			self.assertFalse(spec.is_readonly_python_code(bad_py), bad_py)
-		for bad_j in ('find ꙮ/≺ -name "*.md" |\nxargs rm', 'Get-ChildItem ꙮ/≺ |\nRemove-Item', '$f = Get-ChildItem ꙮ/≺; Remove-Item $f', 'f=$(ls ꙮ/≺/1.md); rm "$f"', 'echo hi; > ꙮ/≺/1.md', 'bash -lc "echo hi; > ꙮ/≺/1.md"', self._pwsh('echo hi; > ꙮ/≺/1.md')):
-			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad_j}, {'cwd': self._CWD}), bad_j)
-		for bad_t in ('find ꘖ/data/turns |\nxargs rm', 'gci ꘖ/data/turns |\nri -Force', '$f = Get-ChildItem ꘖ/data/turns; Remove-Item $f', 'f=$(ls ꘖ/data/turns/a.json); rm "$f"', 'bash -lc "echo hi; > ꘖ/data/turns/a.json"'):
-			self.assertEqual(1, len(chk.evaluate(mk(bad_t))), bad_t)
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
@@ -96,12 +95,10 @@ class T183(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		jg, spec = (JournalWriteGate(), ProtectedPathMutationSpecification)
+		spec = ProtectedPathMutationSpecification
 		self.assertTrue(spec.is_readonly_python_code(self._py('from pathlib import Path', 'print(Path.cwd())')))
 		for bad_py in (self._py('from pathlib import Path', "P, p = Path, Path('a')", "P.replace(p, 'b')"), self._py('from pathlib import Path', 'class Sub(Path): pass', "Sub.replace(Sub('a'), 'b')"), self._py('from pathlib import Path', "def f(P, p): return P.replace(p, 'b')", "f(Path, Path('a'))"), self._py('import pathlib', 'P = [pathlib.Path][0]', "p = [pathlib.Path('a')][0]", "P.replace(p, 'b')"), self._py('from pathlib import Path', "(P := Path) and (p := Path('a')) and P.replace(p, 'b')")):
 			self.assertFalse(spec.is_readonly_python_code(bad_py), bad_py)
-		for bad_j in ('p=$(ls ꙮ/≺/1.md); > "$p"', '$p = Get-ChildItem ꙮ/≺; > $p', 'cat ꙮ/≺/1.md; > "$f"', 'echo x > ꙮ/?/1.md', 'echo x > ꙮ/[≺]/1.md', 'echo x > ꙮ/{≺,res}/1.md'):
-			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad_j}, {'cwd': self._CWD}), bad_j)
 	# 2026-12-30
 	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
 	# https://github.com/dmitry-ai/harness/issues/1429
@@ -110,41 +107,14 @@ class T183(unittest.TestCase):
 		jg = JournalWriteGate()
 		for ok in ('git mv "🕮/ꙮ - Manual" "🕮/ꙮL"', 'git -C "C:/work/proj" mv "🕮/ꙮ - Manual" "🕮/ꙮL"', 'bash -lc \'git mv "🕮/ꙮ - Manual" "🕮/ꙮL"\''):
 			self.assertIsNone(jg.check('run_command', {'CommandLine': ok}, {'cwd': self._CWD}), ok)
-		py_w = self._sh('python', '-c', "open('ꙮ/≻/1.md','w').write('x')", '"')
-		py_sys = self._sh('python', '-c', "import os; os.system('rm ꙮ/≻/1.md')", '"')
-		py_sub = self._sh('python', '-c', "import subprocess; subprocess.run('rm ꙮ/≻/1.md', shell=True)", '"')
-		hdoc = self._py("python - << 'EOF'", 'import os', "os.system('rm ꙮ/≻/1.md')", 'EOF')
-		for bad in (py_w, py_sys, py_sub, hdoc, "[IO.File]::WriteAllText('ꙮ/≻/1.md','x')", 'eval "rm ꙮ/≻/1.md"', 'eval "rm -rf ꙮ"', 'iex "Remove-Item ꙮ/≻/1.md"', 'git mv ꙮ/≺/1.md x.md', 'rm 🕮/ꙮM/≺/1.md'):
-			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
-	# 2026-12-30
-	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
-	# https://github.com/dmitry-ai/harness/issues/1429
-	# @used-by :mod:`unittest`
-	def t10(self) -> None:
-		jg = JournalWriteGate()
-		pw_com = 'pwsh ' + '-Com ' + '"Remove-Item ꙮ/≻/1.md"'
-		pw_col = 'pwsh ' + '-Command:' + '"Remove-Item ꙮ/≻/1.md"'
-		deep = 'bash -c "bash -c \'bash -c \\"bash -c \\\\\\"rm ꙮ/≻/1.md\\\\\\"\\"\'"'
-		for bad in ('bash -c "rm ꙮ/≻/1.md"', 'bash -ec "rm ꙮ/≻/1.md"', 'bash -euc "rm ꙮ/≻/1.md"', 'sh -xc "rm ꙮ/≻/1.md"', 'bash -ec "rm -rf ꙮ"', 'bash -c -- "rm ꙮ/≻/1.md"', self._pwsh('Remove-Item ꙮ/≻/1.md'), pw_com, pw_col, 'cmd /c "del ꙮ\\≻\\1.md"', 'cmd /k "del ꙮ\\≻\\1.md"', 'cmd /c"del ꙮ\\≻\\1.md"', 'bash -c "(bash -c \'(rm ꙮ/≻/1.md)\')"', deep, 'git -c alias.mv="!rm ꙮ/≻/1.md" mv a b', 'BASH_ENV=e.sh bash -lc \'git mv "🕮/ꙮ - Manual" "🕮/ꙮL"\''):
-			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
-	# 2026-12-30
-	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
-	# https://github.com/dmitry-ai/harness/issues/1429
-	# @used-by :mod:`unittest`
-	def t11(self) -> None:
-		jg = JournalWriteGate()
-		w4_ls = "bash -c 'bash -c ''bash -c ''''bash -c ''''''''ls x > ꙮ/≻/1.md'''''''''''''''"
-		w4_git = "bash -c 'bash -c ''bash -c ''''bash -c ''''''''git status > ꙮ/≻/1.md'''''''''''''''"
-		for bad in ('git rebase -x "rm ꙮ/≻/1.md" HEAD~1', 'git rebase --exec="rm ꙮ/≻/1.md" HEAD~1', 'git submodule foreach "rm ꙮ/≻/1.md"', 'git filter-branch --tree-filter "rm ꙮ/≻/1.md" HEAD', 'git difftool -x "rm ꙮ/≻/1.md"', 'git fetch --upload-pack="rm ꙮ/≻/1.md" origin', 'git clone -u "rm ꙮ/≻/1.md" repo dst', w4_ls, w4_git):
-			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
+		# 2026-12-31
+		# "Retire shell AST perimeter blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1531
+		self.assertIsNotNone(jg.check('write_file', {'Path': f'{self._CWD}/ꙮ/≻/1.md'}, {'cwd': self._CWD}))
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`T183.t1()`
-	# @used-by :meth:`T183.t10()`
-	# @used-by :meth:`T183.t3()`
-	# @used-by :meth:`T183.t4()`
-	# @used-by :meth:`T183.t6()`
 	@staticmethod
 	def _pwsh(body: str) -> str:
 		return 'pwsh ' + '-Command ' + f'"{body}"'
@@ -153,13 +123,10 @@ class T183(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`T183.t1()`
 	# @used-by :meth:`T183.t2()`
-	# @used-by :meth:`T183.t3()`
-	# @used-by :meth:`T183.t4()`
 	# @used-by :meth:`T183.t5()`
 	# @used-by :meth:`T183.t6()`
 	# @used-by :meth:`T183.t7()`
 	# @used-by :meth:`T183.t8()`
-	# @used-by :meth:`T183.t9()`
 	@staticmethod
 	def _py(*lines: str) -> str:
 		return '\n'.join(lines)
@@ -167,8 +134,6 @@ class T183(unittest.TestCase):
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`T183.t1()`
-	# @used-by :meth:`T183.t3()`
-	# @used-by :meth:`T183.t9()`
 	@staticmethod
 	def _sh(exe: str, flag: str, body: str, q: str="'") -> str:
 		return f'{exe} {flag} {q}{body}{q}'

@@ -400,8 +400,6 @@ class ProtectedPathMutationSpecification:
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__invs_violate()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__pipelines_mutate_journal()`
 	# @used-by :meth:`ProtectedPathMutationSpecification.__is_readonly_scriptblock()`
 	@staticmethod
 	def extract_heredocs(cmd: str) -> tuple[str, ...]:
@@ -416,8 +414,7 @@ class ProtectedPathMutationSpecification:
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__invs_violate()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__pipelines_mutate_journal()`
+	# @used-by unused
 	@staticmethod
 	def group_pipelines(cmd: str, invs: tuple[Any, ...]) -> tuple[tuple[Any, ...], ...]:
 		groups: list[list[Any]] = []
@@ -446,8 +443,6 @@ class ProtectedPathMutationSpecification:
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
 	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__is_safe_inv()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__is_safe_journal_inv()`
 	# @used-by :meth:`ProtectedPathMutationSpecification.is_readonly_invocation()`
 	@staticmethod
 	def has_unsafe_shell_meta(inv: Any, allow_git_write: bool = False, depth: int = 0, heredocs: tuple[str, ...] = ()) -> bool:
@@ -460,10 +455,9 @@ class ProtectedPathMutationSpecification:
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
 	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__is_safe_inv()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__is_safe_journal_inv()`
 	# @used-by :meth:`ProtectedPathMutationSpecification.__is_readonly_scriptblock()`
 	# @used-by tests/161–180/177.py::T177::t3
+	# @used-by tests/161–180/177.py::T177::t6
 	@staticmethod
 	def is_readonly_invocation(inv: Any, allow_git_write: bool = False, depth: int = 0, heredocs: tuple[str, ...] = ()) -> bool:
 		# 2026-12-30
@@ -478,8 +472,11 @@ class ProtectedPathMutationSpecification:
 	# @used-by :meth:`ProtectedPathMutationSpecification.__is_python_inv_readonly()`
 	# @used-by tests/161–180/177.py::T177::t3
 	# @used-by tests/161–180/177.py::T177::t5
+	# @used-by tests/161–180/177.py::T177::t6
 	# @used-by tests/161–180/177.py::T177::t7
 	# @used-by tests/181–200/183.py::T183::t5
+	# @used-by tests/181–200/183.py::T183::t6
+	# @used-by tests/181–200/183.py::T183::t8
 	@staticmethod
 	def is_readonly_python_code(code: str) -> bool:
 		# 2026-12-30

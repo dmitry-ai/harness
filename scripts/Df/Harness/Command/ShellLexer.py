@@ -12,7 +12,6 @@ class ShellLexer:
 	__WORD_BREAKS = frozenset({' ', '\t', '\r', '\n', ';', '|', '&', '<', '>'})
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__split_op_segments()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__extract_rhs_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_subshell_toks()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
@@ -34,7 +33,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__is_safe_watchdog_wrap()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__normalize_test_cmd()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__has_raw_journal_redirect()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
 	# @used-by :meth:`Df.Harness.Gate.ProtectedPathMutationSpecification.ProtectedPathMutationSpecification.extract_heredocs()`
 	# @used-by :meth:`Df.Harness.Gate.ProtectedPathMutationSpecification.ProtectedPathMutationSpecification.has_unsafe_raw_redirect()`
@@ -260,14 +258,12 @@ class ShellLexer:
 			if s:
 				segs.append(s)
 		return segs
-	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.extract_git_invocations()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.has_lease_token_injection()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__nested_has_dir()`
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__word_nested_has_dir()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__has_raw_journal_redirect()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__block_touches_cd()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__has_ambiguous_shell_state()`

@@ -299,10 +299,13 @@ class T36(unittest.TestCase):
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :mod:`unittest`
 	def t16(self) -> None:
-		combo = {'CommandLine': 'python record_step.py && echo x > ꘖ/data/turns/evil.json'}
+		# 2026-12-31
+		# "Retire shell AST perimeter blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1531
+		t_args = {'Path': str(self._WT / 'ꘖ/data/turns/evil.json'), 'Content': '{}'}
 		j_args = {'Path': str(self._WT / 'ꙮ/≺/1–20/1.md'), 'Content': 'x'}
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'file3.journal_required': frozenset({'any'})}, policy_sha256='j1')):
-			self.assertIsNotNone(JournalWriteGate().check('run_command', combo, {'cwd': str(self._WT)}))
+			self.assertIsNotNone(JournalWriteGate().check('write_file', t_args, {'cwd': str(self._WT)}))
 		with patch.object(PreToolRegistry, 'discover', return_value=self._W_GATES):
 			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'file3.turn_state_perimeter': frozenset({'any'})}, policy_sha256='p1')):
 				self.assertEqual('deny', PreToolRegistry().run('write_file', j_args, {'cwd': str(self._WT)}, record_stall=False)['decision'])

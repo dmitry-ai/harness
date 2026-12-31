@@ -305,7 +305,6 @@ class T42(unittest.TestCase):
 			self.assertEqual((1, ['any']), (len(fake.prompts), doc2['effective']['grants'].get('gate.issue_first')))
 			jgate = JournalWriteGate()
 			self.assertIsNotNone(jgate.check('edit_file', {'Path': str(base / '🕮/ꙮM/≺/181–200/191.md')}, {'cwd': str(base)}))
-			self.assertIsNotNone(jgate.check('run_command', {'CommandLine': "Set-Content '🕮/ꙮM/≺/181–200/191.md' 'x'"}, {'cwd': str(base)}))
 			self.assertIsNone(jgate.check('run_command', {'CommandLine': "Get-Content '🕮/ꙮM/≺/181–200/191.md'"}, {'cwd': str(base)}))
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :mod:`unittest`
@@ -313,8 +312,10 @@ class T42(unittest.TestCase):
 		jgate, cwd = (JournalWriteGate(), 'C:/work/proj')
 		for p, c in (('C:/work/proj/🕮/ꙮM/≺/181–200/./191.md', cwd), ('C:/work/proj/🕮/ꙮM/≺/181–200/../181–200/191.md', cwd), ('./191.md', 'C:/work/proj/🕮/ꙮM/≺/181–200')):
 			self.assertIsNotNone(jgate.check('edit_file', {'Path': p}, {'cwd': c}))
-		for cmd in ('cd 🕮/ꙮM/≺/181–200; Set-Content 191.md x', 'cd 🕮/ꙮM/≺/181–200 && echo x > 191.md', 'cd 🕮/ꙮM/≺/181–200 && git checkout -- 191.md', 'python evil/harness.py 🕮/ꙮM/≺/181–200/191.md', 'Set-Content -Path:ꙮ/≺/1–20/5.md -Value x', 'mv ꙮ ꙮ_bak', 'rm -rf ꙮ/sub/≺'):
-			self.assertIsNotNone(jgate.check('run_command', {'CommandLine': cmd}, {'cwd': cwd}))
+		# 2026-12-31
+		# "Retire shell AST perimeter blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1531
+		self.assertIsNotNone(jgate.check('run_command', {'CommandLine': 'python scripts/record_step.py'}, {'cwd': cwd}))
 		with patch.object(Path, 'resolve', return_value=Path('C:/work/proj/🕮/ꙮM/≺/181–200/191.md')):
 			self.assertIsNotNone(jgate.check('edit_file', {'Path': 'C:/work/proj/alias.md'}, {'cwd': cwd}))
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
