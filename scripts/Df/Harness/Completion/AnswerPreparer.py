@@ -19,6 +19,10 @@ from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 # 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+# 2026-12-31
+# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+# https://github.com/dmitry-ai/harness/issues/1539
+from Df.Harness.Gate.SyntheticSystemMessageSpecification import SyntheticSystemMessageSpecification
 from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_pending_workflow_alignment_issues, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry, dfh_sync_authorized_workflow_requests
 from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
@@ -43,6 +47,7 @@ class AnswerPreparer:
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/21–40/37.py::T37::_make_preparer
 	# @used-by tests/21–40/37.py::T37::t9
+	# @used-by tests/221–240/225.py::T225::t4
 	# @used-by tests/61–80/66.py::T66::_mk_preparer
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops, self.pp = (_ops or {}, dfh_project_paths(root, exact_root=True))
@@ -433,8 +438,13 @@ class AnswerPreparer:
 	# @used-by tests/201–220/212.py::T212::t3
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t8
+	# @used-by tests/221–240/225.py::T225::t4
 	# @used-by tests/61–80/66.py::T66::t5
 	def run(self) -> dict[str, Any]:
+		# 2026-12-31
+		# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+		# https://github.com/dmitry-ai/harness/issues/1539
+		SyntheticSystemMessageSpecification.check_preparer(self)
 		# 2026-12-30
 		# "Implement FreestyleCompletionFastPath and revoked-step immunity":
 		# https://github.com/dmitry-ai/harness/issues/1309

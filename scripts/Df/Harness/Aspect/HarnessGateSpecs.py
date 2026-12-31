@@ -38,6 +38,10 @@ class HarnessGateSpecs:
 		'scatter_banner': ('file6.scatter_banner',),
 		'scope_deferral': ('gate.scope_deferral',),
 		'source_grounding': ('gate.source_grounding',),
+		# 2026-12-31
+		# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+		# https://github.com/dmitry-ai/harness/issues/1539
+		'synthetic_system_message': ('gate.synthetic_system_message',),
 		'tdd': ('gate.tdd',),
 		'turn_unchanged': ('file3.journal_required',),
 		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
@@ -157,6 +161,10 @@ class HarnessGateSpecs:
 		('gate.stall_circuit', 'EXEC-4', 'Zero-progress stall circuit breaker'),
 		('gate.subagent_concurrency', 'REVIEW-1', 'Subagent concurrency and quota pacing gate'),
 		('gate.subprocess_hygiene', 'EXEC-1', 'Subprocess working-directory hygiene gate'),
+		# 2026-12-31
+		# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+		# https://github.com/dmitry-ai/harness/issues/1539
+		('gate.synthetic_system_message', 'VERIFY-1', 'Unconditional fabricated SYSTEM_MESSAGE anti-spoofing gate'),
 		('gate.tdd', 'EXEC-2', 'Red-First TDD and test execution gate'),
 		('gate.test_duration', 'EXEC-2', 'Per-test 100ms duration limit gate'),
 		('gate.test_failfast', 'EXEC-2', 'Fail-fast pytest command wrapping hook'),

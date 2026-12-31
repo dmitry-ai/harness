@@ -5,7 +5,10 @@ from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class StopChecksGate:
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner', 'unfinished_work_banner'})
+	# 2026-12-31
+	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+	# https://github.com/dmitry-ai/harness/issues/1539
+	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner', 'synthetic_system_message', 'unfinished_work_banner'})
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-29
 	# "Reorder StopChecksGate class body to place instance run before static helpers":
@@ -19,6 +22,7 @@ class StopChecksGate:
 	# @used-by tests/21–40/37.py::T37::t20
 	# @used-by tests/21–40/37.py::T37::t4
 	# @used-by tests/221–240/224.py::T224::t5
+	# @used-by tests/221–240/225.py::T225::t3
 	# @used-by tests/61–80/66.py::T66::t6
 	# @used-by tests/61–80/66.py::T66::t7
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
@@ -270,6 +274,14 @@ class StopChecksGate:
 		elif False is sbc.get('valid') or False is sbc.get('verified'):
 			issues = [str(v) for v in (sbc.get('issues') or sbc.get('violations') or ())] or ['FILE-6 warning banner missing']
 		return None if not issues else {'decision': 'continue', 'reason': f"FILE-6 Stop Gate (scatter_banner): {'; '.join(issues)}. Add the mandatory uppercase FILE-6 warning banner and re-run harness.py answer-prepare."}
+	# 2026-12-31
+	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+	# https://github.com/dmitry-ai/harness/issues/1539
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
+	@staticmethod
+	def __check_synthetic_system_message(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
+		from Df.Harness.Gate.SyntheticSystemMessageSpecification import SyntheticSystemMessageSpecification
+		return SyntheticSystemMessageSpecification.check_stop_state(state, receipt_ver=receipt_ver)
 	# @used-by :meth:`StopChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
@@ -374,6 +386,10 @@ class StopChecksGate:
 		# "Verify pre-existing journal baseline integrity in StopChecksGate":
 		# https://github.com/dmitry-ai/harness/issues/1535
 		(13, 'journal_integrity', __check_journal_integrity),
+		# 2026-12-31
+		# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+		# https://github.com/dmitry-ai/harness/issues/1539
+		(13, 'synthetic_system_message', __check_synthetic_system_message),
 		# 2026-12-28
 		# "Implement Emergency Mode accountability gate across completion and stop planes":
 		# https://github.com/dmitry-ai/harness/issues/1166

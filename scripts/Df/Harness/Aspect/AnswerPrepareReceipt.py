@@ -8,7 +8,10 @@ import hashlib
 import json
 class AnswerPrepareReceipt:
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	CANONICAL_GATES = ('ephemeral_artifact_link', 'heading_numbering', 'plan_deliverable', 'scatter_banner', 'unfinished_work_banner')
+	# 2026-12-31
+	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+	# https://github.com/dmitry-ai/harness/issues/1539
+	CANONICAL_GATES = ('ephemeral_artifact_link', 'heading_numbering', 'plan_deliverable', 'scatter_banner', 'synthetic_system_message', 'unfinished_work_banner')
 	SCHEMA_VERSION = 1
 	__NON_EMPTY_STR_KEYS = ('body_sha256', 'receipt_sha256', 'response_sha256', 'turn_key')
 	__PREFIX = 'df-ap-receipt:v1:'

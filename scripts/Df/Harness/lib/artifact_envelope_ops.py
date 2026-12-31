@@ -217,6 +217,7 @@ def dfh_response_bodies_match(disk_text: str, incoming_text: str, *, header_extr
 # @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_internal_anchors()`
 # @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__rewrite_line_segments()`
 # @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.__iter_unmasked_uris()`
+# @used-by :meth:`Df.Harness.Gate.SyntheticSystemMessageSpecification.SyntheticSystemMessageSpecification.__strip_code_spans()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.__mask_code_preserving_offsets()`
 def dfh_split_inline_code(line: str) -> list[tuple[str, bool]]:
 	segs, i, n, last = ([], 0, len(line), 0)

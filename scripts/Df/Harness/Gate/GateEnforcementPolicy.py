@@ -25,7 +25,10 @@ class GateEnforcementPolicy:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
-	EMERGENCY_IMMUNE_ANSWER_GATES = frozenset({'emergency_report'})
+	# 2026-12-31
+	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+	# https://github.com/dmitry-ai/harness/issues/1539
+	EMERGENCY_IMMUNE_ANSWER_GATES = frozenset({'emergency_report', 'synthetic_system_message'})
 	EMERGENCY_IMMUNE_PRE_TOOL_MODULES = frozenset({'epistemic_convergence', 'review_prompt', 'reviewer_isolation'})
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
@@ -37,8 +40,10 @@ class GateEnforcementPolicy:
 	# 2026-12-31
 	# "Verify pre-existing journal baseline integrity in StopChecksGate":
 	# https://github.com/dmitry-ai/harness/issues/1535
+	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+	# https://github.com/dmitry-ai/harness/issues/1539
 	NON_WAIVABLE_ANSWER_GATES = frozenset({
-		'answer_prepare_receipt', 'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'journal_integrity', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'unfinished_work_banner', 'workflow', 'workflow_adoption',
+		'answer_prepare_receipt', 'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'journal_integrity', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'synthetic_system_message', 'turn_unchanged', 'unfinished_work_banner', 'workflow', 'workflow_adoption',
 	})
 	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
@@ -308,9 +313,13 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/221–240/225.py::T225::t2
 	@classmethod
 	def is_answer_gate_waived(cls, gate_name: str | None, policy: Any, lite_lease: dict[str, Any] | None, *, surface: str='chat_reply') -> bool:
-		return False if 'emergency_report' == str(gate_name or '').strip() else (cls.allows_answer_gate(gate_name, policy, surface=surface) or cls.is_unrestricted_lease(lite_lease))
+		# 2026-12-31
+		# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+		# https://github.com/dmitry-ai/harness/issues/1539
+		return False if str(gate_name or '').strip() in cls.EMERGENCY_IMMUNE_ANSWER_GATES else (cls.allows_answer_gate(gate_name, policy, surface=surface) or cls.is_unrestricted_lease(lite_lease))
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134

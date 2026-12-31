@@ -4,6 +4,10 @@ from __future__ import annotations
 # "Implement Emergency Mode accountability gate across completion and stop planes":
 # https://github.com/dmitry-ai/harness/issues/1166
 from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+# 2026-12-31
+# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+# https://github.com/dmitry-ai/harness/issues/1539
+from Df.Harness.Gate.SyntheticSystemMessageSpecification import SyntheticSystemMessageSpecification
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class AnswerChecksGate:
 	__BLOCKED_REPORT_DEFERRED_GATES = frozenset({'code_lifecycle', 'issue_first', 'tdd'})
@@ -24,6 +28,7 @@ class AnswerChecksGate:
 	# @used-by tests/21–40/37.py::T37::t13
 	# @used-by tests/21–40/37.py::T37::t19
 	# @used-by tests/21–40/37.py::T37::t2
+	# @used-by tests/221–240/225.py::T225::t2
 	# @used-by tests/61–80/66.py::T66::t1
 	# @used-by tests/61–80/66.py::T66::t10
 	# @used-by tests/61–80/66.py::T66::t2
@@ -122,7 +127,10 @@ class AnswerChecksGate:
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 			'scatter_banner': bool((ctx.get('scatter_banner_chk') or {}).get('valid', True)), 'scope_deferral': bool((ctx.get('scope_deferral_chk') or {}).get('verified', True)),
 			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-			'source_grounding': not ctx['source_errs'], 'tdd': bool(ctx['tdd_chk'].get('verified', True)), 'unfinished_work_banner': bool((ctx.get('unfinished_work_banner_chk') or {}).get('verified', True)),
+			# 2026-12-31
+			# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+			# https://github.com/dmitry-ai/harness/issues/1539
+			'source_grounding': not ctx['source_errs'], 'synthetic_system_message': bool((ctx.get('synthetic_system_message_chk') or {}).get('verified', True)), 'tdd': bool(ctx['tdd_chk'].get('verified', True)), 'unfinished_work_banner': bool((ctx.get('unfinished_work_banner_chk') or {}).get('verified', True)),
 			'verification_observability': bool((ctx.get('verification_observability_chk') or {}).get('verified', True)), 'workflow': not ctx['wf_errs'],
 		}
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
@@ -387,6 +395,10 @@ class AnswerChecksGate:
 		blk = bool(ctx.get('blocked_report'))
 		return [m for m in (ctx.get('wf_errs') or ()) if isinstance(m, str) and bucket == AnswerChecksGate.__classify_wf_err(m, blocked_report=blk)]
 	ANSWER_GATES = (
+		# 2026-12-31
+		# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
+		# https://github.com/dmitry-ai/harness/issues/1539
+		('synthetic_system_message', 'response.synthetic_system_message', SyntheticSystemMessageSpecification.check_context),
 		# 2026-12-28
 		# "Implement Emergency Mode accountability gate across completion and stop planes":
 		# https://github.com/dmitry-ai/harness/issues/1166
