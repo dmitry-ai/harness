@@ -13,13 +13,12 @@ from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktre
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2026-12-31
+# "Fix T201.t4 finalize_commit_close_check patch target": https://github.com/dmitry-ai/harness/issues/1542
+from Df.Harness.Gate.RepoTagGate import RepoTagGate
 from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 from Df.Harness.Git.VerificationSpecResolver import VerificationSpecResolver
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
-# 2026-12-31
-# "Support per-file Magento verification receipts in release and close gates":
-# https://github.com/dmitry-ai/harness/issues/1472
-from agent_tools import repo_tag_gate
 import atexit
 import tempfile
 import unittest
@@ -96,7 +95,10 @@ class T201(unittest.TestCase):
 		# 2026-12-31
 		# "Support per-file Magento verification receipts in release and close gates":
 		# https://github.com/dmitry-ai/harness/issues/1472
-		with IssueCloseVerifier.scoped_linkage(skip=True), patch.object(MagentoWorkspaceRouter, 'DEFAULT_M_LATEST', ws), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), patch.object(repo_tag_gate, 'finalize_commit_close_check', return_value={'commit_sha': 'a' * 40, 'pushed': True, 'verified': True}), patch.object(ModuleReleaseSpecification, 'commit_touches_programming', return_value=True), patch.object(ModuleReleaseSpecification, 'verify_release_error', return_value=None):
+		# 2026-12-31
+		# "Fix T201.t4 finalize_commit_close_check patch target":
+		# https://github.com/dmitry-ai/harness/issues/1542
+		with IssueCloseVerifier.scoped_linkage(skip=True), patch.object(MagentoWorkspaceRouter, 'DEFAULT_M_LATEST', ws), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), patch.object(RepoTagGate, 'finalize_close_check', return_value={'commit_sha': 'a' * 40, 'pushed': True, 'verified': True}), patch.object(ModuleReleaseSpecification, 'commit_touches_programming', return_value=True), patch.object(ModuleReleaseSpecification, 'verify_release_error', return_value=None):
 			with self.assertRaisesRegex(ValueError, 'magento_phpstan'):
 				IssueCloseVerifier(gate).verify('mage2pro/demo', 1, project_root=ws, git_cache=cache)
 			with IssueCloseVerifier.scoped_policy(waive):
@@ -169,7 +171,10 @@ class T201(unittest.TestCase):
 		cache = SimpleNamespace(dirty_referencing_issue=lambda *_a, **_k: [], find_commit_for_issue=lambda *_a, **_k: sha, is_commit_on_upstream=lambda *_a, **_k: True)
 		MagentoWorktreeAnalysisSandbox.write_file_receipts(ws, 'magento_phpstan', (mod / 'Plugin/A.php',), {'level': '5', 'problem_count': 0, 'valid': True})
 		MagentoWorktreeAnalysisSandbox.write_file_receipts(ws, 'magento_idea_inspect', (mod / 'Plugin/A.php',), {'min_severity': 'WARNING', 'problem_count': 0, 'valid': True})
-		with IssueCloseVerifier.scoped_linkage(skip=True), patch.object(MagentoWorkspaceRouter, 'DEFAULT_M_LATEST', ws), patch.object(MagentoReleaseVerificationPolicy, 'DEFAULT_GIT_RUNNER', staticmethod(self._fake_git_runner({'diff-tree': 'Plugin/A.php\n'}))), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), patch.object(repo_tag_gate, 'finalize_commit_close_check', return_value={'commit_sha': sha, 'pushed': True, 'verified': True}), patch.object(ModuleReleaseSpecification, 'commit_touches_programming', return_value=True), patch.object(ModuleReleaseSpecification, 'verify_release_error', return_value=None):
+		# 2026-12-31
+		# "Fix T201.t4 finalize_commit_close_check patch target":
+		# https://github.com/dmitry-ai/harness/issues/1542
+		with IssueCloseVerifier.scoped_linkage(skip=True), patch.object(MagentoWorkspaceRouter, 'DEFAULT_M_LATEST', ws), patch.object(MagentoReleaseVerificationPolicy, 'DEFAULT_GIT_RUNNER', staticmethod(self._fake_git_runner({'diff-tree': 'Plugin/A.php\n'}))), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), patch.object(RepoTagGate, 'finalize_close_check', return_value={'commit_sha': sha, 'pushed': True, 'verified': True}), patch.object(ModuleReleaseSpecification, 'commit_touches_programming', return_value=True), patch.object(ModuleReleaseSpecification, 'verify_release_error', return_value=None):
 			self.assertTrue(IssueCloseVerifier(gate).verify('mage2pro/demo', 2, project_root=ws, git_cache=cache)['verified'])
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
