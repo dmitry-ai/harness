@@ -5,10 +5,14 @@ from pathlib import Path
 from typing import Any
 from Df.Core.lib.sha256 import df_sha256_file, df_sha256_text
 from Df.Harness.Journal.Publisher import Publisher
+# 2026-12-31
+# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+# https://github.com/dmitry-ai/harness/issues/1586
+from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 from Df.Harness.lib import journal as dfh_journal
 from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_capture_admission
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_norm_journal_text, dfh_state_dir, dfh_step_file
-from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_reserve_turn_steps
+from Df.Harness.lib.journal_reservations import dfh_release_turn_steps
 from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_discovery import dfh_default_platform_paths
 from Df.Harness.lib.path_resolve import dfh_is_tracked_workspace
@@ -124,7 +128,10 @@ def _record_emergency_files(root: Path, native: dict[str, Any], turn: dict[str, 
 	token, request_ids = dfh_group(root, native, turn, raw_text, jdir)
 	group_file = dfh_state_dir(jdir) / 'answer-groups' / (token + '.json')
 	if not (group_file.exists() and 'complete' == dfh_read_meta(group_file).get('status')):
-		steps_res = dfh_reserve_turn_steps(jdir, turn_key, native['conversation_id'], request_ids)
+		# 2026-12-31
+		# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+		# https://github.com/dmitry-ai/harness/issues/1586
+		steps_res = ReservationPreservationPolicy.reserve_for_state_path(jdir, turn_key, state_path, {'cid': native['conversation_id'], 'req_ids': request_ids})
 		eff_resp = _build_emergency_response(root, native, turn, raw_text, reason, jdir=jdir, steps=steps_res, turn_key=turn_key, state_path=state_path, group_file=group_file, conv_steps=dfh_conversation_journal_steps(root, jdir, native['conversation_id']))
 		eff_reqs = [req['text'] for req in turn['requests']]
 		cap = dfh_capture_admission([root, jdir], eff_reqs, eff_resp, dfh_admission_binding(jdir, eff_reqs, eff_resp, token, request_ids))

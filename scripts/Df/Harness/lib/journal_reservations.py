@@ -9,13 +9,13 @@ import json
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 RELEASED_CONFLICT_STATUS = 'released_conflict'
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
-# @used-by :func:`dfh_reserve_turn_steps()`
+# @used-by :func:`dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`dfh_reserved_step_ids()`
 # @used-by :func:`dfh_resolve_turn_step_candidates()`
 def _active_reserved_steps(reservations: dict[str, dict], *, exclude_key: str | None=None) -> set[int]:
 	return {st for k, e in reservations.items() if k != exclude_key and (not dfh_is_released_conflict(e)) for st in (e.get('steps') or ()) if int is type(st) and 1 <= st}
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-# @used-by :func:`dfh_reserve_turn_steps()`
+# @used-by :func:`dfh_reserve_turn_steps_with_prior()`
 def _assign_reserved_steps(request_ids: list[str], committed_index: dict[str, tuple[dict, int]], existing_ids: set[int], old_map: dict[str, int], other_reserved: set[int]) -> tuple[list[int], bool]:
 	assigned: list[int] = []
 	assigned_set: set[int] = set()
@@ -78,7 +78,7 @@ def _parse_reservation_map(raw: dict) -> dict[str, dict]:
 					rec['status'] = RELEASED_CONFLICT_STATUS
 				out[key] = rec
 	return out
-# @used-by :func:`dfh_reserve_turn_steps()`
+# @used-by :func:`dfh_reserve_turn_steps_with_prior()`
 def _persist_reservation_update(eff: Path, reservations: dict[str, dict], turn_key: str, conversation_id: str, request_ids: list[str], assigned: list[int], all_committed: bool, old_entry: dict) -> None:
 	if all_committed:
 		if turn_key in reservations:
@@ -125,7 +125,7 @@ def _valid_candidate_steps(directory: Path, cand_entry: dict, request_ids: list[
 # @used-by :func:`_matches_expected_reservation()`
 # @used-by :func:`_valid_candidate_steps()`
 # @used-by :func:`dfh_read_turn_reservations()`
-# @used-by :func:`dfh_reserve_turn_steps()`
+# @used-by :func:`dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`dfh_trim_turn_reservation()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__partition_reservations()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
@@ -142,9 +142,12 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
 # @used-by tests/141–160/155.py::T155::t1
 # @used-by tests/141–160/155.py::T155::t8
+# @used-by tests/221–240/236.py::T236::t1
+# @used-by tests/221–240/236.py::T236::t2
 # @used-by tests/41–60/54.py::T54::t1
 # @used-by tests/41–60/54.py::T54::t2
 # @used-by tests/41–60/54.py::T54::t8
@@ -208,7 +211,7 @@ def dfh_prune_turn_reservations_locked(directory: Path, turn_key: str | None, re
 # @used-by :func:`dfh_mark_conflict_reservation_released()`
 # @used-by :func:`dfh_prune_stale_reservations_batch()`
 # @used-by :func:`dfh_prune_turn_reservations_locked()`
-# @used-by :func:`dfh_reserve_turn_steps()`
+# @used-by :func:`dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`dfh_reserved_step_ids()`
 # @used-by :func:`dfh_resolve_turn_step_candidates()`
 # @used-by :func:`dfh_trim_turn_reservation()`
@@ -244,25 +247,37 @@ def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[
 	return r
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
-# @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
-# @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
-# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
+# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.reserve_with_memory()`
+# @used-by tests/221–240/236.py::T236::t2
+# @used-by tests/221–240/236.py::T236::t3
 def dfh_reserve_turn_steps(directory: Path, turn_key: str, conversation_id: str, request_ids: list[str]) -> list[int]:
+	# 2026-12-31
+	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+	# https://github.com/dmitry-ai/harness/issues/1586
+	return dfh_reserve_turn_steps_with_prior(directory, turn_key, {'conversation_id': conversation_id, 'request_ids': request_ids})
+# 2026-12-31
+# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+# https://github.com/dmitry-ai/harness/issues/1586
+# @used-by :func:`dfh_reserve_turn_steps()`
+# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.reserve_for_state_path()`
+# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.reserve_with_memory()`
+# @used-by tests/221–240/236.py::T236::t4
+def dfh_reserve_turn_steps_with_prior(directory: Path, turn_key: str, spec: Mapping[str, Any]) -> list[int]:
 	from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids
+	conversation_id, request_ids, prior = (str(spec.get('conversation_id') or ''), spec.get('request_ids'), spec.get('prior_step_map'))
 	if not isinstance(turn_key, str) or (not turn_key.strip()) or (not isinstance(request_ids, list)) or (not request_ids) or any((not isinstance(x, str) or (not x) for x in request_ids)):
 		raise ValueError('Stable turn key and nonempty exact request ID list required for step reservation')
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)
 	journal_state.mkdir(parents=True, exist_ok=True)
 	with dfh_locked(journal_state / 'writer.lock'):
-		committed_index, existing_ids = (dfh_completed_request_group_index(eff), dfh_get_existing_step_ids(eff))
-		reservations = dfh_read_turn_reservations(eff, include_released=True)
+		committed_index, existing_ids, reservations = (dfh_completed_request_group_index(eff), dfh_get_existing_step_ids(eff), dfh_read_turn_reservations(eff, include_released=True))
 		raw_old = reservations.get(turn_key)
 		is_rel = dfh_is_released_conflict(raw_old)
 		old_entry = raw_old if isinstance(raw_old, dict) and (not is_rel) else {}
-		old_map = {rid: st for rid, st in zip(old_entry.get('request_ids') or (), old_entry.get('steps') or ()) if isinstance(rid, str) and int is type(st) and 1 <= st}
-		other_reserved = _active_reserved_steps(reservations, exclude_key=turn_key)
-		assigned, all_committed = _assign_reserved_steps(request_ids, committed_index, existing_ids, old_map, other_reserved)
+		old_map = {rid: st for rid, st in (prior.items() if isinstance(prior, Mapping) else ()) if isinstance(rid, str) and int is type(st) and 1 <= st}
+		old_map.update({rid: st for rid, st in zip(old_entry.get('request_ids') or (), old_entry.get('steps') or ()) if isinstance(rid, str) and int is type(st) and 1 <= st})
+		assigned, all_committed = _assign_reserved_steps(request_ids, committed_index, existing_ids, old_map, _active_reserved_steps(reservations, exclude_key=turn_key))
 		if all_committed or (not is_rel):
 			_persist_reservation_update(eff, reservations, turn_key, conversation_id, request_ids, assigned, all_committed, old_entry)
 	return assigned

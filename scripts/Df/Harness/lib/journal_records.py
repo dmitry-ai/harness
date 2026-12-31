@@ -117,7 +117,7 @@ def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[d
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prepared_rids_committed()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_reservations._valid_candidate_steps()`
-# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps_with_prior()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
@@ -146,7 +146,7 @@ def dfh_find_orphan_or_overwritten_steps(directory: Path, requests: list[str], r
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_validate_finalize_journal()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_validate_step_cli()`
-# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_resolve_turn_step_candidates()`
 # @used-by :func:`_reserve_and_publish_step()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`

@@ -143,7 +143,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_mark_conflict_reservation_released()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_stale_reservations_batch()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
-# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_trim_turn_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`

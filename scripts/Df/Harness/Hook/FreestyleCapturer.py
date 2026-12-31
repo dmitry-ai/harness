@@ -6,13 +6,17 @@ from typing import Any
 from Df.Core.lib.sha256 import df_sha256_text
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+# 2026-12-31
+# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+# https://github.com/dmitry-ai/harness/issues/1586
+from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 from Df.Harness.Meta.Builders import Builders
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
 from Df.Harness.lib import completion_core, completion_record, completion_state
 from Df.Harness.lib.hook_stop_ops import dfh_find_target_turn
 from Df.Harness.lib.journal_core import dfh_state_dir
-from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_reserve_turn_steps
+from Df.Harness.lib.journal_reservations import dfh_release_turn_steps
 from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
 from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.storage import dfh_locked
@@ -102,7 +106,10 @@ class FreestyleCapturer:
 		token, req_ids = completion_record.dfh_group(self.__root, native, turn, raw_text, jdir)
 		group_file = dfh_state_dir(jdir) / 'answer-groups' / (token + '.json')
 		if not (group_file.exists() and 'complete' == completion_core.dfh_read_meta(group_file).get('status')):
-			steps_res = dfh_reserve_turn_steps(jdir, turn_key, native['conversation_id'], req_ids)
+			# 2026-12-31
+			# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+			# https://github.com/dmitry-ai/harness/issues/1586
+			steps_res = ReservationPreservationPolicy.reserve_for_state_path(jdir, turn_key, state_path, {'cid': native['conversation_id'], 'req_ids': req_ids})
 			try:
 				conv_steps = completion_core.dfh_conversation_journal_steps(self.__root, jdir, native['conversation_id'])
 				eff_resp = self.__build_response(native, turn, raw_text, {'conv_steps': conv_steps, 'group_file': group_file, 'jdir': jdir, 'state_path': state_path, 'steps': steps_res, 'turn_key': turn_key})

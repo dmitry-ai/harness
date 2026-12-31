@@ -377,7 +377,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_prune_turn_reservations_locked()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_read_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
-# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
+# @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_trim_turn_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
@@ -393,6 +393,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
 # @used-by tests/1–20/10.py::T10::_write_group
 # @used-by tests/1–20/10.py::T10::_write_res
+# @used-by tests/221–240/236.py::T236::_write_res
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group

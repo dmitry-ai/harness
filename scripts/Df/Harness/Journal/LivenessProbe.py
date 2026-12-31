@@ -9,6 +9,10 @@ from typing import Any
 from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
 # 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
+# 2026-12-31
+# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+# https://github.com/dmitry-ai/harness/issues/1586
+from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations, dfh_prune_stale_reservations_batch
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
@@ -125,7 +129,10 @@ class LivenessProbe:
 				continue
 			st = cls.__safe_load_turn(turns_dir, tk, read_fn)
 			kind, reason = cls.__stale_open_kind(entry, st, committed_rids, skip_map.get(tk) if None is not skip_map else None)
-			if None is not kind:
+			# 2026-12-31
+			# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+			# https://github.com/dmitry-ai/harness/issues/1586
+			if None is not kind and ('abandoned' != kind or ReservationPreservationPolicy.is_idle_abandon_eligible(turns_dir, tk, st, reason)):
 				to_prune[tk] = entry
 				if 'abandoned' == kind and None is not reason:
 					abandon_reasons[tk] = reason
@@ -141,7 +148,10 @@ class LivenessProbe:
 			# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 			if isinstance(st, dict) and st.get('status') in allowed_st and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS:
 				cid_low = str(st.get('conversation_id') or '').strip().lower()
-				if cid_low not in excl:
+				# 2026-12-31
+				# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+				# https://github.com/dmitry-ai/harness/issues/1586
+				if cid_low not in excl and ReservationPreservationPolicy.is_idle_abandon_eligible(turns_dir, tk, st, skip_reason):
 					abandon_reasons[tk] = skip_reason
 	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
 	# @used-by :meth:`LivenessProbe.classify_opencode_liveness()`
@@ -155,9 +165,9 @@ class LivenessProbe:
 		return max(starts)
 	# @used-by :meth:`LivenessProbe.__mark_turns_abandoned()`
 	@classmethod
-	def __mark_one_turn_abandoned(cls, turns_dir: Path, tk: str, reason: str, read_fn: Any) -> None:
-		fp = turns_dir / f'{tk}.json'
-		if fp.is_file():
+	def __mark_one_turn_abandoned(cls, turns_dir: Path, tk: str, spec: str | tuple[str, Mapping[str, Any] | None], read_fn: Any) -> None:
+		reason, entry = spec if isinstance(spec, tuple) else (spec, None)
+		if (fp := turns_dir / f'{tk}.json').is_file():
 			with dfh_locked(turns_dir / f'turn-{tk}.lock'):
 				cur = cls.__safe_load_turn(turns_dir, tk, read_fn)
 				allowed_st = ('open', 'prepared') if reason in cls.__PREPARED_ABANDON_REASONS else ('open',)
@@ -165,13 +175,16 @@ class LivenessProbe:
 				if isinstance(cur, dict) and cur.get('status') in allowed_st and dfh_platform_adapter_name(cur.get('platform')) in cls.__LIVENESS_PLATFORMS:
 					# 2026-12-13 "Clear ActiveTurnPointer on abandoned transitions and fix OpenCode adapter doc path": https://github.com/dmitry-ai/harness/issues/699
 					cur.update({'abandoned_at': datetime.now(timezone.utc).isoformat(), 'abandoned_reason': reason, 'status': 'abandoned'})
-					cur.pop('reserved_journal_steps', None)
+					# 2026-12-31
+					# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+					# https://github.com/dmitry-ai/harness/issues/1586
+					ReservationPreservationPolicy.preserve_on_abandon(cur, entry)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 					# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 					TurnSidecarCleaner.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
-	def __mark_turns_abandoned(cls, turns_dir: Path, abandon_reasons: Mapping[str, str], read_fn: Any) -> None:
+	def __mark_turns_abandoned(cls, turns_dir: Path, abandon_reasons: Mapping[str, Any], read_fn: Any) -> None:
 		for tk, reason in sorted(abandon_reasons.items()):
 			try:
 				cls.__mark_one_turn_abandoned(turns_dir, tk, reason, read_fn)
@@ -315,6 +328,9 @@ class LivenessProbe:
 		ok = isinstance(st, Mapping) and bool(cid) and 'open' == st.get('status') and (not (isinstance(rec, Mapping) and False is rec.get('valid'))) and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS
 		return ok and cls.STATE_RUNNING_LIVE == cls.classify_platform_liveness(st, cid)
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
+	# @used-by tests/221–240/236.py::T236::t1
+	# @used-by tests/221–240/236.py::T236::t5
+	# @used-by tests/221–240/236.py::T236::t6
 	@classmethod
 	def prune_stale_open_reservations(cls, root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None=None, exclude_cids: Iterable[str] | None=None) -> list[str]:
 		turns_dir = Path(folder_fn(root))
@@ -327,7 +343,10 @@ class LivenessProbe:
 			to_prune, abandon_reasons = cls.__collect_stale_open_candidates(active, turns_dir, set(dfh_completed_request_group_index(jdir)), skip_map, excl, read_fn)
 			if to_prune:
 				r = dfh_prune_stale_reservations_batch(jdir, to_prune)
-				abandon_reasons = {tk: reason for tk, reason in abandon_reasons.items() if tk in r}
+				# 2026-12-31
+				# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+				# https://github.com/dmitry-ai/harness/issues/1586
+				abandon_reasons = {tk: (reason, to_prune.get(tk)) for tk, reason in abandon_reasons.items() if tk in r}
 		cls.__collect_unreserved_abandon_skips(turns_dir, skip_map, excl, read_fn, abandon_reasons)
 		if abandon_reasons:
 			cls.__mark_turns_abandoned(turns_dir, abandon_reasons, read_fn)

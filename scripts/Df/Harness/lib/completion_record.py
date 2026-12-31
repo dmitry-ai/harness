@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Journal.Publisher import Publisher
+# 2026-12-31
+# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+# https://github.com/dmitry-ai/harness/issues/1586
+from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 # 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_capture_admission, dfh_verify_admission
@@ -12,7 +16,7 @@ from Df.Harness.lib.completion_core import dfh_conversation_journal_steps, dfh_h
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_norm_journal_response_text, dfh_norm_journal_text, dfh_parse_step_file_path, dfh_resolve_migrated_step_file, dfh_same_journal_identity, dfh_state_dir, dfh_step_file
 from Df.Harness.lib.journal_records import dfh_find_orphan_or_overwritten_steps, dfh_iter_answer_group_records, dfh_verify_answer
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
-from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_reserve_turn_steps, dfh_resolve_turn_step_candidates
+from Df.Harness.lib.journal_reservations import dfh_release_turn_steps, dfh_resolve_turn_step_candidates
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 import re
@@ -95,7 +99,10 @@ def _maybe_prepend_journal_metadata(root: Path, native: dict, turn: dict, direct
 		elif adopt_conflict:
 			target_steps = dfh_resolve_turn_step_candidates(directory, turn_key, request_ids, request_count=len(turn['requests']), allow_released_conflict=True)
 		else:
-			target_steps = dfh_reserve_turn_steps(directory, turn_key, native['conversation_id'], request_ids)
+			# 2026-12-31
+			# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+			# https://github.com/dmitry-ai/harness/issues/1586
+			target_steps = ReservationPreservationPolicy.reserve_for_state_path(directory, turn_key, folder_fn(root) / (turn_key + '.json'), {'cid': native['conversation_id'], 'req_ids': request_ids})
 		conv_steps = dfh_conversation_journal_steps(root, directory, native['conversation_id'], ops=ops)
 		meta = build_journal_metadata(root, native, turn, journal_dir=directory, steps=target_steps, turn_key=turn_key, turn_state_path=folder_fn(root) / (turn_key + '.json'), group_file=group_file, conversation_steps=conv_steps)
 		r = prepend_metadata_header(effective_response, meta)

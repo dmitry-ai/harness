@@ -323,6 +323,8 @@ def dfh_route_foreign_sync_outcome(root: Path, turn_key: str, cid: str, st: Mapp
 	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by tests/221–240/224.py::T224::t2
+# @used-by tests/221–240/236.py::T236::t2
+# @used-by tests/221–240/236.py::T236::t3
 def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict, native_reconciliation: dict | None, *, dir_fn: Any, recorded_fn: Any, reserve_fn: Any) -> None:
 	if 'open' == value.get('status') and (not recorded_fn(value)) and (not turn.get('completed')):
 		# 2026-12-31
@@ -330,7 +332,11 @@ def dfh_sync_begin_turn_state(root: Path, value: dict, native: dict, turn: dict,
 		# https://github.com/dmitry-ai/harness/issues/1535
 		jdir, req_ids = (dir_fn(root, value['journal']), [req['id'] for req in (turn.get('requests') or ()) if isinstance(req, dict) and req.get('id')])
 		if req_ids:
-			value['reserved_journal_steps'] = reserve_fn(jdir, value['key'], native['conversation_id'], req_ids)
+			# 2026-12-31
+			# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+			# https://github.com/dmitry-ai/harness/issues/1586
+			from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
+			value['reserved_journal_steps'] = ReservationPreservationPolicy.reserve_with_memory(jdir, value, {'cid': native['conversation_id'], 'req_ids': req_ids, 'reserve_fn': reserve_fn})
 		if not isinstance(value.get('journal_baseline'), dict):
 			from Df.Harness.Journal.JournalBaselineSpecification import JournalBaselineSpecification
 			value['journal_baseline'] = JournalBaselineSpecification.capture(jdir, reserved_steps=_active_journal_steps(root, jdir, value))

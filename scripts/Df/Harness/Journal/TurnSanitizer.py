@@ -10,6 +10,10 @@ from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
 # 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
+# 2026-12-31
+# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+# https://github.com/dmitry-ai/harness/issues/1586
+from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.journal_core import dfh_resolve_journal_dir
 from Df.Harness.lib.journal_integrity_ops import _is_stale_released_conflict, dfh_acknowledged_sequence_gaps
@@ -41,6 +45,8 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t7
 	# @used-by tests/1–20/10.py::T10::t8
 	# @used-by tests/1–20/10.py::T10::t9
+	# @used-by tests/221–240/236.py::T236::t4
+	# @used-by tests/221–240/236.py::T236::t6
 	def __init__(self, project_root: str | Path, *, min_age_hours: float=24.0, apply: bool=False, exclude_cids: Sequence[str]=(), journal_directory: Any=None, now_ts: float | None=None) -> None:
 		self.__root = dfh_canonicalize_root_dir(Path(project_root), dfh_load_registry())
 		self.__min_age_s = max(0.0, float(min_age_hours) * 3600.0)
@@ -63,7 +69,11 @@ class TurnSanitizer:
 				if None is not reason:
 					t_jdir = dfh_resolve_journal_dir(self.__root, cur.get('journal')) if cur.get('journal') else None
 					cur.update({'abandoned_at': datetime.fromtimestamp(self.__now, tz=timezone.utc).isoformat(), 'abandoned_reason': reason, 'status': 'abandoned'})
-					cur.pop('reserved_journal_steps', None)
+					# 2026-12-31
+					# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
+					# https://github.com/dmitry-ai/harness/issues/1586
+					res_entry = dfh_iter_turn_reservations(t_jdir, include_released=True).get(tk) if None is not t_jdir else None
+					ReservationPreservationPolicy.preserve_on_abandon(cur, res_entry)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 					TurnSidecarCleaner.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
 					r = (True, t_jdir)
@@ -251,6 +261,8 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t7
 	# @used-by tests/1–20/10.py::T10::t8
 	# @used-by tests/1–20/10.py::T10::t9
+	# @used-by tests/221–240/236.py::T236::t4
+	# @used-by tests/221–240/236.py::T236::t6
 	def run(self) -> dict[str, Any]:
 		turns_fn = lambda r: dfh_project_paths(r, exact_root=True).turns_dir
 		turns_dir, jdir = (turns_fn(self.__root), dfh_resolve_journal_dir(self.__root, self.__journal_directory))
