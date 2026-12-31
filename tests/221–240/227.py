@@ -92,7 +92,9 @@ class T227(unittest.TestCase):
 		a, b = ('a' * 40, 'b' * 40)
 		mod = self._mk_mod('t4_mod', 'mage2pro/core', '11.7.5')
 		cmds: list[list[str]] = []
-		fake_run = lambda argv, **_kw: (cmds.append(list(argv)), SimpleNamespace(returncode=0, stderr='', stdout=b if 'rev-parse' in argv else ''))[1]
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		fake_run = lambda argv, **_kw: (cmds.append(list(argv)), SimpleNamespace(returncode=1 if 'merge-base' in argv else 0, stderr='', stdout=b if 'rev-parse' in argv else ''))[1]
 		with patch('Df.Harness.Git.ReleaseTagPublisher.SystemGitResolver.resolve', return_value='/usr/bin/git'):
 			res = ReleaseTagPublisher(git_runner=fake_run).publish(mod, '11.7.5', head_sha=b, create_tag=True)
 		writes = [c for c in cmds if any((k in c for k in ('push', 'tag')))]
@@ -209,6 +211,62 @@ class T227(unittest.TestCase):
 		self.assertTrue(t_cdn['valid'] and any(('HTTP 503' in w for w in t_cdn['warnings'])))
 		entries = [{'source': {'reference': a, 'url': 'https://github.com/other/core.git'}, 'version': '11.7.5'}, {'source': {'reference': b, 'url': 'git@github.com:mage2pro/core.git'}, 'version': '11.7.4'}]
 		self.assertEqual({'11.7.4': b}, PackagistParitySpecification.expand_p2_versions(entries, origin_url='https://github.com/mage2pro/core.git'))
+	# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+	# https://github.com/dmitry-ai/harness/issues/1569
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from Df.Harness.Git.ReleaseTagPublisher import ReleaseTagPublisher
+		a, b = ('a' * 40, 'b' * 40)
+		mod, cmds = (self._mk_mod('t10_mod', 'mage2pro/core', '11.7.5'), [])
+		pushed_fn = lambda av: (cmds.append(list(av)), SimpleNamespace(returncode=0, stderr='', stdout=b if 'rev-parse' in av else ''))[1]
+		res_p = ReleaseTagPublisher(git_runner=pushed_fn).publish(mod, '11.7.5', head_sha=b, create_tag=True)
+		self.assertEqual((False, True, True), (res_p['branch_pushed'], res_p['tag_created'], res_p['tag_pushed']))
+		self.assertFalse(any((['push', 'origin', 'HEAD'] == c[-3:] for c in cmds)))
+		rel_ok = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.7.5', 'id': 77, 'name': '', 'prerelease': False, 'tag_name': '11.7.5', 'target_commitish': b, 'url': 'https://api.github.com/repos/mage2pro/core/releases/77'})
+		gh_422 = lambda av, input_text=None: SimpleNamespace(returncode=1, stderr='HTTP 422: already_exists', stdout='') if 'POST' in av else SimpleNamespace(returncode=0, stderr='', stdout=rel_ok)
+		fake_pub = SimpleNamespace(inspect_tag_state=lambda _r, _t, **_k: {'head_sha': b, 'local_sha': b, 'remote_sha': b}, publish=lambda *_a, **_k: {'branch_pushed': False, 'head_sha': b, 'tag_created': False, 'tag_pushed': False})
+		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(self._TMP / 'ev', 'project')]), patch.object(ModuleReleaseSpecification, 'validate_github_release'):
+			res_422 = GitHubReleaseService(gh_runner=gh_422).with_options(create_tag=True, publisher=fake_pub).create(repo_root=mod, project_root=self._TMP)
+			hist_repo = self._TMP / 't10_hist'
+			(hist_repo / '.git').mkdir(parents=True, exist_ok=True)
+			(hist_repo / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/example/app.git\n', encoding='utf-8')
+			rel_h = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/example/app/releases/tag/1.0.0', 'id': 88, 'name': '', 'prerelease': False, 'tag_name': '1.0.0', 'target_commitish': a, 'url': 'https://api.github.com/repos/example/app/releases/88'})
+			res_h = GitHubReleaseService(gh_runner=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=rel_h)).with_options(create_tag=False, target_commitish=a, publisher=fake_pub).create(repo_root=hist_repo, tag='1.0.0', project_root=self._TMP)
+		self.assertTrue(res_422['verified'] and 77 == res_422['id'] and res_h['verified'] and 88 == res_h['id'])
+	# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+	# https://github.com/dmitry-ai/harness/issues/1569
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		from Df.Harness.Git.ReleaseTagPublisher import ReleaseTagPublisher
+		a, b = ('a' * 40, 'b' * 40)
+		mod = self._mk_mod('t11_mod', 'mage2pro/core', '11.7.5')
+		git_fn = lambda av: SimpleNamespace(returncode=0, stderr='', stdout=f'{a}\n' if '--verify' in av else (b if 'rev-parse' in av else (f'{a}\t\t1.0.0\n' if 'for-each-ref' in av else (f'{a}\trefs/tags/1.0.0\n' if 'ls-remote' in av else ''))))
+		st = ReleaseTagPublisher(git_runner=git_fn).inspect_tag_state(mod, '1.0.0', expected_sha='aaaaaaa')
+		self.assertEqual((b, a), (st['head_sha'], st['target_sha']))
+		rel_ok = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.7.5', 'id': 77, 'name': '', 'prerelease': False, 'tag_name': '11.7.5', 'target_commitish': b, 'url': 'https://api.github.com/repos/mage2pro/core/releases/77'})
+		rel_stale = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.7.5', 'id': 77, 'name': '', 'prerelease': False, 'tag_name': '11.7.5', 'target_commitish': a, 'url': 'https://api.github.com/repos/mage2pro/core/releases/77'})
+		patched: list[str] = []
+		gh_patch = lambda av, input_text=None: SimpleNamespace(returncode=1, stderr='HTTP 422: already_exists', stdout='') if 'POST' in av else ((patched.append('PATCH'), SimpleNamespace(returncode=0, stderr='', stdout=rel_ok))[1] if 'PATCH' in av else SimpleNamespace(returncode=0, stderr='', stdout=rel_ok if patched else rel_stale))
+		fake_pub = SimpleNamespace(inspect_tag_state=lambda _r, _t, **_k: {'head_sha': b, 'local_sha': b, 'remote_sha': b}, publish=lambda *_a, **_k: {'branch_pushed': False, 'head_sha': b, 'tag_created': False, 'tag_pushed': False})
+		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(self._TMP / 'ev', 'project')]), patch.object(ModuleReleaseSpecification, 'validate_github_release'):
+			res = GitHubReleaseService(gh_runner=gh_patch).with_options(create_tag=True, publisher=fake_pub).create(repo_root=mod, project_root=self._TMP)
+		self.assertTrue(res['verified'] and ['PATCH'] == patched)
+	# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+	# https://github.com/dmitry-ai/harness/issues/1569
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		from Df.Harness.Git.ReleaseTagPublisher import ReleaseTagPublisher
+		b, mod, cmds = ('b' * 40, self._mk_mod('t12_mod', 'mage2pro/core', '11.7.5'), [])
+		no_up = lambda av: (cmds.append(list(av)), SimpleNamespace(returncode=128 if '@{u}' in av else 0, stderr='no upstream' if '@{u}' in av else '', stdout=''))[1]
+		res_up = ReleaseTagPublisher(git_runner=no_up).publish(mod, '11.7.5', head_sha=b, create_tag=True)
+		self.assertTrue(res_up['branch_pushed'] and any((['push', 'origin', 'HEAD'] == c[-3:] for c in cmds)))
+		rel_ok = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.7.5', 'id': 91, 'name': '', 'prerelease': False, 'tag_name': '11.7.5', 'target_commitish': b, 'url': 'https://api.github.com/repos/mage2pro/core/releases/91'})
+		err_json = json.dumps({'errors': [{'code': 'already_exists', 'field': 'tag_name', 'resource': 'Release'}], 'message': 'Validation Failed'})
+		gh_real = lambda av, input_text=None: SimpleNamespace(returncode=1, stderr='gh: Validation Failed (HTTP 422)\n', stdout=err_json) if 'POST' in av else SimpleNamespace(returncode=0, stderr='', stdout=rel_ok)
+		fake_pub = SimpleNamespace(inspect_tag_state=lambda _r, _t, **_k: {'head_sha': b, 'local_sha': b, 'remote_sha': b}, publish=lambda *_a, **_k: {'branch_pushed': False, 'head_sha': b, 'tag_created': False, 'tag_pushed': False})
+		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(self._TMP / 'ev', 'project')]), patch.object(ModuleReleaseSpecification, 'validate_github_release'):
+			res = GitHubReleaseService(gh_runner=gh_real).with_options(create_tag=True, publisher=fake_pub).create(repo_root=mod, project_root=self._TMP)
+		self.assertTrue(res['verified'] and 91 == res['id'])
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
@@ -256,6 +314,9 @@ class T227(unittest.TestCase):
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`T227.t10()`
+	# @used-by :meth:`T227.t11()`
+	# @used-by :meth:`T227.t12()`
 	# @used-by :meth:`T227.t3()`
 	# @used-by :meth:`T227.t4()`
 	# @used-by :meth:`T227.t5()`

@@ -20,6 +20,9 @@ class ReleaseTagPublisher:
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.create()`
 	# @used-by :meth:`ReleaseTagPublisher.probe_pushed_tag_sha()`
 	# @used-by tests/221–240/227.py::T227::_run_fail_step3
+	# @used-by tests/221–240/227.py::T227::t10
+	# @used-by tests/221–240/227.py::T227::t11
+	# @used-by tests/221–240/227.py::T227::t12
 	# @used-by tests/221–240/227.py::T227::t4
 	# @used-by tests/221–240/227.py::T227::t8
 	def __init__(self, *, git_runner: Callable[..., Any] | None=None) -> None:
@@ -32,6 +35,7 @@ class ReleaseTagPublisher:
 	# @used-by :meth:`ReleaseTagPublisher.__local_tag_sha()`
 	# @used-by :meth:`ReleaseTagPublisher.__publish_steps()`
 	# @used-by :meth:`ReleaseTagPublisher.__read_adapter()`
+	# @used-by :meth:`ReleaseTagPublisher.__resolve_expected_sha()`
 	# @used-by :meth:`ReleaseTagPublisher.__rollback_unaccepted_tag()`
 	# @used-by :meth:`ReleaseTagPublisher.verify_clean_and_head()`
 	def __exec_git(self, repo: Path, args: Sequence[str], *, read_only: bool=False) -> Any:
@@ -46,10 +50,13 @@ class ReleaseTagPublisher:
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`ReleaseTagPublisher.__publish_steps()`
 	# @used-by :meth:`ReleaseTagPublisher.publish()`
 	def __ensure_branch_pushed(self, repo: Path, tag: str, head_sha: str, create_tag: bool) -> bool:
 		r = False
-		if not self.__is_branch_pushed(repo, head_sha):
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		if not self.__is_branch_pushed(repo, head_sha, allow_untracked=not create_tag):
 			if not create_tag:
 				raise RuntimeError(f'Commit {head_sha[:12]} in {repo} is not pushed to upstream branch')
 			p1 = self.__exec_git(repo, ('push', 'origin', 'HEAD'))
@@ -61,9 +68,11 @@ class ReleaseTagPublisher:
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`ReleaseTagPublisher.__ensure_branch_pushed()`
-	def __is_branch_pushed(self, repo: Path, head_sha: str) -> bool:
+	def __is_branch_pushed(self, repo: Path, head_sha: str, *, allow_untracked: bool=False) -> bool:
 		up = self.__exec_git(repo, ('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'), read_only=True)
-		return True if 0 != up.returncode else (0 == self.__exec_git(repo, ('merge-base', '--is-ancestor', head_sha, '@{u}'), read_only=True).returncode)
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		return allow_untracked if 0 != up.returncode else (0 == self.__exec_git(repo, ('merge-base', '--is-ancestor', head_sha, '@{u}'), read_only=True).returncode)
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
@@ -87,9 +96,9 @@ class ReleaseTagPublisher:
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`ReleaseTagPublisher.publish()`
 	def __publish_steps(self, repo: Path, tag: str, head_sha: str, local_sha: str | None) -> dict[str, Any]:
-		p1 = self.__exec_git(repo, ('push', 'origin', 'HEAD'))
-		if 0 != p1.returncode:
-			raise RuntimeError(f"Branch push failed before tagging {tag!r}: {(p1.stderr or p1.stdout or '').strip()}")
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		pushed_br = self.__ensure_branch_pushed(repo, tag, head_sha, True)
 		created = False
 		if None is local_sha:
 			p2 = self.__exec_git(repo, ('tag', tag, head_sha))
@@ -102,7 +111,7 @@ class ReleaseTagPublisher:
 			if created:
 				self.__rollback_unaccepted_tag(repo, tag, err)
 			raise RuntimeError(f'Push of release tag {tag!r} failed: {err}')
-		return {'branch_pushed': True, 'head_sha': head_sha, 'tag_created': created, 'tag_pushed': True}
+		return {'branch_pushed': pushed_br, 'head_sha': head_sha, 'tag_created': created, 'tag_pushed': True}
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
@@ -111,6 +120,21 @@ class ReleaseTagPublisher:
 	# @used-by :meth:`ReleaseTagPublisher.probe_pushed_tag_sha()`
 	def __read_adapter(self, repo: Path, *args: str) -> Any:
 		return self.__exec_git(repo, args, read_only=True)
+	# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+	# https://github.com/dmitry-ai/harness/issues/1569
+	# @used-by :meth:`ReleaseTagPublisher.inspect_tag_state()`
+	def __resolve_expected_sha(self, repo: Path, expected_sha: str | None, head_sha: str) -> str:
+		raw = str(expected_sha or '').strip()
+		if not raw:
+			r = head_sha
+		elif 40 == len(raw) and all((ch in '0123456789abcdefABCDEF' for ch in raw)):
+			r = raw.lower()
+		else:
+			proc = self.__exec_git(repo, ('rev-parse', '--verify', f'{raw}^{{commit}}'), read_only=True)
+			if 0 != proc.returncode or (not proc.stdout.strip()):
+				raise ValueError(f'--target-commitish {raw!r} does not resolve to a commit in {repo}')
+			r = proc.stdout.strip().lower()
+		return r
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
@@ -127,18 +151,24 @@ class ReleaseTagPublisher:
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by tests/221–240/227.py::T227::t11
 	# @used-by tests/221–240/227.py::T227::t8
-	def inspect_tag_state(self, repo: Path, tag: str) -> dict[str, Any]:
+	def inspect_tag_state(self, repo: Path, tag: str, *, expected_sha: str | None=None) -> dict[str, Any]:
 		head_sha = self.verify_clean_and_head(repo)
 		local_sha = self.__local_tag_sha(repo, tag)
 		remote_sha = self.__probe_remote_or_raise(repo, tag)
-		self.__assert_no_tag_collision(repo, tag, head_sha, (local_sha, remote_sha))
-		return {'head_sha': head_sha, 'local_sha': local_sha, 'remote_sha': remote_sha}
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		target_sha = self.__resolve_expected_sha(repo, expected_sha, head_sha)
+		self.__assert_no_tag_collision(repo, tag, target_sha, (local_sha, remote_sha))
+		return {'head_sha': head_sha, 'local_sha': local_sha, 'remote_sha': remote_sha, 'target_sha': target_sha}
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.create()`
 	# @used-by tests/221–240/227.py::T227::_run_fail_step3
+	# @used-by tests/221–240/227.py::T227::t10
+	# @used-by tests/221–240/227.py::T227::t12
 	# @used-by tests/221–240/227.py::T227::t4
 	# @used-by tests/221–240/227.py::T227::t8
 	def publish(self, repo: Path, tag: str, *, head_sha: str, create_tag: bool=True) -> dict[str, Any]:

@@ -33,6 +33,9 @@ class GitHubReleaseService:
 	# @used-by tests/161–180/166.py::T166::t8
 	# @used-by tests/161–180/166.py::T166::t9
 	# @used-by tests/1–20/17.py::T17::t7
+	# @used-by tests/221–240/227.py::T227::t10
+	# @used-by tests/221–240/227.py::T227::t11
+	# @used-by tests/221–240/227.py::T227::t12
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t7
 	# @used-by tests/221–240/227.py::T227::t8
@@ -64,6 +67,23 @@ class GitHubReleaseService:
 		if 0 != rc:
 			raise RuntimeError(f"Failed to close bound issue {slug}#{self.__issue_number}: {raw_out or f'exit {rc}'}")
 		return {'issue_closed': True}
+	# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+	# https://github.com/dmitry-ai/harness/issues/1569
+	# @used-by :meth:`GitHubReleaseService.create()`
+	def __create_or_recover_release(self, slug: str, eff_tag: str, payload: dict[str, Any]) -> dict[str, Any]:
+		try:
+			created = self.__send_mutation('POST', f'repos/{slug}/releases', payload)
+			rid = created.get('id')
+			if not isinstance(rid, int) or isinstance(rid, bool):
+				raise RuntimeError(f'GitHub release POST {slug} response lacks numeric id')
+			fetched = self.__fetch_release_by_id(slug, rid)
+		except RuntimeError as exc:
+			low = str(exc).lower()
+			if 'already_exists' not in low and (not ('422' in low and 'already exists' in low)):
+				raise
+			fetched = self.__reconcile_existing_release(slug, eff_tag, payload)
+		self.__verify_readback(fetched, payload)
+		return fetched
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
@@ -87,13 +107,15 @@ class GitHubReleaseService:
 			except ValueError as exc:
 				raise RuntimeError(f'GitHub release read returned invalid JSON for {label}') from exc
 		return r
-	# @used-by :meth:`GitHubReleaseService.create()`
+	# @used-by :meth:`GitHubReleaseService.__create_or_recover_release()`
+	# @used-by :meth:`GitHubReleaseService.__reconcile_existing_release()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	def __fetch_release_by_id(self, slug: str, rid: int) -> dict[str, Any]:
 		rc, data, detail = self.__fetch_json(f'repos/{slug}/releases/{rid}', f'{slug} release {rid}')
 		if 0 != rc or (not isinstance(data, dict)):
 			raise RuntimeError(f"GitHub release read failed for {slug} release {rid}: {detail or 'invalid payload'}")
 		return data
+	# @used-by :meth:`GitHubReleaseService.__reconcile_existing_release()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	def __find_release_for_edit(self, slug: str, tag: str) -> dict[str, Any]:
 		q_tag = quote(tag, safe='')
@@ -136,15 +158,34 @@ class GitHubReleaseService:
 			if None is primary:
 				primary = str(target)
 		return primary
+	# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+	# https://github.com/dmitry-ai/harness/issues/1569
+	# @used-by :meth:`GitHubReleaseService.__create_or_recover_release()`
+	def __reconcile_existing_release(self, slug: str, eff_tag: str, payload: dict[str, Any]) -> dict[str, Any]:
+		existing = self.__find_release_for_edit(slug, eff_tag)
+		rid = existing.get('id')
+		if not isinstance(rid, int) or isinstance(rid, bool):
+			raise RuntimeError(f'GitHub release {slug} tag {eff_tag} lacks numeric id')
+		try:
+			self.__verify_readback(existing, payload)
+			r = existing
+		except RuntimeError:
+			self.__send_mutation('PATCH', f'repos/{slug}/releases/{rid}', payload)
+			r = self.__fetch_release_by_id(slug, rid)
+		return r
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`GitHubReleaseService.create()`
 	def __resolve_create_head(self, pub: Any, resolved: Path | None, eff_tag: str) -> str | None:
-		head_sha = pub.inspect_tag_state(resolved, eff_tag)['head_sha'] if None is not resolved else None
-		if None is not resolved and None is not head_sha and self.__target_commitish and self.__target_commitish.lower() != head_sha.lower():
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		exp_sha = self.__target_commitish if (not self.__create_tag) and self.__target_commitish else None
+		st = (pub.inspect_tag_state(resolved, eff_tag, expected_sha=exp_sha) if None is not exp_sha else pub.inspect_tag_state(resolved, eff_tag)) if None is not resolved else None
+		head_sha = st['head_sha'] if None is not st else None
+		if self.__create_tag and None is not resolved and None is not head_sha and self.__target_commitish and self.__target_commitish.lower() != head_sha.lower():
 			raise ValueError(f'--target-commitish {self.__target_commitish!r} does not match HEAD {head_sha[:12]} in {resolved}')
-		return head_sha
+		return (st.get('target_sha') or exp_sha or head_sha) if None is not st else None
 	# @used-by :meth:`GitHubReleaseService.__fetch_json()`
 	# @used-by :meth:`GitHubReleaseService.__send_mutation()`
 	def __run_gh(self, argv: list[str], *, input_text: str | None=None) -> Any:
@@ -154,12 +195,16 @@ class GitHubReleaseService:
 			io_kw: dict[str, Any] = {'input': input_text} if None is not input_text else {'stdin': subprocess.DEVNULL}
 			r = subprocess.run([shutil.which('gh') or 'gh', *argv], capture_output=True, check=False, creationflags=_NO_WINDOW, encoding='utf-8', env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'}, errors='replace', text=True, timeout=30, **io_kw)
 		return r
-	# @used-by :meth:`GitHubReleaseService.create()`
+	# @used-by :meth:`GitHubReleaseService.__create_or_recover_release()`
+	# @used-by :meth:`GitHubReleaseService.__reconcile_existing_release()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	def __send_mutation(self, method: str, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
 		proc = self.__run_gh(['api', '--method', method, endpoint, '--input', '-'], input_text=json.dumps(payload, ensure_ascii=False))
 		if 0 != proc.returncode:
-			raise RuntimeError(f"GitHub release {method} {endpoint} failed: {(proc.stderr or proc.stdout or '').strip()}")
+			# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+			# https://github.com/dmitry-ai/harness/issues/1569
+			detail = ' | '.join((p for p in ((proc.stderr or '').strip(), (proc.stdout or '').strip()) if p))
+			raise RuntimeError(f'GitHub release {method} {endpoint} failed: {detail}')
 		try:
 			data = json.loads(proc.stdout)
 		except ValueError as exc:
@@ -171,6 +216,9 @@ class GitHubReleaseService:
 	# @used-by tests/161–180/166.py::T166::t6
 	# @used-by tests/161–180/166.py::T166::t8
 	# @used-by tests/161–180/166.py::T166::t9
+	# @used-by tests/221–240/227.py::T227::t10
+	# @used-by tests/221–240/227.py::T227::t11
+	# @used-by tests/221–240/227.py::T227::t12
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t8
 	# @used-by tests/61–80/73.py::T73::t6
@@ -191,14 +239,11 @@ class GitHubReleaseService:
 		self.__validate_magento_policy((resolved, eff_tag), payload, {'create_tag': self.__create_tag, 'default_version': default_ver, 'is_create': True, 'is_magento': is_magento, 'offline': self.__offline, 'project_root': project_root, 'require_bump': is_magento or (not raw_tag) or raw_tag == default_ver})
 		if None is not resolved and None is not head_sha:
 			pub.publish(resolved, eff_tag, head_sha=head_sha, create_tag=self.__create_tag)
-		if eff_commitish := (self.__target_commitish or head_sha):
+		if eff_commitish := (head_sha or self.__target_commitish):
 			payload['target_commitish'] = eff_commitish
-		created = self.__send_mutation('POST', f'repos/{slug}/releases', payload)
-		rid = created.get('id')
-		if not isinstance(rid, int) or isinstance(rid, bool):
-			raise RuntimeError(f'GitHub release POST {slug} response lacks numeric id')
-		fetched = self.__fetch_release_by_id(slug, rid)
-		self.__verify_readback(fetched, payload)
+		# 2026-12-31 "Harden idempotent release retries in GitHubReleaseService":
+		# https://github.com/dmitry-ai/harness/issues/1569
+		fetched = self.__create_or_recover_release(slug, eff_tag, payload)
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 		return self.__finalize_result('create', slug, fetched, (eff_tag, project_root, resolved))
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
@@ -229,6 +274,9 @@ class GitHubReleaseService:
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/221–240/227.py::T227::t10
+	# @used-by tests/221–240/227.py::T227::t11
+	# @used-by tests/221–240/227.py::T227::t12
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t7
 	# @used-by tests/221–240/227.py::T227::t8
@@ -312,7 +360,8 @@ class GitHubReleaseService:
 		resolved, eff_tag = target_ctx
 		if opts.get('is_magento') or (opts.get('is_create') and None is not resolved and (resolved / 'composer.json').is_file()):
 			cls.__magento_spec().validate_github_release(resolved, eff_tag, payload, opts=opts)
-	# @used-by :meth:`GitHubReleaseService.create()`
+	# @used-by :meth:`GitHubReleaseService.__create_or_recover_release()`
+	# @used-by :meth:`GitHubReleaseService.__reconcile_existing_release()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	@staticmethod
 	def __verify_readback(fetched: dict[str, Any], payload: dict[str, Any]) -> None:
