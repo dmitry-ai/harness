@@ -15,6 +15,10 @@ from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 # "Persist SuiteProfiler JSON output atomically via dfh_replace_bytes":
 # https://github.com/dmitry-ai/harness/issues/1461
 from Df.Harness.Perf.SuiteProfiler import SuiteProfiler
+# 2026-12-31
+# "Persist SuiteWorker JSON output atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1462
+from Df.Harness.Perf.SuiteWorker import SuiteWorker
 from Df.Harness.lib import storage
 import atexit
 import io
@@ -111,6 +115,20 @@ class T202(unittest.TestCase):
 		with patch.object(SuiteProfiler, 'profile', return_value={'valid': True}), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
 			rep = SuiteProfiler.run_cli(args)
 		self.assertTrue(out_f.as_posix() == rep['output_file'] and [out_f] == [p for p, _ in seen] and json.loads(out_f.read_text(encoding='utf-8'))['valid'])
+	# 2026-12-31
+	# "Persist SuiteWorker JSON output atomically via dfh_replace_bytes":
+	# https://github.com/dmitry-ai/harness/issues/1462
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		out_f = (self._TMP / 't5/worker.json').resolve()
+		seen, orig_init = ([], AtomicWriter.__init__)
+		# @used-by :meth:`T202.t5()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path).resolve(), data))
+			orig_init(inst, path, data, mode=mode)
+		with patch.object(SuiteWorker, 'run', return_value={'file': 'x.py', 'tests_run': 1}), patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+			rc = SuiteWorker.main([str(self._TMP / 'x.py'), str(self._TMP), str(out_f), '0'])
+		self.assertTrue(0 == rc and [out_f] == [p for p, _ in seen] and 1 == json.loads(out_f.read_text(encoding='utf-8'))['tests_run'])
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460

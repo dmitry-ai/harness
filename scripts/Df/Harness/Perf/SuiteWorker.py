@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Perf.TimedResult import TimedResult
 from Df.Harness.Perf.TrackedPopen import TrackedPopen
+# 2026-12-31
+# "Persist SuiteWorker JSON output atomically via dfh_replace_bytes":
+# https://github.com/dmitry-ai/harness/issues/1462
+from Df.Harness.lib.storage import dfh_replace_bytes
 import cProfile
 import json
 import os
@@ -70,6 +74,7 @@ class SuiteWorker:
 				prof.runcall(suite.run, result)
 		return prof
 	# @used-by :func:`agent_tools.perf.suite_worker.main()`
+	# @used-by tests/201–220/202.py::T202::t5
 	@staticmethod
 	def main(argv: list[str] | None=None) -> int:
 		args = list(sys.argv[1:] if None is argv else argv)
@@ -79,5 +84,8 @@ class SuiteWorker:
 			sys.path.insert(0, str(top_p))
 		os.environ.setdefault('HARNESS_TEST_NO_FSYNC', '1')
 		data = SuiteWorker(mod_p, top_p, cprofile_top=cp_top).run()
-		out_p.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+		# 2026-12-31
+		# "Persist SuiteWorker JSON output atomically via dfh_replace_bytes":
+		# https://github.com/dmitry-ai/harness/issues/1462
+		dfh_replace_bytes(out_p, json.dumps(data, ensure_ascii=False).encode('utf-8'))
 		return 0
