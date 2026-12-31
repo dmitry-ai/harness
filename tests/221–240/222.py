@@ -99,6 +99,10 @@ class T222(unittest.TestCase):
 		root, tdir = self._seed_friction_env('t4')
 		# RATCHET-OK: Issue #1550 / ꙮ.≺.666 (R4) removes dead write_status_facts_sidecar() while keeping stable Status Facts in turn-begin
 		self.assertFalse(hasattr(LiveTurnTelemetryBuilder, 'write_status_facts_sidecar'))
+		# 2026-12-31
+		# "Remove unused _maybe_status_facts_line helper from pre_invocation_oc_fast":
+		# https://github.com/dmitry-ai/harness/issues/1563
+		self.assertFalse(hasattr(pre_invocation_oc_fast, '_maybe_status_facts_line'))
 		self.assertEqual({}, pre_invocation_oc_fast.format_covered_injection_fast(tdir, 'tk1'))
 		begin_msg = dfh_format_turn_begin_message(root, {'conversation_id': 'cid-1', 'turn_key': 'tk1'})['injectSteps'][0]['systemMessage']['systemMessage']
 		self.assertIn('Status Facts:', begin_msg)

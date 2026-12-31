@@ -19,7 +19,6 @@ _METER_STEP_KB = 128
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_maybe_meter_line()`
-# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`_migrate_handoff_index()`
 # @used-by :func:`drain_advisories_fast()`
 # @used-by :func:`has_handoff_fast()`
@@ -62,7 +61,6 @@ def _fast_fsync_fd(fd: int, target: Path) -> None:
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_invalidate_handoff_index()`
 # @used-by :func:`_maybe_meter_line()`
-# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`_migrate_handoff_index()`
 # @used-by :func:`_read_json_dict_fast()`
 # @used-by :func:`_scan_transcript_delta()`
@@ -221,25 +219,6 @@ def _maybe_meter_line(t_dir: Path, turn_key: str, t_path_raw: str) -> str:
 			r = f'Context Meter: steps={steps}, transcript_kb={kb}, compactions={comps}'
 	return r
 # 2026-12-31
-# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-# https://github.com/dmitry-ai/harness/issues/1534
-# @used-by :func:`format_covered_injection_fast()`
-def _maybe_status_facts_line(t_dir: Path, turn_key: str) -> str:
-	r = ''
-	if turn_key and t_dir.is_dir():
-		safe = _adv_safe_key(turn_key)
-		sf_p, cur_p = (t_dir / f'{safe}-status-facts.json', t_dir / f'{safe}-advisories.cursor')
-		# 2026-12-31
-		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
-		# https://github.com/dmitry-ai/harness/issues/1537
-		doc = _read_json_dict_fast(sf_p) if not _fast_is_link(cur_p) else None
-		line, sha = (str(doc.get('line') or '').strip(), str(doc.get('sha256') or '').strip()) if None is not doc else ('', '')
-		if line and sha and sha != (cur := _read_adv_cursor(cur_p)).get('status_facts_sha'):
-			cur['status_facts_sha'] = sha
-			atomic_write_json_fast(cur_p, cur)
-			r = line
-	return r
-# 2026-12-31
 # "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
 # https://github.com/dmitry-ai/harness/issues/1537
 # @used-by :func:`write_active_context_if_changed_fast()`
@@ -275,19 +254,18 @@ def _migrate_handoff_index(t_dir: Path, cid: str) -> bool:
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`_maybe_meter_line()`
-# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`drain_advisories_fast()`
 def _read_adv_cursor(cursor_p: Path) -> dict:
 	# 2026-12-31
-	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-	# https://github.com/dmitry-ai/harness/issues/1534
-	r = {'compactions': 0, 'lines': 0, 'meter_bucket': 0, 'status_facts_sha': '', 't_comps': 0, 't_offset': 0, 't_path': '', 't_steps': 0}
+	# "Remove unused _maybe_status_facts_line helper from pre_invocation_oc_fast":
+	# https://github.com/dmitry-ai/harness/issues/1563
+	r = {'compactions': 0, 'lines': 0, 'meter_bucket': 0, 't_comps': 0, 't_offset': 0, 't_path': '', 't_steps': 0}
 	# 2026-12-31
 	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
 	# https://github.com/dmitry-ai/harness/issues/1537
 	if None is not (p := _read_json_dict_fast(cursor_p)):
 		try:
-			r = {'compactions': int(p.get('compactions') or 0), 'lines': int(p.get('lines') or 0), 'meter_bucket': int(p.get('meter_bucket') or 0), 'status_facts_sha': str(p.get('status_facts_sha') or ''), 't_comps': int(p.get('t_comps') or 0), 't_offset': int(p.get('t_offset') or 0), 't_path': str(p.get('t_path') or ''), 't_steps': int(p.get('t_steps') or 0)}
+			r = {'compactions': int(p.get('compactions') or 0), 'lines': int(p.get('lines') or 0), 'meter_bucket': int(p.get('meter_bucket') or 0), 't_comps': int(p.get('t_comps') or 0), 't_offset': int(p.get('t_offset') or 0), 't_path': str(p.get('t_path') or ''), 't_steps': int(p.get('t_steps') or 0)}
 		except ValueError:
 			pass
 	return r
@@ -295,7 +273,6 @@ def _read_adv_cursor(cursor_p: Path) -> dict:
 # "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
 # https://github.com/dmitry-ai/harness/issues/1537
 # @used-by :func:`_fast_oc_turn_covered()`
-# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`_merge_active_context_payload()`
 # @used-by :func:`_read_adv_cursor()`
 def _read_json_dict_fast(path: Path) -> dict | None:
@@ -332,7 +309,6 @@ def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tup
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
 # @used-by :func:`_maybe_meter_line()`
-# @used-by :func:`_maybe_status_facts_line()`
 # @used-by :func:`_migrate_handoff_index()`
 # @used-by :func:`drain_advisories_fast()`
 # @used-by :func:`write_active_context_if_changed_fast()`
@@ -394,9 +370,10 @@ def format_covered_injection_fast(t_dir: Path, turn_key: str, t_path_raw: str=''
 	rows = drain_advisories_fast(t_dir, turn_key)
 	parts = [f"[HARNESS ADVISORY] ({row.get('rule_id') or 'ADVISORY'}): {row.get('hint') or ''}" for row in rows if str(row.get('hint') or '').strip()]
 	# 2026-12-31
-	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-	# https://github.com/dmitry-ai/harness/issues/1534
-	parts.extend(ln for ln in (_maybe_meter_line(t_dir, turn_key, t_path_raw), _maybe_status_facts_line(t_dir, turn_key)) if ln)
+	# "Remove unused _maybe_status_facts_line helper from pre_invocation_oc_fast":
+	# https://github.com/dmitry-ai/harness/issues/1563
+	if (meter := _maybe_meter_line(t_dir, turn_key, t_path_raw)):
+		parts.append(meter)
 	return {'injectSteps': [{'systemMessage': {'systemMessage': ' | '.join(parts)}}]} if parts else {}
 # 2026-12-31
 # "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
