@@ -215,5 +215,26 @@ class T182(unittest.TestCase):
 			still = CommandIncidentClassifier.detect_repeated_infra_incidents(rows, {'conversation_id': 'c1', 'start_step': 0}, turn_state=ts)
 		self.assertTrue(1 == len(still) and 'land_timeout_escalation' == still[0]['kind'])
 		self.assertEqual([], LandTimeoutIncidentDetector.collect_trace_incidents([(10, {'detail': 'e', 'kind': 'land_timeout_escalation', 'stage': 'exec1_harness_defect_escalation'})], 2, last_land_success_step=20))
+	# 2026-12-31
+	# "De-flake small untouched duration breaches in LandSuiteRunner":
+	# https://github.com/dmitry-ai/harness/issues/1554
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		self.assertEqual(5, LandSuiteRunner.MAX_UNTOUCHED_DEFLAKE_COUNT)
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			br2 = {f'tests/1–20/{i}.py::T{i}::t1': {'call': 0.14, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14} for i in (1, 2)}
+			br6 = {f'tests/1–20/{i}.py::T{i}::t1': {'call': 0.14, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14} for i in range(1, 7)}
+			anc = lambda _e: (True, 1, {'ok': True, 'total_tests': 10}, {'valid': True})
+			tel_sm = {'candidate_count': 2, 'confirmed_breaches': br2, 'touched_breaches': {}, 'untouched_breaches': br2}
+			with patch.object(PerTestDurationGate, 'evaluate', return_value=(False, ['slow'], tel_sm)):
+				with patch.object(PerTestDurationGate, 'reconfirm_nodeids', return_value={}) as m_rec:
+					ok_rec, _, res_rec, _ = LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)
+				with patch.object(PerTestDurationGate, 'reconfirm_nodeids', return_value=br2):
+					ok_p, _, res_p, _ = LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)
+			for bad_tel in ({'candidate_count': 2, 'confirmed_breaches': br2, 'touched_breaches': br2, 'untouched_breaches': {}}, {'candidate_count': 6, 'confirmed_breaches': br6, 'touched_breaches': {}, 'untouched_breaches': br6}):
+				with patch.object(PerTestDurationGate, 'evaluate', return_value=(False, ['slow'], bad_tel)), patch.object(PerTestDurationGate, 'reconfirm_nodeids', side_effect=AssertionError('must not retry')):
+					self.assertFalse(LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)[0])
+		self.assertTrue(ok_rec and res_rec['host_contention_recovered'] and 1 == m_rec.call_count and (not ok_p) and 'duration_ratchet' == res_p['failure_stage'])
 if '__main__' == __name__:
 	unittest.main()

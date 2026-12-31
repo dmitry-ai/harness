@@ -14,10 +14,15 @@ from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 import os
 import tempfile
 class LandSuiteRunner:
+	# 2026-12-31
+	# "De-flake small untouched duration breaches in LandSuiteRunner":
+	# https://github.com/dmitry-ai/harness/issues/1554
+	MAX_UNTOUCHED_DEFLAKE_COUNT: int = 5
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/181–200/182.py::T182::t12
 	# @used-by tests/181–200/182.py::T182::t8
 	# @used-by tests/1–20/5.py::T5::t4
 	# @used-by tests/1–20/5.py::T5::t7
@@ -39,7 +44,10 @@ class LandSuiteRunner:
 			# https://github.com/dmitry-ai/harness/issues/1398
 			if dur_ok:
 				r = (True, out)
-			elif (not tel.get('touched_breaches')) and tel.get('untouched_breaches') and PerTestDurationGate.CANARY_PROBE_SIZE < int(tel.get('candidate_count') or 0):
+			# 2026-12-31
+			# "De-flake small untouched duration breaches in LandSuiteRunner":
+			# https://github.com/dmitry-ai/harness/issues/1554
+			elif LandSuiteRunner.__can_retry_untouched(tel):
 				r = self.__retry_untouched_breaches(tests_dir, out, list(tel['untouched_breaches']), viol)
 			else:
 				r = (False, LandSuiteRunner.__fail_duration_result(out, viol))
@@ -71,6 +79,7 @@ class LandSuiteRunner:
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/181–200/182.py::T182::t12
 	# @used-by tests/181–200/182.py::T182::t8
 	# @used-by tests/1–20/5.py::T5::t4
 	# @used-by tests/1–20/5.py::T5::t7
@@ -90,6 +99,14 @@ class LandSuiteRunner:
 			except TimeoutError as exc:
 				ok, runs, res, cov = (False, 0, {'error': str(exc), 'exit_code': 1, 'failed_module': None, 'failure_output': str(exc), 'failure_stage': 'worker_slot_timeout', 'ok': False, 'timed_out': True, 'valid': False}, {'checked_functions': 0, 'uncovered': [], 'valid': False})
 		return (ok, runs, LandSuiteRunner.__stamp(res), cov)
+	# 2026-12-31
+	# "De-flake small untouched duration breaches in LandSuiteRunner":
+	# https://github.com/dmitry-ai/harness/issues/1554
+	# @used-by :meth:`LandSuiteRunner.__apply_duration_gate()`
+	@staticmethod
+	def __can_retry_untouched(tel: dict) -> bool:
+		untouched = tel.get('untouched_breaches')
+		return (not tel.get('touched_breaches')) and bool(untouched) and (PerTestDurationGate.CANARY_PROBE_SIZE < int(tel.get('candidate_count') or 0) or LandSuiteRunner.MAX_UNTOUCHED_DEFLAKE_COUNT >= len(untouched))
 	# 2026-12-30
 	# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
 	# https://github.com/dmitry-ai/harness/issues/1398
