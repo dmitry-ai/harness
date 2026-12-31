@@ -46,6 +46,7 @@ class Service:
 	# @used-by tests/101–120/114.py::T114::t3
 	# @used-by tests/101–120/114.py::T114::t4
 	# @used-by tests/101–120/114.py::T114::t6
+	# @used-by tests/101–120/114.py::T114::t9
 	# @used-by tests/141–160/143.py::T143::t1
 	# @used-by tests/141–160/143.py::T143::t2
 	# @used-by tests/181–200/193.py::T193::_make_service
@@ -356,6 +357,7 @@ class Service:
 	# @used-by tests/101–120/114.py::T114::t1
 	# @used-by tests/101–120/114.py::T114::t2
 	# @used-by tests/101–120/114.py::T114::t4
+	# @used-by tests/101–120/114.py::T114::t9
 	# @used-by tests/181–200/193.py::T193::_warm_create
 	# @used-by tests/181–200/193.py::T193::t2
 	def cmd_create(self, args: argparse.Namespace) -> int:

@@ -23,6 +23,10 @@ from Df.Harness.lib.shell import dfh_parse_issue_url
 class ChildCreatePolicySpecification:
 	__GENERIC_FILENAMES = frozenset({'__init__.py', '__main__.py', 'conftest.py', 'index.js', 'index.ts', 'main.py', 'setup.py'})
 	__NON_ARCH_SCOPE_KINDS = frozenset({'normative_rule', 'test_refactor', 'xref_or_comment_sync'})
+	# 2026-12-31
+	# "Allow self-repair child attachment under open approved parent epics":
+	# https://github.com/dmitry-ai/harness/issues/1598
+	__SELF_REPAIR_RE = re.compile(r'(?im)^\s*(?:[-*+]\s+)?(?:\*\*|__)?(?:self-repair\s*:\s*`?true`?|scope\s+kind\s*:\s*`?self_repair`?)[ \t\r]*$')
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
@@ -85,10 +89,12 @@ class ChildCreatePolicySpecification:
 	@classmethod
 	def __enforce_sibling_cap(cls, parent: Mapping[str, Any], entry: Mapping[str, Any], req: Mapping[str, Any], roots: Sequence[Path]) -> None:
 		repo, pnum, self_num = (str(req['repo']), int(req['parent_number']), req.get('self_number'))
-		ws = req['workspace']
-		raw_sibs = ws.find_tracked_child_issues(repo, pnum, project_root=req.get('project_root'), code_repo=req.get('repo_root'))
+		raw_sibs = req['workspace'].find_tracked_child_issues(repo, pnum, project_root=req.get('project_root'), code_repo=req.get('repo_root'))
 		open_sibs = [s for s in raw_sibs if 'closed' != str(s.get('state') or '').strip().lower() and (None is self_num or int(self_num) != s.get('number'))]
-		if open_sibs:
+		# 2026-12-31
+		# "Allow self-repair child attachment under open approved parent epics":
+		# https://github.com/dmitry-ai/harness/issues/1598
+		if open_sibs and (not cls.__SELF_REPAIR_RE.search(str(req.get('child_body') or ''))):
 			spec_txt = cls.__approved_design_spec(entry, roots, str(parent.get('body') or ''))
 			hydrated = [{**s, 'body': str((cls.__load_cached_parent_issue({**req, 'parent_number': int(s['number'])}) or {}).get('body') or '')} if not s.get('body') and s.get('number') else s for s in open_sibs]
 			if not SubtaskSliceSpecification.allows_parallel_siblings(spec_txt, hydrated, req.get('child_body')):
@@ -335,6 +341,7 @@ class ChildCreatePolicySpecification:
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_parent()`
+	# @used-by tests/101–120/114.py::T114::t9
 	@classmethod
 	def verify_and_persist_parent(cls, req: Mapping[str, Any]) -> dict[str, Any]:
 		repo, pnum, self_num = (str(req['repo']), int(req['parent_number']), req.get('self_number'))

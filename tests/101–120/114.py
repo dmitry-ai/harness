@@ -186,6 +186,29 @@ class T114(unittest.TestCase):
 				self.assertIsNone(ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Fix scripts/a.py', root, None))
 				err = ChildCreatePolicySpecification.check_not_planned_overlap(self._REPO, 'Fix scripts/a.py and scripts/b.py', root, None)
 				self.assertEqual(['scripts/b.py'], (err or {}).get('matched_modules'))
+	# 2026-12-31
+	# "Allow self-repair child attachment under open approved parent epics":
+	# https://github.com/dmitry-ai/harness/issues/1598
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			sr_body = f'{self._CHILD_S2}Self-Repair: true  \n'
+			sk_body = self._CHILD_S2.replace('`executable_code`', '`self_repair`')
+			bf = root / 'sr.md'
+			bf.write_text(sr_body, encoding='utf-8')
+			store = {100: {'body': self._EPIC_BODY, 'html_url': self._PARENT_URL, 'id': 9100, 'number': 100, 'state': 'open', 'title': 'Epic'}}
+			args = SimpleNamespace(body_file=str(bf), consume_input=False, label=[], no_metadata=True, parent='100', project_root=str(root), repo=self._REPO, repo_root=None, target_locale='en-US', title='Fix gate bug', title_file=None)
+			svc = Service(api_fn=self._fake_api(store), linter=Linter())
+			with self._iso(root):
+				self._seed_parent(root, approved=False, open_sibling=101)
+				with self.assertRaises(ValueError) as ctx:
+					svc.cmd_create(args)
+				self.assertIn('PARENT_DESIGN_FIRST', str(ctx.exception))
+				self._seed_parent(root, approved=True, open_sibling=101)
+				self.assertEqual(0, svc.cmd_create(args))
+				ChildCreatePolicySpecification.verify_and_persist_parent({'api_fn': self._fake_api(store), 'child_body': sk_body, 'parent_number': 100, 'project_root': str(root), 'repo': self._REPO, 'workspace': EvidenceWorkspace()})
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
@@ -193,6 +216,7 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t2()`
 	# @used-by :meth:`T114.t3()`
 	# @used-by :meth:`T114.t4()`
+	# @used-by :meth:`T114.t9()`
 	@classmethod
 	def _fake_api(cls, store: dict[int, dict]) -> object:
 		# @used-by :meth:`T114._fake_api()`
@@ -221,6 +245,7 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t6()`
 	# @used-by :meth:`T114.t7()`
 	# @used-by :meth:`T114.t8()`
+	# @used-by :meth:`T114.t9()`
 	@staticmethod
 	def _iso(root: Path, *, policy: TurnAspectPolicy | None=None) -> ExitStack:
 		tgts = [(root / 'ꘖ/KB/Evidence/GitHub', root / 'ꘖ/data/turns')]
@@ -244,6 +269,7 @@ class T114(unittest.TestCase):
 	# @used-by :meth:`T114.t6()`
 	# @used-by :meth:`T114.t7()`
 	# @used-by :meth:`T114.t8()`
+	# @used-by :meth:`T114.t9()`
 	@classmethod
 	def _seed_parent(cls, root: Path, *, approved: bool=False, body: str | None=None, open_sibling: int | None=None) -> None:
 		ev = root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__demo-repo'
