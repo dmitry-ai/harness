@@ -130,11 +130,20 @@ def _should_dispatch(payload: object) -> bool:
 # @used-by :func:`main()`
 # @used-by tests/101–120/111.py::T111::t13
 # @used-by tests/101–120/111.py::T111::t4
+# @used-by tests/221–240/229.py
+# @used-by tests/221–240/229.py::T229::t3
 def evaluate_post_tool_payload(payload: object) -> dict:
 	if _should_dispatch(payload):
 		_ensure_scripts_on_path()
 		from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
 		PostToolDeltaHook.evaluate(payload)
+	else:
+		# 2026-12-31
+		# "Clean stray Windows nul files in PostToolDeltaHook":
+		# https://github.com/dmitry-ai/harness/issues/1556
+		_ensure_scripts_on_path()
+		import post_tool_nul_cleanup
+		post_tool_nul_cleanup.clean_payload_stray_nul(payload)
 	return {}
 # 2026-12-28
 # "Wire Antigravity PostToolUse Git-delta hook producer":
