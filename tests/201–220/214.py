@@ -6,6 +6,7 @@ from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecification
+from Df.Harness.Issue.AcceptanceGate import AcceptanceGate
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
 import tempfile
@@ -121,5 +122,23 @@ class T214(unittest.TestCase):
 		self.assertFalse(LiteralUnicodeRefactorSpecification.is_literal_unicode_only('scripts/c.py', "# -*- coding: ascii -*-\nX = '\\u00bf'\n", "# -*- coding: ascii -*-\nX = '¿'\n"))
 		self.assertTrue(LiteralUnicodeRefactorSpecification.is_literal_unicode_only('scripts/c.py', "# -*- coding: utf-8 -*-\nX = '\\u00bf'\n", "# -*- coding: utf-8 -*-\nX = '¿'\n"))
 		self.assertFalse(LiteralUnicodeRefactorSpecification.is_literal_unicode_only('web/b.js', "const a = '\\u2c0f';\nconst u = 'unclosed\n", "const a = 'Ⰿ';\nconst u = 'unclosed\n"))
+	# 2026-12-31
+	# "Exempt literal-Unicode-only commits from shadow-replay in AcceptanceGate":
+	# https://github.com/dmitry-ai/harness/issues/1596
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		sha, rel = ('a' * 40, 'scripts/agent_tools/upwork_project.py')
+		cp_files = type('CP', (), {'returncode': 0, 'stdout': f'{rel}\n'})()
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			gate = AcceptanceGate(root, 'dmitry-ai/harness', 1596, project_root=root)
+			ok_blobs = {f'{sha}^:{rel}': self._PY_OLD, f'{sha}:{rel}': self._PY_NEW}
+			bad_blobs = {f'{sha}^:{rel}': self._PY_OLD, f'{sha}:{rel}': "X = 'ꘖ'\n"}
+			with patch('Df.Harness.Issue.AcceptanceGate.subprocess.run', return_value=cp_files), patch('Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.read_batch_text', return_value=ok_blobs):
+				self.assertIsNone(gate.check_receipt(sha, code_repo=root))
+			with patch('Df.Harness.Issue.AcceptanceGate.subprocess.run', return_value=cp_files), patch('Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.read_batch_text', return_value=bad_blobs):
+				err = gate.check_receipt(sha, code_repo=root)
+			self.assertTrue(None is not err and 'shadow-replay receipt' in err)
 if '__main__' == __name__:
 	unittest.main()

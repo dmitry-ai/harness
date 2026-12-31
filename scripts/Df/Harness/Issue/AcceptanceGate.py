@@ -2,8 +2,13 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Exempt literal-Unicode-only commits from shadow-replay in AcceptanceGate":
+# https://github.com/dmitry-ai/harness/issues/1596
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.SingleChildSubIssueSpecification import SingleChildSubIssueSpecification
+from Df.Harness.Tdd.LiteralUnicodeRefactorSpecification import LiteralUnicodeRefactorSpecification
 from agent_tools.path_registry import project_paths
 import json
 import re
@@ -16,6 +21,7 @@ class AcceptanceGate:
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_acceptance_receipt()`
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_readiness()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__check_close_commit_readiness()`
+	# @used-by tests/201–220/214.py::T214::t7
 	def __init__(self, code_repo: Path | None, repo: str, number: int, *, project_root: str | Path | None=None) -> None:
 		self.__code_repo = code_repo
 		self.__repo = repo
@@ -73,6 +79,7 @@ class AcceptanceGate:
 		return (code_repo, err, stage)
 	# @used-by :func:`agent_tools.issues.acceptance_gate.check_close_acceptance_receipt()`
 	# @used-by :meth:`AcceptanceGate.__verify_repo_close()`
+	# @used-by tests/201–220/214.py::T214::t7
 	def check_receipt(self, commit_sha: str, *, code_repo: Path | None=None) -> str | None:
 		eff_repo = code_repo if None is not code_repo else self.__code_repo
 		receipt = self.__load_receipt(eff_repo)
@@ -112,9 +119,27 @@ class AcceptanceGate:
 					r = (True, 'new CLI command in cli_registry.py')
 			if (not r[0]) and any((f.startswith(_UPWORK_INIT_PREFIXES) for f in files)):
 				r = (True, '/upwork-init runtime or rename/shadow-replay change')
+			# 2026-12-31
+			# "Exempt literal-Unicode-only commits from shadow-replay in AcceptanceGate":
+			# https://github.com/dmitry-ai/harness/issues/1596
+			if r[0] and cls.__is_literal_unicode_only_commit(code_repo, commit_sha, files):
+				r = (False, '')
 		return r
 	# @used-by :meth:`AcceptanceGate.__commit_covered()`
 	# @used-by :meth:`AcceptanceGate.__commit_requires_acceptance()`
 	@staticmethod
 	def __git_read(code_repo: Path, *args: str) -> subprocess.CompletedProcess:
 		return subprocess.run(['git', '--no-optional-locks', '-C', str(code_repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
+	# 2026-12-31
+	# "Exempt literal-Unicode-only commits from shadow-replay in AcceptanceGate":
+	# https://github.com/dmitry-ai/harness/issues/1596
+	# @used-by :meth:`AcceptanceGate.__commit_requires_acceptance()`
+	@staticmethod
+	def __is_literal_unicode_only_commit(code_repo: Path, commit_sha: str, files: list[str]) -> bool:
+		if not files:
+			r = False
+		else:
+			specs = [f'{ref}:{f}' for f in files for ref in (f'{commit_sha}^', commit_sha)]
+			blobs = GitBatchBlobReader.read_batch_text(code_repo, specs)
+			r = all((None is not (old := blobs.get(f'{commit_sha}^:{f}')) and None is not (new := blobs.get(f'{commit_sha}:{f}')) and LiteralUnicodeRefactorSpecification.is_literal_unicode_only(f, old, new) for f in files))
+		return r

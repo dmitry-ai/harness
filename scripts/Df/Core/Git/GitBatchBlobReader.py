@@ -234,6 +234,7 @@ class GitBatchBlobReader:
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.classify_files()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.is_xref_comment_only()`
 	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.verify_staged()`
+	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.__is_literal_unicode_only_commit()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_staged_mixed_commit_warning()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_touched_mixed_commit_warning()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.find_added_production_functions()`
