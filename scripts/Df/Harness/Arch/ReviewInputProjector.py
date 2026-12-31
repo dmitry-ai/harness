@@ -7,6 +7,10 @@ from typing import Any
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
+# 2026-12-31
+# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1463
+from Df.Harness.Arch.ReviewContextEnricher import ReviewContextEnricher
 class ReviewInputProjector:
 	__DEFAULT_MAX_DIFF_BYTES = 24576
 	__HEAVY_MANIFEST_KEYS = frozenset({'dependency_order', 'transitive_consumers'})
@@ -68,6 +72,7 @@ class ReviewInputProjector:
 				out['code_diff_omitted'] = omitted
 		return out
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
+	# @used-by tests/201–220/204.py::T204::t4
 	@staticmethod
 	def project(store_root: Path, pkg: Mapping[str, Any], *, full: bool=False) -> dict[str, Any]:
 		out = dict(pkg)
@@ -84,4 +89,8 @@ class ReviewInputProjector:
 				out['ast_manifest'] = narrowed
 				if 0 < omitted:
 					out['ast_manifest_omitted_count'] = omitted
+			# 2026-12-31
+			# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
+			# https://github.com/dmitry-ai/harness/issues/1463
+			ReviewContextEnricher.project_compact_extras(out)
 		return out

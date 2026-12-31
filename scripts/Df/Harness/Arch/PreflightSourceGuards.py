@@ -161,6 +161,7 @@ class PreflightSourceGuards:
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__guard_opts()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by :meth:`PreflightSourceGuards.evaluate_targets()`
 	# @used-by :meth:`PreflightSourceGuards.is_aspect_waived()`
 	# @used-by tests/61–80/70.py

@@ -25,6 +25,10 @@ from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpec
 # "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
 # https://github.com/dmitry-ai/harness/issues/1232
 from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
+# 2026-12-31
+# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1463
+from Df.Harness.Arch.ReviewContextEnricher import ReviewContextEnricher
 # 2026-12-27
 # "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 # https://github.com/dmitry-ai/harness/issues/1074
@@ -205,25 +209,25 @@ class PrePrepareStaticGate:
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
+	# @used-by tests/201–220/204.py::T204::t4
 	@staticmethod
 	def artifact_extras(kind: str, artifacts: dict[str, Any] | None) -> dict[str, Any]:
-		art = artifacts or {}
-		out: dict[str, Any] = {}
-		manifest = art.get('impact_manifest')
-		if manifest and manifest.get('targets'):
+		art, out = (artifacts or {}, {})
+		if (manifest := art.get('impact_manifest')) and manifest.get('targets'):
 			out['impact_manifest'] = manifest
-		clusters = art.get('audit_clusters')
-		if clusters and 1 < len(clusters):
+		if (clusters := art.get('audit_clusters')) and 1 < len(clusters):
 			out['audit_clusters'] = clusters
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		if 'design' == kind or True is art.get('unified_design'):
 			out.update(PrePrepareStaticGate.__design_extras(art))
 		if True is art.get('unified_design'):
 			out['unified_design'] = True
-		ast_man = art.get('ast_manifest')
-		if isinstance(ast_man, dict) and ast_man:
+		if isinstance(ast_man := art.get('ast_manifest'), dict) and ast_man:
 			out['ast_manifest'] = ast_man
-		return out
+		# 2026-12-31
+		# "Add test-file Tier-0 checks and author_style_divergence to arch-auditor":
+		# https://github.com/dmitry-ai/harness/issues/1463
+		return ReviewContextEnricher.merge_artifact_extras(out, art)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
@@ -305,7 +309,7 @@ class PrePrepareStaticGate:
 	# @used-by :meth:`PrePrepareStaticGate.__eval_code_diff_files()`
 	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
-	def __scan_dirty_prod(repo_p: Path, extra_rels: Sequence[str]=()) -> tuple[str, list[str], dict[str, str | None], list[str]]:
+	def __scan_dirty_prod(repo_p: Path, extra_rels: Sequence[str]=()) -> tuple[str, list[str], dict[str, str | None], list[str], list[str]]:
 		raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
 		prod_cands = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
 		# 2026-12-27
@@ -313,29 +317,28 @@ class PrePrepareStaticGate:
 		# https://github.com/dmitry-ai/harness/issues/1074
 		blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, sorted({*prod_cands, *(rel for rel in extra_rels if PreflightSourceGuards.is_ratchet_target(rel))}))
 		dirty = [norm for norm in prod_cands if PrePrepareStaticGate.__is_semantic_diff(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
-		return (base_ref, prod_cands, blobs, dirty)
+		return (base_ref, prod_cands, blobs, dirty, raw)
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
 	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	@staticmethod
-	def __eval_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> tuple[list[str], dict[str, str | None] | None]:
-		errs: list[str] = []
-		prefetched: dict[str, str | None] | None = None
+	def __eval_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> tuple[list[str], dict[str, str | None] | None, tuple[list[str], str] | None]:
+		errs, prefetched, git_ctx = ([], None, None)
 		if strict and None is not repo and (Path(repo).resolve() / '.git').exists():
 			repo_p = Path(repo).resolve()
 			passed = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
-			base_ref, prod_cands, blobs, dirty = PrePrepareStaticGate.__scan_dirty_prod(repo_p, sorted(passed))
+			base_ref, prod_cands, blobs, dirty, raw = PrePrepareStaticGate.__scan_dirty_prod(repo_p, sorted(passed))
 			# 2026-12-27
 			# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 			# https://github.com/dmitry-ai/harness/issues/1074
-			prefetched = {rel: blobs.get(f'{base_ref}:{rel}') for rel in passed if PreflightSourceGuards.is_ratchet_target(rel)}
+			prefetched, git_ctx = ({rel: blobs.get(f'{base_ref}:{rel}') for rel in passed if PreflightSourceGuards.is_ratchet_target(rel)}, (raw, base_ref))
 			if not passed:
 				errs.append('EMPTY_CODE_DIFF_MODULES: code_diff package inside Git repository requires at least one existing production module')
 			else:
 				if (missing := sorted((rel for rel in dirty if rel not in passed))):
 					errs.append(f"OMITTED_DIRTY_PRODUCTION_FILE: code_diff omits dirty production file(s): {', '.join(missing)}")
 				errs.extend(PrePrepareStaticGate.__check_comment_only_xref_drift(repo_p, passed, prod_cands, blobs, base_ref))
-		return (errs, prefetched)
+		return (errs, prefetched, git_ctx)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
@@ -371,11 +374,11 @@ class PrePrepareStaticGate:
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
-	def __raise_pre_errors(kind: str, repo: Path | None, modules: dict[str, dict[str, Any]], strict_code_diff_files: bool, remediation_errors: Sequence[str]) -> dict[str, str | None] | None:
-		cd_errs, prefetched = PrePrepareStaticGate.__eval_code_diff_files(repo, list(modules), strict=strict_code_diff_files) if 'code_diff' == kind else ([], None)
+	def __raise_pre_errors(kind: str, repo: Path | None, modules: dict[str, dict[str, Any]], strict_code_diff_files: bool, remediation_errors: Sequence[str]) -> tuple[dict[str, str | None] | None, tuple[list[str], str] | None]:
+		cd_errs, prefetched, git_ctx = PrePrepareStaticGate.__eval_code_diff_files(repo, list(modules), strict=strict_code_diff_files) if 'code_diff' == kind else ([], None, None)
 		if (pre_errs := list(remediation_errors) + cd_errs):
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(pre_errs))
-		return prefetched
+		return (prefetched, git_ctx)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by tests/101–120/115.py::T115::t4
 	# @used-by tests/21–40/31.py::T31::t7
@@ -383,7 +386,7 @@ class PrePrepareStaticGate:
 	@staticmethod
 	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False, strict_code_diff_files: bool=False, remediation_errors: Sequence[str]=(), ledger_entry: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
-		prefetched = PrePrepareStaticGate.__raise_pre_errors(kind, repo, modules, strict_code_diff_files, remediation_errors)
+		prefetched, git_ctx = ReviewContextEnricher.unpack_pre_result(PrePrepareStaticGate.__raise_pre_errors(kind, repo, modules, strict_code_diff_files, remediation_errors))
 		check_spec = spec_text if None is not spec_text else response_text
 		need_spec = 'design' == kind or None is not check_spec
 		spec_res = SpecValidator().validate(check_spec or '', require_full_fields='response' != kind) if need_spec else {'valid': True, 'specs': [], 'patterns': [], 'participants': [], 'idiom_exceptions': [], 'issues': []}
@@ -394,17 +397,20 @@ class PrePrepareStaticGate:
 		# 2026-12-28
 		# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 		# https://github.com/dmitry-ai/harness/issues/1171
-		post_errs = [*SpecScopeShrinkageSpecification.evaluate_round2(kind, check_spec, ledger_entry, {'base_texts': PrePrepareStaticGate.__manifest_base_texts(kind, repo, (*modules, *((ledger_entry or {}).get('round1_flagged_modules') or ())), prefetched) or prefetched, 'modules': modules, 'repo': repo, 'root': root}), *DesignlessCodeDiffCapSpecification.evaluate(kind, modules, chk['ast_manifest'], {'issue_url': (ledger_entry or {}).get('issue_url'), 'repo': repo, 'root': root, 'unified_design': unified_design})]
+		# 2026-12-31
+		# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
+		# https://github.com/dmitry-ai/harness/issues/1463
+		test_errs, ctx_extras = ReviewContextEnricher.evaluate_and_collect(kind, repo, list(modules), {'git_ctx': git_ctx, 'root': root})
+		post_errs = [*SpecScopeShrinkageSpecification.evaluate_round2(kind, check_spec, ledger_entry, {'base_texts': PrePrepareStaticGate.__manifest_base_texts(kind, repo, (*modules, *((ledger_entry or {}).get('round1_flagged_modules') or ())), prefetched) or prefetched, 'modules': modules, 'repo': repo, 'root': root}), *DesignlessCodeDiffCapSpecification.evaluate(kind, modules, chk['ast_manifest'], {'issue_url': (ledger_entry or {}).get('issue_url'), 'repo': repo, 'root': root, 'unified_design': unified_design}), *test_errs]
 		if post_errs:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(post_errs))
 		impact_manifest = chk['impact_manifest']
-		sel_memento = SpecValidator.selected_spec_markdown(check_spec) if check_spec else None
-		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, sel_memento, repo=repo, kind=kind, unified_design=unified_design)
+		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, SpecValidator.selected_spec_markdown(check_spec) if check_spec else None, repo=repo, kind=kind, unified_design=unified_design)
 		if spec_errs:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(spec_errs))
 		cluster_cands = DeltaPinnedAudit.select_cluster_candidates(modules, spec_res['participants'])
 		audit_clusters = DeltaPinnedAudit.partition_clusters(cluster_cands, dependency_order=impact_manifest.get('dependency_order') or ())
-		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': list(impact_manifest.get('allowed_cross_imports') or ()), 'external_spec_excerpts': excerpts, 'paradigm_invariants_required': bool(chk['paradigm']['required']), 'paradigm_matrix': chk['paradigm'], 'ast_manifest': chk['ast_manifest'], 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters, 'unified_design': bool(unified_design)}
+		return {'spec_validation': spec_res, 'impact_manifest': impact_manifest, 'allowed_cross_imports': list(impact_manifest.get('allowed_cross_imports') or ()), 'external_spec_excerpts': excerpts, 'paradigm_invariants_required': bool(chk['paradigm']['required']), 'paradigm_matrix': chk['paradigm'], 'ast_manifest': chk['ast_manifest'], 'cluster_candidates': cluster_cands, 'audit_clusters': audit_clusters, 'unified_design': bool(unified_design), **ctx_extras}
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by unused
 	@staticmethod

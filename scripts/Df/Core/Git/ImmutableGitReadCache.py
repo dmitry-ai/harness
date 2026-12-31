@@ -215,6 +215,7 @@ class ImmutableGitReadCache:
 			cls._LRU.clear()
 			cls._KNOWN_ANCESTORS.clear()
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__has_diverged_main()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_head_oid()`
@@ -250,6 +251,7 @@ class ImmutableGitReadCache:
 				r = ''
 		return r
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__has_diverged_main()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_ref_oid()`
 	# @used-by :meth:`ImmutableGitReadCache.read_head_oid()`
@@ -284,6 +286,7 @@ class ImmutableGitReadCache:
 			cls.__store_miss(tup, meta, code, r)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__has_diverged_main()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Git.LocalTagRefReader.LocalTagRefReader.resolve_tag_oid()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_ref_oid()`
@@ -305,6 +308,7 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__git_index_sig()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.conflict_head_imports()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__has_diverged_main()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Git.LocalTagRefReader.LocalTagRefReader.__resolve_any_git_dir()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__resolve_git_dir()`

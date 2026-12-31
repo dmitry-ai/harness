@@ -329,6 +329,7 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpstan_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpunit_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_sync_mage2pro()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__load_exemplar_catalog()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__is_canonical_win_file()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_upstream_magento_core_path()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__magento_spec()`

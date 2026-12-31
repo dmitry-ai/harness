@@ -209,6 +209,7 @@ class TurnAspectPolicy:
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
@@ -318,6 +319,9 @@ class TurnAspectPolicy:
 	# @used-by tests/1–20/20.py::T20::t6
 	# @used-by tests/201–220/201.py::T201::t3
 	# @used-by tests/201–220/201.py::T201::t4
+	# @used-by tests/201–220/204.py::T204::t2
+	# @used-by tests/201–220/204.py::T204::t7
+	# @used-by tests/201–220/204.py::T204::t8
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10

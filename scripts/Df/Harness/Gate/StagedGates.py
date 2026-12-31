@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 # 2026-12-27
 # "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
@@ -39,6 +40,7 @@ class StagedGates:
 	__STAGED_AGGREGATE_MAP = {'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'code3.xref_removal_no_comment': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/21–40/22.py::T22::t3
@@ -65,14 +67,18 @@ class StagedGates:
 	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 	# https://github.com/dmitry-ai/harness/issues/1131
 	# @used-by :meth:`StagedGates.verify_per_file()`
-	def __eval_text_file(self, rel: str, text: str, eval_ctx: tuple[GateEngine, bool, TurnAspectPolicy]) -> list[str]:
-		eng, has_app_ratchet, eff_pol = eval_ctx
-		base = Enforcement.git_head_text(self.__repo_root, rel) if (has_app_ratchet or self.__needs_head_baseline(rel)) else None
+	def __eval_text_file(self, rel: str, text: str, eval_ctx: tuple[GateEngine, bool, TurnAspectPolicy, Mapping[str, str | None] | None]) -> list[str]:
+		eng, has_app_ratchet, eff_pol, baselines = eval_ctx
+		# 2026-12-31
+		# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
+		# https://github.com/dmitry-ai/harness/issues/1463
+		has_base = None is not baselines and rel in baselines
+		base = baselines[rel] if has_base else (Enforcement.git_head_text(self.__repo_root, rel) if (has_app_ratchet or self.__needs_head_baseline(rel)) else None)
 		surf = 'code_file' if self.__is_code_style_target(rel) else None
 		# 2026-12-30
 		# "Enforce canonical technical term casing across all languages":
 		# https://github.com/dmitry-ai/harness/issues/1345
-		extra = {'git_head_resolver': (lambda r=rel: Enforcement.git_head_text(self.__repo_root, r))} if None is base and self.__is_code_style_target(rel) else None
+		extra = {'git_head_resolver': (lambda r=rel: baselines[r] if has_base else Enforcement.git_head_text(self.__repo_root, r))} if None is base and self.__is_code_style_target(rel) else None
 		tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=str(self.__repo_root), surface=surf, extra=extra, policy=eff_pol)
 		return [v.message for v in eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']]
 	# @used-by :meth:`StagedGates.verify_per_file()`
@@ -162,6 +168,7 @@ class StagedGates:
 			violations.extend(DiffPlanePuritySpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
 	# @used-by :meth:`StagedGates.verify()`
 	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/121–140/130.py::T130::t8
@@ -172,13 +179,16 @@ class StagedGates:
 	# @used-by tests/81–100/83.py::T83::t14
 	# @used-by tests/81–100/83.py::T83::t15
 	# @used-by tests/81–100/83.py::T83::t6
-	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:
+	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None, baseline_texts: Mapping[str, str | None] | None=None) -> list[str]:
 		reg, app_specs = self.__staged_registry()
 		eng, has_app = (GateEngine(reg), bool(app_specs))
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		raw_pol = policy if None is not policy else self.__resolve_staged_policy()
 		eff_pol = self.__expand_aggregate_policy(raw_pol, reg, app_specs)
-		eval_ctx = (eng, any((bool(s.ratchet_legacy) for s in app_specs)), eff_pol)
+		# 2026-12-31
+		# "Add test-file Tier-0 checks and exemplar enrichment to arch-prepare":
+		# https://github.com/dmitry-ai/harness/issues/1463
+		eval_ctx = (eng, any((bool(s.ratchet_legacy) for s in app_specs)), eff_pol, baseline_texts)
 		# 2026-12-27
 		# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 		# https://github.com/dmitry-ai/harness/issues/1131
