@@ -242,6 +242,7 @@ class OutcomeParser:
 			or (re.search(r'[ℹi]\s+fail\s+0\b', text) and re.search(r'[ℹi]\s+tests\s+[1-9]\d*\b', text))
 		)
 	# @used-by :func:`agent_tools.tdd.outcomes.extract_bg_task_ids()`
+	# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.__collect_bg_row_labels()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__scan_bg_calls()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__track_relevant_bg()`
 	# @used-by :meth:`OutcomeParser.__extract_bg_meta()`

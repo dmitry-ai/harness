@@ -19,6 +19,11 @@ class LiveTurnTelemetryBuilder:
 	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	__SKIP_DENY_GATES = frozenset({'FILE-3-JOURNAL-GATE', 'REVIEWER-ISOLATION-GATE', 'STALL-CIRCUIT-GATE'})
 	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	__TASK_ID_RE = re.compile(r'\btask-\d+\b', re.I)
+	__UUID_RE = re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)
+	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__has_queued_ticket()`
@@ -36,6 +41,15 @@ class LiveTurnTelemetryBuilder:
 						out.add(rel.parts[0])
 			except (OSError, ValueError):
 				pass
+	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__pick_wait_target()`
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__runtime_parts()`
+	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
+	@classmethod
+	def __clean_labels(cls, items: Any) -> tuple[str, ...]:
+		return tuple(dict.fromkeys((s for raw in (items or ()) if (s := str(raw or '').strip()) and (not cls.__is_internal_id(s)))))
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
@@ -88,6 +102,14 @@ class LiveTurnTelemetryBuilder:
 		sigs = entry.get('last_signatures')
 		return str(entry.get('state') or 'OPEN') in cls.__ACTIVE_ARCH_STATES and str(entry.get('last_parent_id') or '').strip().lower() == cid_low and isinstance(sigs, list) and bool(sigs) and ((not t_repo) or Path(t_repo).is_dir())
 	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__clean_labels()`
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__pick_wait_target()`
+	@classmethod
+	def __is_internal_id(cls, text: str) -> bool:
+		return bool(cls.__UUID_RE.search(text) or cls.__TASK_ID_RE.search(text))
+	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__add_worktree_name()`
@@ -114,6 +136,20 @@ class LiveTurnTelemetryBuilder:
 						r = parsed
 			except (OSError, UnicodeDecodeError, ValueError):
 				r = {}
+		return r
+	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`LiveTurnTelemetryBuilder.render_canonical_wait_line()`
+	@classmethod
+	def __pick_wait_target(cls, snapshot: Mapping[str, Any], target: str) -> str:
+		cand = str(target or '').strip()
+		if cand and (not cls.__is_internal_id(cand)):
+			r = cand
+		else:
+			seqs = (cls.__clean_labels(snapshot.get('active_subagents')), cls.__clean_labels(snapshot.get('active_bg_labels')), cls.__clean_labels(snapshot.get('active_worktrees')))
+			fallback = 'worktree-land' if snapshot.get('queue_waiting') or snapshot.get('land_try') else 'bg'
+			r = next((x for seq in seqs for x in seq if x), fallback)
 		return r
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
@@ -261,17 +297,24 @@ class LiveTurnTelemetryBuilder:
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	# @used-by :meth:`LiveTurnTelemetryBuilder.format_status_facts()`
-	@staticmethod
-	def __runtime_parts(snapshot: Mapping[str, Any]) -> list[str]:
+	@classmethod
+	def __runtime_parts(cls, snapshot: Mapping[str, Any]) -> list[str]:
 		parts: list[str] = []
 		if 0 < int(snapshot.get('recent_denials') or 0):
 			parts.append(f"denials={int(snapshot['recent_denials'])}")
 		if 2 <= int(snapshot.get('stall_streak') or 0):
 			parts.append(f"stall={int(snapshot['stall_streak'])}")
-		if snapshot.get('active_bg_tasks'):
-			parts.append(f"bg={','.join(snapshot['active_bg_tasks'][:3])}")
-		if snapshot.get('active_subagents'):
-			parts.append(f"sub={','.join(snapshot['active_subagents'][:3])}")
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		bg_labels = cls.__clean_labels(snapshot.get('active_bg_labels'))
+		if bg_labels:
+			parts.append(f"bg={','.join(bg_labels[:3])}")
+		elif snapshot.get('active_bg_tasks'):
+			parts.append(f"bg={len(snapshot['active_bg_tasks'])}")
+		subs = cls.__clean_labels(snapshot.get('active_subagents'))
+		if subs:
+			parts.append(f"sub={','.join(subs[:3])}")
 		return parts
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
@@ -335,14 +378,19 @@ class LiveTurnTelemetryBuilder:
 		queue_waiting = cls.__read_queue_waiting(data_dir, (tk, cid_low), wts)
 		prep_try, last_failed_gate = cls.__read_turn_metrics(tdir, tk)
 		recent_denials, stall_streak = cls.__read_denials_and_stall(tdir, safe_tk)
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		bg_labels = cls.__clean_labels(rt.get('active_bg_labels'))
 		bg = tuple((str(x).strip() for x in (rt.get('active_bg_tasks') or ()) if str(x).strip()))
-		subs = tuple((str(x).strip() for x in (rt.get('active_subagents') or ()) if str(x).strip()))
-		return {'active_bg_tasks': bg, 'active_subagents': subs, 'active_worktrees': tuple(sorted(wts)[:16]), 'arch_round': arch_round, 'emergency_active': cls.__read_emergency_active(tdir, cid_low), 'land_try': land_try, 'last_failed_gate': last_failed_gate, 'last_land_stage': last_land_stage, 'prep_try': prep_try, 'prev_blockers': prev_blockers, 'queue_waiting': queue_waiting, 'recent_denials': recent_denials, 'stall_streak': stall_streak}
+		subs = cls.__clean_labels(rt.get('active_subagents'))
+		return {'active_bg_labels': bg_labels, 'active_bg_tasks': bg, 'active_subagents': subs, 'active_worktrees': tuple(sorted(wts)[:16]), 'arch_round': arch_round, 'emergency_active': cls.__read_emergency_active(tdir, cid_low), 'land_try': land_try, 'last_failed_gate': last_failed_gate, 'last_land_stage': last_land_stage, 'prep_try': prep_try, 'prev_blockers': prev_blockers, 'queue_waiting': queue_waiting, 'recent_denials': recent_denials, 'stall_streak': stall_streak}
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_status_facts_part()`
 	# @used-by tests/221–240/222.py::T222::t1
+	# @used-by tests/221–240/222.py::T222::t2
 	@classmethod
 	def format_status_facts(cls, snapshot: Mapping[str, Any]) -> str:
 		parts = [*cls.__friction_parts(snapshot), *cls.__runtime_parts(snapshot)] if cls.has_friction(snapshot) else []
@@ -365,11 +413,11 @@ class LiveTurnTelemetryBuilder:
 	# @used-by tests/221–240/230.py::T230::t1
 	@classmethod
 	def render_canonical_wait_line(cls, snapshot: Mapping[str, Any], *, target: str='') -> str:
-		eff_target = str(target or '').strip() or next((str(x) for seq in (snapshot.get('active_subagents') or (), snapshot.get('active_bg_tasks') or (), snapshot.get('active_worktrees') or ()) for x in seq if str(x).strip()), 'background task')
-		tags = cls.__wait_tags(snapshot)
-		head = f"Ожидаю {eff_target} [{'; '.join(tags)}]" if tags else f'Ожидаю {eff_target}'
 		# 2026-12-31
-		# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
-		# https://github.com/dmitry-ai/harness/issues/1550
-		line = f"{head} · отказов хуков: {int(snapshot['recent_denials'])}" if 0 < int(snapshot.get('recent_denials') or 0) else head
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		eff_target = cls.__pick_wait_target(snapshot, target)
+		tags = cls.__wait_tags(snapshot)
+		head = f"{eff_target} [{'; '.join(tags)}]" if tags else eff_target
+		line = f"{head} · отказов: {int(snapshot['recent_denials'])}" if 0 < int(snapshot.get('recent_denials') or 0) else head
 		return line[:cls.MAX_LINE_CHARS]

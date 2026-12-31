@@ -33,6 +33,34 @@ class ActiveWaitStopGuard:
 			if val and val not in labels:
 				labels.append(val)
 	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`ActiveWaitStopGuard.__collect_bg_row_labels()`
+	# @used-by :meth:`ActiveWaitStopGuard.__oc_record_tool_part()`
+	@classmethod
+	def __bg_command_label(cls, cargs: Mapping[str, Any]) -> str:
+		from Df.Harness.Command.CommandParser import CommandParser
+		cmd = str(cargs.get('CommandLine') or cargs.get('command') or '').strip()
+		summary = str(cargs.get('toolSummary') or cargs.get('description') or '').strip()
+		ivs = CommandParser.parse_all(cmd) if cmd else []
+		return cls.__invocation_label(ivs[-1], summary) if ivs else summary[:40]
+	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`ActiveWaitStopGuard.extract_active_bg_labels()`
+	@classmethod
+	def __collect_bg_row_labels(cls, calls: Sequence[Mapping[str, Any]], outs: Sequence[str], want: set[str], labels: list[str]) -> None:
+		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
+		for pos, call in enumerate(calls):
+			if 'run_command' != call.get('name'):
+				continue
+			matched = [outs[pos]] if pos < len(outs) else (list(outs) if 1 == len(calls) else [])
+			tids = {tid for out_s in matched for tid in OutcomeParser.extract_bg_task_ids(out_s)}
+			if tids & want:
+				lbl = cls.__bg_command_label(dfh_parse_tool_call_args(call.get('args', {})))
+				if lbl and lbl not in labels:
+					labels.append(lbl)
+	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`ActiveWaitStopGuard.extract_active_subagent_labels()`
@@ -74,6 +102,38 @@ class ActiveWaitStopGuard:
 			r = {'decision': 'continue', 'reason': cls.__reject_reason(issues, snapshot)}
 		return r
 	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`ActiveWaitStopGuard.__invocation_label()`
+	@classmethod
+	def __gh_command_label(cls, sub: str, args: Sequence[str]) -> str:
+		repo, num = (cls.__opt_val(args, '--repo'), cls.__opt_val(args, '--issue'))
+		if repo and num.isdigit():
+			r = f'https://github.com/{repo}/issues/{num}'
+		elif repo:
+			r = f'df_github_issue {sub} https://github.com/{repo}/issues'
+		else:
+			r = f'df_github_issue {sub}'
+		return r
+	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`ActiveWaitStopGuard.__bg_command_label()`
+	@classmethod
+	def __invocation_label(cls, iv: Any, summary: str) -> str:
+		from Df.Harness.Command.CommandParser import CommandParser
+		hit = CommandParser.classify_invocation(iv)
+		url = next((a for a in iv.args if a.startswith(('https://', 'http://'))), '')
+		if None is not hit and 'df_github_issue' == hit[0]:
+			r = cls.__gh_command_label(hit[1], iv.args)
+		elif None is not hit and 'harness' == hit[0]:
+			r = f'{hit[1]} {url}' if url else hit[1]
+		elif 'pytest' == iv.executable or (iv.is_python and 'pytest' == iv.python_target):
+			r = 'pytest'
+		else:
+			r = url or summary[:40] or str(iv.executable or '')
+		return r
+	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`ActiveWaitStopGuard.__load_state()`
@@ -102,8 +162,11 @@ class ActiveWaitStopGuard:
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`ActiveWaitStopGuard.__oc_scan_parts()`
 	@classmethod
-	def __oc_record_tool_part(cls, raw_p: Any, targets: tuple[list[str], list[str]]) -> None:
-		bg, subs = targets
+	def __oc_record_tool_part(cls, raw_p: Any, targets: tuple[list[str], list[str], list[str]]) -> None:
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		bg, subs, bg_labels = targets
 		pdata = cls.__parse_json(raw_p)
 		tname = str(pdata.get('name') or '')
 		state = pdata.get('state') if isinstance(pdata.get('state'), dict) else {}
@@ -113,6 +176,8 @@ class ActiveWaitStopGuard:
 			jid = str(meta.get('jobID') or meta.get('shellID') or '').strip()
 			if jid and jid not in bg:
 				bg.append(jid)
+			if isinstance(state.get('input'), Mapping) and (lbl := cls.__bg_command_label(state['input'])) and lbl not in bg_labels:
+				bg_labels.append(lbl)
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
@@ -133,8 +198,11 @@ class ActiveWaitStopGuard:
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`ActiveWaitStopGuard.enrich_opencode_wait_context()`
 	@classmethod
-	def __oc_scan_messages(cls, conn: sqlite3.Connection, sid: str, last_user_step: int) -> tuple[list[dict[str, Any]], list[str], list[str]]:
-		events, bg, subs = ([], [], [])
+	def __oc_scan_messages(cls, conn: sqlite3.Connection, sid: str, last_user_step: int) -> tuple[list[dict[str, Any]], list[str], list[str], list[str]]:
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		events, bg, subs, bg_labels = ([], [], [], [])
 		m_rows = conn.execute('SELECT id, type, seq, data FROM session_message WHERE session_id=? AND seq>=? ORDER BY seq ASC, time_created ASC', (sid, int(last_user_step))).fetchall()
 		for mid, mtype, seq, raw_d in m_rows:
 			s_int, mt = (int(seq or 0), str(mtype or ''))
@@ -143,21 +211,36 @@ class ActiveWaitStopGuard:
 				txt = str(mdata.get('text') or (mdata.get('metadata') or {}).get('displayText') or '')
 				events.append({'content': txt, 'step_index': s_int, 'type': 'system'})
 			elif 'assistant' == mt:
-				cls.__oc_scan_parts(conn, (str(mid), s_int), events, (bg, subs))
+				cls.__oc_scan_parts(conn, (str(mid), s_int), events, (bg, subs, bg_labels))
 			else:
 				events.append({'step_index': s_int, 'type': mt})
-		return (events, bg, subs)
+		return (events, bg, subs, bg_labels)
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`ActiveWaitStopGuard.__oc_scan_messages()`
 	@classmethod
-	def __oc_scan_parts(cls, conn: sqlite3.Connection, msg_ref: tuple[str, int], events: list[dict[str, Any]], targets: tuple[list[str], list[str]]) -> None:
+	def __oc_scan_parts(cls, conn: sqlite3.Connection, msg_ref: tuple[str, int], events: list[dict[str, Any]], targets: tuple[list[str], list[str], list[str]]) -> None:
 		mid, s_int = msg_ref
 		for ptype, raw_p in conn.execute('SELECT type, data FROM session_part WHERE message_id=? ORDER BY ordinal ASC', (mid,)).fetchall():
 			if 'tool' == ptype:
 				events.append({'step_index': s_int, 'type': 'tool'})
 				cls.__oc_record_tool_part(raw_p, targets)
+	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`ActiveWaitStopGuard.__gh_command_label()`
+	@staticmethod
+	def __opt_val(args: Sequence[str], flag: str) -> str:
+		r = ''
+		for idx, arg in enumerate(args):
+			if flag == arg and idx + 1 < len(args):
+				r = str(args[idx + 1]).strip()
+				break
+			if arg.startswith(f'{flag}='):
+				r = arg.split('=', 1)[1].strip()
+				break
+		return r
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
@@ -192,7 +275,10 @@ class ActiveWaitStopGuard:
 			r = cls.__DUP_REASON
 		else:
 			canon = LiveTurnTelemetryBuilder.render_canonical_wait_line(snapshot)
-			r = f"EXEC-4 / WAIT-YIELD Stop Gate: {'; '.join(issues)}. Emit exactly one truthful status line: {canon}"
+			# 2026-12-31
+			# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+			# https://github.com/dmitry-ai/harness/issues/1583
+			r = f"EXEC-4 / WAIT-YIELD Stop Gate: {'; '.join(issues)}. Emit one concise external target line without filler words or internal IDs: {canon}"
 		return r
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
@@ -241,8 +327,11 @@ class ActiveWaitStopGuard:
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 	@classmethod
-	def enrich_opencode_wait_context(cls, db_path: Path | None, session_id: str, last_user_step: int) -> tuple[list[dict[str, Any]], tuple[str, ...], tuple[str, ...]]:
-		events, bg, subs = ([], [], [])
+	def enrich_opencode_wait_context(cls, db_path: Path | None, session_id: str, last_user_step: int) -> tuple[list[dict[str, Any]], tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		events, bg, subs, bg_labels = ([], [], [], [])
 		sid = str(session_id or '').strip()
 		if None is not db_path and Path(db_path).is_file() and sid:
 			try:
@@ -250,13 +339,13 @@ class ActiveWaitStopGuard:
 					row = conn.execute('SELECT id FROM session_v2 WHERE id=? OR LOWER(id)=LOWER(?) LIMIT 1', (sid, sid)).fetchone()
 					if None is not row and row[0]:
 						real_id = str(row[0])
-						events, m_bg, m_subs = cls.__oc_scan_messages(conn, real_id, last_user_step)
+						events, m_bg, m_subs, bg_labels = cls.__oc_scan_messages(conn, real_id, last_user_step)
 						r_bg, r_subs = cls.__oc_running_targets(conn, real_id)
 						bg = list(dict.fromkeys((*r_bg, *m_bg)))
 						subs = list(dict.fromkeys((*r_subs, *m_subs)))
 			except (OSError, sqlite3.Error):
-				events, bg, subs = ([], [], [])
-		return (events, tuple(bg), tuple(subs))
+				events, bg, subs, bg_labels = ([], [], [], [])
+		return (events, tuple(bg), tuple(subs), tuple(bg_labels))
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
@@ -278,7 +367,10 @@ class ActiveWaitStopGuard:
 			cls.__save_state(gfile, {'allowed': True, 'reject_count': 0, 'window_key': window_key})
 			if (fric := WaitYieldStatusSpecification.friction_violations(text, snapshot)):
 				canon = LiveTurnTelemetryBuilder.render_canonical_wait_line(snapshot)
-				cls.__publish_advisory(turns_dir, safe_key, 'WAIT-YIELD-TRUTHFULNESS', f"Wait status omitted active friction ({'; '.join(fric)}). Next wait line: {canon}")
+				# 2026-12-31
+				# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+				# https://github.com/dmitry-ai/harness/issues/1583
+				cls.__publish_advisory(turns_dir, safe_key, 'WAIT-YIELD-TRUTHFULNESS', f"Wait status issue ({'; '.join(fric)}). Next wait line: {canon}")
 			r = {'decision': 'allow'}
 		return r
 	# 2026-12-31
@@ -293,10 +385,29 @@ class ActiveWaitStopGuard:
 		cid = str(ctx.get('session_id') or '').strip()
 		safe_key = tk or f"{cid}-{int(state_ctx['last_user_step'])}"
 		bg = tuple(state_ctx.get('active_bg_tasks') or ())
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		bg_labels = tuple(state_ctx.get('active_bg_labels') or ())
 		subs = tuple(state_ctx.get('active_subagents') or ())
-		snap = LiveTurnTelemetryBuilder.build(t_dir, tk, cid, runtime={'active_bg_tasks': bg, 'active_subagents': subs})
+		snap = LiveTurnTelemetryBuilder.build(t_dir, tk, cid, runtime={'active_bg_labels': bg_labels, 'active_bg_tasks': bg, 'active_subagents': subs})
 		wkey = cls.compute_window_key(int(state_ctx['last_user_step']), state_ctx.get('segment') or (), (*bg, *subs))
 		return cls.evaluate(t_dir, (safe_key, wkey), str(state_ctx.get('last_planner_text') or ''), snap)
+	# 2026-12-31
+	# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+	# https://github.com/dmitry-ai/harness/issues/1583
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by tests/221–240/230.py::T230::t9
+	@classmethod
+	def extract_active_bg_labels(cls, seg_rows: Sequence[Mapping[str, Any]], active_bg: set[str] | Sequence[str]) -> tuple[str, ...]:
+		want = {str(t).strip() for t in (active_bg or ()) if str(t).strip()}
+		labels: list[str] = []
+		if want:
+			for pos, row in enumerate(seg_rows or ()):
+				calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, Mapping)] if isinstance(row, Mapping) else []
+				if any(('run_command' == c.get('name') for c in calls)):
+					cls.__collect_bg_row_labels(calls, dfh_collect_generic_outputs(seg_rows[pos + 1:]), want, labels)
+		return tuple(labels)
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550

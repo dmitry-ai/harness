@@ -66,9 +66,13 @@ class StopGate:
 				# https://github.com/dmitry-ai/harness/issues/1550
 				active_bg_set, active_daemons = SubagentChecker.extract_bg_task_sets(segment)
 				active_bg = tuple(sorted(active_bg_set))
+				# 2026-12-31
+				# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+				# https://github.com/dmitry-ai/harness/issues/1583
+				active_bg_labels = ActiveWaitStopGuard.extract_active_bg_labels(segment, active_bg_set)
 				active_subs = SubagentChecker.extract_active_subagent_labels(segment, sub_state)
 				eff_unidle = False is fully_idle and (not (bool(active_daemons) and (not active_bg) and (not has_sub)))
-				r = {'active_background_work': has_sub or bool(active_bg) or eff_unidle, 'active_bg_tasks': active_bg, 'active_subagents': active_subs, 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state), 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
+				r = {'active_background_work': has_sub or bool(active_bg) or eff_unidle, 'active_bg_labels': active_bg_labels, 'active_bg_tasks': active_bg, 'active_subagents': active_subs, 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state), 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
 		return r
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
@@ -231,9 +235,12 @@ class StopGate:
 				# 2026-12-31
 				# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 				# https://github.com/dmitry-ai/harness/issues/1550
+				# 2026-12-31
+				# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+				# https://github.com/dmitry-ai/harness/issues/1583
 				has_work = bool(seg_info['has_active_work'])
-				oc_events, oc_bg, oc_subs = ActiveWaitStopGuard.enrich_opencode_wait_context(ctx.get('db_path'), ctx['session_id'], last_u) if has_work else ([], (), ())
-				r = {'active_background_work': has_work, 'active_bg_tasks': oc_bg, 'active_subagents': oc_subs, 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, rows, last_u, matched_state), 'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': oc_events or seg_info['segment'], 't_dir': t_dir}
+				oc_events, oc_bg, oc_subs, oc_bg_labels = ActiveWaitStopGuard.enrich_opencode_wait_context(ctx.get('db_path'), ctx['session_id'], last_u) if has_work else ([], (), (), ())
+				r = {'active_background_work': has_work, 'active_bg_labels': oc_bg_labels, 'active_bg_tasks': oc_bg, 'active_subagents': oc_subs, 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, rows, last_u, matched_state), 'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': oc_events or seg_info['segment'], 't_dir': t_dir}
 		return r
 	# @used-by :meth:`StopGate.run()`
 	def __load_state_context(self, ctx: dict) -> dict | None:

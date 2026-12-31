@@ -67,10 +67,21 @@ class T222(unittest.TestCase):
 	def t2(self) -> None:
 		_, tdir = self._seed_friction_env('t2')
 		# RATCHET-OK: Issue #1550 / ꙮ.≺.666 (R4) scopes arch_round, queue_waiting, and active_worktrees to the active turn/session and drops elapsed_hm
-		snap = LiveTurnTelemetryBuilder.build(tdir, 'tk1', 'cid-1', runtime={'active_bg_tasks': ('task-42',), 'active_subagents': ('arch-auditor',)})
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		# RATCHET-OK: Issue #1583 sanitizes internal task/UUID IDs from active_subagents and Status Facts bg= labels
+		raw_tid = '71ab5718-a2d7-4893-a764-1702435f95e9/task-42'
+		snap = LiveTurnTelemetryBuilder.build(tdir, 'tk1', 'cid-1', runtime={'active_bg_labels': ('worktree-land',), 'active_bg_tasks': (raw_tid,), 'active_subagents': ('arch-auditor', '71ab5718-a2d7-4893-a764-1702435f95e9')})
 		self.assertTrue(LiveTurnTelemetryBuilder.has_friction(snap))
 		self.assertEqual((2, 2, 3, 'tests'), (snap['arch_round'], snap['prev_blockers'], snap['land_try'], snap['last_land_stage']))
 		self.assertEqual((True, 2, 'doc4', 1, 3, True), (snap['queue_waiting'], snap['prep_try'], snap['last_failed_gate'], snap['recent_denials'], snap['stall_streak'], snap['emergency_active']))
+		self.assertEqual(('worktree-land',), snap['active_bg_labels'])
+		self.assertEqual(('arch-auditor',), snap['active_subagents'])
+		facts = LiveTurnTelemetryBuilder.format_status_facts(snap)
+		self.assertIn('bg=worktree-land', facts)
+		self.assertNotIn('task-42', facts)
+		self.assertNotIn('71ab5718', facts)
 		self.assertNotIn('elapsed_hm', snap)
 		self.assertIn('slice-1534', snap['active_worktrees'])
 		self.assertNotIn('foreign-wt', snap['active_worktrees'])
@@ -81,16 +92,25 @@ class T222(unittest.TestCase):
 	def t3(self) -> None:
 		_, tdir = self._seed_friction_env('t3')
 		# RATCHET-OK: Issue #1550 / ꙮ.≺.666 (R4) drops elapsed_hm from render_canonical_wait_line()
-		snap = LiveTurnTelemetryBuilder.build(tdir, 'tk1', 'cid-1', runtime={'active_bg_tasks': ('task-99',)})
-		line = LiveTurnTelemetryBuilder.render_canonical_wait_line(snap, target='#1534')
+		# 2026-12-31
+		# "Remove wait-line filler prefixes and internal task or UUID identifiers":
+		# https://github.com/dmitry-ai/harness/issues/1583
+		# RATCHET-OK: Issue #1583 removes Ожидаю filler prefix and internal task/UUID IDs from render_canonical_wait_line()
+		raw_tid = '71ab5718-a2d7-4893-a764-1702435f95e9/task-99'
+		snap = LiveTurnTelemetryBuilder.build(tdir, 'tk1', 'cid-1', runtime={'active_bg_labels': ('worktree-land',), 'active_bg_tasks': (raw_tid,)})
+		line = LiveTurnTelemetryBuilder.render_canonical_wait_line(snap)
 		self.assertLessEqual(len(line), 220)
 		self.assertNotIn('\n', line)
-		self.assertIn('#1534', line)
+		self.assertTrue(line.startswith('worktree-land ['))
+		self.assertNotIn('Ожидаю', line)
+		self.assertNotIn('task-99', line)
+		self.assertNotIn('71ab5718', line)
 		self.assertIn('𝗘', line)
 		self.assertIn('R2', line)
 		self.assertIn('3', line)
 		self.assertIn('tests', line)
 		self.assertNotIn('ход ', line)
+		self.assertTrue(LiveTurnTelemetryBuilder.render_canonical_wait_line(snap, target=raw_tid).startswith('worktree-land ['))
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
