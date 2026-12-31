@@ -7,6 +7,7 @@ from Df.Harness.Aspect.GateEngine import GateEngine
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.CodeStyleAnalyzer import CodeStyleAnalyzer
 from Df.Harness.Gate.CodeStyleChecker import CodeStyleChecker
 from Df.Harness.Gate.CodeStylePreToolGate import CodeStylePreToolGate
 from Df.Harness.Gate.CodeStyleStagedGate import CodeStyleStagedGate
@@ -269,6 +270,19 @@ class T20(unittest.TestCase):
 			with patch.object(Enforcement, 'git_head_text', return_value=None):
 				self.assertEqual([], verify_staged_code_style_ratchet(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_agg))
 				self.assertEqual(2, len(verify_staged_code_style_ratchet(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_md)))
+	# 2026-12-31
+	# "Allow double-quoted strings inside single-quoted Python f-strings in CodeStyleAnalyzer":
+	# https://github.com/dmitry-ai/harness/issues/1511
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		ok_src = "x = f'Set-Content -Path \"{(src / \"ꘖ/data/scratch\").as_posix()}/$n.txt\"'\ny = rf'a {fn(\"ok\")}'\n"
+		self.assertEqual([], CodeStyleAnalyzer(ok_src).analyze()['double_quotes'])
+		bad_after = "x = f'a {fn(\"ok\")}'\ny = \"bad\"\n"
+		self.assertEqual([2], CodeStyleAnalyzer(bad_after).analyze()['double_quotes'])
+		bad_dbl_f = 'x = f"a {fn("bad")}"\n'
+		self.assertEqual([1], CodeStyleAnalyzer(bad_dbl_f).analyze()['double_quotes'])
+		bad_triple = "x = f'''a {fn(\"bad\")}'''\n"
+		self.assertEqual([1], CodeStyleAnalyzer(bad_triple).analyze()['double_quotes'])
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by tests/1–20/20.py
 	@staticmethod

@@ -11,12 +11,14 @@ class CodeStyleAnalyzer:
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :func:`agent_tools.code_style_gate.analyze_python_style()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
+	# @used-by tests/1–20/20.py::T20::t12
 	def __init__(self, source: str, *, tree: ast.Module | None=None) -> None:
 		self.__source = source or ''
 		self.__tree = tree
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :func:`agent_tools.code_style_gate.analyze_python_style()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
+	# @used-by tests/1–20/20.py::T20::t12
 	def analyze(self) -> dict:
 		if None is not self.__tree:
 			tree: ast.AST | None = self.__tree
@@ -68,11 +70,16 @@ class CodeStyleAnalyzer:
 		str_lines: set[int] = set()
 		space_indents: list[int] = []
 		dbl_quotes: list[int] = []
+		# 2026-12-31
+		# "Allow double-quoted strings inside single-quoted Python f-strings in CodeStyleAnalyzer":
+		# https://github.com/dmitry-ai/harness/issues/1511
+		fstack: list[bool] = []
 		try:
 			for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+				CodeStyleAnalyzer.__update_fstring_stack(tok, fstack)
 				if tokenize.STRING == tok.type:
 					str_lines.update(range(tok.start[0], tok.end[0] + 1))
-					if CodeStyleAnalyzer.__is_unneeded_double_quote(tok.string):
+					if (not any(fstack)) and CodeStyleAnalyzer.__is_unneeded_double_quote(tok.string):
 						dbl_quotes.append(tok.start[0])
 				elif tokenize.INDENT == tok.type and ' ' in tok.string:
 					space_indents.append(tok.start[0])
@@ -91,3 +98,13 @@ class CodeStyleAnalyzer:
 			key = qname if 1 == idx else f'{qname}#{idx}'
 			out[key] = CodeStyleAnalyzer.__collect_fn_returns(node)
 		return out
+	# 2026-12-31
+	# "Allow double-quoted strings inside single-quoted Python f-strings in CodeStyleAnalyzer":
+	# https://github.com/dmitry-ai/harness/issues/1511
+	# @used-by :meth:`CodeStyleAnalyzer.__scan_tokens()`
+	@staticmethod
+	def __update_fstring_stack(tok: tokenize.TokenInfo, fstack: list[bool]) -> None:
+		if tokenize.FSTRING_START == tok.type:
+			fstack.append(tok.string.endswith("'") and (not tok.string.endswith("'''")))
+		elif tokenize.FSTRING_END == tok.type and fstack:
+			fstack.pop()
