@@ -153,6 +153,7 @@ class HookWorkspaceLocator:
 			if cls.__is_matching_open_state(st, active_be, cid, live, platform=eff_plat) and (not cls.__has_competing_cid_state(turns_dir, exp_key, cid.lower(), live)):
 				r = (str(st.get('key') or exp_key).strip() or exp_key, st)
 		return r
+	# @used-by :meth:`Df.Apps.Magento.Aspect.AuthorExemplarGroundingCheck.AuthorExemplarGroundingCheck.__resolve_turn_key()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__resolve_fallback_apps()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__resolve_pre_tool_turn()`

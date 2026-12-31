@@ -2,8 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Apps.Magento.Aspect.AuthorExemplarGroundingCheck import AuthorExemplarGroundingCheck
 from Df.Apps.Magento.Aspect.ForeignVendorPatchCheck import ForeignVendorPatchCheck
 from Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck import MagentoDeployLockdownCheck
+from Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck import MagentoPhpDocStyleCheck
 # 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 from Df.Apps.Magento.Aspect.VendorPatchHygieneCheck import VendorPatchHygieneCheck
 from Df.Harness.App.AppAspectPreToolGate import AppAspectPreToolGate
@@ -50,7 +52,10 @@ class T41(unittest.TestCase):
 	# 2026-12-30
 	# "Enforce mage2pro/core reuse-first policy and 3x-in-5-years helper uniqueness gate":
 	# https://github.com/dmitry-ai/harness/issues/1336
-	_WARM = (AppRegistry.sub_registry_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Aspect.ComposerVersionDigitsCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoCoreReuseCheck', 'Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck', 'Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck', 'Df.Apps.Magento.Aspect.PhpTestHygieneCheck', 'Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Command.CommandParser', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Policy.DenialPolicyRefresher', 'agent_tools.path_registry'))))
+	# 2026-12-31
+	# "Add Magento author exemplar catalog and PRE_TOOL grounding gate":
+	# https://github.com/dmitry-ai/harness/issues/1456
+	_WARM = (AuthorExemplarGroundingCheck, MagentoPhpDocStyleCheck, AppRegistry.sub_registry_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Aspect.ComposerVersionDigitsCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoCoreReuseCheck', 'Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck', 'Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck', 'Df.Apps.Magento.Aspect.PhpTestHygieneCheck', 'Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Command.CommandParser', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Policy.DenialPolicyRefresher', 'agent_tools.path_registry'))))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:

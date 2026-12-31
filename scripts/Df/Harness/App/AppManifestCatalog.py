@@ -137,6 +137,7 @@ class AppManifestCatalog:
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__app_subdirs()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.aspect_specs_for_apps()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.load_symbol()`
+	# @used-by tests/201–220/203.py::T203::t1
 	@classmethod
 	def load_manifest(cls, aroot: Path, app_id: str) -> dict[str, Any]:
 		r: dict[str, Any] = {}

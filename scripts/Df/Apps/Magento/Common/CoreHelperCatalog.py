@@ -245,6 +245,7 @@ class CoreHelperCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1437
 	# @used-by :meth:`CoreHelperCatalog.exec_cli()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.__extract_helpers()`
 	@staticmethod
 	def cache_dir_for(path: Path | str) -> Path | None:
 		tmp_root, resolved = (Path(tempfile.gettempdir()).resolve(), Path(path).resolve())
@@ -313,6 +314,7 @@ class CoreHelperCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1437
 	# @used-by :meth:`CoreHelperCatalog.exec_cli()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.__extract_helpers()`
 	# @used-by tests/181–200/199.py::T199::t1
 	# @used-by tests/181–200/199.py::T199::t2
 	# @used-by tests/181–200/199.py::T199::t3
@@ -360,6 +362,7 @@ class CoreHelperCatalog:
 	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
 	# https://github.com/dmitry-ai/harness/issues/1437
 	# @used-by :meth:`CoreHelperCatalog.exec_cli()`
+	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.__extract_helpers()`
 	@staticmethod
 	def search(catalog: Mapping[str, Any], query: str, *, limit: int=20) -> list[dict[str, Any]]:
 		q = str(query or '').strip().lower()

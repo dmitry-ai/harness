@@ -299,6 +299,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.__unlink_if_match()`
 	# @used-by :meth:`ActiveTurnPointer.read()`
 	# @used-by :meth:`ActiveTurnPointer.write()`
+	# @used-by tests/201–220/203.py::T203::t8
 	@classmethod
 	def pointer_path(cls, turns_dir: Path | str, conversation_id: str) -> Path:
 		safe = _SAFE_ID_RE.sub('_', str(conversation_id or '').strip().lower()).strip('_')
@@ -309,6 +310,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`ActiveTurnPointer.__unlink_if_match()`
 	# @used-by :meth:`ActiveTurnPointer.write()`
+	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.__follow_handoff()`
+	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.resolve_turn_key()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__follow_pointer_handoff()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__scratch_target_allowed()`

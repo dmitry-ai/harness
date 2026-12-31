@@ -74,6 +74,20 @@ def _handler(name: str) -> Callable:
 		from Df.Harness.lib import cli_registry_handlers
 		return getattr(cli_registry_handlers, name)(*args, **kwargs)
 	return _invoke
+# 2026-12-31
+# "Add Magento author exemplar catalog and PRE_TOOL grounding gate":
+# https://github.com/dmitry-ai/harness/issues/1456
+# @used-by :func:`_register_magento_builtins()`
+def _magento_ep(ep: str, meth: str, *, text_only: bool=False) -> Callable:
+	# @used-by :func:`_magento_ep()`
+	def _call(*call_args):
+		if text_only and 2 <= len(call_args) and 'json' == getattr(call_args[1], 'format', 'json'):
+			r = None
+		else:
+			from Df.Harness.App.AppRegistry import AppRegistry
+			r = getattr(AppRegistry.load_symbol('magento', ep), meth)(*call_args)
+		return r
+	return _call
 # @used-by :func:`_register_lazy_group()`
 def _register_analysis_builtins() -> None:
 	dfh_register_command('analysis-check', 'Validate multi-hypothesis /df-analysis structure and Markdown table ban', (('project', {'type': Path}), ('--response-file', {'type': Path, 'required': True, 'help': 'UTF-8 candidate Markdown file, or - for stdin'}), ('--mode', {'choices': ('auto', 'general', 'problem'), 'default': 'auto', 'help': 'Validation mode (default: auto)'})), _handler('dfh_exec_analysis_check'), exit_code_fn=lambda res: 0 if res.get('valid') else 2)
@@ -215,7 +229,13 @@ def _register_lazy_group(g: str) -> None:
 		_register_runtime_builtins()
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
 # @used-by :func:`_register_lazy_group()`
+# @uses :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.exec_cli()`
+# @uses :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.format_text()`
 def _register_magento_builtins() -> None:
+	# 2026-12-31
+	# "Add Magento author exemplar catalog and PRE_TOOL grounding gate":
+	# https://github.com/dmitry-ai/harness/issues/1456
+	dfh_register_command('magento-context-prime', 'Inspect immutable mage2pro/core author_gold_tag exemplars and CoreHelperCatalog helpers for a Magento archetype and record a turn priming receipt', (('target', {'type': Path, 'help': 'Target Magento file path to classify and prime'}), ('--core-root', {'type': Path, 'help': 'Optional explicit mage2pro/core root directory override'}), ('--m-latest', {'type': Path, 'help': 'Optional m/latest workspace root override'}), ('--project-root', {'type': Path, 'help': 'Optional explicit workspace root for priming receipt storage'}), ('--turn-key', {'help': 'Optional explicit active turn key override'}), ('--conversation', {'help': 'Optional native conversation UUID for turn key lookup'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _magento_ep('author_exemplar_catalog', 'exec_cli'), exit_code_fn=_exit_if_valid, text_fn=_magento_ep('author_exemplar_catalog', 'format_text', text_only=True))
 	# 2026-12-30
 	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
 	# https://github.com/dmitry-ai/harness/issues/1437
@@ -352,6 +372,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/1–20/10.py::T10::t3
 # @used-by tests/1–20/10.py::T10::t6
 # @used-by tests/1–20/17.py
+# @used-by tests/201–220/203.py::T203::t5
 # @used-by tests/41–60/59.py::T59::t6
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8

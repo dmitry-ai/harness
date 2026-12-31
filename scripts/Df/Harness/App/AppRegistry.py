@@ -237,6 +237,7 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	# @used-by :meth:`AppRegistry.load_symbol()`
 	# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.sync()`
+	# @used-by tests/201–220/203.py::T203::t1
 	@classmethod
 	def apps_root(cls, primary: Path | str | None=None) -> Path:
 		if None is not primary:
@@ -310,6 +311,7 @@ class AppRegistry:
 		# https://github.com/dmitry-ai/harness/issues/1104
 		app_ids = cls.active_app_ids_for_repo(root) if None is not root else AppManifestCatalog.installed_app_ids(cls.apps_root(primary))
 		return next((s for s in cls.aspect_specs_for_apps(app_ids, primary=primary) if aspect_id == s.id), None)
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._magento_ep()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_core_search()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
@@ -421,6 +423,7 @@ class AppRegistry:
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/14.py::T14::t20
 	# @used-by tests/1–20/14.py::T14::t21
+	# @used-by tests/201–220/203.py::T203::t4
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/56.py

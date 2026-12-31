@@ -275,11 +275,38 @@
 				"write_to_file"
 			],
 			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "AuthorExemplarGroundingCheck",
+			"default_lifetime": "turn",
+			"description": "Require magento-context-prime against mage2pro/core author_gold_tag before first write of a Magento archetype in a turn",
+			"id": "magento.exemplar_grounding",
+			"module_path": "Df.Apps.Magento.Aspect.AuthorExemplarGroundingCheck",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 151,
+			"ratchet_legacy": false,
+			"rule_ref": "CODE-2",
+			"stages": ["PRE_TOOL"],
+			"tool_selector": [
+				"apply_patch",
+				"edit",
+				"edit_file",
+				"multi_replace_file_content",
+				"patch",
+				"replace_file_content",
+				"write",
+				"write_file",
+				"write_to_file"
+			],
+			"waivable": true
 		}
 	],
+	"author_gold_tag": "11.6.6",
 	"deploy_rules": ["rules/21-magento-deploy-lockdown.md"],
 	"deploy_subcommands": ["magento-deploy", "magento-sync"],
 	"entrypoints": {
+		"author_exemplar_catalog": "Df.Apps.Magento.Common.AuthorExemplarCatalog:AuthorExemplarCatalog",
 		"cli_adapter": "Df.Apps.Magento.Cli.MagentoCliAdapter:MagentoCliAdapter",
 		"core_helper_catalog": "Df.Apps.Magento.Common.CoreHelperCatalog:CoreHelperCatalog",
 		"core_modification_auditor": "Df.Apps.Magento.Sync.CoreModificationAuditor:CoreModificationAuditor",

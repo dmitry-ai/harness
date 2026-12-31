@@ -109,7 +109,10 @@ class T57(unittest.TestCase):
 			tgt_pt = TargetDescriptor(surface='code_file', path=(pkg / 'Qa/Test/Trace/BadGrp.php').as_posix(), tool_name='write_file', file_ext='.php', repo_root=pkg.as_posix())
 			ctx_pt = StageContext(stage=Stage.PRE_TOOL, target=tgt_pt, raw_text=grp_use)
 			self.assertEqual('deny', eng.evaluate(Stage.PRE_TOOL, tgt_pt, ctx_pt)['decision'])
-			pol = TurnAspectPolicy(grants={PhpTestHygieneCheck.ASPECT_ID: frozenset({'code_file'})}, policy_sha256='w1b')
+			# 2026-12-31
+			# "Add Magento author exemplar catalog and PRE_TOOL grounding gate":
+			# https://github.com/dmitry-ai/harness/issues/1456
+			pol = TurnAspectPolicy(grants={PhpTestHygieneCheck.ASPECT_ID: frozenset({'code_file'}), 'magento.exemplar_grounding': frozenset({'code_file'})}, policy_sha256='w1b')
 			self.assertEqual('allow', eng.evaluate(Stage.PRE_TOOL, tgt_pt, ctx_pt, pol)['decision'])
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :mod:`unittest`
