@@ -25,6 +25,7 @@ class Evaluator:
 	# @used-by tests/101–120/110.py::T110::t4
 	# @used-by tests/101–120/110.py::T110::t5
 	# @used-by tests/101–120/110.py::T110::t7
+	# @used-by tests/101–120/110.py::T110::t8
 	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None, turn_state: dict[str, Any] | None=None) -> dict[str, Any]:
 		text = response or ''
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
@@ -91,7 +92,10 @@ class Evaluator:
 		sat = spec.is_satisfied_by(ctx['index'], ctx['cid'], allow_design_proxy=not has_flag)
 		if sat and has_non_audit and (not spec.last_has_proposal):
 			sat = spec.is_satisfied_by(ctx['index'], ctx['cid'], allow_design_proxy=False)
-		return (sat, sat and spec.last_audit_only)
+		# 2026-12-31
+		# "Exempt completed audited worktree summaries in Arch Evaluator":
+		# https://github.com/dmitry-ai/harness/issues/1593
+		return (sat, sat and (spec.last_audit_only or ((not has_non_audit) and (not spec.last_has_proposal))))
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__response_receipt_violations()`
 	@staticmethod

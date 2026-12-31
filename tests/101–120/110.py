@@ -147,6 +147,22 @@ class T110(unittest.TestCase):
 			spec_cw = f'# 1. Completed Work\n## 1.1. Architecture Review\nImplemented [Issue #1064]({self._PARENT}) in `scripts/Df/Harness/Arch/Evaluator.py`.\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Guard disclosures.\n- **Participants:** `scripts/Df/Harness/Arch/Evaluator.py`, `AuditReportReceiptLedger`\n- **Collaboration:** Proxy checks receipts.\n- **Consequences:** Fail-closed.\n'
 			res_spec = ev.evaluate_response(root, turn, spec_cw, conversation_id=self._CID)
 			self.assertTrue(res_spec['verified'], res_spec)
+	# 2026-12-31
+	# "Exempt completed audited worktree summaries in Arch Evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1593
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		root, turn = self._seed_case('reg_and_spec', {'with_design': True})
+		ev = Evaluator()
+		cw = f'# 1. Completed Work\n## 1.1. Architecture Summary\nImplemented [Issue #1064]({self._PARENT}) in `scripts/Df/Harness/Arch/Evaluator.py` (`class Evaluator`).\n'
+		prop = f'# 1. Proposed Architecture\n- M-1: Introduce `class NewRouter` in `scripts/Df/Harness/Arch/Evaluator.py`.\n'
+		with self._fast_ctx(root):
+			ok = ev.evaluate_response(root, turn, cw, conversation_id=self._CID)
+			bad = ev.evaluate_response(root, turn, prop, conversation_id=self._CID)
+		self.assertTrue(ok['verified'], ok)
+		self.assertEqual([], ok['violations'])
+		self.assertFalse(bad['verified'], bad)
 	# 2026-12-28
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
 	# https://github.com/dmitry-ai/harness/issues/1159
@@ -164,6 +180,7 @@ class T110(unittest.TestCase):
 	# @used-by :meth:`T110.t4()`
 	# @used-by :meth:`T110.t5()`
 	# @used-by :meth:`T110.t7()`
+	# @used-by :meth:`T110.t8()`
 	@staticmethod
 	def _fast_ctx(root: Path | None=None) -> ExitStack:
 		stack = ExitStack()
@@ -183,6 +200,7 @@ class T110(unittest.TestCase):
 	# @used-by :meth:`T110.t4()`
 	# @used-by :meth:`T110.t5()`
 	# @used-by :meth:`T110.t7()`
+	# @used-by :meth:`T110.t8()`
 	# @used-by tests/101–120/110.py
 	@classmethod
 	def _seed_case(cls, name: str, opts: dict | None=None) -> tuple[Path, dict]:
