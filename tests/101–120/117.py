@@ -166,7 +166,10 @@ class T117(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1487
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		proj, v2_t, wt_t, iso_t = self._seed_fw('fw_v2_user', mode='user')
+		# 2026-12-31
+		# "Pre-seed T117::_seed_fw fixtures to eliminate T117::t11 duration breach":
+		# https://github.com/dmitry-ai/harness/issues/1551
+		proj, v2_t, wt_t, iso_t = self._FW_USER
 		base_env = {'ANTIGRAVITY_TRAJECTORY_ID': '', 'CODEX_THREAD_ID': '', 'DF_HARNESS_POLICY_ROOT': str(proj), 'OPENCODE_SESSION_ID': ''}
 		HermeticFirewallPolicyGate.clear_cache()
 		with HermeticTestFirewall.suspended(), chdir(proj):
@@ -216,7 +219,10 @@ class T117(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1487
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		proj, v2_t, wt_t, _ = self._seed_fw('fw_v2_roles', mode='roles')
+		# 2026-12-31
+		# "Pre-seed T117::_seed_fw fixtures to eliminate T117::t11 duration breach":
+		# https://github.com/dmitry-ai/harness/issues/1551
+		proj, v2_t, wt_t, _ = self._FW_ROLES
 		base_env = {'ANTIGRAVITY_TRAJECTORY_ID': '', 'CODEX_THREAD_ID': '', 'DF_HARNESS_POLICY_ROOT': str(proj), 'OPENCODE_SESSION_ID': ''}
 		HermeticFirewallPolicyGate.clear_cache()
 		with HermeticTestFirewall.suspended(), chdir(proj):
@@ -244,8 +250,7 @@ class T117(unittest.TestCase):
 	# 2026-12-31
 	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 	# https://github.com/dmitry-ai/harness/issues/1487
-	# @used-by :meth:`T117.t11()`
-	# @used-by :meth:`T117.t8()`
+	# @used-by tests/101–120/117.py
 	@classmethod
 	def _seed_fw(cls, name: str, *, mode: str) -> tuple[Path, Path, Path, Path]:
 		base = cls._tmp_repo(name).parent / f'{name}_ws'
@@ -282,3 +287,8 @@ class T117(unittest.TestCase):
 		root = Path(cls._td.name).resolve() / name
 		(root / '.git').mkdir(parents=True, exist_ok=True)
 		return root
+# 2026-12-31
+# "Pre-seed T117::_seed_fw fixtures to eliminate T117::t11 duration breach":
+# https://github.com/dmitry-ai/harness/issues/1551
+T117._FW_USER = T117._seed_fw('fw_v2_user', mode='user')
+T117._FW_ROLES = T117._seed_fw('fw_v2_roles', mode='roles')
