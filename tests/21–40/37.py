@@ -322,7 +322,10 @@ class T37(unittest.TestCase):
 			root = Path(td).resolve()
 			ctx = {**self._base_answer_ctx(root, '# 1. Ok\nOk.  \n', TurnAspectPolicy.empty()), 'exec5_chk': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'http_chk': {'verified': False, 'violations': [{'commands': ['curl x']}]}, 'lang_errs': [], 'lifecycle_chk': {'verified': False, 'violations': ['unpushed']}}
 			issues, checks = AnswerChecksGate().run(ctx)
-			self.assertEqual({'code_lifecycle', 'exec5', 'http_fetch'}, {it['gate_id'] for it in issues})
+			# 2026-12-31
+			# "Retire post-hoc exec5 git read gate in AnswerChecksGate":
+			# https://github.com/dmitry-ai/harness/issues/1507
+			self.assertEqual({'code_lifecycle', 'http_fetch'}, {it['gate_id'] for it in issues})
 			self.assertEqual((False, False, False, True), (checks['exec5'], checks['http_fetch'], checks['code_lifecycle'], checks['heading_numbering']))
 	# 2026-12-29
 	# "Reorder StopChecksGate class body to place instance run before static helpers":

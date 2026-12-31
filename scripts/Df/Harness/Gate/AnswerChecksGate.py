@@ -17,6 +17,7 @@ class AnswerChecksGate:
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
 	# @used-by tests/101–120/116.py::T116::t3
 	# @used-by tests/101–120/116.py::T116::t9
+	# @used-by tests/201–220/212.py::T212::t4
 	# @used-by tests/21–40/26.py::T26::t10
 	# @used-by tests/21–40/37.py
 	# @used-by tests/21–40/37.py::T37::t10
@@ -37,7 +38,6 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__doc4_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__ephemeral_artifact_link_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__evicted_messages()`
-	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__exec5_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__hook_crash_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__http_messages()`
@@ -190,17 +190,6 @@ class AnswerChecksGate:
 	def __evicted_messages(ctx: dict) -> list[str]:
 		ev = ctx['evicted_cited']
 		return ['COMPACT-1 / KB-3 violation in active turn: primary source file(s) read before CHECKPOINT were evicted from context and cited in response without re-reading after checkpoint: ' + ', '.join(ev)] if ev else []
-	# @used-by :meth:`AnswerChecksGate.run()`
-	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
-	@staticmethod
-	def __exec5_messages(ctx: dict) -> list[str]:
-		chk = ctx['exec5_chk']
-		if chk.get('verified', True):
-			r: list[str] = []
-		else:
-			cmds = [cmd for item in chk.get('violations') or [] for cmd in item.get('commands', [])]
-			r = ['EXEC-5 violation in active turn (git read command without --no-optional-locks; run recover-turn-violation): ' + '; '.join(cmds)]
-		return r
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
@@ -415,8 +404,10 @@ class AnswerChecksGate:
 		('problem_report', 'response.problem_report', __problem_report_messages),
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		('scatter_banner', 'response.file6', __scatter_banner_messages),
+		# 2026-12-31
+		# "Retire post-hoc exec5 git read gate in AnswerChecksGate":
+		# https://github.com/dmitry-ai/harness/issues/1507
 		('language_and_stub', 'response.language', lambda c: list(c['lang_errs'])),
-		('exec5', 'turn.exec5', __exec5_messages),
 		('hook_crash', 'turn.hook_crash', __hook_crash_messages),
 		('addon_observability', 'turn.addon_observability', __addon_observability_messages),
 		('verification_observability', 'turn.verification_observability', __verification_obs_messages),

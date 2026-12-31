@@ -2,7 +2,9 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
+from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
 from Df.Harness.lib import completion_checks
 from Df.Harness.lib.templates import runner_common
 import atexit
@@ -70,3 +72,13 @@ class T212(unittest.TestCase):
 		self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, ok_val))
 		self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, {**ok_val, 'readiness_check': {'gate_id': 'exec5'}}))
 		self.assertTrue(completion_checks.dfh_gate_resolved(root, {}, {**ok_val, 'readiness_check': {'detail': 'EXEC-5 violation in active turn (git read ...)', 'gate_id': ''}}))
+	# 2026-12-31
+	# "Retire post-hoc exec5 git read gate in AnswerChecksGate":
+	# https://github.com/dmitry-ai/harness/issues/1507
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		ok = {'verified': True}
+		ctx = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': TurnAspectPolicy.empty(), 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': '# 1. Ok\nOk.  \n', 'role': 'primary', 'root': self._TMP, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'unfinished_work_banner_chk': ok, 'verification_observability_chk': ok, 'wf_errs': []}
+		issues, checks = AnswerChecksGate().run(ctx)
+		self.assertEqual([], issues)
+		self.assertFalse(checks['exec5'])
