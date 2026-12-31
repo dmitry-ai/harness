@@ -253,6 +253,28 @@ class T145(unittest.TestCase):
 		self.assertEqual('analytical_mode', FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 2, an_st))
 		FreestyleOverrideStore.enable(tdir, cid, reason='fs', options={'activated_step': 1, 'trigger_source': 'slash_command'})
 		self.assertEqual('freestyle_mode', FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 1, an_st))
+	# 2026-12-31
+	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1486
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root, tdir = self._tmp_project('intrinsic_split')
+		p_cid, c_cid, s_cid, o_cid, r_cid = ('aaaaaaaa-3333-4333-8333-333333333331', 'bbbbbbbb-3333-4333-8333-333333333332', 'cccccccc-3333-4333-8333-333333333333', 'eeeeeeee-3333-4333-8333-333333333335', 'dddddddd-3333-4333-8333-333333333334')
+		FreestyleOverrideStore.enable(tdir, p_cid, reason='User session', options={'activated_step': 2, 'trigger_source': 'slash_command'})
+		ActiveTurnPointer.write(tdir, c_cid, {'agent': 'research', 'canon_root': str(root), 'conversation_id': c_cid, 'parent_cid': p_cid, 'role': 'child', 'turns_dir': str(tdir)})
+		ActiveTurnPointer.write(tdir, s_cid, {'agent': 'arch-strategist', 'canon_root': str(root), 'conversation_id': s_cid, 'role': 'child', 'turns_dir': str(tdir)})
+		ActiveTurnPointer.write(tdir, o_cid, {'agent': 'freestyle-oracle', 'canon_root': str(root), 'conversation_id': o_cid, 'role': 'child', 'turns_dir': str(tdir)})
+		ActiveTurnPointer.write(tdir, r_cid, {'agent': 'arch-auditor', 'canon_root': str(root), 'conversation_id': r_cid, 'parent_cid': p_cid, 'role': 'child', 'turns_dir': str(tdir)})
+		base = TurnAspectPolicy.empty()
+		p_pol, c_pol = (FreestyleOverrideStore.overlay_policy(base, tdir, p_cid), FreestyleOverrideStore.overlay_policy(base, tdir, c_cid))
+		s_pol, o_pol = (FreestyleOverrideStore.overlay_policy(base, tdir, s_cid), FreestyleOverrideStore.overlay_policy(base, tdir, o_cid))
+		self.assertTrue(p_pol.is_freestyle() and (not p_pol.is_intrinsic_freestyle()) and c_pol.is_freestyle() and (not c_pol.is_intrinsic_freestyle()))
+		self.assertTrue(s_pol.is_freestyle() and s_pol.is_intrinsic_freestyle() and o_pol.is_freestyle() and o_pol.is_intrinsic_freestyle())
+		demoted = FreestyleOverrideStore.overlay_policy(base.with_freestyle(True), tdir, s_cid)
+		promoted = FreestyleOverrideStore.overlay_policy(base.with_freestyle(True, intrinsic=True), tdir, p_cid)
+		stripped = FreestyleOverrideStore.overlay_policy(base.with_freestyle(True, intrinsic=True), tdir, r_cid)
+		self.assertTrue(demoted.is_intrinsic_freestyle() and promoted.is_freestyle() and (not promoted.is_intrinsic_freestyle()))
+		self.assertFalse(stripped.is_freestyle() or stripped.is_intrinsic_freestyle())
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -261,6 +283,7 @@ class T145(unittest.TestCase):
 	# @used-by :meth:`T145.t11()`
 	# @used-by :meth:`T145.t12()`
 	# @used-by :meth:`T145.t13()`
+	# @used-by :meth:`T145.t14()`
 	# @used-by :meth:`T145.t3()`
 	# @used-by :meth:`T145.t4()`
 	# @used-by :meth:`T145.t5()`

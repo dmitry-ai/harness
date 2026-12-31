@@ -23,6 +23,10 @@ class TurnAspectPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1283
 	FREESTYLE_PRESET = 'freestyle'
 	FREESTYLE_PROTECTED_ASPECTS = frozenset({'browser.mcp_config_autoconnect', 'browser.profile_access', 'browser.user_tab_guard', 'cdp.active_port', 'cdp.cookie_storage', 'cdp.loopback_script', 'cdp.windows_lnk_max_path', 'file3.journal_required', 'file3.turn_state_perimeter', 'gate.browser_mcp', 'gate.cdp_bypass', 'gate.epistemic_convergence', 'gate.journal_write', 'gate.review_prompt', 'gate.reviewer_isolation'})
+	# 2026-12-31
+	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1486
+	INTRINSIC_FREESTYLE_PRESET = 'intrinsic_freestyle'
 	UNRESTRICTED_PRESET = 'unrestricted'
 	grants: dict[str, frozenset[str]] = field(default_factory=dict)
 	restrictions: dict[str, frozenset[str]] = field(default_factory=dict)
@@ -197,6 +201,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`TurnAspectPolicy.__free_or_analytical_action()`
 	# @used-by :meth:`TurnAspectPolicy.__is_free_or_analytical()`
 	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/151.py::T151::t3
@@ -207,6 +212,13 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/151.py::T151::t9
 	def is_freestyle(self) -> bool:
 		return any((self.FREESTYLE_PRESET == str(p or '').strip().lower() for p in self.presets))
+	# 2026-12-31
+	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1486
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
+	# @used-by tests/141–160/145.py::T145::t14
+	def is_intrinsic_freestyle(self) -> bool:
+		return any((self.INTRINSIC_FREESTYLE_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
@@ -249,14 +261,23 @@ class TurnAspectPolicy:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# 2026-12-31
+	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1486
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
 	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9
-	def with_freestyle(self, active: bool) -> TurnAspectPolicy:
+	def with_freestyle(self, active: bool, *, intrinsic: bool=False) -> TurnAspectPolicy:
 		nxt = set(self.presets)
-		nxt.add(self.FREESTYLE_PRESET) if active else nxt.discard(self.FREESTYLE_PRESET)
+		if not active:
+			nxt.discard(self.FREESTYLE_PRESET)
+			nxt.discard(self.INTRINSIC_FREESTYLE_PRESET)
+		else:
+			nxt.add(self.FREESTYLE_PRESET)
+			nxt.add(self.INTRINSIC_FREESTYLE_PRESET) if intrinsic else nxt.discard(self.INTRINSIC_FREESTYLE_PRESET)
 		return TurnAspectPolicy(grants=self.grants, restrictions=self.restrictions, presets=frozenset(nxt), policy_sha256=self.policy_sha256, policy_verification_required=self.policy_verification_required, pending_retry=self.pending_retry)
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
@@ -304,6 +325,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9

@@ -333,7 +333,7 @@ class ActivePolicyProjection:
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
-	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__is_active_for_cid()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__overlay_state()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
 	@classmethod
 	def resolve_freestyle_owner(cls, turns_dir: Path | str, conversation_id: str, *, first_ptr: Mapping[str, Any] | None=None) -> tuple[str, bool, bool]:

@@ -48,14 +48,12 @@ class FreestyleOverrideStore:
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`FreestyleOverrideStore.is_freestyle_payload()`
-	# @used-by :meth:`FreestyleOverrideStore.overlay_policy()`
 	@classmethod
 	def __is_active_for_cid(cls, turns_dir: Path | str, cid: str) -> bool:
-		# 2026-12-29
-		# "Inherit parent policy and overrides from child active-context pointers":
-		# https://github.com/dmitry-ai/harness/issues/1288
-		owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(turns_dir, cid)
-		return (not blocked) and (intrinsic or (bool(owner) and None is not cls.load_active(turns_dir, owner)))
+		# 2026-12-31
+		# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1486
+		return cls.__overlay_state(turns_dir, cid)[0]
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -80,6 +78,15 @@ class FreestyleOverrideStore:
 				r = (tok, ' '.join(words[len(parts):]))
 				break
 		return r
+	# 2026-12-31
+	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1486
+	# @used-by :meth:`FreestyleOverrideStore.__is_active_for_cid()`
+	# @used-by :meth:`FreestyleOverrideStore.overlay_policy()`
+	@classmethod
+	def __overlay_state(cls, turns_dir: Path | str, cid: str) -> tuple[bool, bool]:
+		owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(turns_dir, cid)
+		return ((not blocked) and (intrinsic or (bool(owner) and None is not cls.load_active(turns_dir, owner))), (not blocked) and intrinsic)
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -145,6 +152,7 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t12
 	# @used-by tests/141–160/145.py::T145::t13
+	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t3
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/151.py
@@ -303,7 +311,7 @@ class FreestyleOverrideStore:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_exit()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.reconcile_doc()`
-	# @used-by :meth:`FreestyleOverrideStore.__is_active_for_cid()`
+	# @used-by :meth:`FreestyleOverrideStore.__overlay_state()`
 	# @used-by tests/141–160/145.py::T145::t1
 	# @used-by tests/141–160/153.py::T153::t2
 	# @used-by tests/141–160/153.py::T153::t3
@@ -319,16 +327,18 @@ class FreestyleOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/151.py::T151::t9
 	@classmethod
 	def overlay_policy(cls, policy: Any, turns_dir: Path | str | None, conversation_id: str | None) -> Any:
 		r, cid = (policy, str(conversation_id or '').strip().lower())
 		if isinstance(policy, TurnAspectPolicy) and None is not turns_dir and cid:
-			active = cls.__is_active_for_cid(turns_dir, cid)
-			if active and (not policy.is_freestyle()):
-				r = policy.with_freestyle(True)
-			elif (not active) and policy.is_freestyle():
-				r = policy.with_freestyle(False)
+			# 2026-12-31
+			# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
+			# https://github.com/dmitry-ai/harness/issues/1486
+			active, intrinsic = cls.__overlay_state(turns_dir, cid)
+			if active != policy.is_freestyle() or intrinsic != policy.is_intrinsic_freestyle():
+				r = policy.with_freestyle(active, intrinsic=intrinsic)
 		return r
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
