@@ -24,7 +24,10 @@ class PreToolRegistry:
 		# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
 		# https://github.com/dmitry-ai/harness/issues/1566
 		'async_polling': frozenset({'manage_subagents', 'manage_task'}),
-		'batch_synthesis': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-31
+		# "Synchronize PreToolRegistry BUILTIN_TOOLS_MANIFEST with gate TOOLS":
+		# https://github.com/dmitry-ai/harness/issues/1591
+		'batch_synthesis': frozenset({'edit_file', 'write_file'}),
 		'browser_mcp': frozenset({'mcp_*', 'invoke_subagent', 'write_file', 'edit_file'}),
 		'bulk_source_read': frozenset({'read_file'}),
 		'cdp_bypass': frozenset({'run_command', 'read_file', 'write_file', 'edit_file'}),
@@ -42,8 +45,11 @@ class PreToolRegistry:
 		'external_write': ShellCallNormalizer.SHELL_TOOLS,
 		'git_write': frozenset({'run_command'}),
 		'issue_comment': frozenset({'write_file', 'edit_file'}),
-		'issue_first': frozenset({'run_command', 'write_file', 'edit_file'}),
-		'journal_write': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-31
+		# "Synchronize PreToolRegistry BUILTIN_TOOLS_MANIFEST with gate TOOLS":
+		# https://github.com/dmitry-ai/harness/issues/1591
+		'issue_first': ShellCallNormalizer.SHELL_TOOLS | frozenset({'edit_file', 'write_file'}),
+		'journal_write': ShellCallNormalizer.SHELL_TOOLS | frozenset({'edit_file', 'write_file'}),
 		# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 		# 2026-12-31
 		# "Rewrite compatible legacy PowerShell calls to pwsh in PreToolUse":
@@ -77,7 +83,10 @@ class PreToolRegistry:
 		'rules_semantic_ratchet': frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'}),
 		'schedule_gate': frozenset({'schedule'}),
 		'send_message_gate': frozenset({'send_message'}),
-		'server_hygiene': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-31
+		# "Synchronize PreToolRegistry BUILTIN_TOOLS_MANIFEST with gate TOOLS":
+		# https://github.com/dmitry-ai/harness/issues/1591
+		'server_hygiene': ShellCallNormalizer.SHELL_TOOLS | frozenset({'edit_file', 'write_file'}),
 		# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 		'stall_circuit': frozenset({'write_file', 'edit_file', 'run_command', 'invoke_subagent'}),
 		# 2026-12-21 "Enforce subagent concurrency cap, 5h quota floor, and weekly uniform-pacing guard": https://github.com/dmitry-ai/harness/issues/810
@@ -91,7 +100,10 @@ class PreToolRegistry:
 		# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
 		# https://github.com/dmitry-ai/harness/issues/1540
 		'tag_immutability': frozenset({'run_command'}),
-		'tdd': frozenset({'run_command', 'write_file', 'edit_file'}),
+		# 2026-12-31
+		# "Synchronize PreToolRegistry BUILTIN_TOOLS_MANIFEST with gate TOOLS":
+		# https://github.com/dmitry-ai/harness/issues/1591
+		'tdd': ShellCallNormalizer.SHELL_TOOLS | frozenset({'edit_file', 'write_file'}),
 		# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 		'worktree_isolation': frozenset({'write_file', 'edit_file', 'run_command'}),
 		'xref': frozenset({'write_file', 'edit_file'}),
@@ -612,6 +624,8 @@ class PreToolRegistry:
 	# @used-by tests/221–240/232.py
 	# @used-by tests/221–240/235.py::T235::t4
 	# @used-by tests/221–240/237.py
+	# @used-by tests/221–240/238.py
+	# @used-by tests/221–240/238.py::T238::t2
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py
