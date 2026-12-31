@@ -7,6 +7,10 @@ from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 # 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
 from Df.Harness.Aspect.StageAdapter import StageAdapter
+# 2026-12-31
+# "Rewrite shell nul redirections in SubprocessHygienePreToolGate":
+# https://github.com/dmitry-ai/harness/issues/1552
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.GatePolicyInvariantSpecification import GatePolicyInvariantSpecification
 from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
@@ -72,11 +76,18 @@ class T23(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
 		gate = SubprocessHygienePreToolGate()
+		# 2026-12-31
+		# "Rewrite shell nul redirections in SubprocessHygienePreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1552
+		rewritten = (
+			('echo a >nul', 'echo a >$null'),
+			('echo a 2>nul', 'echo a 2>$null'),
+			('echo a >> nul', 'echo a >> $null'),
+			('echo a 1>NUL', 'echo a 1>$null'),
+			('>nul', '>$null'),
+			('FOO=1 >nul', 'FOO=1 >$null'),
+		)
 		blocked = (
-			'echo a >nul',
-			'echo a 2>nul',
-			'echo a >> nul',
-			'echo a 1>NUL',
 			'echo a > ./nul',
 			'echo a > nul.txt',
 			'echo a > "nul -c echo"',
@@ -88,9 +99,6 @@ class T23(unittest.TestCase):
 			'bash -c "echo a >nul"',
 			"C:/tools/cygwin/bin/bash.exe -lc 'ls 2>NUL'",
 			'pwsh -NoProfile -c "echo a >nul"',
-			'cmd /c "echo a 2>nul"',
-			'>nul',
-			'FOO=1 >nul',
 			'echo a &>nul',
 			'echo a &>>nul',
 			'echo a >|nul',
@@ -103,11 +111,13 @@ class T23(unittest.TestCase):
 			'& { echo a >nul }',
 			'pwsh -NoProfile -c echo ">nul"',
 			'$s = ">nul"; pwsh -NoProfile -c echo $s',
-			'$r = ">nul"; cmd /c echo a $r',
+			'$r = ">con"; cmd /c echo a $r',
 			'python -c "import subprocess; subprocess.run([\'C:/tools/cygwin/bin/bash.exe\', \'-c\', \'echo a >nul\'])"',
 			'python -c "import os; os.system(\'echo a 2>nul\')"',
 		)
 		allowed = (
+			'cmd /c "echo a 2>nul"',
+			'$r = ">nul"; cmd /c echo a $r',
 			'bash -c "echo a >/dev/null 2>&1"',
 			'pwsh -NoProfile -c "echo a > $null"',
 			'pwsh -NoProfile -c "echo a | Out-Null"',
@@ -124,22 +134,32 @@ class T23(unittest.TestCase):
 			'echo a >&2',
 			'echo a >&-',
 		)
+		for cmd, exp in rewritten:
+			res = gate.check('run_command', {'CommandLine': cmd}, {})
+			self.assertTrue(isinstance(res, dict) and 'allow' == res.get('decision') and exp == res.get('overwrite', {}).get('CommandLine'), cmd)
 		for cmd in blocked:
-			self.assertIn('SUBPROCESS-HYGIENE', str(gate.check('run_command', {'CommandLine': cmd}, {}) or ''), cmd)
+			self.assertTrue(isinstance(res := gate.check('run_command', {'CommandLine': cmd}, {}), str) and 'SUBPROCESS-HYGIENE' in res, cmd)
 		for cmd in allowed:
 			self.assertIsNone(gate.check('run_command', {'CommandLine': cmd}, {}), cmd)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		expected = frozenset({'write_file', 'edit_file', 'run_command'})
+		# 2026-12-31
+		# "Rewrite shell nul redirections in SubprocessHygienePreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1552
+		expected = ShellCallNormalizer.SHELL_TOOLS | frozenset({'edit_file', 'write_file'})
 		self.assertEqual(expected, SubprocessHygienePreToolGate.TOOLS)
 		self.assertEqual(expected, subprocess_hygiene.TOOLS)
 		self.assertEqual(expected, PreToolRegistry.BUILTIN_TOOLS_MANIFEST['subprocess_hygiene'])
 		self.assertIn('subprocess_hygiene', GateEnforcementPolicy.NON_WAIVABLE_PRE_TOOL_MODULES)
 		self.assertIn('SUBPROCESS-HYGIENE-GATE', [g['name'] for g in PreToolRegistry.discover(tool_name='run_command')])
 		res = PreToolRegistry().run('run_command', {'CommandLine': 'echo a >nul'}, {}, record_stall=False)
-		self.assertEqual('deny', res['decision'])
+		self.assertEqual('allow', res['decision'])
+		self.assertEqual('echo a >$null', res['overwrite']['CommandLine'])
 		self.assertIn('SUBPROCESS-HYGIENE-GATE', res['reason'])
+		res_con = PreToolRegistry().run('run_command', {'CommandLine': 'echo a >con'}, {}, record_stall=False)
+		self.assertEqual('deny', res_con['decision'])
+		self.assertIn('SUBPROCESS-HYGIENE-GATE', res_con['reason'])
 		for legacy_cmd in ('pwsh -NoProfile -c "Write-Output hi;" powershell.exe', '$x = "powershell.exe"; pwsh -NoProfile -c $x -NoProfile'):
 			self.assertIsNotNone(LegacyPowerShellGate().check('run_command', {'CommandLine': legacy_cmd}, {}), legacy_cmd)
 		with patch('ast.parse') as m_parse:

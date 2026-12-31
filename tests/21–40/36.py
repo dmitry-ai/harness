@@ -241,7 +241,10 @@ class T36(unittest.TestCase):
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
-		args = {'CommandLine': 'echo a >nul'}
+		# 2026-12-31
+		# "Rewrite shell nul redirections in SubprocessHygienePreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1552
+		args = {'CommandLine': 'echo a >con'}
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
 			self.assertEqual('deny', PreToolRegistry().run('run_command', args, {}, record_stall=False)['decision'])
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'gate.subprocess_hygiene': frozenset({'any'})}, policy_sha256='s1')):

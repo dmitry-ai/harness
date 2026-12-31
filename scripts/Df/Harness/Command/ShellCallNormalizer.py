@@ -25,6 +25,7 @@ class ShellCallNormalizer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
+	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__is_priority0_emergency_cli()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_write_targets()`
@@ -36,6 +37,7 @@ class ShellCallNormalizer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
+	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @used-by :meth:`Df.Harness.Aspect.FailfastMutator.FailfastMutator.mutate()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
@@ -44,6 +46,7 @@ class ShellCallNormalizer:
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__run_chain()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__tool_matches()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_write_targets()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
@@ -65,6 +68,7 @@ class ShellCallNormalizer:
 	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.record_stall_outcome()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.record_unresolved_action()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__run_chain()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
@@ -84,6 +88,7 @@ class ShellCallNormalizer:
 	# https://github.com/dmitry-ai/harness/issues/1491
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__run_chain()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_shell()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by tests/201–220/209.py::T209::t1
 	@classmethod

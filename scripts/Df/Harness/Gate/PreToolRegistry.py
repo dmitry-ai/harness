@@ -76,7 +76,10 @@ class PreToolRegistry:
 		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 		'subagent_concurrency': frozenset({'invoke_subagent', 'subagent'}),
 		# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
-		'subprocess_hygiene': frozenset({'write_file', 'edit_file', 'run_command'}),
+		# 2026-12-31
+		# "Rewrite shell nul redirections in SubprocessHygienePreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1552
+		'subprocess_hygiene': ShellCallNormalizer.SHELL_TOOLS | frozenset({'edit_file', 'write_file'}),
 		# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
 		# https://github.com/dmitry-ai/harness/issues/1540
 		'tag_immutability': frozenset({'run_command'}),
@@ -140,6 +143,8 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/221–240/223.py::T223::t10
 	# @used-by tests/221–240/223.py::T223::t9
+	# @used-by tests/221–240/228.py
+	# @used-by tests/221–240/228.py::T228::t5
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -343,6 +348,8 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/221–240/223.py::T223::t10
 	# @used-by tests/221–240/223.py::T223::t9
+	# @used-by tests/221–240/228.py
+	# @used-by tests/221–240/228.py::T228::t5
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -581,6 +588,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py
 	# @used-by tests/221–240/223.py::T223::t10
 	# @used-by tests/221–240/223.py::T223::t9
+	# @used-by tests/221–240/228.py
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py

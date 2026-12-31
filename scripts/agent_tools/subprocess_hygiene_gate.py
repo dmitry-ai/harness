@@ -8,8 +8,11 @@ from Df.Harness.Gate.SubprocessHygieneStagedGate import SubprocessHygieneStagedG
 # @used-by :mod:`agent_tools.subprocess_hygiene_gate`
 def check_subprocess_hygiene_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return SubprocessHygieneChecker(path, source, baseline_source=baseline_source).check()
+# 2026-12-31
+# "Rewrite shell nul redirections in SubprocessHygienePreToolGate":
+# https://github.com/dmitry-ai/harness/issues/1552
 # @used-by :mod:`agent_tools.subprocess_hygiene_gate`
-def evaluate_pre_tool_use_subprocess_hygiene(name: str, args: dict, payload: dict) -> str | None:
+def evaluate_pre_tool_use_subprocess_hygiene(name: str, args: dict, payload: dict) -> str | dict | None:
 	return SubprocessHygienePreToolGate().check(name, args, payload)
 # @used-by :mod:`agent_tools.subprocess_hygiene_gate`
 def is_subprocess_hygiene_target(path: str | Path) -> bool:
