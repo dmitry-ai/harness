@@ -182,6 +182,17 @@ class T90(unittest.TestCase):
 			self.assertEqual(1, len(self._eval(m2p, 'Catalog/Test/R.php', more_p, base=base_p)))
 			direct = '\n'.join(('<?php', 'namespace Ngp\\Core\\Test;', 'final class Clean extends \\PHPUnit\\Framework\\TestCase {', '\t/** @test */', '\tfunction t01():void {self::assertNotNull(self::createStub(\\stdClass::class));}', '}'))
 			self.assertEqual((), self._eval(ngp, 'Test/Clean.php', direct))
+	# 2026-12-31
+	# "Recognize C++ test assertion macros in SubstantiveTestChecker":
+	# https://github.com/dmitry-ai/harness/issues/1573
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		for call in ('DF_CHECK(a, 1 == 1);', 'EXPECT_EQ(1, 1);', 'ASSERT_TRUE(true);', 'REQUIRE(1 == 1);', 'CHECK(1 == 1);', 'static_assert(true);'):
+			src = f'int main() {{\n\t{call}\n\treturn 0;\n}}'
+			ok, err = SubstantiveTestChecker('tests/sample_test.cpp', src).check_content()
+			self.assertTrue(ok, f'{call}: {err}')
+		ok_stub, _ = SubstantiveTestChecker('tests/empty_test.cpp', 'int main() {\n\tint x = 1;\n\treturn x;\n}').check_content()
+		self.assertFalse(ok_stub)
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
 	# @used-by :meth:`T90.t1()`
 	# @used-by :meth:`T90.t11()`

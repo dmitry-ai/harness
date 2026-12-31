@@ -33,6 +33,10 @@ class SubstantiveTestChecker:
 		r'|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\('
 		r'|\b(?:assert|require)\.\w+\s*\('
 		r'|\b(?:debug_)?assert(?:_eq|_ne)?!\s*\('
+		# 2026-12-31
+		# "Recognize C++ test assertion macros in SubstantiveTestChecker":
+		# https://github.com/dmitry-ai/harness/issues/1573
+		r'|\b(?:DF_CHECK|EXPECT_\w+|ASSERT_\w+|REQUIRE(?:_\w+)?|CHECK(?:_\w+)?|static_assert)\s*\('
 		r'|\bfail\s*\()'
 	)
 	CODE_LIT_EXT_RE = re.compile(rf'(?i)[A-Za-z0-9_./\\-]+\.(?:{CodeClassifier.CODE_SUFFIX_ALT})(?=[\'"`\s,)\]]|$)')
@@ -49,6 +53,7 @@ class SubstantiveTestChecker:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
 	# @used-by tests/81–100/90.py::T90::t10
+	# @used-by tests/81–100/90.py::T90::t14
 	def __init__(self, path: str | Path, content: str='') -> None:
 		self.__path = path
 		self.__content = content
@@ -56,6 +61,7 @@ class SubstantiveTestChecker:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
 	# @used-by tests/81–100/90.py::T90::t10
+	# @used-by tests/81–100/90.py::T90::t14
 	def check_content(self) -> tuple[bool, str | None]:
 		p = Path(str(self.__path))
 		content = self.__content
