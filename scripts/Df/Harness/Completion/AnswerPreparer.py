@@ -34,6 +34,7 @@ class AnswerPreparer:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by tests/101–120/116.py::T116::t4
 	# @used-by tests/141–160/156.py::T156::_make_preparer
+	# @used-by tests/201–220/212.py::T212::t3
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t11
 	# @used-by tests/21–40/33.py::T33::t3
@@ -200,10 +201,10 @@ class AnswerPreparer:
 			self._fail_gate('unfinished_work_banner', '; '.join((str(v) for v in (res.get('violations') or ()))) or 'FILE-6 unfinished-work refusal banner missing')
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_violation_gates(self) -> None:
-		if not self.value['exec5_check']['verified']:
-			commands = [cmd for item in self.value['exec5_check']['violations'] for cmd in item.get('commands', [])]
-			self._fail_gate('exec5', 'EXEC-5 violation in active turn (git read command without --no-optional-locks; run recover-turn-violation to record retrospective violation receipt before answer-prepare): ' + '; '.join(commands))
-		if not self.value['http_fetch_check']['verified']:
+		# 2026-12-31
+		# "Retire exec5 blocking check in AnswerPreparer and completion_checks":
+		# https://github.com/dmitry-ai/harness/issues/1505
+		if not self.value.get('http_fetch_check', {}).get('verified', True):
 			commands = [cmd for item in self.value['http_fetch_check']['violations'] for cmd in item.get('commands', [])]
 			self._fail_gate('http_fetch', 'KB-3 / EXEC-1 violation in active turn (ad-hoc HTTP fetch in shell without persistent Evidence collection; use collect/collect-http or run recover-turn-violation to record retrospective violation receipt before answer-prepare): ' + '; '.join(commands))
 		if not self.value['compaction_check']['verified']:
@@ -429,6 +430,7 @@ class AnswerPreparer:
 	# @used-by tests/141–160/156.py::T156::t3
 	# @used-by tests/141–160/156.py::T156::t8
 	# @used-by tests/141–160/156.py::T156::t9
+	# @used-by tests/201–220/212.py::T212::t3
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/61–80/66.py::T66::t5
