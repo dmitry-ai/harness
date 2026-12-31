@@ -4,6 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Arch.ArchReportContract import ARCH_ATOMICITY_CHECK_FIELDS
+from Df.Harness.Arch.Enforcement import Enforcement
+from Df.Harness.Arch.MicroBugfixTier0Specification import MicroBugfixTier0Specification
 from Df.Harness.Arch.MutationSurfaceAuditor import MutationSurfaceAuditor
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Arch.ReviewContextEnricher import ReviewContextEnricher
@@ -178,6 +180,49 @@ class T207(unittest.TestCase):
 		self.assertEqual([':func:`Dep.helper()`'], ctx['mod.py']['callees'])
 		self.assertEqual(ReviewContextEnricher.MAX_XREF_REFS, len(ctx['many.py']['callers']))
 		self.assertTrue(ctx['many.py']['truncated'])
+	# 2026-12-31
+	# "Add MicroBugfixTier0Specification for isolated Tier-0 bugfix clearance":
+	# https://github.com/dmitry-ai/harness/issues/1589
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		repo = self._TMP / 't9'
+		(repo / 'scripts').mkdir(parents=True, exist_ok=True)
+		(repo / 'tests/1–20').mkdir(parents=True, exist_ok=True)
+		old_a, new_a = ('def f(x):\n\treturn x\n', 'def f(x):\n\treturn x + 1\n')
+		old_b, new_b = ('def g(y):\n\treturn y\n', 'def g(y):\n\treturn y + 2\n')
+		(repo / 'scripts/a.py').write_text(new_a, encoding='utf-8', newline='\n')
+		(repo / 'scripts/b.py').write_text(new_b, encoding='utf-8', newline='\n')
+		(repo / 'tests/1–20/1.py').write_text('def t1():\n\tassert True\n', encoding='utf-8', newline='\n')
+		heads = {'scripts/a.py': old_a, 'scripts/b.py': old_b}
+		with patch('Df.Harness.Arch.Enforcement._git_head_text', side_effect=lambda _r, rel: heads.get(rel)), patch('Df.Harness.Arch.MicroBugfixTier0Specification._git_head_text', side_effect=lambda _r, rel: heads.get(rel)), patch('Df.Harness.Gate.StagedGates.StagedGates.verify_per_file', return_value=[]):
+			self.assertEqual([], Enforcement().verify_staged(repo, ['scripts/a.py', 'scripts/b.py', 'tests/1–20/1.py'], use_index=False, strict=True))
+			self.assertTrue(bool(Enforcement().verify_staged(repo, ['scripts/a.py', 'scripts/b.py'], use_index=False, strict=True)))
+	# 2026-12-31
+	# "Add MicroBugfixTier0Specification for isolated Tier-0 bugfix clearance":
+	# https://github.com/dmitry-ai/harness/issues/1589
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		repo, staged = (self._TMP / 't10', ['scripts/a.py', 'tests/1–20/1.py'])
+		(repo / 'scripts').mkdir(parents=True, exist_ok=True)
+		(repo / 'scripts/a.py').write_text('def f(x):\n\treturn x + 1\n', encoding='utf-8', newline='\n')
+		base_e = {'rel': 'scripts/a.py', 'trig': {'added_classes': [], 'added_cross_imports': [], 'added_sloc': 1, 'reasons': ['multi_file_production_change:2'], 'regression_escalated': False, 'triggered': True}}
+		with patch('Df.Harness.Arch.MicroBugfixTier0Specification._git_head_text', return_value='def f(x):\n\treturn x\n'), patch('Df.Harness.Gate.StagedGates.StagedGates.verify_per_file', return_value=[]):
+			self.assertTrue(MicroBugfixTier0Specification.is_satisfied(repo, [base_e], staged, use_index=False))
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [{**base_e, 'trig': {**base_e['trig'], 'added_classes': ['NewCls']}}], staged, use_index=False))
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [{**base_e, 'trig': {**base_e['trig'], 'added_cross_imports': ['Df.X']}}], staged, use_index=False))
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [{**base_e, 'trig': {**base_e['trig'], 'regression_escalated': True}}], staged, use_index=False))
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [{**base_e, 'rel': 'scripts/Df/Harness/Cli/X.py'}], ['scripts/Df/Harness/Cli/X.py', 'tests/1–20/1.py'], use_index=False))
+		(repo / 'scripts/a.py').write_text('\n'.join((f'x{i} = {i}' for i in range(45))) + '\n', encoding='utf-8', newline='\n')
+		with patch('Df.Harness.Arch.MicroBugfixTier0Specification._git_head_text', return_value='x = 0\n'), patch('Df.Harness.Gate.StagedGates.StagedGates.verify_per_file', return_value=[]):
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [base_e], staged, use_index=False))
+		(repo / 'scripts/a.py').write_text("def f(p):\n\tp.write_text('x', encoding='utf-8')\n", encoding='utf-8', newline='\n')
+		with patch('Df.Harness.Arch.MicroBugfixTier0Specification._git_head_text', return_value='def f(p):\n\treturn p\n'), patch('Df.Harness.Gate.StagedGates.StagedGates.verify_per_file', return_value=[]):
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [base_e], staged, use_index=False))
+		(repo / 'scripts/a.py').write_text('def f(x):\n\treturn x + 1\n', encoding='utf-8', newline='\n')
+		with patch('Df.Harness.Arch.MicroBugfixTier0Specification._git_head_text', return_value='def f(x):\n\treturn x\n'), patch('Df.Harness.Gate.StagedGates.StagedGates.verify_per_file', return_value=['CODE-1: fail']):
+			self.assertFalse(MicroBugfixTier0Specification.is_satisfied(repo, [base_e], staged, use_index=False))
 	# 2026-12-31
 	# "Enforce MutationSurfaceAuditor atomicity_checks in arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1483

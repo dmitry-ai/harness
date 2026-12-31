@@ -7,6 +7,10 @@ import json
 import os
 import re
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+# 2026-12-31
+# "Add MicroBugfixTier0Specification for isolated Tier-0 bugfix clearance":
+# https://github.com/dmitry-ai/harness/issues/1589
+from Df.Harness.Arch.MicroBugfixTier0Specification import MicroBugfixTier0Specification
 # 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
 from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
@@ -25,6 +29,7 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/201–220/207.py::T207::t9
 	# @used-by tests/201–220/214.py::T214::t5
 	# @used-by tests/61–80/75.py::T75::t14
 	# @used-by tests/61–80/75.py::T75::t5
@@ -43,11 +48,13 @@ class Enforcement:
 			# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id, repo_root=repo, use_index=use_index))
 			entries, total_sloc, diff_urls = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
-			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
-			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]
+			triggered = [e for e in entries if e['trig']['triggered'] or Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc]
 			if triggered and (not r):
 				# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
-				r.extend(Enforcement.__verify_staged_design(entries, triggered, index, {'conversation_id': conversation_id, 'diff_urls': diff_urls, 'repo': repo, 'roots': roots}))
+				# 2026-12-31
+				# "Add MicroBugfixTier0Specification for isolated Tier-0 bugfix clearance":
+				# https://github.com/dmitry-ai/harness/issues/1589
+				r.extend(Enforcement.__verify_staged_design(entries, triggered, index, {'conversation_id': conversation_id, 'diff_urls': diff_urls, 'repo': repo, 'roots': roots, 'staged_paths': staged_paths, 'use_index': use_index}))
 		return r
 	# 2026-11-28 "Match any approved design in Enforcement.__check_uncached_staged": https://github.com/dmitry-ai/harness/issues/449
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
@@ -62,11 +69,14 @@ class Enforcement:
 	def __verify_staged_design(entries: list[dict[str, Any]], triggered: list[dict[str, Any]], index: dict[str, Any], ctx: dict[str, Any]) -> list[str]:
 		from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 		roots, repo, diff_urls = (ctx['roots'], ctx['repo'], ctx['diff_urls'])
-		r = DesignProxyEvaluator.verify_subtask_slice([e['rel'] for e in entries], index, roots, {'conversation_id': ctx.get('conversation_id'), 'diff_urls': diff_urls, 'repo': repo})
-		if not r:
+		# 2026-12-31
+		# "Add MicroBugfixTier0Specification for isolated Tier-0 bugfix clearance":
+		# https://github.com/dmitry-ai/harness/issues/1589
+		if MicroBugfixTier0Specification.is_satisfied(repo, entries, ctx.get('staged_paths') or (), use_index=bool(ctx.get('use_index', True))):
+			r: list[str] = []
+		elif not (r := DesignProxyEvaluator.verify_subtask_slice([e['rel'] for e in entries], index, roots, {'conversation_id': ctx.get('conversation_id'), 'diff_urls': diff_urls, 'repo': repo})):
 			approved_mods = index.get('approved_modules') or {}
-			uncached = [e for e in triggered if (approved_mods.get(e['rel']) or {}).get('sha256') != e['sha256']]
-			if uncached:
+			if (uncached := [e for e in triggered if (approved_mods.get(e['rel']) or {}).get('sha256') != e['sha256']]):
 				r = Enforcement.__check_uncached_staged(uncached, index, roots, repo, diff_urls)
 		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419

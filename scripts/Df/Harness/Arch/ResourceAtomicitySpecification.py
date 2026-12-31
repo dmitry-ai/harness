@@ -57,6 +57,7 @@ class ResourceAtomicitySpecification:
 	# 2026-12-31
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
+	# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.__entry_atomicity_clean()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.__eval_bytes()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_targets()`
 	# @used-by :meth:`ResourceAtomicitySpecification.check_files()`
@@ -66,6 +67,7 @@ class ResourceAtomicitySpecification:
 	# 2026-12-29
 	# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1232
+	# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.__entry_atomicity_clean()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.__eval_source()`
 	# @used-by :meth:`ResourceAtomicitySpecification.check_files()`
 	# @used-by tests/121–140/129.py::T129::t5
@@ -85,6 +87,7 @@ class ResourceAtomicitySpecification:
 	# 2026-12-31
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
+	# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.__entry_atomicity_clean()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.is_target_rel()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_rels()`
@@ -114,6 +117,7 @@ class ResourceAtomicitySpecification:
 	# 2026-12-31
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
+	# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.__entry_atomicity_clean()`
 	# @used-by :meth:`ResourceAtomicitySpecification.check_files()`
 	@classmethod
 	def filter_new(cls, cur: list[str], base: list[str]) -> list[str]:
@@ -132,6 +136,7 @@ class ResourceAtomicitySpecification:
 	# 2026-12-31
 	# "Implement polyglot operational atomicity gate and AspectCatalog registration":
 	# https://github.com/dmitry-ai/harness/issues/1470
+	# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.__entry_atomicity_clean()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_ratchet_target()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.CodeOperationalAtomicityCheck.CodeOperationalAtomicityCheck.is_target_rel()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_rels()`

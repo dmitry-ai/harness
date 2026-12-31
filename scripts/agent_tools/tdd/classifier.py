@@ -23,6 +23,7 @@ def _norm_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_pre_tool_target()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
+# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.is_satisfied()`
 # @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__is_production_path()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__append_scale_reasons()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_code_change()`
