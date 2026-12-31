@@ -292,6 +292,7 @@ class MagentoWorkspaceRouter:
 	# @used-by tests/121–140/133.py::T133::t1
 	# @used-by tests/181–200/200.py::T200::t3
 	# @used-by tests/181–200/200.py::T200::t5
+	# @used-by tests/181–200/200.py::T200::t7
 	@classmethod
 	def resolve_context(cls, target: Path | str, *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None, file_filters: Sequence[Path | str]=()) -> tuple[dict[str, Any] | None, list[str]]:
 		tpath = Path(target).resolve()

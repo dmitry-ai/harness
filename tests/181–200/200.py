@@ -126,6 +126,20 @@ class T200(unittest.TestCase):
 			self.assertTrue((not res_file['valid']) and 2 == res_file['exit_code'] and any(('No target PHP' in e for e in res_file['errors'])))
 			self.assertEqual([], called)
 	# 2026-12-31
+	# "Filter canonical mage2pro false positives in IdeaInspectionReportParser":
+	# https://github.com/dmitry-ai/harness/issues/1473
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			ws, _, wt, _ = self._seed_env(base)
+			out = self._seed_fp_case(base, wt)
+			ctx, _ = MagentoWorkspaceRouter.resolve_context(wt, m_latest_root=ws)
+			probs, errs, _ = IdeaInspectionReportParser.collect_outputs(out, {**ctx, 'scope_dir': wt}, IdeaInspectionReportParser.SEVERITY_RANK['WARNING'])
+			self.assertEqual([], errs)
+			got = [(Path(p['file']).name, p['line'], p['inspection'], p['description']) for p in probs]
+			self.assertEqual([('o.php', 5, 'PhpUndefinedClassInspection', 'Undefined class MissingClass'), ('o.php', 6, 'PhpUndefinedClassInspection', 'Undefined class MissingSee'), ('o.php', 7, 'PhpUnusedParameterInspection', "Unused parameter 'sb'"), ('o.php', 8, 'PhpUndefinedClassInspection', 'Undefined class MissingExec'), ('o.php', 8, 'PhpUndefinedMethodInspection', 'Undefined method run'), ('Ctx.php', 3, 'PhpUnusedParameterInspection', "Unused parameter 'x'")], got)
+	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :meth:`T200.t4()`
@@ -148,6 +162,7 @@ class T200(unittest.TestCase):
 	# @used-by :meth:`T200.t4()`
 	# @used-by :meth:`T200.t5()`
 	# @used-by :meth:`T200.t6()`
+	# @used-by :meth:`T200.t7()`
 	@classmethod
 	def _seed_env(cls, base: Path) -> tuple[Path, Path, Path, Path]:
 		ws = base / 'm'
@@ -186,6 +201,25 @@ class T200(unittest.TestCase):
 		with zipfile.ZipFile(df_jar, 'w') as zf:
 			zf.writestr('META-INF/plugin.xml', '<idea-plugin><id>df.idea</id></idea-plugin>')
 		return {'df_idea_jar': df_jar, 'inspect_bat': ibat, 'plugins_dir': jb / 'plugins', 'profile_xml': prof}
+	# 2026-12-31
+	# "Filter canonical mage2pro false positives in IdeaInspectionReportParser":
+	# https://github.com/dmitry-ai/harness/issues/1473
+	# @used-by :meth:`T200.t7()`
+	@classmethod
+	def _seed_fp_case(cls, base: Path, wt: Path) -> Path:
+		plug, lib = (wt / 'Plugin/Model/Ctx.php', wt / 'Eav/lib/o.php')
+		for p in (plug, lib):
+			p.parent.mkdir(parents=True, exist_ok=True)
+		plug.write_text(cls._PHP + 'class Ctx {\n\tfunction beforeRun(Sb $sb, int $x):array {return [];}\n\tfunction afterRun($sb):void {}\n}\n', encoding='utf-8')
+		lib.write_text(cls._PHP + '/**\n * @used-by Sharapov\\Cabinetsbay\\Setup\\InstallData::install()\n/** @used-by Acme\\Missing\\Helper::run() */\n * @param MissingClass $x\n * @see MissingSee::m()\nfunction helper(Sb $sb):void {\n\tnew MissingExec();\n}\n', encoding='utf-8')
+		out = base / 'fp-out'
+		out.mkdir(parents=True, exist_ok=True)
+		(out / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+		p_url, l_url = (f'file://{plug.as_posix()}', f'file://{lib.as_posix()}')
+		rows = ((p_url, 3, 'PhpUnusedParameterInspection', "Unused parameter 'sb'"), (p_url, 3, 'PhpUnusedParameterInspection', "Unused parameter 'x'"), (p_url, 4, 'PhpUnusedParameterInspection', 'Unused parameter `sb`'), (l_url, 3, 'PhpUndefinedNamespaceInspection', 'Undefined namespace Sharapov'), (l_url, 4, 'PhpUndefinedClassInspection', 'Undefined class Helper'), (l_url, 5, 'PhpUndefinedClassInspection', 'Undefined class MissingClass'), (l_url, 6, 'PhpUndefinedClassInspection', 'Undefined class MissingSee'), (l_url, 7, 'PhpUnusedParameterInspection', "Unused parameter 'sb'"), (l_url, 8, 'PhpUndefinedClassInspection', 'Undefined class MissingExec'), (l_url, 8, 'PhpUndefinedMethodInspection', 'Undefined method run'))
+		xml = ''.join((f'<problem><file>{u}</file><line>{ln}</line><problem_class id="{iid}" severity="WARNING">{iid}</problem_class><description>{d}</description></problem>' for u, ln, iid, d in rows))
+		(out / 'all.xml').write_text(f'<problems>{xml}</problems>', encoding='utf-8')
+		return out
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442

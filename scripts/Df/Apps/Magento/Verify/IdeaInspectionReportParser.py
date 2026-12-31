@@ -12,6 +12,10 @@ import xml.etree.ElementTree as ET
 class IdeaInspectionReportParser:
 	SEVERITY_RANK = {'ERROR': 5, 'INFO': 2, 'INFORMATION': 1, 'TYPO': 1, 'WARNING': 4, 'WEAK WARNING': 3}
 	__DESC_NAMES = frozenset({'.descriptions.json', '.descriptions.xml'})
+	# 2026-12-31
+	# "Filter canonical mage2pro false positives in IdeaInspectionReportParser":
+	# https://github.com/dmitry-ai/harness/issues/1473
+	__FP_INSPECTIONS = frozenset({'PhpUndefinedClassInspection', 'PhpUndefinedNamespaceInspection', 'PhpUnusedParameterInspection'})
 	__PHP_EXTS = frozenset({'.php', '.phtml'})
 	# 2026-12-29
 	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
@@ -26,6 +30,26 @@ class IdeaInspectionReportParser:
 			r: Path | None = PropertiesResolver.expand_url(clean, IdeaModels.MacroDirs(base_dir=ctx['workspace_root'], project_dir=ctx['instance_dir'], props_dir=ctx['workspace_root'] / '.idea'), ctx['idea_macros']).resolve() if clean else None
 		except (OSError, ValueError):
 			r = None
+		return r
+	# 2026-12-31
+	# "Filter canonical mage2pro false positives in IdeaInspectionReportParser":
+	# https://github.com/dmitry-ai/harness/issues/1473
+	# @used-by :meth:`IdeaInspectionReportParser.__record_problem()`
+	@classmethod
+	def __is_canonical_false_positive(cls, fpath: Path, line: int, inspection: str, desc: str) -> bool:
+		r = False
+		if 0 < line and inspection in cls.__FP_INSPECTIONS and fpath.is_file():
+			try:
+				lines = fpath.read_text(encoding='utf-8', errors='replace').splitlines()
+			except OSError:
+				lines = []
+			src = lines[line - 1] if line <= len(lines) else ''
+			if 'PhpUnusedParameterInspection' != inspection:
+				s = src.lstrip()
+				r = s.startswith('* @used-by ') or s.startswith('/** @used-by ')
+			else:
+				dl = desc.lower()
+				r = '/plugin/' in fpath.as_posix().lower() and ("'sb'" in dl or '`sb`' in dl) and ('Sb $sb' in src or any((k in src for k in ('function before', 'function around', 'function after'))))
 		return r
 	# 2026-12-29
 	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
@@ -79,12 +103,20 @@ class IdeaInspectionReportParser:
 			if None is fpath:
 				acc[1].append(f'Unresolvable inspection problem file URI: {raw_f!r}')
 			elif cls.__is_in_scope(fpath, ctx):
-				acc[0].append({'description': str(rec.get('description') or '').strip(), 'file': fpath.as_posix(), 'inspection': str(rec.get('inspection') or '').strip(), 'line': int(ln) if (ln := str(rec.get('line') or '0').strip()).isdigit() else 0, 'severity': sev})
+				# 2026-12-31
+				# "Filter canonical mage2pro false positives in IdeaInspectionReportParser":
+				# https://github.com/dmitry-ai/harness/issues/1473
+				desc = str(rec.get('description') or '').strip()
+				insp = str(rec.get('inspection') or '').strip()
+				line = int(ln) if (ln := str(rec.get('line') or '0').strip()).isdigit() else 0
+				if not cls.__is_canonical_false_positive(fpath, line, insp, desc):
+					acc[0].append({'description': desc, 'file': fpath.as_posix(), 'inspection': insp, 'line': line, 'severity': sev})
 	# 2026-12-29
 	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
 	# https://github.com/dmitry-ai/harness/issues/1269
 	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__merge_proc_result()`
 	# @used-by tests/181–200/200.py::T200::t5
+	# @used-by tests/181–200/200.py::T200::t7
 	# @used-by tests/81–100/94.py::T94::t13
 	@classmethod
 	def collect_outputs(cls, out_dir: Path, ctx: dict[str, Any], min_rank: int) -> tuple[list[dict[str, Any]], list[str], bool]:
