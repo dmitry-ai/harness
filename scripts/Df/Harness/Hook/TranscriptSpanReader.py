@@ -29,6 +29,7 @@ class TranscriptSpanReader:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__with_handle()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__with_handle()`
 	# @used-by :meth:`TranscriptSpanReader.read_field()`
+	# @used-by tests/201–220/202.py::T202::t10
 	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/21–40/36.py::T36::t18
 	@classmethod
@@ -39,8 +40,16 @@ class TranscriptSpanReader:
 			key = os.path.normcase(str(t_path))
 			fh = pool.get(key)
 			if None is fh:
-				fh = open(t_path, 'rb')
-				pool[key] = fh
+				# 2026-12-31
+				# "Guard TranscriptSpanReader handle registration against BaseException leaks":
+				# https://github.com/dmitry-ai/harness/issues/1468
+				registered, fh = (False, open(t_path, 'rb'))
+				try:
+					pool[key] = fh
+					registered = True
+				finally:
+					if not registered:
+						fh.close()
 			r = fh
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._make_field_reader()`
@@ -71,6 +80,7 @@ class TranscriptSpanReader:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
+	# @used-by tests/201–220/202.py::T202::t10
 	# @used-by tests/81–100/98.py::T98::t3
 	@classmethod
 	@contextmanager

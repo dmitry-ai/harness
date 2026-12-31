@@ -12,6 +12,10 @@ from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 # 2026-12-31
+# "Guard TranscriptSpanReader handle registration against BaseException leaks":
+# https://github.com/dmitry-ai/harness/issues/1468
+from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
+# 2026-12-31
 # "Persist SuiteProfiler JSON output atomically via dfh_replace_bytes":
 # https://github.com/dmitry-ai/harness/issues/1461
 from Df.Harness.Perf.SuiteProfiler import SuiteProfiler
@@ -219,6 +223,29 @@ class T202(unittest.TestCase):
 		with patch('Df.Harness.lib.rule_splitter.dfh_replace_bytes', side_effect=lambda p, b: (orig_rep(p, b), (_ for _ in ()).throw(KeyboardInterrupt('mid'))) if p == mod_f else orig_rep(p, b)), self.assertRaises(KeyboardInterrupt):
 			dfh_split_rules(d, max_bytes=10, force=True)
 		self.assertTrue((not mod_f.exists()) and orig_raw == src.read_bytes())
+	# 2026-12-31
+	# "Guard TranscriptSpanReader handle registration against BaseException leaks":
+	# https://github.com/dmitry-ai/harness/issues/1468
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		src = self._TMP / 't10.jsonl'
+		src.write_bytes(b'{"a":1}\n')
+		opened, real_open, n = ([], open, [0])
+		class _Key:
+			# @used-by :meth:`T202.t10()`
+			def __hash__(self) -> int:
+				n[0] += 1
+				if 1 < n[0]:
+					raise KeyboardInterrupt('pool boom')
+				return 1
+		# @used-by :meth:`T202.t10()`
+		def _spy_open(p: Path, mode: str='r'):
+			fh = real_open(p, mode)
+			opened.append(fh)
+			return fh
+		with TranscriptSpanReader.session(), patch('Df.Harness.Hook.TranscriptSpanReader.os.path.normcase', return_value=_Key()), patch('builtins.open', side_effect=_spy_open), self.assertRaises(KeyboardInterrupt):
+			TranscriptSpanReader.get_session_handle(src)
+		self.assertTrue(1 == len(opened) and opened[0].closed)
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460
