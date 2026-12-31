@@ -88,16 +88,13 @@ class T111(unittest.TestCase):
 		# 2026-12-31
 		# "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 		# https://github.com/dmitry-ai/harness/issues/1479
-		cid, _, t_dir, _ = self._seed_ana('ana_t11', 'analytical', handoff=False)
-		turns = t_dir / 'ꘖ/data/turns'
+		# "Pre-seed T111::t11 temporary fixtures to eliminate duration ratchet breach":
+		# https://github.com/dmitry-ai/harness/issues/1536
+		cid, t_dir, cid_fs, cid_rev, cid_em = self._T11_FIX
 		mk = lambda c, r_cid=cid: self._WD_FN('check_rules_and_server_gate.py', json.dumps({'conversationId': r_cid, 'cwd': str(t_dir), 'toolCall': {'args': {'CommandLine': c}, 'name': 'run_command'}}))[2]
 		self.assertEqual(('timeout_analytical_allow', 'timeout_analytical_allow'), (mk('git status'), mk('cat ꙮ/≺/1.md')))
 		for bad in ('git status && rm -rf x', 'cat a | bash', 'python record_step.py', 'python harness.py freestyle-enable .', 'python harness.py magento-deploy run .', 'ssh u@h ls', 'scp a u@h:b', 'rm -rf src', 'git checkout -- a', 'rg --pre sh x', 'find . -delete', 'rm ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
 			self.assertEqual('timeout_deny', mk(bad), bad)
-		cid_fs, cid_rev, cid_em = ('22222222-2222-4222-8222-000000000001', '22222222-2222-4222-8222-000000000002', '22222222-2222-4222-8222-000000000003')
-		for c, role, mode in ((cid_fs, 'primary', 'freestyle'), (cid_rev, 'arch-auditor', 'freestyle'), (cid_em, 'primary', 'emergency')):
-			(turns / f'{c}-active-context.json').write_text(json.dumps({'conversation_id': c, 'role': role, 'turns_dir': str(turns)}), encoding='utf-8')
-			(turns / f'{c}-{mode}.json').write_text(json.dumps({'conversation_id': c, 'status': 'active'}), encoding='utf-8')
 		self.assertEqual(('timeout_analytical_allow', 'timeout_analytical_allow', 'timeout_deny', 'timeout_recovery_allow'), (mk('ssh u@h ls', cid_fs), mk('cat ꙮ/≺/1.md', cid_fs), mk('git status', cid_rev), mk('git status', cid_em)))
 		for bad_fs in ('python record_step.py', 'python harness.py freestyle-enable .', 'rm ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
 			self.assertEqual('timeout_deny', mk(bad_fs, cid_fs), bad_fs)
@@ -249,8 +246,8 @@ class T111(unittest.TestCase):
 	# "Allow safe diagnostic timeout_analytical_allow recovery in hook watchdog for active analytical
 	# turns":
 	# https://github.com/dmitry-ai/harness/issues/1363
+	# @used-by :meth:`T111._seed_t11_fixture()`
 	# @used-by :meth:`T111.t10()`
-	# @used-by :meth:`T111.t11()`
 	# @used-by :meth:`T111.t12()`
 	@classmethod
 	def _seed_ana(cls, name: str, mode: str, *, handoff: bool, role: str='primary') -> tuple[str, Path, Path, Path]:
@@ -288,3 +285,20 @@ class T111(unittest.TestCase):
 		(turns / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns)}), encoding='utf-8')
 		pay = {'conversationId': cid, 'cwd': str(root), 'stepIdx': call[1], 'toolCall': {'args': {'CommandLine': 'python gen.py'}, 'id': call[0], 'name': 'run_command'}, 'transcriptPath': str(tp), 'turn_key': tk, 'workspacePaths': [str(root), str(repo)]}
 		return (root, turns, repo, pay)
+	# 2026-12-31
+	# "Pre-seed T111::t11 temporary fixtures to eliminate duration ratchet breach":
+	# https://github.com/dmitry-ai/harness/issues/1536
+	# @used-by tests/101–120/111.py
+	@classmethod
+	def _seed_t11_fixture(cls) -> tuple[str, Path, str, str, str]:
+		cid, _, t_dir, _ = cls._seed_ana('ana_t11', 'analytical', handoff=False)
+		turns = t_dir / 'ꘖ/data/turns'
+		cid_fs, cid_rev, cid_em = ('22222222-2222-4222-8222-000000000001', '22222222-2222-4222-8222-000000000002', '22222222-2222-4222-8222-000000000003')
+		for c, role, mode in ((cid_fs, 'primary', 'freestyle'), (cid_rev, 'arch-auditor', 'freestyle'), (cid_em, 'primary', 'emergency')):
+			(turns / f'{c}-active-context.json').write_text(json.dumps({'conversation_id': c, 'role': role, 'turns_dir': str(turns)}), encoding='utf-8')
+			(turns / f'{c}-{mode}.json').write_text(json.dumps({'conversation_id': c, 'status': 'active'}), encoding='utf-8')
+		return (cid, t_dir, cid_fs, cid_rev, cid_em)
+# 2026-12-31
+# "Pre-seed T111::t11 temporary fixtures to eliminate duration ratchet breach":
+# https://github.com/dmitry-ai/harness/issues/1536
+T111._T11_FIX = T111._seed_t11_fixture()
