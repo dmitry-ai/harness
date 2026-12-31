@@ -3,8 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 from Df.Harness.Git.CommitArgsParser import CommitArgsParser
-from Df.Harness.Git.CommitMessagePolicySpecification import CommitMessagePolicySpecification
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
+# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+# https://github.com/dmitry-ai/harness/issues/1572
+from Df.Harness.Git.IssueWorkflowVerifier import IssueWorkflowVerifier
 # 2026-12-31
 # "Enforce Git tag immutability across Harness Git enforcement planes":
 # https://github.com/dmitry-ai/harness/issues/1529
@@ -14,6 +16,7 @@ class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/101–120/117.py::T117::t7
+	# @used-by tests/61–80/76.py::T76::t9
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
@@ -96,7 +99,9 @@ class PushValidator:
 		# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
 		unw_issue = self.__gate.filter_unwaived_paths(pol, 'issue_first', clean, extra_surfaces=('shell',))
 		if unw_issue or ((not clean) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
-			CommitMessagePolicySpecification(self.__gate).verify(eff_msg, prefix='EXEC-5 violation: ')
+			# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+			# https://github.com/dmitry-ai/harness/issues/1572
+			IssueWorkflowVerifier(self.__gate).verify_commit_target_fast(eff_msg)
 		return eff_msg
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
@@ -118,6 +123,7 @@ class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/101–120/117.py::T117::t7
+	# @used-by tests/61–80/76.py::T76::t9
 	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification

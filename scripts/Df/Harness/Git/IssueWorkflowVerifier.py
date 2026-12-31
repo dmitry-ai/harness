@@ -9,6 +9,7 @@ from Df.Harness.lib.shell import dfh_parse_issue_url
 import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueWorkflowVerifier:
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit_agent_args()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_workflow()`
 	# @used-by tests/61–80/76.py::T76::t5
 	# @used-by tests/61–80/76.py::T76::t6
@@ -72,6 +73,7 @@ class IssueWorkflowVerifier:
 			# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 			self.__verify_parent_and_children(proj_root, u_slug, u_num, url, ev_files[0], is_commit_url=is_commit_url)
 	# @used-by :meth:`IssueWorkflowVerifier.verify()`
+	# @used-by :meth:`IssueWorkflowVerifier.verify_commit_target_fast()`
 	def __verify_tracked_evidence(self, stripped_msg: str | None, all_new_diff_urls: set[str]) -> None:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 		repo_slug = EvidenceWorkspace.origin_repo_slug(self.__gate.root)
@@ -92,6 +94,14 @@ class IssueWorkflowVerifier:
 				from agent_tools.tdd.exemption import verify_staged_issue_urls
 				all_new = verify_staged_issue_urls(self.__gate, relative, stripped_msg, project_root=self.__gate.tdd_project_root())
 				self.__verify_tracked_evidence(stripped_msg, all_new)
+	# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+	# https://github.com/dmitry-ai/harness/issues/1572
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit_agent_args()`
+	def verify_commit_target_fast(self, message: str | None) -> str | None:
+		stripped = CommitMessagePolicySpecification(self.__gate).verify(message, prefix='EXEC-5 violation: ')
+		if isinstance(stripped, str) and stripped:
+			self.__verify_tracked_evidence(stripped, set())
+		return stripped
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
 	@staticmethod
 	def __extract_parent(ev_data: dict, u_slug: str) -> int | None:

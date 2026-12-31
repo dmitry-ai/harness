@@ -139,6 +139,7 @@ class RepoGate:
 	# @used-by tests/21–40/37.py::T37::t18
 	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/61–80/71.py::T71::t2
+	# @used-by tests/61–80/76.py::T76::t9
 	# @used-by tests/81–100/89.py::T89::t8
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)

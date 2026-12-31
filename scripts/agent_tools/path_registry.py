@@ -98,6 +98,7 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by tests/21–40/34.py::T34::t3
 # @used-by tests/61–80/71.py
 # @used-by tests/61–80/71.py::T71::t1
+# @used-by tests/61–80/76.py
 # @used-by tests/81–100/81.py
 def load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None) -> PathRegistry:
 	return dfh_load_registry(registry_path, primary=primary, env=env, default_registry_file=DEFAULT_REGISTRY_FILE)

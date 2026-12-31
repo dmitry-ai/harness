@@ -6,16 +6,31 @@ from unittest.mock import patch
 from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 from Df.Harness.Aspect.StageAdapter import StageAdapter as _warm_sa
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+# https://github.com/dmitry-ai/harness/issues/1572
+from Df.Harness.Command import GitWriteCommandInspector as _warm_gwi
+from Df.Harness.Gate import GateEnforcementPolicy as _warm_gep
 from Df.Harness.Git.IssueWorkflowVerifier import IssueWorkflowVerifier
+from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
+from Df.Harness.Git.PushValidator import PushValidator
+from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue import EvidenceWorkspace as _warm_ew
+from Df.Harness.Issue import Linter as _warm_ln
+from Df.Harness.Issue import ParentRequirementSpecification as _warm_prs
 from Df.Harness.Issue.AtomicIssueContractSpecification import AtomicIssueContractSpecification
 from agent_tools import issue_lifecycle as _warm_il
+# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+# https://github.com/dmitry-ai/harness/issues/1572
+from agent_tools import path_registry as _warm_pr
 import json
 import tempfile
 import unittest
 # 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 # @used-by :mod:`unittest`
 class T76(unittest.TestCase):
+	# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+	# https://github.com/dmitry-ai/harness/issues/1572
+	_WARM = (_warm_pr.load_registry(), _warm_sa.resolve_live_policy(Path('.').resolve()))
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -105,9 +120,31 @@ class T76(unittest.TestCase):
 		valid = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/Df/Harness/Issue/A.py`\nAcceptance Invariant: `A` strips Freestyle Mode metadata headers cleanly.'
 		prefixed = '```json\n{\n\t"Time": "2026-12-30T04:40:00+03:00",\n\t"Issue": "https://github.com/dmitry-ai/harness/issues/1308",\n\t"Project": {\n\t\t"Path": "C:/work/demo"\n\t},\n\t"Freestyle Mode": {\n\t\t"Status": "active"\n\t}\n}\n```\n\n' + valid
 		self.assertEqual(valid, AtomicIssueContractSpecification.strip_leading_metadata(prefixed))
+	# 2026-12-31 "Fail fast on ineligible commit target issues before staged scans":
+	# https://github.com/dmitry-ai/harness/issues/1572
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			self._write_issue(root, 10, 'Status: `decomposition_required`\n## Architecture (Software Design Patterns)\n')
+			self._write_issue(root, 20, 'Scope Kind: `parent_epic`\n## Architecture (Software Design Patterns)\n')
+			self._write_issue(root, 21, 'Parent: [Issue #20](https://github.com/acme/demo/issues/20)\nScope Kind: `executable_code`\n', parent_num=20)
+			rg = RepoGate(root)
+			pv = PushValidator(rg)
+			pol = TurnAspectPolicy.empty()
+			with patch.object(rg, 'ensure_hooks'), patch.object(rg, 'is_issue_tracked', return_value=True), patch.object(rg, 'staged_paths', return_value=['a.py']), patch.object(rg, 'tdd_project_root', return_value=root), patch.object(rg, 'verify_staged_blob_sizes') as blobs, patch.object(rg, 'verify_agent_staged') as staged, patch.object(MainCheckoutMutationSpecification, 'verify_or_raise'), patch.object(_warm_ew.EvidenceWorkspace, 'origin_repo_slug', return_value='acme/demo'), patch.object(_warm_sa, 'resolve_live_policy', return_value=pol):
+				with self.assertRaisesRegex(ValueError, 'DECOMPOSITION_REQUIRED_LOCK'):
+					pv.validate(['git', 'commit', '-m', 'https://github.com/acme/demo/issues/10'], cwd=root, agent_context=True, policy=pol)
+				with self.assertRaisesRegex(ValueError, 'child'):
+					pv.validate(['git', 'commit', '-m', 'https://github.com/acme/demo/issues/20'], cwd=root, agent_context=True, policy=pol)
+				self.assertEqual((0, 0), (blobs.call_count, staged.call_count))
+				pv.validate(['git', 'commit', '-m', 'https://github.com/acme/demo/issues/21'], cwd=root, agent_context=True, policy=pol)
+				self.assertEqual((1, 1), (blobs.call_count, staged.call_count))
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`T76.t5()`
 	# @used-by :meth:`T76.t6()`
+	# @used-by :meth:`T76.t9()`
 	@staticmethod
 	def _write_issue(root: Path, num: int, body: str, parent_num: int | None=None) -> Path:
 		ev_dir = root / 'ꘖ' / 'KB' / 'Evidence' / 'github' / 'acme__demo'
