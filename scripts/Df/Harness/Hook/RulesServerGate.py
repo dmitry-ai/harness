@@ -18,6 +18,7 @@ class RulesServerGate:
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
 	# @used-by tests/21–40/36.py::T36::t17
+	# @used-by tests/221–240/226.py::T226::t4
 	# @used-by tests/61–80/68.py
 	# @used-by tests/61–80/68.py::T68::t8
 	def __init__(self, payload: dict) -> None:
@@ -111,6 +112,7 @@ class RulesServerGate:
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
 	# @used-by tests/21–40/36.py::T36::t17
+	# @used-by tests/221–240/226.py::T226::t4
 	# @used-by tests/61–80/68.py
 	# @used-by tests/61–80/68.py::T68::t8
 	def run(self) -> dict:
@@ -136,17 +138,21 @@ class RulesServerGate:
 		from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 		r = decision
 		if ShellCallNormalizer.is_shell_tool(name) and 'allow' == decision.get('decision'):
+			# 2026-12-31
+			# "Rewrite compound test commands in FailfastGate":
+			# https://github.com/dmitry-ai/harness/issues/1548
+			from Df.Harness.Gate.FailfastGate import FailfastGate
 			from Df.Harness.Gate.PreToolDecisionComposer import PreToolDecisionComposer
 			from agent_tools.failfast_gate import evaluate_pre_tool_use_test_failfast
 			eff_args = ShellCallNormalizer.normalize_args(name, PreToolDecisionComposer.effective_args(args, decision))
-			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast('run_command', eff_args, cwd=cwd)
+			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, eff_args, cwd=cwd)
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 			if ff_err or ff_overwrite:
 				from Df.Harness.Aspect.StageAdapter import StageAdapter
 				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 				if not GateEnforcementPolicy.allows_hook_gate('test_failfast', StageAdapter.resolve_policy_for_pre_tool(payload), surface='shell'):
 					cmd_key = ShellCallNormalizer.primary_cmd_key(args)
-					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else PreToolDecisionComposer.merge_allow(decision, {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}, cmd_key=cmd_key)
+					r = {'decision': 'deny', 'reason': f'REJECTED ({FailfastGate.NAME}): {ff_err}'} if ff_err else PreToolDecisionComposer.merge_allow(decision, {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': f'{FailfastGate.NAME}: Normalized test command fail-fast and WaitMsBeforeAsync.'}, cmd_key=cmd_key)
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`RulesServerGate.__run_pipeline()`

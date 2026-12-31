@@ -9,7 +9,6 @@ from Df.Harness.Gate.ScheduleGate import ScheduleGate
 def evaluate_pre_tool_use_schedule(name: str, args: dict, payload: dict) -> str | None:
 	return ScheduleGate().check(name, args, payload)
 # 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
-# @used-by :meth:`Df.Harness.Aspect.FailfastMutator.FailfastMutator.mutate()`
 # @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 # @used-by :mod:`agent_tools.failfast_gate`
 # @used-by tests/21–40/36.py

@@ -254,7 +254,11 @@ class T36(unittest.TestCase):
 		pay = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'echo ok && pytest tests/1–20/1.py'}, 'name': 'run_command'}}
 		pay_rew = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'pytest tests/1–20/1.py'}, 'name': 'run_command'}}
 		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
-			self.assertEqual('deny', RulesServerGate(pay).run()['decision'])
+			# 2026-12-31
+			# "Rewrite compound test commands in FailfastGate":
+			# https://github.com/dmitry-ai/harness/issues/1548
+			res_cmp = RulesServerGate(pay).run()
+			self.assertTrue('allow' == res_cmp['decision'] and 'overwrite' in res_cmp)
 			self.assertIn('overwrite', RulesServerGate(pay_rew).run())
 		for pol in (TurnAspectPolicy(grants={'gate.test_failfast': frozenset({'any'})}, policy_sha256='f1'), TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u2')):
 			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol):

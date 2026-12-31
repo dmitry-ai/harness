@@ -36,6 +36,8 @@ class ShellCallNormalizer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
+	# @used-by :meth:`Df.Harness.Aspect.FailfastMutator.FailfastMutator.mutate()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`
@@ -56,6 +58,7 @@ class ShellCallNormalizer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueFirstPreToolGate.IssueFirstPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_issue_first_receipt()`
@@ -79,6 +82,7 @@ class ShellCallNormalizer:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__run_chain()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by tests/201–220/209.py::T209::t1
