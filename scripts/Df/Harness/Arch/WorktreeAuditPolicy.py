@@ -155,7 +155,7 @@ class WorktreeAuditPolicy:
 			r = RepoOwnerResolver.resolve_repo_owner(res) or res.parent
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_worktree_edit()`
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_worktree_edit()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_worktree_edit()`
 	@staticmethod
 	def record_allowed_worktree_edit(repo: Path | None, rel: str, *, new_text: str | None=None) -> dict[str, Any] | None:
 		norm = WorktreeAuditPolicy.__norm_rel(rel)

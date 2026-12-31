@@ -473,7 +473,7 @@ class UnresolvedActionLedger:
 					out.append(dict(it))
 		return out
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_unresolved_action()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.record_unresolved_action()`
 	# @used-by tests/101–120/106.py::T106::t15
 	# @used-by tests/101–120/106.py::T106::t18
 	# @used-by tests/61–80/63.py::T63::t1

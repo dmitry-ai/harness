@@ -169,7 +169,7 @@ class RepoTouchLedger:
 					out[cls.__norm_path(k)] = tuple(sorted({cls.__norm_rel(x) for x in vs if isinstance(x, str) and x.strip()}))
 		return out
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_repo_touch()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_repo_touch()`
 	# @used-by tests/41–60/53.py::T53::t10
 	# @used-by tests/41–60/53.py::T53::t2
 	# @used-by tests/41–60/53.py::T53::t3

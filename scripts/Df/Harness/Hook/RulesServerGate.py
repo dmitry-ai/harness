@@ -4,6 +4,8 @@ from __future__ import annotations
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/141–160/154.py::T154::t6
+	# @used-by tests/201–220/209.py::T209::t4
+	# @used-by tests/201–220/209.py::T209::t8
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
@@ -15,17 +17,29 @@ class RulesServerGate:
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`RulesServerGate.__flush_telemetry()`
 	def __flush_issue_first_receipt(self, name: str, args: dict, decision: dict) -> None:
-		if 'allow' == decision.get('decision') and name in ('bash', 'exec_command', 'run_command', 'shell') and isinstance(self.__payload, dict) and self.__payload:
+		# 2026-12-31
+		# "Normalize cross-platform shell PreToolUse composition pipeline":
+		# https://github.com/dmitry-ai/harness/issues/1491
+		from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
+		if 'allow' == decision.get('decision') and ShellCallNormalizer.is_shell_tool(name) and isinstance(self.__payload, dict) and self.__payload:
+			from Df.Harness.Gate.PreToolDecisionComposer import PreToolDecisionComposer
 			from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
-			eff_args = {**args, **decision['overwrite']} if isinstance(decision.get('overwrite'), dict) else args
-			IssueFirstPreToolReceipt.record_allowed_call(name, eff_args, self.__payload, decision)
+			eff_name = ShellCallNormalizer.canonical_tool_name(name)
+			eff_args = ShellCallNormalizer.normalize_args(name, PreToolDecisionComposer.effective_args(args, decision))
+			IssueFirstPreToolReceipt.record_allowed_call(eff_name, eff_args, self.__payload, decision)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`RulesServerGate.__run_pipeline()`
 	def __flush_telemetry(self, name: str, args: dict, decision: dict) -> None:
-		if 'allow' == decision.get('decision') and name in ('edit_file', 'invoke_subagent', 'run_command', 'write_file'):
+		# 2026-12-31
+		# "Normalize cross-platform shell PreToolUse composition pipeline":
+		# https://github.com/dmitry-ai/harness/issues/1491
+		from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
+		if 'allow' == decision.get('decision') and (name in ('edit_file', 'invoke_subagent', 'write_file') or ShellCallNormalizer.is_shell_tool(name)):
+			from Df.Harness.Gate.PreToolDecisionComposer import PreToolDecisionComposer
 			from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
-			TurnTelemetryRecorder.record_allowed_telemetry(name, args, self.__payload)
+			eff_args = PreToolDecisionComposer.effective_args(args, decision)
+			TurnTelemetryRecorder.record_allowed_telemetry(name, eff_args, self.__payload)
 		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 		self.__flush_issue_first_receipt(name, args, decision)
 	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
@@ -44,24 +58,33 @@ class RulesServerGate:
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`RulesServerGate.run()`
 	def __run_strict(self, name: str, args: dict) -> dict:
+		# 2026-12-31
+		# "Normalize cross-platform shell PreToolUse composition pipeline":
+		# https://github.com/dmitry-ai/harness/issues/1491
+		from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
 		from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 		pending: dict = {}
-		if name not in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
+		if name not in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and (not ShellCallNormalizer.is_shell_tool(name)):
 			with TranscriptSpanReader.session():
 				r = self.__run_pipeline(name, args, pending)
 		else:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+			from Df.Harness.Gate.PreToolDecisionComposer import PreToolDecisionComposer
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			with ActiveTurnPointer.scoped_turn_context(), TranscriptSpanReader.session():
 				r = self.__run_pipeline(name, args, pending)
-				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
+				eff_name = ShellCallNormalizer.canonical_tool_name(name)
+				eff_args = ShellCallNormalizer.normalize_args(name, PreToolDecisionComposer.effective_args(args, r))
+				StallCircuitGate().record_outcome(eff_name, eff_args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		return r
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/141–160/154.py::T154::t6
+	# @used-by tests/201–220/209.py::T209::t4
+	# @used-by tests/201–220/209.py::T209::t8
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
@@ -85,16 +108,23 @@ class RulesServerGate:
 	# @used-by :meth:`RulesServerGate.__run_pipeline()`
 	@staticmethod
 	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None, *, payload: dict | None=None) -> dict:
+		# 2026-12-31
+		# "Normalize cross-platform shell PreToolUse composition pipeline":
+		# https://github.com/dmitry-ai/harness/issues/1491
+		from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 		r = decision
-		if 'run_command' == name and 'allow' == decision.get('decision'):
+		if ShellCallNormalizer.is_shell_tool(name) and 'allow' == decision.get('decision'):
+			from Df.Harness.Gate.PreToolDecisionComposer import PreToolDecisionComposer
 			from agent_tools.failfast_gate import evaluate_pre_tool_use_test_failfast
-			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, args, cwd=cwd)
+			eff_args = ShellCallNormalizer.normalize_args(name, PreToolDecisionComposer.effective_args(args, decision))
+			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast('run_command', eff_args, cwd=cwd)
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 			if ff_err or ff_overwrite:
 				from Df.Harness.Aspect.StageAdapter import StageAdapter
 				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 				if not GateEnforcementPolicy.allows_hook_gate('test_failfast', StageAdapter.resolve_policy_for_pre_tool(payload), surface='shell'):
-					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
+					cmd_key = ShellCallNormalizer.primary_cmd_key(args)
+					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else PreToolDecisionComposer.merge_allow(decision, {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}, cmd_key=cmd_key)
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`RulesServerGate.__run_pipeline()`

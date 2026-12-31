@@ -252,7 +252,7 @@ class IssueFirstPreToolReceipt:
 		return IssueFirstReceiptReconciler.load_and_apply(events, root, turn, scope)
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_issue_first_receipt()`
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_issue_first_receipt()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_issue_first_receipt()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__flush_issue_first_receipt()`
 	# @used-by tests/101–120/109.py::T109::t10
 	# @used-by tests/101–120/109.py::T109::t5

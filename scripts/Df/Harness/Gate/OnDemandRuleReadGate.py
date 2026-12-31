@@ -269,7 +269,7 @@ class OnDemandRuleReadGate:
 		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
 		return RuleReadWindowStore(turns_dir, turn_key).has_read(rule_id, watermark=watermark)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_read_digest()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_read_digest()`
 	# @used-by tests/41–60/55.py::T55::t10
 	# @used-by tests/41–60/55.py::T55::t2
 	# @used-by tests/41–60/55.py::T55::t3

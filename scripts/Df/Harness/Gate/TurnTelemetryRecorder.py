@@ -5,14 +5,21 @@ from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
+# 2026-12-31
+# "Normalize cross-platform shell PreToolUse composition pipeline":
+# https://github.com/dmitry-ai/harness/issues/1491
+from Df.Harness.Command.ShellCallNormalizer import ShellCallNormalizer
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 from Df.Harness.Gate.RecoveryExemptionPolicy import RecoveryExemptionPolicy
 from Df.Harness.Gate.TurnBudgetCounter import TurnBudgetCounter
 import json
 class TurnTelemetryRecorder:
-	STEP_TOOLS = frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'})
-	WRITE_TOOLS = frozenset({'edit_file', 'run_command', 'write_file'})
+	# 2026-12-31
+	# "Normalize cross-platform shell PreToolUse composition pipeline":
+	# https://github.com/dmitry-ai/harness/issues/1491
+	STEP_TOOLS = frozenset({'edit_file', 'invoke_subagent', 'write_file'}) | ShellCallNormalizer.SHELL_TOOLS
+	WRITE_TOOLS = frozenset({'edit_file', 'write_file'}) | ShellCallNormalizer.SHELL_TOOLS
 	# @used-by :meth:`TurnTelemetryRecorder.__collect_write_targets()`
 	# @used-by :meth:`TurnTelemetryRecorder.__shell_write_targets()`
 	@staticmethod
@@ -56,8 +63,11 @@ class TurnTelemetryRecorder:
 			raw = str(args.get('Path') or args.get('path') or args.get('TargetFile') or '').strip()
 			content = args.get('Content') if isinstance(args.get('Content'), str) else None
 			cands = [(TurnTelemetryRecorder.__abs_target_path(raw, cwd), content)] if raw else []
-		elif 'run_command' == name:
-			cmd = str(args.get('CommandLine') or args.get('command') or '').strip()
+		elif ShellCallNormalizer.is_shell_tool(name):
+			# 2026-12-31
+			# "Normalize cross-platform shell PreToolUse composition pipeline":
+			# https://github.com/dmitry-ai/harness/issues/1491
+			cmd = ShellCallNormalizer.extract_command(args).strip()
 			cands = TurnTelemetryRecorder.__shell_write_targets(cmd, cwd) if cmd else []
 		else:
 			cands = []
@@ -135,10 +145,16 @@ class TurnTelemetryRecorder:
 		from Df.Harness.Tdd.CommandInspector import CommandInspector
 		return [(TurnTelemetryRecorder.__abs_target_path(s, cwd), None) for s in (str(t).strip() for t in CommandInspector.shell_write_targets(cmd)) if s]
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_telemetry()`
+	# @used-by tests/201–220/209.py::T209::t5
 	@classmethod
 	def record_allowed_step_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
-		if name in cls.STEP_TOOLS and isinstance(payload, Mapping) and payload and (not RecoveryExemptionPolicy.is_recovery_exempt(name, dict(args or {}))):
+		# 2026-12-31
+		# "Normalize cross-platform shell PreToolUse composition pipeline":
+		# https://github.com/dmitry-ai/harness/issues/1491
+		eff_name = ShellCallNormalizer.canonical_tool_name(name)
+		eff_args = ShellCallNormalizer.normalize_args(name, args)
+		if name in cls.STEP_TOOLS and isinstance(payload, Mapping) and payload and (not RecoveryExemptionPolicy.is_recovery_exempt(eff_name, eff_args)):
 			binding = ActiveTurnPointer.resolve_turn_context(payload, backend_override=backend_override, settings_fn=settings_fn)
 			if None is not binding:
 				ctr = TurnBudgetCounter(binding['canon_root'], binding['turns_dir'], binding['turn_key'], binding['session_id'], transcript_path=binding['log_file'], turn_id=binding['turn_id'])
@@ -152,6 +168,7 @@ class TurnTelemetryRecorder:
 		cls.record_allowed_write_telemetry(name, args, payload, backend_override=backend_override, settings_fn=settings_fn)
 		return step_info
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_telemetry()`
+	# @used-by tests/201–220/209.py::T209::t5
 	@classmethod
 	def record_allowed_write_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> None:
 		if name in cls.WRITE_TOOLS and isinstance(payload, Mapping) and payload:

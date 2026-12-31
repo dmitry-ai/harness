@@ -158,7 +158,7 @@ class CompactionHashVerifier:
 		cov = receipt.get('covered_checkpoint_step') if isinstance(receipt, Mapping) else None
 		return isinstance(receipt, Mapping) and (None is last_cp or (isinstance(cov, int) and cov >= last_cp))
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_read_digest()`
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_read_digest()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_read_digest()`
 	@classmethod
 	def record_pre_read_digest(cls, target_path: str | Path, payload: Mapping[str, Any] | None=None) -> bool:
 		r = False

@@ -274,7 +274,7 @@ class WriteClassificationReceipt:
 	# "Reduce WriteClassificationReceipt signatures to four total parameters":
 	# https://github.com/dmitry-ai/harness/issues/1204
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_write_classification()`
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_write_classification()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_write_classification()`
 	# @used-by tests/1–20/19.py::T19::t15
 	@staticmethod
 	def record_allowed_write(name: str, args: Mapping[str, Any], payload: Mapping[str, Any], decision: Mapping[str, Any]) -> dict[str, Any] | None:

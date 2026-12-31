@@ -259,7 +259,7 @@ class GateEnforcementPolicy:
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_lease_deferral()`
 	# @used-by tests/1–20/2.py::T2::t6
 	@staticmethod
 	def can_defer_pre_tool_violation(mod_key: str | None, reason: str | None='', *, tool_name: str | None=None) -> bool:
@@ -354,7 +354,7 @@ class GateEnforcementPolicy:
 		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 		# https://github.com/dmitry-ai/harness/issues/1304
 		GateEnforcementPolicy.__lite_store().record_deferred_gates(turns_dir, conversation_id, turn_key, gate_ids)
-	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_lease_deferral()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__resolve_violation_decision()`
 	@classmethod
 	def resolve_pre_tool_lease(cls, payload: dict[str, Any] | None, *, allow_prepared: bool=True, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str, dict[str, Any]] | None:
