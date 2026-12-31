@@ -187,6 +187,29 @@ class T227(unittest.TestCase):
 			with self.assertRaisesRegex(RuntimeError, 'must match composer.json'):
 				GitHubReleaseService(gh_runner=lambda *_a, **_k: None).with_options(create_tag=True, publisher=fake_pub).create(repo_root=mod, tag='11.7.6', project_root=self._TMP)
 	# 2026-12-31
+	# "Scope Packagist parity to public packages with non-blocking CDN warnings":
+	# https://github.com/dmitry-ai/harness/issues/1564
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		from Df.Apps.Magento.ModuleRelease.PackagistParitySpecification import PackagistParitySpecification
+		a, b = ('a' * 40, 'b' * 40)
+		priv = self._mk_mod('t9_priv', 'ngp/core', '0.2.2', origin='https://github.com/national-glass-partitions/core.git')
+		pub = self._mk_mod('t9_pub', 'mage2pro/core', '11.7.5')
+		fake_priv = self._git_map({'for-each-ref': f'{b}\t\t0.2.2\n', 'merge-base': '', 'rev-list': f'{b}\n{a}\n', 'rev-parse': b, 'status': ''})
+		fake_pub = self._git_map({'for-each-ref': f'{b}\t\t11.7.5\n{a}\t\t11.7.4\n', 'merge-base': '', 'rev-list': f'{b}\n{a}\n', 'rev-parse': b, 'status': ''})
+		calls: list[str] = []
+		opts = {'check_github_release': False}
+		with patch('subprocess.run', side_effect=fake_priv):
+			r_priv = ModuleReleaseSpecification(packagist_lookup_fn=lambda p: (calls.append(p), {'0.2.2': a})[1], remote_tags_fn=lambda _r: {'0.2.2': b}).evaluate_repo(priv, offline=False, policy_opts=opts)
+		with patch('subprocess.run', side_effect=fake_pub):
+			r_cdn = ModuleReleaseSpecification(packagist_lookup_fn=lambda _p: (_ for _ in ()).throw(RuntimeError('Packagist p2 lookup failed: HTTP 503')), remote_tags_fn=lambda _r: {'11.7.4': a, '11.7.5': b}).evaluate_repo(pub, offline=False, policy_opts=opts)
+			t_cdn = ModuleReleaseSpecification(packagist_lookup_fn=lambda _p: (_ for _ in ()).throw(RuntimeError('Packagist p2 lookup failed: HTTP 503')), remote_tags_fn=lambda _r: {'11.7.4': a, '11.7.5': b}, release_lookup_fn=lambda _s, _t: {'body': '', 'draft': False, 'name': '', 'prerelease': False, 'tag_name': '11.7.5'}).evaluate_target(pub, offline=False)
+		self.assertEqual(([], True, None, []), (calls, r_priv['released'], r_priv['packagist_verified'], r_priv['warnings']))
+		self.assertTrue(r_cdn['released'] and None is r_cdn['packagist_verified'] and any(('HTTP 503' in w for w in r_cdn['warnings'])))
+		self.assertTrue(t_cdn['valid'] and any(('HTTP 503' in w for w in t_cdn['warnings'])))
+		entries = [{'source': {'reference': a, 'url': 'https://github.com/other/core.git'}, 'version': '11.7.5'}, {'source': {'reference': b, 'url': 'git@github.com:mage2pro/core.git'}, 'version': '11.7.4'}]
+		self.assertEqual({'11.7.4': b}, PackagistParitySpecification.expand_p2_versions(entries, origin_url='https://github.com/mage2pro/core.git'))
+	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`T227.t5()`
@@ -217,6 +240,7 @@ class T227(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1547
 	# @used-by :meth:`T227.t3()`
 	# @used-by :meth:`T227.t8()`
+	# @used-by :meth:`T227.t9()`
 	@staticmethod
 	def _git_map(out_map: dict[str, str | tuple[str, int]]):
 		# 2026-12-31
@@ -237,6 +261,7 @@ class T227(unittest.TestCase):
 	# @used-by :meth:`T227.t5()`
 	# @used-by :meth:`T227.t6()`
 	# @used-by :meth:`T227.t8()`
+	# @used-by :meth:`T227.t9()`
 	@classmethod
 	def _mk_mod(cls, name: str, pkg: str, ver: str, *, origin: str='https://github.com/mage2pro/core.git') -> Path:
 		mod = cls._TMP / name

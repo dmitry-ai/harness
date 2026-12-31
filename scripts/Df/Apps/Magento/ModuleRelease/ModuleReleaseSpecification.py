@@ -36,6 +36,7 @@ class ModuleReleaseSpecification:
 	# @used-by tests/1–20/12.py::T12::t7
 	# @used-by tests/221–240/227.py::T227::t3
 	# @used-by tests/221–240/227.py::T227::t8
+	# @used-by tests/221–240/227.py::T227::t9
 	def __init__(self, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None, remote_tags_fn: Callable[[Path], dict[str, str]] | None=None, packagist_lookup_fn: Callable[[str], dict[str, str] | None] | None=None) -> None:
 		self.__instance_release_lookup = release_lookup_fn
 		self.__remote_tags_fn = remote_tags_fn
@@ -88,6 +89,7 @@ class ModuleReleaseSpecification:
 	# @used-by tests/1–20/12.py::T12::t7
 	# @used-by tests/221–240/227.py::T227::t3
 	# @used-by tests/221–240/227.py::T227::t8
+	# @used-by tests/221–240/227.py::T227::t9
 	def evaluate_repo(self, repo: Path, *, offline: bool=False, check_version_digits: bool | None=None, policy_opts: dict[str, Any] | None=None) -> dict[str, Any]:
 		resolved, errors, warnings, opts = (Path(repo).resolve(), [], [], {'offline': offline, **dict(policy_opts or {})})
 		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
@@ -95,7 +97,10 @@ class ModuleReleaseSpecification:
 		# 2026-12-31
 		# "Add transactional verify-before-tag release publishing and Packagist parity":
 		# https://github.com/dmitry-ai/harness/issues/1547
-		pkg_ctx = PackagistParitySpecification.fetch_if_applicable(pkg_name, git_st['rem_cfg'], (offline, bool(opts.get('check_packagist', not offline)), self.__packagist_lookup_fn), errors)
+		# 2026-12-31
+		# "Scope Packagist parity to public packages with non-blocking CDN warnings":
+		# https://github.com/dmitry-ai/harness/issues/1564
+		pkg_ctx = PackagistParitySpecification.fetch_if_applicable(pkg_name, git_st['rem_cfg'], (offline, bool(opts.get('check_packagist', not offline)), self.__packagist_lookup_fn), (errors, warnings))
 		prev_tag, bumped, pkg_ver = PackagistParitySpecification.evaluate_bump_and_parity((resolved, pkg_name, version, parsed), git_st, pkg_ctx, errors)
 		slug = EvidenceWorkspace.origin_repo_slug(resolved)
 		lookup_fn = self.__instance_release_lookup if None is not self.__instance_release_lookup else type(self).__release_lookup_fn
@@ -105,12 +110,16 @@ class ModuleReleaseSpecification:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
 	# @used-by tests/1–20/12.py::T12::t10
+	# @used-by tests/221–240/227.py::T227::t9
 	def evaluate_target(self, target: Path, *, module_filters: Sequence[str]=(), offline: bool=False) -> dict[str, Any]:
 		t_res = Path(target).resolve()
 		modules = self.discover_modules(t_res, module_filters=module_filters)
 		results = [self.evaluate_repo(m, offline=offline) for m in modules]
 		errors = [f"[{r['name'] or r['repo']}] {e}" for r in results for e in r['errors']]
-		warnings: list[str] = []
+		# 2026-12-31
+		# "Scope Packagist parity to public packages with non-blocking CDN warnings":
+		# https://github.com/dmitry-ai/harness/issues/1564
+		warnings = [f"[{r['name'] or r['repo']}] {w}" for r in results for w in r['warnings']]
 		if module_filters and (not modules):
 			errors.append(f'No Git-tracked Composer magento2-module repositories matched filters {list(module_filters)} under {t_res}')
 		elif not modules:
