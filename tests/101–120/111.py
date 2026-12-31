@@ -116,6 +116,33 @@ class T111(unittest.TestCase):
 		self.assertEqual('timeout_deny', mk('run_command', {'CommandLine': 'git status'}, {'role': 'arch-auditor'}))
 		self.assertEqual('timeout_analytical_allow', mk('write_file', {'Content': 'ok', 'Path': 'ꘖ/data/scratch/rel.txt'}))
 		self.assertIn(runtime_watchdog_templates.WATCHDOG_ROUTING, runtime_launcher_templates.RUNNER_COMMON)
+	# 2026-12-31
+	# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+	# https://github.com/dmitry-ai/harness/issues/1546
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		import check_post_tool_delta
+		from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+		cid, _, t_dir, _ = self._seed_ana('pt_t13', 'freestyle', handoff=False)
+		cid_em, _, em_dir, _ = self._seed_ana('pt_t13_em', 'emergency', handoff=False)
+		cid_st, _, st_dir, _ = self._seed_ana('pt_t13_st', 'strict', handoff=False)
+		(t_dir / f'ꘖ/data/turns/{cid}-freestyle.json').write_text(json.dumps({'conversation_id': cid, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+		(em_dir / f'ꘖ/data/turns/{cid_em}-emergency.json').write_text(json.dumps({'conversation_id': cid_em, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+		loaded, real_imp, tc = ([], __import__, {'args': {'CommandLine': 'git status'}, 'id': 'tc-13', 'name': 'run_command'})
+		# @used-by :meth:`T111.t13()`
+		def _spy(name, *a, **k):
+			if name.startswith(('Df', 'agent_tools')):
+				loaded.append(name)
+			return real_imp(name, *a, **k)
+		ex_pays = ({'role': 'arch-auditor', 'stepIdx': 2, 'toolCall': tc}, {'conversationId': cid, 'cwd': str(t_dir), 'stepIdx': 2, 'toolCall': tc}, {'conversationId': cid_em, 'cwd': str(em_dir), 'stepIdx': 2, 'toolCall': tc})
+		with mock.patch('builtins.__import__', side_effect=_spy), mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': '', 'HARNESS_PATHS_FILE': ''}, clear=False):
+			for pay in ex_pays:
+				self.assertEqual({}, check_post_tool_delta.evaluate_post_tool_payload(pay))
+		self.assertEqual([], loaded)
+		self.assertTrue(all((FreestyleReadOnlyGuard.is_fast_path_payload(p) for p in ex_pays)))
+		self.assertTrue(check_post_tool_delta._should_dispatch({'conversationId': cid_st, 'cwd': str(st_dir), 'stepIdx': 2, 'toolCall': tc}))
+		self.assertTrue(check_post_tool_delta._should_dispatch({'cwd': str(t_dir), 'sessionID': cid, 'stepIdx': 2, 'toolCall': tc}))
+		self.assertTrue(check_post_tool_delta._should_dispatch({'stepIdx': 2, 'toolCall': {'args': {}, 'id': 'tc-empty', 'name': 'run_command'}}))
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
 	# https://github.com/dmitry-ai/harness/issues/1162
@@ -249,6 +276,7 @@ class T111(unittest.TestCase):
 	# @used-by :meth:`T111._seed_t11_fixture()`
 	# @used-by :meth:`T111.t10()`
 	# @used-by :meth:`T111.t12()`
+	# @used-by :meth:`T111.t13()`
 	@classmethod
 	def _seed_ana(cls, name: str, mode: str, *, handoff: bool, role: str='primary') -> tuple[str, Path, Path, Path]:
 		base = cls._TMP_ROOT / name

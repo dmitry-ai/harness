@@ -423,6 +423,7 @@ class FreestyleReadOnlyGuard:
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`Df.Harness.Hook.PostToolDeltaHook.PostToolDeltaHook.evaluate()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by tests/101–120/111.py::T111::t13
 	# @used-by tests/161–180/175.py::T175::t1
 	# @used-by tests/161–180/175.py::T175::t2
 	@classmethod

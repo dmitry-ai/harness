@@ -1,8 +1,16 @@
 # 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 import json
+import os
 import sys
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+_FAST_EXEMPT_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'freestyle-oracle', 'strategist', 'upwork-aa'})
+_NON_PRIMARY_ROLES = _FAST_EXEMPT_ROLES | frozenset({'child'})
+_OVERLAY_RELS = ('.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json')
 # 2026-12-31
 # "Widen Antigravity shell hook matchers with legacy parity":
 # https://github.com/dmitry-ai/harness/issues/1493
@@ -15,21 +23,112 @@ def _ensure_scripts_on_path() -> None:
 	scripts_dir = str(Path(__file__).resolve().parent)
 	if scripts_dir not in sys.path:
 		sys.path.insert(0, scripts_dir)
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_fast_turns_dir()`
+# @used-by :func:`_read_json_dict()`
+def _fast_is_link(p: Path) -> bool:
+	return p.is_symlink() or (hasattr(p, 'is_junction') and p.is_junction())
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_fast_turns_dir()`
+def _fast_path_from_raw(raw: str) -> Path | None:
+	try:
+		if raw.lower().startswith('file://'):
+			p_str = unquote(urlparse(raw).path)
+			if 3 <= len(p_str) and '/' == p_str[0] and ':' == p_str[2]:
+				p_str = p_str[1:]
+			r: Path | None = Path(p_str).resolve()
+		else:
+			r = Path(raw).resolve()
+	except (OSError, ValueError):
+		r = None
+	return r
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_is_fast_path_exempt()`
+# @used-by :func:`_ptr_exempt()`
+def _fast_turns_dir(raw_root: str) -> Path | None:
+	r: Path | None = None
+	if raw_root and (not os.environ.get('HARNESS_PATHS_FILE', '').strip()) and (not os.environ.get('HARNESS_EXECUTION_RECEIPTS_DIR', '').strip()) and None is not (root := _fast_path_from_raw(raw_root)):
+		t_dir = root / 'ꘖ/data/turns'
+		dual = (root / '_/ꘖ').exists() or (root / '_/ꙮ').exists() or ((root / '_').is_dir() and (root / 'code').is_dir())
+		has_ov = any(((root / rel).exists() or _fast_is_link(root / rel) for rel in _OVERLAY_RELS))
+		if t_dir.is_dir() and (not dual) and (not has_ov) and (not any((_fast_is_link(seg) for seg in (root / 'ꘖ', root / 'ꘖ/data', t_dir)))):
+			r = t_dir
+	return r
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_ptr_exempt()`
+def _is_active_override(t_dir: Path, cid_low: str, safe_cid: str) -> bool:
+	return any((isinstance((doc := _read_json_dict(t_dir / f'{safe_cid}-{kind}.json')), dict) and 1 == doc.get('schema_version') and str(doc.get('conversation_id') or '').strip().lower() == cid_low and 'active' == doc.get('status') for kind in ('emergency', 'freestyle')))
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_should_dispatch()`
+def _is_fast_path_exempt(payload: dict) -> bool:
+	r = any((str(payload.get(k) or '').strip().lower() in _FAST_EXEMPT_ROLES for k in ('agent', 'agent_name', 'role')))
+	if not r:
+		cid = next((s for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id') if (s := str(payload.get(k) or '').strip())), '')
+		ws = payload.get('workspacePaths')
+		raw_root = str(payload.get('cwd') or '').strip() or (ws[0].strip() if isinstance(ws, list) and 1 == len(ws) and isinstance(ws[0], str) else '')
+		cid_low = cid.lower()
+		safe_cid = ''.join((ch if ch.isalnum() or ch in '_.-' else '_' for ch in cid_low)).strip('_')
+		if safe_cid and safe_cid not in ('.', '..') and None is not (t_dir := _fast_turns_dir(raw_root)):
+			r = _ptr_exempt(t_dir, cid_low, safe_cid)
+	return r
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_is_fast_path_exempt()`
+def _ptr_exempt(t_dir: Path, cid_low: str, safe_cid: str) -> bool:
+	r = False
+	ptr = _read_json_dict(t_dir / f'{safe_cid}-active-context.json')
+	if isinstance(ptr, dict):
+		if any((str(ptr.get(k) or '').strip().lower() in _FAST_EXEMPT_ROLES for k in ('agent', 'agent_name', 'role'))):
+			r = True
+		elif 'primary' == str(ptr.get('role') or '').strip().lower() and (not str(ptr.get('parent_cid') or '').strip()) and str(ptr.get('agent') or '').strip().lower() not in _NON_PRIMARY_ROLES:
+			ho_dir = _fast_turns_dir(str(ptr.get('handoff_target_root') or '').strip())
+			r = _is_active_override(t_dir, cid_low, safe_cid) or (None is not ho_dir and _is_active_override(ho_dir, cid_low, safe_cid))
+	return r
+# 2026-12-31
+# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+# https://github.com/dmitry-ai/harness/issues/1546
+# @used-by :func:`_is_active_override()`
+# @used-by :func:`_ptr_exempt()`
+def _read_json_dict(path: Path) -> dict | None:
+	r: dict | None = None
+	if path.is_file() and (not _fast_is_link(path)):
+		try:
+			parsed = json.loads(path.read_bytes().decode('utf-8'))
+			r = parsed if isinstance(parsed, dict) else None
+		except (OSError, UnicodeDecodeError, ValueError):
+			r = None
+	return r
 # 2026-12-28
 # "Wire Antigravity PostToolUse Git-delta hook producer":
 # https://github.com/dmitry-ai/harness/issues/1162
 # @used-by :func:`evaluate_post_tool_payload()`
+# @used-by tests/101–120/111.py::T111::t13
 # @used-by tests/101–120/111.py::T111::t4
 def _should_dispatch(payload: object) -> bool:
 	r = False
 	if isinstance(payload, dict) and isinstance(tc := payload.get('toolCall'), dict) and str(tc.get('name') or '').strip() in _SHELL_TOOLS:
 		tcid = str(tc.get('id') or '').strip()
-		r = bool(tcid) or int is type(payload.get('stepIdx'))
+		# 2026-12-31
+		# "Short-circuit read-only shell commands in PostToolDelta and PreTool snapshots":
+		# https://github.com/dmitry-ai/harness/issues/1546
+		r = (bool(tcid) or int is type(payload.get('stepIdx'))) and (not _is_fast_path_exempt(payload))
 	return r
 # 2026-12-28
 # "Wire Antigravity PostToolUse Git-delta hook producer":
 # https://github.com/dmitry-ai/harness/issues/1162
 # @used-by :func:`main()`
+# @used-by tests/101–120/111.py::T111::t13
 # @used-by tests/101–120/111.py::T111::t4
 def evaluate_post_tool_payload(payload: object) -> dict:
 	if _should_dispatch(payload):
