@@ -2,12 +2,15 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Journal.IdleProbeCache import IdleProbeCache
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
-from Df.Harness.lib.journal_integrity_ops import dfh_sync_begin_turn_state
+from Df.Harness.lib.journal_integrity_ops import dfh_acknowledged_sequence_gaps, dfh_check_project_journal_problems, dfh_sync_begin_turn_state, dfh_validate_finalize_journal
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations, dfh_reserve_turn_steps, dfh_reserve_turn_steps_with_prior
+from Df.Harness.lib.journal_sync_ops import dfh_reconcile_foreign_open_reservations
+from types import SimpleNamespace
 import atexit
 import importlib
 import json
@@ -15,7 +18,7 @@ import os
 import tempfile
 import time
 import unittest
-for _mod in ('Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Journal.JournalBaselineSpecification', 'Df.Harness.lib.journal_records', 'Df.Harness.lib.path_resolve'):
+for _mod in ('Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Git.GlobalIgnoreSyncer', 'Df.Harness.Journal.IntegrityAuditor', 'Df.Harness.Journal.JournalBaselineSpecification', 'Df.Harness.Journal.PendingIndex', 'Df.Harness.lib.journal_records', 'Df.Harness.lib.path_resolve'):
 	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 _TD = tempfile.TemporaryDirectory()
@@ -44,10 +47,12 @@ class T236(unittest.TestCase):
 		lv = {'44444444-4444-4444-4444-444444444444': LivenessProbe.STATE_MISSING_OR_KILLED}
 		with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lambda _s, c: lv.get(c, LivenessProbe.STATE_IDLE_NO_COMPLETED)):
 			pruned = LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=lambda _r: tdir, read_fn=T236._read_json, candidate_skips=skips)
-		self.assertEqual(['k_kl', 'k_oi'], pruned)
-		self.assertEqual(['k_fi', 'k_fp'], sorted(dfh_iter_turn_reservations(jdir)))
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		self.assertEqual(['k_kl'], pruned)
+		self.assertEqual(['k_fi', 'k_fp', 'k_oi'], sorted(dfh_iter_turn_reservations(jdir)))
 		self.assertEqual('open', T236._read_json(tdir / 'k_fi.json')['status'])
-		self.assertEqual({'33333333-3333-3333-3333-333333333333-0': 655}, T236._read_json(tdir / 'k_oi.json').get('reserved_step_map'))
+		self.assertEqual('open', T236._read_json(tdir / 'k_oi.json')['status'])
 		self.assertEqual({'44444444-4444-4444-4444-444444444444-0': 650}, T236._read_json(tdir / 'k_kl.json').get('reserved_step_map'))
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
@@ -92,11 +97,15 @@ class T236(unittest.TestCase):
 		cid = '71946c54-0f19-49be-a763-722805f9d344'
 		T236._write_turn(tdir, 'k_san', {'cid': cid, 'jdir': jdir, 'steps': [659], 'updated_at': '2026-12-20T00:00:00+00:00'})
 		T236._write_res(jdir, {'k_san': (cid, 659)})
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
 		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_NO_COMPLETED):
-			rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
+			keep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
+			rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run(prune_idle=True)
+		self.assertEqual([], keep['abandoned_turns'])
 		self.assertEqual(['k_san'], rep['abandoned_turns'])
 		doc = T236._read_json(tdir / 'k_san.json')
-		self.assertEqual('abandoned', doc['status'])
+		self.assertEqual(('abandoned', 'turn_sanitize_pruned_idle'), (doc['status'], doc['abandoned_reason']))
 		self.assertNotIn('reserved_journal_steps', doc)
 		self.assertEqual({f'{cid}-0': 659}, doc.get('reserved_step_map'))
 		T236._write_pair(jdir, 661)
@@ -125,25 +134,168 @@ class T236(unittest.TestCase):
 	# @used-by pytest
 	def t6(self) -> None:
 		root, tdir, jdir = T236._seed_ws('t6')
-		T236._write_pair(jdir, 661)
-		cid_l, cid_s = ('77777777-7777-7777-7777-777777777777', '88888888-8888-8888-8888-888888888888')
-		for tk, cid, st_num in (('k_leg', cid_l, 657), ('k_san_leg', cid_s, 656)):
-			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'journal': str(jdir), 'key': tk, 'platform': 'antigravity', 'requests': [{'id': f'{cid}-0'}], 'status': 'open', 'updated_at': '2020-01-01T00:00:00+00:00'}), encoding='utf-8')
-		T236._write_res(jdir, {'k_leg': (cid_l, 657), 'k_san_leg': (cid_s, 656)})
+		cid_l = '77777777-7777-7777-7777-777777777777'
+		(tdir / 'k_leg.json').write_text(json.dumps({'conversation_id': cid_l, 'journal': str(jdir), 'key': 'k_leg', 'platform': 'antigravity', 'requests': [{'id': f'{cid_l}-0'}], 'status': 'open', 'updated_at': '2020-01-01T00:00:00+00:00'}), encoding='utf-8')
+		T236._write_res(jdir, {'k_leg': (cid_l, 657)})
 		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
 			LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=lambda _r: tdir, read_fn=T236._read_json, candidate_skips={'k_leg': LivenessProbe.STATE_MISSING_OR_KILLED})
-			TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
 		self.assertEqual({f'{cid_l}-0': 657}, T236._read_json(tdir / 'k_leg.json').get('reserved_step_map'))
-		self.assertEqual({f'{cid_s}-0': 656}, T236._read_json(tdir / 'k_san_leg.json').get('reserved_step_map'))
+		T236._write_pair(jdir, 661)
 		self.assertEqual([657], ReservationPreservationPolicy.reserve_for_state_path(jdir, 'k_leg', tdir / 'k_leg.json', {'cid': cid_l, 'req_ids': [f'{cid_l}-0']}))
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t7')
+		T236._write_pair(jdir, 659)
+		cid_a, cid_b = ('aaaaaaaa-1111-1111-1111-111111111111', 'bbbbbbbb-2222-2222-2222-222222222222')
+		T236._write_turn(tdir, 'k_a', {'cid': cid_a, 'jdir': jdir, 'steps': [660], 'updated_at': '2020-01-01T00:00:00+00:00'}, time.time() - 900000.0)
+		T236._write_res(jdir, {'k_a': (cid_a, 660)})
+		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_NO_COMPLETED):
+			self.assertEqual([], LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=lambda _r: tdir, read_fn=T236._read_json, candidate_skips={'k_a': LivenessProbe.STATE_IDLE_NO_COMPLETED}))
+		self.assertEqual([661], dfh_reserve_turn_steps(jdir, 'k_b', cid_b, [f'{cid_b}-0']))
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t8')
+		for st in (1, 3):
+			(jdir / f'≻/1–20').mkdir(parents=True, exist_ok=True)
+			(jdir / f'≺/1–20').mkdir(parents=True, exist_ok=True)
+			(jdir / f'≻/1–20/{st}.md').write_text('req', encoding='utf-8')
+			(jdir / f'≺/1–20/{st}.md').write_text('res', encoding='utf-8')
+		cid_a, cid_b = ('dddddddd-1111-1111-1111-111111111111', 'eeeeeeee-2222-2222-2222-222222222222')
+		T236._write_turn(tdir, 'k_int', {'cid': cid_a, 'jdir': jdir, 'steps': [2], 'updated_at': '2020-01-01T00:00:00+00:00'})
+		T236._write_res(jdir, {'k_int': (cid_a, 2)})
+		pp = SimpleNamespace(journal_dir=jdir, rel_to_root=lambda p: Path(p).as_posix(), root=root)
+		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_NO_COMPLETED):
+			self.assertEqual([], dfh_check_project_journal_problems(pp))
+			self.assertEqual({1, 3}, dfh_validate_finalize_journal(root, jdir, {'requests': [{'native_conversation_id': cid_b}]}))
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t9')
+		be = root / 'codex_home'
+		(be / 'sessions').mkdir(parents=True)
+		c_live, c_dead = ('11111111-aaaa-4aaa-8aaa-111111111111', '22222222-bbbb-4bbb-8bbb-222222222222')
+		(be / 'sessions' / f'rollout-2026-{c_live}.jsonl').write_text('{}\n', encoding='utf-8')
+		for tk, cid, st in (('k_cx_live', c_live, 2), ('k_cx_dead', c_dead, 4)):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'journal': str(jdir), 'key': tk, 'native_backend': str(be), 'platform': 'codex', 'requests': [{'id': f'codex:{cid}:0'}], 'reserved_journal_steps': [st], 'status': 'open', 'updated_at': '2020-01-01T00:00:00+00:00'}), encoding='utf-8')
+		rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
+		self.assertEqual(['k_cx_dead'], rep['abandoned_turns'])
+		self.assertEqual('open', T236._read_json(tdir / 'k_cx_live.json')['status'])
+		self.assertTrue(ReservationPreservationPolicy.is_codex_session_alive({'native_backend': str(be)}, c_live))
+		self.assertFalse(ReservationPreservationPolicy.is_codex_session_alive({'native_backend': str(be)}, c_dead))
+		self.assertEqual('active_parallel_reservation', ReservationPreservationPolicy.parallel_classification({'native_backend': str(be), 'platform': 'codex', 'status': 'open'}, c_live, lambda _s, _c: ''))
+		self.assertIsNone(ReservationPreservationPolicy.parallel_classification({'native_backend': str(be), 'platform': 'codex', 'status': 'open'}, c_dead, lambda _s, _c: ''))
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t10')
+		p_cid = '33333333-cccc-4ccc-8ccc-333333333333'
+		(tdir / 'k_prep.json').write_text(json.dumps({'conversation_id': p_cid, 'delivery': None, 'journal': str(jdir), 'key': 'k_prep', 'platform': 'antigravity', 'prepared': {'journal_steps': [5]}, 'status': 'prepared', 'updated_at': '2020-01-01T00:00:00+00:00'}), encoding='utf-8')
+		res_map = {f'k_i{i}': (f'{i:08x}-0000-4000-8000-000000000000', 100 + i) for i in range(13)}
+		for i, (tk, (cid, st)) in enumerate(res_map.items()):
+			T236._write_turn(tdir, tk, {'cid': cid, 'jdir': jdir, 'steps': [st], 'updated_at': f'2026-12-31T00:00:{i:02d}+00:00'})
+		T236._write_res(jdir, res_map)
+		calls: list[str] = []
+		with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lambda _s, c: (calls.append(c) or (LivenessProbe.STATE_IDLE_HAS_COMPLETED if p_cid == c else LivenessProbe.STATE_IDLE_NO_COMPLETED))):
+			synced = dfh_reconcile_foreign_open_reservations(root, 'ffffffff-0000-4000-8000-000000000000', journal_directory=jdir, folder_fn=lambda _r: tdir, dir_fn=lambda _r, _j: jdir, read_fn=T236._read_json, sync_fn=lambda _r, c, **_kw: {'turns': [{'turn_key': 'k_prep'}]})
+			first_n = len(calls)
+			dfh_reconcile_foreign_open_reservations(root, 'ffffffff-0000-4000-8000-000000000000', journal_directory=jdir, folder_fn=lambda _r: tdir, dir_fn=lambda _r, _j: jdir, read_fn=T236._read_json, sync_fn=lambda _r, c, **_kw: {'turns': [{'turn_key': 'k_prep'}]})
+		self.assertEqual([p_cid], [x['conversation_id'] for x in synced])
+		self.assertLessEqual(first_n, 12)
+		self.assertLess(len(calls) - first_n, 10)
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t11(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t11')
+		cid_s = '88888888-8888-8888-8888-888888888888'
+		(tdir / 'k_san_leg.json').write_text(json.dumps({'conversation_id': cid_s, 'journal': str(jdir), 'key': 'k_san_leg', 'platform': 'antigravity', 'requests': [{'id': f'{cid_s}-0'}], 'status': 'open', 'updated_at': '2020-01-01T00:00:00+00:00'}), encoding='utf-8')
+		T236._write_res(jdir, {'k_san_leg': (cid_s, 656)})
+		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED), patch('Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.untrack_ignored_ephemeral', return_value=[]):
+			TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
+		self.assertEqual({f'{cid_s}-0': 656}, T236._read_json(tdir / 'k_san_leg.json').get('reserved_step_map'))
+		T236._write_pair(jdir, 661)
 		self.assertEqual([656], ReservationPreservationPolicy.reserve_for_state_path(jdir, 'k_san_leg', tdir / 'k_san_leg.json', {'cid': cid_s, 'req_ids': [f'{cid_s}-0']}))
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t12(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t12')
+		T236._write_pair(jdir, 659)
+		cid_b = 'bbbbbbbb-2222-2222-2222-222222222222'
+		T236._write_turn(tdir, 'k_b', {'cid': cid_b, 'jdir': jdir, 'steps': [660], 'updated_at': '2020-01-01T00:00:00+00:00'})
+		T236._write_res(jdir, {'k_b': (cid_b, 660)})
+		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
+			self.assertEqual(['k_b'], LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=lambda _r: tdir, read_fn=T236._read_json, candidate_skips={'k_b': LivenessProbe.STATE_MISSING_OR_KILLED}))
+		self.assertEqual(set(), dfh_acknowledged_sequence_gaps(jdir))
+		self.assertEqual([660], dfh_reserve_turn_steps(jdir, 'k_c', 'cccccccc-3333-3333-3333-333333333333', ['c-0']))
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t13(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t13')
+		self.assertIsNone(ReservationPreservationPolicy.parallel_classification({'native_reconciliation': {'valid': False}, 'platform': 'antigravity', 'status': 'open'}, 'c-bad', lambda _s, _c: 'running_live'))
+		(jdir / '≻/1–20').mkdir(parents=True, exist_ok=True)
+		(jdir / '≺/1–20').mkdir(parents=True, exist_ok=True)
+		(jdir / '≻/1–20/1.md').write_text('req', encoding='utf-8')
+		(jdir / '≺/1–20/1.md').write_text('res', encoding='utf-8')
+		T236._write_res(jdir, {'k_b': ('bbbbbbbb-0000-4000-8000-000000000000', 3)})
+		self.assertEqual([2], ReservationPreservationPolicy.acknowledge_interior_gaps(jdir, [2], 'deleted below active'))
+		self.assertEqual({2}, dfh_acknowledged_sequence_gaps(jdir))
+		T236._write_turn(tdir, 'k_alive', {'cid': '11111111-0000-4000-8000-000000000000', 'jdir': jdir, 'steps': [5], 'updated_at': '2026-12-31T00:00:00+00:00'})
+		c1 = IdleProbeCache(tdir, 1000.0)
+		c1.record_miss({'conversation_id': '11111111-0000-4000-8000-000000000000', 'reason': LivenessProbe.STATE_IDLE_NO_COMPLETED, 'turn_key': 'k_alive'})
+		c1.flush()
+		self.assertFalse((tdir / IdleProbeCache.CACHE_FILE).exists())
+		self.assertTrue((tdir.parent / 'caches' / IdleProbeCache.CACHE_FILE).is_file())
+		c2 = IdleProbeCache(tdir, 1010.0)
+		c2.record_miss({'reason': LivenessProbe.STATE_MISSING_OR_KILLED, 'turn_key': 'k_alive'})
+		c2.flush()
+		self.assertFalse((tdir.parent / 'caches' / IdleProbeCache.CACHE_FILE).exists())
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t14(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t14')
+		for d in (jdir / '≻/1–20', jdir / '≺/1–20'):
+			d.mkdir(parents=True, exist_ok=True)
+		for st in (1, 3):
+			(jdir / f'≻/1–20/{st}.md').write_text('req', encoding='utf-8')
+			(jdir / f'≺/1–20/{st}.md').write_text('res', encoding='utf-8')
+		cid_a = 'dddddddd-1111-1111-1111-111111111111'
+		T236._write_turn(tdir, 'k_int', {'cid': cid_a, 'jdir': jdir, 'steps': [2], 'updated_at': '2020-01-01T00:00:00+00:00'})
+		T236._write_res(jdir, {'k_int': (cid_a, 2)})
+		pp = SimpleNamespace(journal_dir=jdir, rel_to_root=lambda p: Path(p).as_posix(), root=root)
+		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
+			self.assertEqual(['k_int'], LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=lambda _r: tdir, read_fn=T236._read_json, candidate_skips={'k_int': LivenessProbe.STATE_MISSING_OR_KILLED}))
+		self.assertEqual({2}, dfh_acknowledged_sequence_gaps(jdir))
+		self.assertEqual([], dfh_check_project_journal_problems(pp))
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
 	# @used-by :meth:`T236.t1()`
+	# @used-by :meth:`T236.t10()`
+	# @used-by :meth:`T236.t11()`
+	# @used-by :meth:`T236.t12()`
+	# @used-by :meth:`T236.t14()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t5()`
 	# @used-by :meth:`T236.t6()`
+	# @used-by :meth:`T236.t7()`
+	# @used-by :meth:`T236.t9()`
 	@staticmethod
 	def _read_json(path: Path) -> dict:
 		return json.loads(path.read_text(encoding='utf-8'))
@@ -151,11 +303,19 @@ class T236(unittest.TestCase):
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
 	# @used-by :meth:`T236.t1()`
+	# @used-by :meth:`T236.t10()`
+	# @used-by :meth:`T236.t11()`
+	# @used-by :meth:`T236.t12()`
+	# @used-by :meth:`T236.t13()`
+	# @used-by :meth:`T236.t14()`
 	# @used-by :meth:`T236.t2()`
 	# @used-by :meth:`T236.t3()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t5()`
 	# @used-by :meth:`T236.t6()`
+	# @used-by :meth:`T236.t7()`
+	# @used-by :meth:`T236.t8()`
+	# @used-by :meth:`T236.t9()`
 	@staticmethod
 	def _seed_ws(name: str) -> tuple[Path, Path, Path]:
 		root = _TD_ROOT / name
@@ -166,10 +326,13 @@ class T236(unittest.TestCase):
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
+	# @used-by :meth:`T236.t11()`
+	# @used-by :meth:`T236.t12()`
 	# @used-by :meth:`T236.t2()`
 	# @used-by :meth:`T236.t3()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t6()`
+	# @used-by :meth:`T236.t7()`
 	@staticmethod
 	def _write_pair(jdir: Path, step: int) -> None:
 		bucket = '641–660' if 660 >= step else '661–680'
@@ -179,8 +342,15 @@ class T236(unittest.TestCase):
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
 	# @used-by :meth:`T236.t1()`
+	# @used-by :meth:`T236.t10()`
+	# @used-by :meth:`T236.t11()`
+	# @used-by :meth:`T236.t12()`
+	# @used-by :meth:`T236.t13()`
+	# @used-by :meth:`T236.t14()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t6()`
+	# @used-by :meth:`T236.t7()`
+	# @used-by :meth:`T236.t8()`
 	@staticmethod
 	def _write_res(jdir: Path, items: dict[str, tuple[str, int]]) -> None:
 		sdir = dfh_state_dir(jdir)
@@ -191,8 +361,14 @@ class T236(unittest.TestCase):
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
 	# @used-by :meth:`T236.t1()`
+	# @used-by :meth:`T236.t10()`
+	# @used-by :meth:`T236.t12()`
+	# @used-by :meth:`T236.t13()`
+	# @used-by :meth:`T236.t14()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t5()`
+	# @used-by :meth:`T236.t7()`
+	# @used-by :meth:`T236.t8()`
 	@staticmethod
 	def _write_turn(tdir: Path, tk: str, spec: dict, mtime: float | None=None) -> Path:
 		fp, cid = (tdir / f'{tk}.json', spec['cid'])

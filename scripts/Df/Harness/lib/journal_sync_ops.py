@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from Df.Harness.Journal.IdleProbeCache import IdleProbeCache
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
@@ -15,6 +16,9 @@ import sqlite3
 import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 DEFAULT_FOREIGN_MAX_ENTRIES = 5
+# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+# https://github.com/dmitry-ai/harness/issues/1602
+DEFAULT_FOREIGN_MAX_PROBES = 12
 DEFAULT_FOREIGN_TIME_BUDGET_S = 2.5
 PENDING_INDEX_FILE = 'pending-sync.json'
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
@@ -152,23 +156,26 @@ def _resolve_current_sync_journal(root: Path, key: str, journal_directory: Any, 
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :func:`dfh_reconcile_foreign_open_reservations()`
 def _sync_foreign_batch(root: Path, ordered: list[tuple[str, dict[str, Any]]], cur_low: str, journal_directory: Any, *, folder_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int, time_budget_s: float) -> tuple[list[dict[str, Any]], set[str], list[dict[str, Any]]]:
-	started = time.monotonic()
-	synced: list[dict[str, Any]] = []
-	skipped: list[dict[str, Any]] = []
-	seen_cids: set[str] = set()
-	checked: set[str] = set()
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	started, cache, max_probes = (time.monotonic(), IdleProbeCache(Path(folder_fn(root)), time.time()), max(DEFAULT_FOREIGN_MAX_PROBES, max_entries * 2))
+	synced, skipped, seen_cids, checked, probed = ([], [], set(), set(), 0)
 	for turn_key, entry in ordered:
-		if (0 < max_entries and max_entries <= len(synced)) or (0.0 < time_budget_s and time_budget_s <= time.monotonic() - started):
+		if (0 < max_entries and max_entries <= len(synced)) or max_probes <= probed or (0.0 < time_budget_s and time_budget_s <= time.monotonic() - started):
 			break
 		cid = str(entry.get('conversation_id') or '').strip()
-		if cid and cid.lower() != cur_low and cid.lower() not in seen_cids:
-			checked.add(turn_key)
-			hit, miss = _try_sync_foreign_entry(root, turn_key, entry, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn)
-			if None is not hit:
-				seen_cids.add(cid.lower())
-				synced.append(hit)
-			elif None is not miss:
-				skipped.append(miss)
+		if (not cid) or cid.lower() == cur_low or cid.lower() in seen_cids or cache.is_fresh(turn_key):
+			continue
+		checked.add(turn_key)
+		probed += 1
+		hit, miss = _try_sync_foreign_entry(root, turn_key, entry, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn)
+		cache.apply_outcome(turn_key, hit, miss)
+		if None is not hit:
+			seen_cids.add(cid.lower())
+			synced.append(hit)
+		elif None is not miss:
+			skipped.append(miss)
+	cache.flush()
 	return (synced, checked, skipped)
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :func:`_sync_foreign_batch()`
@@ -274,16 +281,17 @@ def dfh_reconcile_before_begin(root: Path, native: dict[str, Any], turn: dict[st
 	return (cur_rec, foreign)
 # @used-by :func:`dfh_reconcile_before_begin()`
 # @used-by :mod:`agent_tools.journal_sync_all`
+# @used-by tests/221–240/236.py::T236::t10
 def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None, *, journal_directory: Any=None, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int=DEFAULT_FOREIGN_MAX_ENTRIES, time_budget_s: float=DEFAULT_FOREIGN_TIME_BUDGET_S) -> list[dict[str, Any]]:
 	from Df.Harness.Journal.PendingIndex import PendingIndex
 	jdir = dir_fn(root, journal_directory)
 	dfh_prune_terminal_conflict_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn)
 	turns_dir = folder_fn(root)
 	prepared, had_index = PendingIndex(turns_dir, read_fn=read_fn).run()
-	candidates = dict(dfh_iter_turn_reservations(jdir))
-	for k, v in prepared.items():
-		candidates.setdefault(k, v)
-	ordered = dfh_order_candidates_by_recency(turns_dir, candidates)
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	res_only = {k: v for k, v in dfh_iter_turn_reservations(jdir).items() if k not in prepared}
+	ordered = dfh_order_candidates_by_recency(turns_dir, prepared) + dfh_order_candidates_by_recency(turns_dir, res_only)
 	cur_low = str(current_cid or '').strip().lower()
 	synced, checked, skipped = _sync_foreign_batch(root, ordered, cur_low, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn, max_entries=max_entries, time_budget_s=time_budget_s)
 	if skipped:

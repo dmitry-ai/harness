@@ -248,8 +248,10 @@ def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.reserve_with_memory()`
+# @used-by tests/221–240/236.py::T236::t12
 # @used-by tests/221–240/236.py::T236::t2
 # @used-by tests/221–240/236.py::T236::t3
+# @used-by tests/221–240/236.py::T236::t7
 def dfh_reserve_turn_steps(directory: Path, turn_key: str, conversation_id: str, request_ids: list[str]) -> list[int]:
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
@@ -283,6 +285,7 @@ def dfh_reserve_turn_steps_with_prior(directory: Path, turn_key: str, spec: Mapp
 	return assigned
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`Df.Harness.lib.journal_records._reserve_and_publish_step()`
+# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.acknowledge_interior_gaps()`
 def dfh_reserved_step_ids(directory: Path, *, exclude_turn: str | None=None) -> set[int]:
 	return _active_reserved_steps(dfh_read_turn_reservations(directory), exclude_key=exclude_turn)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501

@@ -142,6 +142,9 @@ def _sync_begin_reconciliation(value: dict, native_reconciliation: dict | None) 
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__collect_blocked_and_committed()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
+# @used-by tests/221–240/236.py::T236::t12
+# @used-by tests/221–240/236.py::T236::t13
+# @used-by tests/221–240/236.py::T236::t14
 def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 	data = df_json_dict_load(dfh_state_dir(Path(jdir).resolve()) / SEQUENCE_RECOVERY_FILE)
 	r: set[int] = set()
@@ -149,6 +152,8 @@ def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 		r = {s for s in (data.get('acknowledged_gaps') or ()) if int is type(s) and 1 <= s}
 	return r
 # @used-by :func:`dfh_finalize_project_check()`
+# @used-by tests/221–240/236.py::T236::t14
+# @used-by tests/221–240/236.py::T236::t8
 # @used-by tests/41–60/54.py::T54::t11
 # @used-by tests/41–60/54.py::T54::t12
 def dfh_check_project_journal_problems(pp: Any) -> list[dict]:
@@ -380,15 +385,19 @@ def dfh_turn_state_orphan_reason(r_key: str, st: dict, cid: str, max_start_by_ci
 		r = None
 	return r
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
+# @used-by tests/221–240/236.py::T236::t8
 def dfh_validate_finalize_journal(root: Path, jdir: Path, state: dict) -> set[int]:
 	ids = dfh_get_existing_step_ids(jdir)
 	if not ids or any((dfh_step_errors(jdir, ident) for ident in ids)):
 		raise ValueError('Complete exact req/res journal pairs before finalizing')
-	missing = dfh_missing_contiguous_steps(jdir, ids)
+	cids = {str(req.get('native_conversation_id') or '').strip().lower() for req in (state.get('requests') or ()) if isinstance(req, dict) and req.get('native_conversation_id')}
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
+	missing = sorted(set(dfh_missing_contiguous_steps(jdir, ids)) - ReservationPreservationPolicy.foreign_parallel_steps(root, jdir, cids))
 	if missing:
 		nums = ', '.join((str(s) for s in missing))
 		raise ValueError(f'Missing contiguous journal steps before finalizing: {nums} (recover missing pairs or document {SEQUENCE_RECOVERY_FILE})')
-	cids = {str(req.get('native_conversation_id') or '').strip().lower() for req in (state.get('requests') or ()) if isinstance(req, dict) and req.get('native_conversation_id')}
 	orphans = dfh_orphaned_reservation_issues(jdir, project_root=root, conversation_ids=cids or None, require_empty_for_cids=bool(cids))
 	if orphans:
 		raise ValueError('; '.join(orphans))

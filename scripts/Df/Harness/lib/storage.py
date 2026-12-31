@@ -191,6 +191,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__rollback_locked()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
+# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.acknowledge_interior_gaps()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.record_failure()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.save_candidates()`
@@ -310,9 +311,11 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__restore_file_map()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.IdleProbeCache.IdleProbeCache.flush()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
+# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.__persist_gaps_locked()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__write_doc()`
 # @used-by :meth:`Df.Harness.Perf.SuiteProfiler.SuiteProfiler.run_cli()`

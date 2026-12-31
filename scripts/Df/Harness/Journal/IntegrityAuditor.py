@@ -10,6 +10,7 @@ class IntegrityAuditor:
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_orphaned_reservation_issues()`
 	# @used-by :func:`agent_tools.journal_integrity.classify_reservations()`
+	# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.foreign_parallel_steps()`
 	def __init__(self, jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> None:
 		self.__jdir = Path(jdir).resolve()
 		self.__project_root = project_root
@@ -22,6 +23,7 @@ class IntegrityAuditor:
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_orphaned_reservation_issues()`
 	# @used-by :func:`agent_tools.journal_integrity.classify_reservations()`
+	# @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.foreign_parallel_steps()`
 	def run(self) -> dict[str, list]:
 		reservations = dfh_iter_turn_reservations(self.__jdir)
 		# 2026-12-27

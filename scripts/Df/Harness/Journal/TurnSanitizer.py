@@ -33,7 +33,9 @@ class TurnSanitizer:
 	CHILD_SIDECAR_MAX_AGE_SECONDS = 3600.0
 	MIN_TMP_AGE_SECONDS = 300.0
 	__DEAD_CONFLICT_STATES = frozenset({LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_IDLE_NO_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED})
-	__DEAD_OPEN_STATES = frozenset({LivenessProbe.STATE_IDLE_NO_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED})
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	__DEAD_OPEN_STATES = frozenset({LivenessProbe.STATE_MISSING_OR_KILLED})
 	__LIVENESS_PLATFORMS = frozenset({'antigravity', 'opencode'})
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_turn_sanitize()`
@@ -45,8 +47,9 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t7
 	# @used-by tests/1–20/10.py::T10::t8
 	# @used-by tests/1–20/10.py::T10::t9
+	# @used-by tests/221–240/236.py::T236::t11
 	# @used-by tests/221–240/236.py::T236::t4
-	# @used-by tests/221–240/236.py::T236::t6
+	# @used-by tests/221–240/236.py::T236::t9
 	def __init__(self, project_root: str | Path, *, min_age_hours: float=24.0, apply: bool=False, exclude_cids: Sequence[str]=(), journal_directory: Any=None, now_ts: float | None=None) -> None:
 		self.__root = dfh_canonicalize_root_dir(Path(project_root), dfh_load_registry())
 		self.__min_age_s = max(0.0, float(min_age_hours) * 3600.0)
@@ -56,6 +59,9 @@ class TurnSanitizer:
 		self.__now = time.time() if None is now_ts else float(now_ts)
 		# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 		self.__committed_cache: dict[Path, set[str]] = {}
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		self.__prune_idle = False
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
 	def __abandon_turn(self, turns_dir: Path, tk: str) -> tuple[bool, Path | None]:
@@ -118,6 +124,10 @@ class TurnSanitizer:
 			r: str | None = 'turn_sanitize_stale_conflict' if lv in self.__DEAD_CONFLICT_STATES else None
 		elif lv in self.__DEAD_OPEN_STATES:
 			r = 'turn_sanitize_stale_open'
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		elif self.__prune_idle and LivenessProbe.STATE_IDLE_NO_COMPLETED == lv:
+			r = 'turn_sanitize_pruned_idle'
 		elif LivenessProbe.STATE_IDLE_HAS_COMPLETED == lv and self.__all_rids_committed(st):
 			r = 'turn_sanitize_already_committed'
 		else:
@@ -169,6 +179,10 @@ class TurnSanitizer:
 				if self.__should_prune_reservation(jdir, turns_dir, tk, entry, abandoned, ctx):
 					to_prune[tk] = entry
 			r = dfh_prune_stale_reservations_batch(jdir, to_prune, include_released=True) if self.__apply and to_prune else sorted(to_prune)
+			# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+			# https://github.com/dmitry-ai/harness/issues/1602
+			if self.__apply and r and abandoned:
+				ReservationPreservationPolicy.acknowledge_pruned_turns(jdir, (tk for tk in r if tk in abandoned), to_prune, 'Auto-acknowledged interior steps from sanitized dead or pruned conversations')
 		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.run()`
@@ -229,10 +243,16 @@ class TurnSanitizer:
 	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
 	def __stale_turn_reason(self, fp: Path, st: dict[str, Any]) -> str | None:
 		status, cid = (str(st.get('status') or ''), str(st.get('conversation_id') or '').strip())
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		plat = dfh_platform_adapter_name(st.get('platform'))
 		if status not in ('conflict', 'open') or cid.lower() in self.__excl or self.__now - self.__turn_timestamp(fp, st) < self.__min_age_s:
 			r: str | None = None
-		elif cid and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
+		elif cid and plat in self.__LIVENESS_PLATFORMS:
 			r = self.__liveness_stale_reason(status, st, cid)
+		elif cid and 'codex' == plat and 'open' == status:
+			alive = ReservationPreservationPolicy.is_codex_session_alive(st, cid)
+			r = 'turn_sanitize_stale_open' if False is alive else ('turn_sanitize_pruned_idle' if self.__prune_idle and True is alive else None)
 		else:
 			r = f'turn_sanitize_stale_{status}'
 		return r
@@ -261,9 +281,13 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t7
 	# @used-by tests/1–20/10.py::T10::t8
 	# @used-by tests/1–20/10.py::T10::t9
+	# @used-by tests/221–240/236.py::T236::t11
 	# @used-by tests/221–240/236.py::T236::t4
-	# @used-by tests/221–240/236.py::T236::t6
-	def run(self) -> dict[str, Any]:
+	# @used-by tests/221–240/236.py::T236::t9
+	def run(self, *, prune_idle: bool=False) -> dict[str, Any]:
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		self.__prune_idle = bool(prune_idle)
 		turns_fn = lambda r: dfh_project_paths(r, exact_root=True).turns_dir
 		turns_dir, jdir = (turns_fn(self.__root), dfh_resolve_journal_dir(self.__root, self.__journal_directory))
 		abandoned, live_keys, live_cids, extra_jdirs = self.__process_turns(turns_dir) if turns_dir.is_dir() else ([], set(), set(), [])

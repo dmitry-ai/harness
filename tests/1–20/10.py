@@ -40,7 +40,10 @@ class T10(unittest.TestCase):
 		T10._write_turn(tdir, 'k-excl', '55555555-5555-5555-5555-555555555555', 'open', old_iso)
 		T10._write_turn(tdir, 'k-db', '66666666-6666-6666-6666-666666666666', 'open', old_iso)
 		T10._write_turn(tdir, 'k-done', '77777777-7777-7777-7777-777777777777', 'open', old_iso)
-		lv_map = {'33333333-3333-3333-3333-333333333333': LivenessProbe.STATE_RUNNING_LIVE, '66666666-6666-6666-6666-666666666666': LivenessProbe.STATE_SUMMARY_DB_UNAVAILABLE, '77777777-7777-7777-7777-777777777777': LivenessProbe.STATE_IDLE_HAS_COMPLETED}
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		T10._write_turn(tdir, 'k-idle', '88888888-8888-8888-8888-888888888888', 'open', old_iso)
+		lv_map = {'22222222-2222-2222-2222-222222222222': LivenessProbe.STATE_MISSING_OR_KILLED, '33333333-3333-3333-3333-333333333333': LivenessProbe.STATE_RUNNING_LIVE, '66666666-6666-6666-6666-666666666666': LivenessProbe.STATE_SUMMARY_DB_UNAVAILABLE, '77777777-7777-7777-7777-777777777777': LivenessProbe.STATE_IDLE_HAS_COMPLETED}
 		with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lambda _s, c: lv_map.get(c, LivenessProbe.STATE_IDLE_NO_COMPLETED)):
 			rep = TurnSanitizer(root, min_age_hours=24.0, apply=False, exclude_cids=('55555555-5555-5555-5555-555555555555',), now_ts=1798243200.0).run()
 		self.assertEqual(['k-conf', 'k-old'], sorted(rep['abandoned_turns']))
@@ -131,9 +134,12 @@ class T10(unittest.TestCase):
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
 		root = self._tmp_root('t6')
 		T10._seed_project(root)
-		rep = REGISTRY['turn-sanitize']['handler'](SimpleNamespace(apply=False, exclude_conversation=[], journal=None, min_age_hours=24.0, project=str(root)))
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		rep = REGISTRY['turn-sanitize']['handler'](SimpleNamespace(apply=False, exclude_conversation=[], journal=None, min_age_hours=24.0, project=str(root), prune_idle=False))
 		self.assertTrue(rep['valid'])
 		self.assertFalse(rep['applied'])
+		self.assertIn('--prune-idle', {a[0] for a in REGISTRY['turn-sanitize']['specs']})
 	# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:

@@ -266,7 +266,9 @@ def dfh_exec_test_watchdog(args: Any) -> dict:
 # @used-by unused
 def dfh_exec_turn_sanitize(args: Any) -> dict:
 	from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
-	return TurnSanitizer(args.project, min_age_hours=float(args.min_age_hours), apply=bool(args.apply), exclude_cids=tuple(args.exclude_conversation or ()), journal_directory=getattr(args, 'journal', None)).run()
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	return TurnSanitizer(args.project, min_age_hours=float(args.min_age_hours), apply=bool(args.apply), exclude_cids=tuple(args.exclude_conversation or ()), journal_directory=getattr(args, 'journal', None)).run(prune_idle=bool(getattr(args, 'prune_idle', False)))
 # @used-by unused
 def dfh_exec_wait_repo(args: Any) -> dict:
 	from agent_tools.repo_wait import wait_for_repo

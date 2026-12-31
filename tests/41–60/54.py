@@ -189,7 +189,11 @@ class T54(unittest.TestCase):
 				(jdir / '≺/1–20/5.md').write_bytes(b'a')
 				probs = dfh_check_project_journal_problems(pp)
 			self.assertTrue(['journal.step_gap'] == [p['code'] for p in probs] and ': 4 (' in probs[0]['message'] and '2' not in probs[0]['message'])
+			# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+			# https://github.com/dmitry-ai/harness/issues/1602
 			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='idle_no_completed_turns'):
+				self.assertEqual(probs, dfh_check_project_journal_problems(pp))
+			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='conversation_missing_or_killed'):
 				self.assertEqual(['journal.orphaned_reservation', 'journal.step_gap'], sorted((p['code'] for p in dfh_check_project_journal_problems(pp))))
 	# 2026-12-27
 	# "Exclude active parallel reservations from check-project journal step gaps":

@@ -31,13 +31,15 @@ class LivenessProbe:
 	STATE_NOT_IDLE = 'not_idle'
 	STATE_RUNNING_LIVE = 'running_live'
 	STATE_SUMMARY_DB_UNAVAILABLE = 'summary_db_unavailable'
-	__ABANDONED_STATES = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED})
+	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+	# https://github.com/dmitry-ai/harness/issues/1602
+	__ABANDONED_STATES = frozenset({STATE_MISSING_OR_KILLED})
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 	__LIVENESS_PLATFORMS = frozenset({'antigravity', 'opencode'})
 	# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
 	__PREPARED_ABANDON_REASONS = frozenset({'superseded_prepared_committed', 'unowned_historical_committed'})
-	__ABANDONED_SKIP_REASONS = frozenset({STATE_IDLE_NO_COMPLETED, STATE_MISSING_OR_KILLED, 'idle_pending_uncompleted', 'idle_superseded_uncompleted', 'superseded_prepared_committed', 'unowned_historical_committed'})
-	__PROTECTED_SKIP_REASONS = frozenset({'capped', 'conversation_not_idle', 'current_conversation', STATE_SUMMARY_DB_UNAVAILABLE, 'sync_error'})
+	__ABANDONED_SKIP_REASONS = frozenset({STATE_MISSING_OR_KILLED, 'idle_superseded_uncompleted', 'superseded_prepared_committed', 'unowned_historical_committed'})
+	__PROTECTED_SKIP_REASONS = frozenset({'capped', 'conversation_not_idle', 'current_conversation', 'idle_pending_uncompleted', STATE_IDLE_NO_COMPLETED, STATE_SUMMARY_DB_UNAVAILABLE, 'sync_error'})
 	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
 	# @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
@@ -53,13 +55,10 @@ class LivenessProbe:
 	# @used-by :meth:`LivenessProbe.run()`
 	def __classify_le_step_entry(self, cid: str, e_steps: list[int], st: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
 		err, live = (f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}', None)
-		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
-		if isinstance(st, dict) and cid and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
-			rec = st.get('native_reconciliation')
-			state = self.classify_platform_liveness(st, cid) if not (isinstance(rec, dict) and False is rec.get('valid')) else self.STATE_NOT_IDLE
-			if state in (self.STATE_RUNNING_LIVE, self.STATE_SUMMARY_DB_UNAVAILABLE):
-				cls_name = 'active_parallel_reservation' if self.STATE_RUNNING_LIVE == state else self.STATE_SUMMARY_DB_UNAVAILABLE
-				err, live = (None, {'classification': cls_name, 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key})
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		if None is not (cls_name := ReservationPreservationPolicy.parallel_classification(st, cid, self.classify_platform_liveness)):
+			err, live = (None, {'classification': cls_name, 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key})
 		return (err, live)
 	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
@@ -87,7 +86,9 @@ class LivenessProbe:
 		r: str | None = None
 		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 		if isinstance(st, dict) and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS:
-			if skip_reason in ('idle_pending_uncompleted', 'idle_superseded_uncompleted'):
+			# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+			# https://github.com/dmitry-ai/harness/issues/1602
+			if 'idle_superseded_uncompleted' == skip_reason:
 				r = skip_reason
 			elif cid:
 				lv = cls.classify_platform_liveness(st, cid)
@@ -129,10 +130,9 @@ class LivenessProbe:
 				continue
 			st = cls.__safe_load_turn(turns_dir, tk, read_fn)
 			kind, reason = cls.__stale_open_kind(entry, st, committed_rids, skip_map.get(tk) if None is not skip_map else None)
-			# 2026-12-31
-			# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
-			# https://github.com/dmitry-ai/harness/issues/1586
-			if None is not kind and ('abandoned' != kind or ReservationPreservationPolicy.is_idle_abandon_eligible(turns_dir, tk, st, reason)):
+			# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+			# https://github.com/dmitry-ai/harness/issues/1602
+			if None is not kind:
 				to_prune[tk] = entry
 				if 'abandoned' == kind and None is not reason:
 					abandon_reasons[tk] = reason
@@ -148,10 +148,9 @@ class LivenessProbe:
 			# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 			if isinstance(st, dict) and st.get('status') in allowed_st and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS:
 				cid_low = str(st.get('conversation_id') or '').strip().lower()
-				# 2026-12-31
-				# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
-				# https://github.com/dmitry-ai/harness/issues/1586
-				if cid_low not in excl and ReservationPreservationPolicy.is_idle_abandon_eligible(turns_dir, tk, st, skip_reason):
+				# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+				# https://github.com/dmitry-ai/harness/issues/1602
+				if cid_low not in excl:
 					abandon_reasons[tk] = skip_reason
 	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
 	# @used-by :meth:`LivenessProbe.classify_opencode_liveness()`
@@ -329,8 +328,11 @@ class LivenessProbe:
 		return ok and cls.STATE_RUNNING_LIVE == cls.classify_platform_liveness(st, cid)
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
 	# @used-by tests/221–240/236.py::T236::t1
+	# @used-by tests/221–240/236.py::T236::t12
+	# @used-by tests/221–240/236.py::T236::t14
 	# @used-by tests/221–240/236.py::T236::t5
 	# @used-by tests/221–240/236.py::T236::t6
+	# @used-by tests/221–240/236.py::T236::t7
 	@classmethod
 	def prune_stale_open_reservations(cls, root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Sequence[Mapping[str, Any]] | Mapping[str, str] | None=None, exclude_cids: Iterable[str] | None=None) -> list[str]:
 		turns_dir = Path(folder_fn(root))
@@ -343,6 +345,9 @@ class LivenessProbe:
 			to_prune, abandon_reasons = cls.__collect_stale_open_candidates(active, turns_dir, set(dfh_completed_request_group_index(jdir)), skip_map, excl, read_fn)
 			if to_prune:
 				r = dfh_prune_stale_reservations_batch(jdir, to_prune)
+				# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+				# https://github.com/dmitry-ai/harness/issues/1602
+				ReservationPreservationPolicy.acknowledge_pruned_turns(jdir, (tk for tk in r if cls.STATE_MISSING_OR_KILLED == abandon_reasons.get(tk)), to_prune, 'Auto-acknowledged interior steps from deleted or killed conversations')
 				# 2026-12-31
 				# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 				# https://github.com/dmitry-ai/harness/issues/1586
