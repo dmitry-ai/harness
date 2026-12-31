@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
+# 2026-12-31
+# "Filter PowerShell builtin tokens in ShellWriteTargetInspector":
+# https://github.com/dmitry-ai/harness/issues/1523
+from Df.Harness.Command.PowerShellBuiltinTokenFilter import PowerShellBuiltinTokenFilter
 # 2026-12-27
 # "Track virtual working directories across shell write-target analysis":
 # https://github.com/dmitry-ai/harness/issues/1099
@@ -15,10 +19,6 @@ import json
 # 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 class ShellWriteTargetInspector:
 	__MAGENTO_VALUE_FLAGS = frozenset({'--env', '--format', '--include-path', '--m2-versions-root', '--max-file-bytes', '--max-files', '--max-total-bytes', '--mode', '--path', '--store-root'})
-	__PS_COPY_SKIP_FLAGS = frozenset({'-credential', '-exclude', '-filter', '-include'})
-	__PS_PATH_FLAGS = frozenset({'-filepath', '-literalpath', '-path'})
-	__PS_WRITE_EXES = frozenset({'add-content', 'out-file', 'set-content'})
-	__SKIP_EXACT = frozenset({'$null', '&', '/dev/null', 'nul'})
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__embedded_targets()`
 	# @used-by :meth:`ShellWriteTargetInspector.__extract_inv_targets()`
@@ -51,16 +51,16 @@ class ShellWriteTargetInspector:
 	# @used-by :meth:`ShellWriteTargetInspector.__shell_tool_targets()`
 	@classmethod
 	def __copy_move_targets(cls, exe: str, toks: tuple[ShellToken, ...]) -> list[tuple[str, str, str]]:
-		dest = cls.__flag_value_token(toks, frozenset({'-destination', '-t', '--target-directory'}))
-		if None is not dest:
+		# 2026-12-31
+		# "Filter PowerShell builtin tokens in ShellWriteTargetInspector":
+		# https://github.com/dmitry-ai/harness/issues/1523
+		if exe in PowerShellBuiltinTokenFilter.PS_COPY_EXES:
+			r = PowerShellBuiltinTokenFilter.ps_copy_move_targets(exe, toks)
+		elif None is not (dest := cls.__gnu_flag_value(toks, frozenset({'-t', '--target-directory'}))):
 			r = [(dest.value, dest.quote, dest.kind)]
 		else:
-			is_ps = exe in ('copy-item', 'move-item')
-			has_src = is_ps and None is not cls.__flag_value_token(toks, frozenset({'-path', '-literalpath'}))
-			skip = (cls.__PS_COPY_SKIP_FLAGS | frozenset({'-path', '-literalpath'})) if is_ps else frozenset()
-			pos = cls.__positional_tokens(toks, skip)
-			tgt = (pos[0] if pos else None) if has_src else (pos[-1] if 2 <= len(pos) else None)
-			r = [(tgt.value, tgt.quote, tgt.kind)] if None is not tgt else []
+			pos = [t for t in toks if 'subshell' == t.kind or ('word' == t.kind and t.value and (not t.value.startswith('-')))]
+			r = [(pos[-1].value, pos[-1].quote, pos[-1].kind)] if 2 <= len(pos) else []
 		return r
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
@@ -107,8 +107,11 @@ class ShellWriteTargetInspector:
 		# "Track virtual working directories across shell write-target analysis":
 		# https://github.com/dmitry-ai/harness/issues/1099
 		exe, arg_toks = (ShellCwdTracker.norm_exe(inv.raw_executable), inv.tokens[1:])
-		if exe in cls.__PS_WRITE_EXES:
-			r.extend(cls.__ps_cmdlet_targets(arg_toks))
+		# 2026-12-31
+		# "Filter PowerShell builtin tokens in ShellWriteTargetInspector":
+		# https://github.com/dmitry-ai/harness/issues/1523
+		if exe in PowerShellBuiltinTokenFilter.PS_WRITE_EXES:
+			r.extend(PowerShellBuiltinTokenFilter.ps_cmdlet_targets(exe, arg_toks))
 		elif inv.is_python and 'inline_code' == inv.python_target_kind:
 			r.extend(cls.__ast_write_paths(inv.python_target, cls.__inline_code_quote(inv)))
 		elif exe in ('copy-item', 'cp', 'move-item', 'mv', 'sed', 'tee'):
@@ -117,16 +120,15 @@ class ShellWriteTargetInspector:
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__copy_move_targets()`
-	# @used-by :meth:`ShellWriteTargetInspector.__ps_cmdlet_targets()`
 	@staticmethod
-	def __flag_value_token(toks: tuple[ShellToken, ...], flags: frozenset[str]) -> ShellToken | None:
+	def __gnu_flag_value(toks: tuple[ShellToken, ...], flags: frozenset[str]) -> ShellToken | None:
 		r: ShellToken | None = None
 		for i, t in enumerate(toks):
 			low = t.value.lower() if 'word' == t.kind else ''
 			if low in flags and i + 1 < len(toks):
 				r = toks[i + 1]
 				break
-			if (hit := next((fl for fl in flags if low.startswith(fl + ':') or low.startswith(fl + '=')), '')):
+			if (hit := next((fl for fl in flags if low.startswith(fl + '=')), '')):
 				# 2026-12-27
 				# "Track virtual working directories across shell write-target analysis":
 				# https://github.com/dmitry-ai/harness/issues/1099
@@ -154,13 +156,17 @@ class ShellWriteTargetInspector:
 		concrete, unresolved = ([], [])
 		for raw, quote, kind in cls.__extract_inv_targets(inv):
 			txt = str(raw or '').strip()
-			if not txt or txt.lower() in cls.__SKIP_EXACT or txt.startswith('&'):
+			# 2026-12-31
+			# "Filter PowerShell builtin tokens in ShellWriteTargetInspector":
+			# https://github.com/dmitry-ai/harness/issues/1523
+			if PowerShellBuiltinTokenFilter.is_null_sink(txt, quote, kind):
 				continue
 			# 2026-12-27
 			# "Track virtual working directories across shell write-target analysis":
 			# https://github.com/dmitry-ai/harness/issues/1099
-			is_u = ShellCwdTracker.is_unresolved_token(txt, quote, kind)
-			(unresolved if is_u else concrete).append(f'({txt})' if is_u and 'subshell' == kind and (not txt.startswith(('(', '$('))) else txt)
+			is_u = 'scriptblock' == kind or ShellCwdTracker.is_unresolved_token(txt, quote, kind)
+			tok_out = f'{{{txt}}}' if is_u and 'scriptblock' == kind and (not txt.startswith('{')) else (f'({txt})' if is_u and 'subshell' == kind and (not txt.startswith(('(', '$('))) else txt)
+			(unresolved if is_u else concrete).append(tok_out)
 		return (concrete, unresolved)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__ast_write_paths()`
@@ -169,31 +175,6 @@ class ShellWriteTargetInspector:
 	def __path_lit(node: ast.AST) -> str | None:
 		name = (node.func.id if isinstance(node.func, ast.Name) else (node.func.attr if isinstance(node.func, ast.Attribute) else '')) if isinstance(node, ast.Call) else ''
 		return node.args[0].value if name in ('Path', 'PosixPath', 'PurePath', 'PurePosixPath', 'PureWindowsPath', 'WindowsPath') and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str) else None
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__copy_move_targets()`
-	@staticmethod
-	def __positional_tokens(toks: tuple[ShellToken, ...], skip_val_flags: frozenset[str]) -> list[ShellToken]:
-		pos, i = ([], 0)
-		while i < len(toks):
-			t = toks[i]
-			if 'word' == t.kind and t.value.lower() in skip_val_flags:
-				i += 2
-				continue
-			if 'subshell' == t.kind or ('word' == t.kind and t.value and (not t.value.startswith('-'))):
-				pos.append(t)
-			i += 1
-		return pos
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__extract_inv_targets()`
-	@classmethod
-	def __ps_cmdlet_targets(cls, toks: tuple[ShellToken, ...]) -> list[tuple[str, str, str]]:
-		hit = cls.__flag_value_token(toks, cls.__PS_PATH_FLAGS)
-		if None is not hit:
-			r = [(hit.value, hit.quote, hit.kind)]
-		else:
-			first = next((t for t in toks if 'subshell' == t.kind or ('word' == t.kind and t.value and (not t.value.startswith('-')))), None)
-			r = [(first.value, first.quote, first.kind)] if None is not first else []
-		return r
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
@@ -387,6 +368,10 @@ class ShellWriteTargetInspector:
 	# @used-by tests/101–120/107.py::T107::t9
 	# @used-by tests/101–120/109.py
 	# @used-by tests/101–120/111.py
+	# @used-by tests/201–220/218.py::T218::t2
+	# @used-by tests/201–220/218.py::T218::t3
+	# @used-by tests/201–220/218.py::T218::t4
+	# @used-by tests/201–220/218.py::T218::t5
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14
@@ -430,6 +415,9 @@ class ShellWriteTargetInspector:
 	# @used-by tests/101–120/107.py::T107::t6
 	# @used-by tests/101–120/107.py::T107::t7
 	# @used-by tests/101–120/107.py::T107::t9
+	# @used-by tests/201–220/218.py::T218::t3
+	# @used-by tests/201–220/218.py::T218::t4
+	# @used-by tests/201–220/218.py::T218::t5
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14
@@ -492,6 +480,9 @@ class ShellWriteTargetInspector:
 	# @used-by :meth:`ShellWriteTargetInspector.has_unresolved_dynamic_write()`
 	# @used-by tests/101–120/105.py::T105::t10
 	# @used-by tests/101–120/105.py::T105::t4
+	# @used-by tests/201–220/218.py::T218::t2
+	# @used-by tests/201–220/218.py::T218::t4
+	# @used-by tests/201–220/218.py::T218::t5
 	@classmethod
 	def unresolved_dynamic_write_targets(cls, cmd: str, *, cwd: Path | None=None) -> list[str]:
 		# 2026-12-27
@@ -502,6 +493,7 @@ class ShellWriteTargetInspector:
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
 	# @used-by tests/101–120/105.py::T105::t14
+	# @used-by tests/201–220/218.py::T218::t3
 	@classmethod
 	def unresolved_targets_for_invocation(cls, inv: ParsedInvocation) -> list[str]:
 		# 2026-12-27

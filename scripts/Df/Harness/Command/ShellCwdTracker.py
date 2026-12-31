@@ -407,7 +407,9 @@ class ShellCwdTracker:
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__flag_value_token()`
+	# @used-by :meth:`Df.Harness.Command.PowerShellBuiltinTokenFilter.PowerShellBuiltinTokenFilter.__consume_attached()`
+	# @used-by :meth:`Df.Harness.Command.PowerShellBuiltinTokenFilter.PowerShellBuiltinTokenFilter.__record_target_tok()`
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__gnu_flag_value()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__step_magento_tok()`
 	# @used-by :meth:`ShellCwdTracker.__cd_path_flag()`
 	@staticmethod
