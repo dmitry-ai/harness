@@ -50,7 +50,11 @@ class T179(unittest.TestCase):
 		(root / 'scripts').mkdir(parents=True, exist_ok=True)
 		(root / 'scripts/ok.py').write_text('print("OK")\n', encoding='utf-8')
 		out = io.StringIO()
-		with mock.patch.object(hook_runner_template, 'FALLBACK_PRIMARY', str(root)), mock.patch.object(hook_runner_template, 'RUNTIME_STORE', str(root / 'store')), mock.patch.object(hook_runner_template, 'TIMING_LOG_FILENAME', 't.jsonl'), mock.patch.object(hook_runner_template, 'TIMING_SCHEMA_FIELDS', ('ts', 'script', 'event', 'cid', 'ms', 'decision', 'sha')), mock.patch.object(sys, 'argv', ['runner', 'ok.py']), mock.patch.object(sys, 'stdin', io.StringIO('')), mock.patch.object(sys, 'stdout', out):
+		# 2026-12-31
+		# "Isolate sys.modules in T179::t6 during runner_common snapshot fallback test":
+		# https://github.com/dmitry-ai/harness/issues/1543
+		cfg = {'FALLBACK_PRIMARY': str(root), 'RUNTIME_STORE': str(root / 'store'), 'TIMING_LOG_FILENAME': 't.jsonl', 'TIMING_SCHEMA_FIELDS': ('ts', 'script', 'event', 'cid', 'ms', 'decision', 'sha')}
+		with mock.patch.dict(sys.modules, {}, clear=False), mock.patch.dict(hook_runner_template.__dict__, cfg), mock.patch.object(sys, 'argv', ['runner', 'ok.py']), mock.patch.object(sys, 'stdin', io.StringIO('')), mock.patch.object(sys, 'stdout', out):
 			hook_runner_template.main()
 		self.assertEqual('OK\n', out.getvalue())
 		with mock.patch.object(git_main, '_run_from_snapshot', return_value=(True, 0)), mock.patch.object(sys, 'argv', ['launcher', '--hook', 'pre-commit']), self.assertRaises(SystemExit) as se:
@@ -252,10 +256,15 @@ class T179(unittest.TestCase):
 			sp.parent.mkdir(parents=True, exist_ok=True)
 			sp.write_text(body, encoding='utf-8')
 		(store / 'current.json').write_text(json.dumps({'current': 'cur', 'previous': 'prev'}), encoding='utf-8')
+		# 2026-12-31
+		# "Isolate sys.modules in T179::t6 during runner_common snapshot fallback test":
+		# https://github.com/dmitry-ai/harness/issues/1543
+		mod = importlib.import_module('agent_tools.repo_tag_gate')
 		meta, out, err = ({}, io.StringIO(), io.StringIO())
-		with mock.patch.object(sys, 'stdout', out), mock.patch.object(sys, 'stderr', err):
+		with mock.patch.dict(sys.modules, {}, clear=False), mock.patch.object(sys, 'stdout', out), mock.patch.object(sys, 'stderr', err):
 			handled, rc = runner_common._run_from_snapshot(store, 's.py', [], {'capture_stdout': True, 'meta': meta, 'raw_stdin': '', 'watchdog_s': 5.0})
 		self.assertEqual((True, 0, 'prev', 'PREV\n'), (handled, rc, meta.get('sha'), out.getvalue()))
+		self.assertIs(mod, sys.modules.get('agent_tools.repo_tag_gate'))
 		self.assertTrue((store / 'fallback.log').is_file())
 	# 2026-12-30
 	# "Extract runtime watchdog and launcher templates into native modules":
