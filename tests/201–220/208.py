@@ -4,6 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Config.SharedNativeWorktreeSyncer import SharedNativeWorktreeSyncer
+# 2026-12-31
+# "Expand local shell variables in MainCheckoutGitMutationGate before Git inspection":
+# https://github.com/dmitry-ai/harness/issues/1527
+from Df.Harness.Gate.MainCheckoutGitMutationGate import MainCheckoutGitMutationGate
 from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
@@ -175,6 +179,24 @@ class T208(unittest.TestCase):
 		self.assertEqual('dirty_main', res.get('stage'))
 		self.assertEqual(['clean', 'dirty'], order)
 	# 2026-12-31
+	# "Expand local shell variables in MainCheckoutGitMutationGate before Git inspection":
+	# https://github.com/dmitry-ai/harness/issues/1527
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		repo, wt = (self._make_harness_repo('t9'), self._TMP / 't9_wt')
+		wt.mkdir(parents=True, exist_ok=True)
+		(repo / '.git/worktrees/t9_wt').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/worktrees/t9_wt/commondir').write_text('../..\n', encoding='utf-8')
+		(wt / '.git').write_text(f'gitdir: {repo.as_posix()}/.git/worktrees/t9_wt\n', encoding='utf-8')
+		gate = MainCheckoutGitMutationGate()
+		with patch.dict(os.environ, {'GIT_DIR': '', 'GIT_WORK_TREE': ''}):
+			blocked = gate.check('run_command', {'CommandLine': f'$repo = "{repo.as_posix()}"; git -C $repo commit -m x'}, {'cwd': str(wt)})
+			allowed = gate.check('run_command', {'CommandLine': f'$wt = "{wt.as_posix()}"; git -C $wt add a.py'}, {'cwd': str(repo)})
+			blocked_sh = gate.check('run_command', {'CommandLine': f'repo="{repo.as_posix()}"; git -C "$repo" tag -d 1.0.0'}, {'cwd': str(wt)})
+		self.assertIsNotNone(blocked)
+		self.assertIsNone(allowed)
+		self.assertIsNotNone(blocked_sh)
+	# 2026-12-31
 	# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
 	# https://github.com/dmitry-ai/harness/issues/1490
 	# @used-by :meth:`T208.t1()`
@@ -185,6 +207,7 @@ class T208(unittest.TestCase):
 	# @used-by :meth:`T208.t6()`
 	# @used-by :meth:`T208.t7()`
 	# @used-by :meth:`T208.t8()`
+	# @used-by :meth:`T208.t9()`
 	@classmethod
 	def _make_harness_repo(cls, name: str) -> Path:
 		repo = cls._TMP / name

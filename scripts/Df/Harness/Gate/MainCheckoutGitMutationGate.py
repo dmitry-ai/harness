@@ -7,6 +7,7 @@ class MainCheckoutGitMutationGate:
 	PRIORITY = 31
 	TOOLS = frozenset({'run_command'})
 	# @used-by :func:`agent_tools.gates.main_checkout_git_mutation.check()`
+	# @used-by tests/201–220/208.py::T208::t9
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if 'run_command' == name:
@@ -22,9 +23,13 @@ class MainCheckoutGitMutationGate:
 	# @used-by :meth:`MainCheckoutGitMutationGate.check()`
 	@staticmethod
 	def __check_mutating_git(cmd: str, payload: dict | None) -> str | None:
+		# 2026-12-31
+		# "Expand local shell variables in MainCheckoutGitMutationGate before Git inspection":
+		# https://github.com/dmitry-ai/harness/issues/1527
+		from Df.Harness.Command.CommandParser import CommandParser
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		r: str | None = None
-		muts = [(argv, env_map, cwd_ov) for argv, env_map, cwd_ov in GitWriteCommandInspector.extract_git_invocations(cmd) if GitWriteCommandInspector.is_mutating_argv(argv)]
+		muts = [(argv, env_map, cwd_ov) for argv, env_map, cwd_ov in GitWriteCommandInspector.extract_git_invocations(CommandParser.expand_local_vars(cmd)) if GitWriteCommandInspector.is_mutating_argv(argv)]
 		if muts:
 			from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 			base_cwd = str((payload or {}).get('cwd') or '').strip() or None
