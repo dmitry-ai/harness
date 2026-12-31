@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 from Df.Core.Codec.FileUriCodec import FileUriCodec
+# 2026-12-31
+# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+# https://github.com/dmitry-ai/harness/issues/1487
+from Df.Harness.Receipt.HermeticFirewallPolicyGate import HermeticFirewallPolicyGate
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 import os
@@ -360,13 +364,17 @@ class HermeticTestFirewall:
 		# @used-by :meth:`HermeticTestFirewall.__wrap_unittest_run()`
 		def _hermetic_run(self_obj: Any, *args: Any, **kwargs: Any) -> Any:
 			cur = cls.__UNITTEST_TESTS_DIR
-			fw = cls.for_tests_dir(cur) if None is not cur else None
+			# 2026-12-31
+			# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+			# https://github.com/dmitry-ai/harness/issues/1487
+			fw = None if None is cur or HermeticFirewallPolicyGate.is_unrestricted_cli(cur, is_armed=bool(cls.__STACK)) else cls.for_tests_dir(cur)
 			with nullcontext() if None is fw or (cls.__STACK and cls.__STACK[-1] is fw) else fw:
 				return orig(self_obj, *args, **kwargs)
 		_hermetic_run._df_hermetic_wrapped = True
 		return _hermetic_run
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :func:`conftest.pytest_configure()`
+	# @used-by tests/101–120/117.py::T117::_probe_fw_armed
 	# @used-by tests/1–20/18.py::T18::t10
 	@classmethod
 	def create_pytest_plugin(cls, tests_dir: Path | str) -> Any:
@@ -376,7 +384,10 @@ class HermeticTestFirewall:
 		# @used-by :meth:`HermeticTestFirewall.create_pytest_plugin()`
 		# @used-by pytest
 		def pytest_runtest_protocol(self_pl: Any, item: Any, nextitem: Any) -> Iterator[None]:
-			with cls.for_tests_dir(t_dir):
+			# 2026-12-31
+			# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+			# https://github.com/dmitry-ai/harness/issues/1487
+			with nullcontext() if HermeticFirewallPolicyGate.is_unrestricted_cli(t_dir, is_armed=bool(cls.__STACK)) else cls.for_tests_dir(t_dir):
 				yield
 		pt = sys.modules.get('pytest')
 		return type('_HermeticPytestPlugin', (), {'pytest_runtest_protocol': pt.hookimpl(hookwrapper=True)(pytest_runtest_protocol) if None is not pt else pytest_runtest_protocol})()
@@ -407,6 +418,8 @@ class HermeticTestFirewall:
 			if not getattr(owner.run, '_df_hermetic_wrapped', False):
 				owner.run = cls.__wrap_unittest_run(owner.run)
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	# @used-by tests/101–120/117.py::T117::_probe_fw_armed
+	# @used-by tests/101–120/117.py::T117::t9
 	# @used-by tests/1–20/18.py::T18::t10
 	# @used-by tests/1–20/18.py::T18::t11
 	# @used-by tests/1–20/18.py::T18::t2
@@ -414,6 +427,9 @@ class HermeticTestFirewall:
 	def is_armed(cls) -> bool:
 		return bool(cls.__STACK)
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	# @used-by tests/101–120/117.py::T117::t11
+	# @used-by tests/101–120/117.py::T117::t8
+	# @used-by tests/101–120/117.py::T117::t9
 	# @used-by tests/1–20/18.py::T18::t10
 	# @used-by tests/1–20/18.py::T18::t11
 	# @used-by tests/1–20/18.py::T18::t12
@@ -443,6 +459,7 @@ class HermeticTestFirewall:
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.run_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.run_nodeids()`
+	# @used-by tests/101–120/117.py::T117::t9
 	@classmethod
 	@contextmanager
 	def unittest_scope(cls, tests_dir: Path | str) -> Iterator[None]:

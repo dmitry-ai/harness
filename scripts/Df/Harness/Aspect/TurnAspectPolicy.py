@@ -98,6 +98,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__policy_grants()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
+	# @used-by tests/101–120/117.py::T117::t5
 	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/141–160/151.py::T151::t2
 	# @used-by tests/141–160/151.py::T151::t3
@@ -173,7 +174,6 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
-	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	# @used-by :meth:`TurnAspectPolicy.is_unrestricted()`
@@ -200,6 +200,8 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
 	# @used-by :meth:`TurnAspectPolicy.__free_or_analytical_action()`
 	# @used-by :meth:`TurnAspectPolicy.__is_free_or_analytical()`
+	# @used-by :meth:`TurnAspectPolicy.is_unrestricted_cli()`
+	# @used-by tests/101–120/117.py::T117::t5
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t4
@@ -216,6 +218,8 @@ class TurnAspectPolicy:
 	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
 	# https://github.com/dmitry-ai/harness/issues/1486
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
+	# @used-by :meth:`TurnAspectPolicy.is_unrestricted_cli()`
+	# @used-by :meth:`TurnAspectPolicy.without_intrinsic_freestyle()`
 	# @used-by tests/141–160/145.py::T145::t14
 	def is_intrinsic_freestyle(self) -> bool:
 		return any((self.INTRINSIC_FREESTYLE_PRESET == str(p or '').strip().lower() for p in self.presets))
@@ -227,13 +231,13 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
-	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__policy_grants()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	# @used-by :meth:`TurnAspectPolicy.is_unrestricted_cli()`
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/21–40/36.py::T36::t4
@@ -243,6 +247,19 @@ class TurnAspectPolicy:
 		# "Implement core Emergency Mode store and PreToolUse filter bypass":
 		# https://github.com/dmitry-ai/harness/issues/1134
 		return self.is_emergency() or any((self.UNRESTRICTED_PRESET == str(p or '').strip().lower() for p in self.presets))
+	# 2026-12-31
+	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+	# https://github.com/dmitry-ai/harness/issues/1487
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_commit()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.is_unrestricted_cli()`
+	# @used-by tests/101–120/117.py::T117::t5
+	def is_unrestricted_cli(self) -> bool:
+		return self.is_unrestricted() or (self.is_freestyle() and (not self.is_intrinsic_freestyle()))
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -252,6 +269,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/101–120/117.py::T117::t2
+	# @used-by tests/101–120/117.py::T117::t5
 	# @used-by tests/141–160/151.py::T151::t2
 	# @used-by tests/141–160/151.py::T151::t4
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
@@ -266,6 +284,11 @@ class TurnAspectPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1486
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
+	# @used-by :meth:`TurnAspectPolicy.without_intrinsic_freestyle()`
+	# @used-by tests/101–120/117.py::T117::t10
+	# @used-by tests/101–120/117.py::T117::t5
+	# @used-by tests/101–120/117.py::T117::t6
+	# @used-by tests/101–120/117.py::T117::t7
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t5
@@ -279,6 +302,14 @@ class TurnAspectPolicy:
 			nxt.add(self.FREESTYLE_PRESET)
 			nxt.add(self.INTRINSIC_FREESTYLE_PRESET) if intrinsic else nxt.discard(self.INTRINSIC_FREESTYLE_PRESET)
 		return TurnAspectPolicy(grants=self.grants, restrictions=self.restrictions, presets=frozenset(nxt), policy_sha256=self.policy_sha256, policy_verification_required=self.policy_verification_required, pending_retry=self.pending_retry)
+	# 2026-12-31
+	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+	# https://github.com/dmitry-ai/harness/issues/1487
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by tests/101–120/117.py::T117::t5
+	def without_intrinsic_freestyle(self) -> TurnAspectPolicy:
+		return self.with_freestyle(False) if self.is_intrinsic_freestyle() else self
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
@@ -322,7 +353,11 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/115.py::T115::t4
 	# @used-by tests/101–120/115.py::T115::t8
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t10
 	# @used-by tests/101–120/117.py::T117::t2
+	# @used-by tests/101–120/117.py::T117::t5
+	# @used-by tests/101–120/117.py::T117::t6
+	# @used-by tests/101–120/117.py::T117::t7
 	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t14
@@ -417,6 +452,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__run_locked()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.read_policy()`
 	# @used-by tests/101–120/116.py::T116::_answer_ctx
+	# @used-by tests/101–120/117.py::T117::t5
 	# @used-by tests/1–20/20.py::T20::t9
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/21–40/25.py::T25::t3

@@ -353,6 +353,7 @@ class ActivePolicyProjection:
 	# @used-by :meth:`ActivePolicyProjection.resolve_analytical_owner()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
+	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__collect_turns_watch()`
 	# @used-by tests/161–180/175.py::T175::t7
 	@staticmethod
 	def resolve_handoff_turns_dir(turns_dir: Path | str, owner_cid: str) -> Path:
@@ -396,6 +397,7 @@ class ActivePolicyProjection:
 	# https://github.com/dmitry-ai/harness/issues/1288
 	# @used-by :meth:`ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_pointer_turn()`
+	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__collect_turns_watch()`
 	# @used-by tests/141–160/151.py
 	@classmethod
 	def resolve_turn_pointer(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, Mapping[str, Any] | None]:

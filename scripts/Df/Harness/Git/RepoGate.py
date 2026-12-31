@@ -124,7 +124,10 @@ class RepoGate:
 	# @used-by tests/101–120/109.py
 	# @used-by tests/101–120/111.py
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t10
 	# @used-by tests/101–120/117.py::T117::t2
+	# @used-by tests/101–120/117.py::T117::t6
+	# @used-by tests/101–120/117.py::T117::t7
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t16
@@ -366,26 +369,31 @@ class RepoGate:
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.verify()`
+	# @used-by tests/101–120/117.py::T117::t10
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/81–100/89.py::T89::t8
 	# @uses :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	def verify_agent_staged(self, relative: list[str], *, message: str | None=None, use_index: bool=True, policy=None) -> None:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		pol = policy if None is not policy else StageAdapter.resolve_live_policy(self.root)
-		unw_issue = self.filter_unwaived_paths(pol, 'issue_first', relative, extra_surfaces=('shell',))
-		if unw_issue:
-			self.verify_issue_workflow(unw_issue, message=message, agent_context=True)
-		unw_tdd = self.filter_unwaived_paths(pol, 'tdd', relative, extra_surfaces=('shell',))
-		if unw_tdd:
-			self.verify_tdd_commit(unw_tdd, message=message, agent_context=True, use_index=use_index)
-		unw_size = self.filter_unwaived_paths(pol, 'code_size', relative)
-		if unw_size:
-			# 2026-12-27
-			# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
-			# https://github.com/dmitry-ai/harness/issues/1086
-			self.verify_code_size_ratchet(unw_size, agent_context=True, use_index=use_index, policy=pol)
-		if not pol.is_unrestricted():
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		raw_pol = policy if None is not policy else StageAdapter.resolve_live_policy(self.root)
+		pol = raw_pol.without_intrinsic_freestyle() if None is not raw_pol and hasattr(raw_pol, 'without_intrinsic_freestyle') else raw_pol
+		if not (None is not pol and pol.is_unrestricted_cli()):
+			unw_issue = self.filter_unwaived_paths(pol, 'issue_first', relative, extra_surfaces=('shell',))
+			if unw_issue:
+				self.verify_issue_workflow(unw_issue, message=message, agent_context=True)
+			unw_tdd = self.filter_unwaived_paths(pol, 'tdd', relative, extra_surfaces=('shell',))
+			if unw_tdd:
+				self.verify_tdd_commit(unw_tdd, message=message, agent_context=True, use_index=use_index)
+			unw_size = self.filter_unwaived_paths(pol, 'code_size', relative)
+			if unw_size:
+				# 2026-12-27
+				# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
+				# https://github.com/dmitry-ai/harness/issues/1086
+				self.verify_code_size_ratchet(unw_size, agent_context=True, use_index=use_index, policy=pol)
 			self.__run_staged_gate('staged_gates', 'verify_staged_extra_gates', self.root, relative, use_index=use_index, policy=pol)
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
 	# @uses :func:`agent_tools.code_size_gate.verify_staged_code_size_ratchet()`
@@ -428,30 +436,40 @@ class RepoGate:
 		PushValidator(self).validate(argv, subcommand=subcommand, cwd=cwd, agent_context=agent_context, policy=policy)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
+	# @used-by tests/101–120/117.py::T117::t10
 	@staticmethod
 	def filter_unwaived_paths(pol, mod_key: str, relative: list[str] | tuple[str, ...], *, extra_surfaces: tuple[str, ...]=()) -> list[str]:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		if None is pol:
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		eff = pol.without_intrinsic_freestyle() if None is not pol and hasattr(pol, 'without_intrinsic_freestyle') else pol
+		if None is eff:
 			r = list(relative)
-		elif pol.is_unrestricted() or any((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in extra_surfaces)):
+		elif eff.is_unrestricted() or any((GateEnforcementPolicy.allows_pre_tool_module(mod_key, eff, surface=s) for s in extra_surfaces)):
 			r = []
 		else:
-			r = [p for p in relative if not GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=StageAdapter.infer_surface(p))]
+			r = [p for p in relative if not GateEnforcementPolicy.allows_pre_tool_module(mod_key, eff, surface=StageAdapter.infer_surface(p))]
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
+	# @used-by tests/101–120/117.py::T117::t10
 	@staticmethod
 	def hook_policy_allows(pol, mod_key: str, relative: list[str] | tuple[str, ...]=(), *, extra_surfaces: tuple[str, ...]=()) -> bool:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		if None is pol:
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		eff = pol.without_intrinsic_freestyle() if None is not pol and hasattr(pol, 'without_intrinsic_freestyle') else pol
+		if None is eff:
 			r = False
-		elif pol.is_unrestricted() or any((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in extra_surfaces)):
+		elif eff.is_unrestricted() or any((GateEnforcementPolicy.allows_pre_tool_module(mod_key, eff, surface=s) for s in extra_surfaces)):
 			r = True
 		else:
 			surfs = {StageAdapter.infer_surface(p) for p in (relative or ('',))}
-			r = all((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in surfs))
+			r = all((GateEnforcementPolicy.allows_pre_tool_module(mod_key, eff, surface=s) for s in surfs))
 		return r
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
 	# @used-by :meth:`RepoGate.verify_code_size_ratchet()`

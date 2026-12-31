@@ -18,6 +18,7 @@ class GitShim:
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
+	# @used-by tests/101–120/117.py::T117::t7
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/41–60/42.py::T42::t6
 	def __init__(self, argv: list[str] | None=None, *, mode: str='prepare', shim_mode: str | None=None, cwd: Path | None=None, script_dir: Path | None=None) -> None:
@@ -111,12 +112,17 @@ class GitShim:
 		if is_agent_git_context():
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
 			pol = StageAdapter.resolve_live_policy(resolve_git_repo_from_argv(expanded, cwd=self.__cwd) or self.__cwd or Path.cwd())
-		MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd, policy=pol)
-		if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
-			verify_git_write_invocation(expanded, cwd=self.__cwd, policy=pol)
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		if not (None is not pol and pol.is_unrestricted_cli()):
+			MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd, policy=pol)
+			if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
+				verify_git_write_invocation(expanded, cwd=self.__cwd, policy=pol)
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
+	# @used-by tests/101–120/117.py::T117::t7
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/41–60/42.py::T42::t6
 	def run(self) -> Any:

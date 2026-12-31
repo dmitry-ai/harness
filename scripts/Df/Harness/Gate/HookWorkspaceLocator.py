@@ -175,7 +175,7 @@ class HookWorkspaceLocator:
 			r = (cid if _UUID_RE.fullmatch(cid) else '', cwd_p, cls.__path_from_raw(t_raw) if t_raw else None)
 		return r
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__turns_dir_for_root()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.extract_payload_workspace()`

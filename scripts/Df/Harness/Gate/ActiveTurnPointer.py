@@ -439,6 +439,7 @@ class ActiveTurnPointer:
 	# @used-by tests/101–120/112.py::T112::t3
 	# @used-by tests/101–120/112.py::T112::t6
 	# @used-by tests/101–120/112.py::T112::t7
+	# @used-by tests/101–120/117.py::T117::_seed_fw
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t11
 	# @used-by tests/141–160/145.py::T145::t12

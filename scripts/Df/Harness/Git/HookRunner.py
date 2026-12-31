@@ -11,6 +11,7 @@ import sys
 class HookRunner:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t6
 	# @used-by tests/181–200/192.py::T192::t4
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
@@ -19,11 +20,15 @@ class HookRunner:
 	# 2026-12-28
 	# "Bypass Git hook and push blob-size guards during active Emergency Mode":
 	# https://github.com/dmitry-ai/harness/issues/1177
+	# 2026-12-31
+	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+	# https://github.com/dmitry-ai/harness/issues/1487
+	# @used-by :meth:`HookRunner.__run_commit_msg()`
 	# @used-by :meth:`HookRunner.__run_pre_commit()`
 	# @used-by :meth:`HookRunner.__run_pre_push()`
-	def __is_emergency(self) -> bool:
+	def __live_policy(self):
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		return StageAdapter.resolve_live_policy(self.__gate.root).is_emergency()
+		return StageAdapter.resolve_live_policy(self.__gate.root)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_commit_msg(self, argv: list[str] | tuple[str, ...]) -> None:
 		if not argv:
@@ -33,12 +38,15 @@ class HookRunner:
 			msg_path = (self.__gate.root / msg_path).resolve()
 		raw_msg = msg_path.read_text(encoding='utf-8', errors='replace')
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		staged = self.__gate.staged_paths()
-		pol = StageAdapter.resolve_live_policy(self.__gate.root)
-		unw = self.__gate.filter_unwaived_paths(pol, 'issue_first', staged, extra_surfaces=('shell',))
-		if unw or ((not staged) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
-			self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		pol = self.__live_policy()
+		if not pol.is_unrestricted_cli():
+			staged = self.__gate.staged_paths()
+			unw = self.__gate.filter_unwaived_paths(pol, 'issue_first', staged, extra_surfaces=('shell',))
+			if unw or ((not staged) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
+				self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
 	# 2026-12-30
 	# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
 	# https://github.com/dmitry-ai/harness/issues/1427
@@ -50,22 +58,30 @@ class HookRunner:
 		# 2026-12-28
 		# "Bypass Git hook and push blob-size guards during active Emergency Mode":
 		# https://github.com/dmitry-ai/harness/issues/1177
-		if not self.__is_emergency():
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		pol = self.__live_policy()
+		if not pol.is_unrestricted_cli():
 			staged = self.__gate.staged_paths()
 			if staged:
 				self.__gate.verify_staged_blob_sizes(staged)
 				if is_agent:
-					self.__gate.verify_agent_staged(staged, use_index=True)
+					self.__gate.verify_agent_staged(staged, use_index=True, policy=pol)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_pre_push(self, stdin_text: str | None) -> None:
 		# 2026-12-28
 		# "Bypass Git hook and push blob-size guards during active Emergency Mode":
 		# https://github.com/dmitry-ai/harness/issues/1177
-		if not self.__is_emergency():
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		if not self.__live_policy().is_unrestricted_cli():
 			lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
 			self.__gate.verify_push_blob_sizes(stdin_lines=lines)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t6
 	# @used-by tests/181–200/192.py::T192::t4
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18

@@ -9,6 +9,7 @@ from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2
+	# @used-by tests/101–120/117.py::T117::t7
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
@@ -47,8 +48,10 @@ class PushValidator:
 			# 2026-12-28
 			# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
 			# https://github.com/dmitry-ai/harness/issues/1178
-			if not self.__is_emergency(pol):
-				self.__gate.verify_push_blob_sizes()
+			# 2026-12-31
+			# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+			# https://github.com/dmitry-ai/harness/issues/1487
+			self.__gate.verify_push_blob_sizes()
 		elif enforce_gw and 'filter-branch' == cmd_name:
 			raise ValueError('EXEC-5 violation: git filter-branch is prohibited for agents')
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
@@ -61,7 +64,10 @@ class PushValidator:
 		# 2026-12-28
 		# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
 		# https://github.com/dmitry-ai/harness/issues/1178
-		if clean and (not self.__is_emergency(pol)):
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		if clean:
 			self.__gate.verify_staged_blob_sizes(clean)
 			if is_agent:
 				self.__gate.verify_agent_staged(clean, message=msg, use_index=not bool(pathspecs), policy=pol)
@@ -82,6 +88,7 @@ class PushValidator:
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2
+	# @used-by tests/101–120/117.py::T117::t7
 	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
@@ -92,18 +99,14 @@ class PushValidator:
 			is_agent = AgentContextDetector().detect() if None is agent_context else bool(agent_context)
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 			pol = self.__resolve_agent_policy(is_agent, policy)
-			if not self.__gate.hook_policy_allows(pol, 'main_checkout_git_mutation', extra_surfaces=('shell',)):
-				MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=pol)
-			if cmd_name in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
-				self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, pol)
-	# 2026-12-28
-	# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
-	# https://github.com/dmitry-ai/harness/issues/1178
-	# @used-by :meth:`PushValidator.__validate_write_subcommand()`
-	# @used-by :meth:`PushValidator.__verify_commit()`
-	@staticmethod
-	def __is_emergency(pol) -> bool:
-		return None is not pol and bool(pol.is_emergency())
+			# 2026-12-31
+			# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+			# https://github.com/dmitry-ai/harness/issues/1487
+			if not (None is not pol and pol.is_unrestricted_cli()):
+				if not self.__gate.hook_policy_allows(pol, 'main_checkout_git_mutation', extra_surfaces=('shell',)):
+					MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=pol)
+				if cmd_name in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
+					self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, pol)
 	# @used-by :meth:`PushValidator.__verify_commit_agent_args()`
 	@staticmethod
 	def __read_commit_msg(msg: str | None, msg_file: str | None, cwd: Path | None) -> str | None:

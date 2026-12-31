@@ -148,6 +148,8 @@ class FreestyleOverrideStore:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_enable()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_enter()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__sync_freestyle_nl()`
+	# @used-by tests/101–120/117.py::T117::_seed_fw
+	# @used-by tests/101–120/117.py::T117::t9
 	# @used-by tests/141–160/145.py::T145::t1
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t12
@@ -345,6 +347,7 @@ class FreestyleOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_disable()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_exit()`
+	# @used-by tests/101–120/117.py::T117::t9
 	# @used-by tests/141–160/145.py::T145::t1
 	# @used-by tests/141–160/145.py::T145::t12
 	# @used-by tests/141–160/145.py::T145::t4

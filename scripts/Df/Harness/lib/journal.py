@@ -18,7 +18,7 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.lite_lease.dfh_same_turns_root()`
 # @used-by :func:`check_pre_invocation._turns_dir()`
 # @used-by :func:`check_stop_gate._turns_dir()`
-# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__turns_dir_for_root()`
+# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.turns_dir_for_root()`
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_routed_fallback()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.build_journal_metadata()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.check_stop_state()`

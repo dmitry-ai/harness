@@ -51,7 +51,7 @@ class StageAdapter:
 		if not h_raw:
 			r: tuple[Path | str, Mapping[str, Any] | None] = (tdir, ptr)
 		else:
-			h_tdir = cls.__turns_dir_for_root(Path(h_raw))
+			h_tdir = cls.turns_dir_for_root(Path(h_raw))
 			if None is h_tdir:
 				r = (tdir, None)
 			else:
@@ -69,26 +69,33 @@ class StageAdapter:
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`StageAdapter.__live_policy_roots()`
 	@staticmethod
-	def __collect_raw_policy_roots(repo_or_root: Path | str | None) -> list[Path]:
+	def __collect_raw_policy_roots(repo_or_root: Path | str | None, *, allow_fallback: bool=True) -> list[Path]:
 		import os
 		raws: list[Path] = []
 		if None is not repo_or_root:
 			raws.append(Path(repo_or_root).resolve())
-		env_raw = str(os.environ.get(StageAdapter.POLICY_ROOT_ENV) or '').strip()
-		if env_raw:
-			raws.append(Path(env_raw).resolve())
-		try:
-			raws.append(Path.cwd().resolve())
-		except OSError:
-			pass
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		if allow_fallback:
+			env_raw = str(os.environ.get(StageAdapter.POLICY_ROOT_ENV) or '').strip()
+			if env_raw:
+				raws.append(Path(env_raw).resolve())
+			try:
+				raws.append(Path.cwd().resolve())
+			except OSError:
+				pass
 		return raws
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	@classmethod
-	def __live_policy_roots(cls, repo_or_root: Path | str | None) -> tuple[Path, ...]:
+	def __live_policy_roots(cls, repo_or_root: Path | str | None, *, allow_fallback: bool=True) -> tuple[Path, ...]:
 		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 		out: list[Path] = []
-		for cand in cls.__collect_raw_policy_roots(repo_or_root):
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
+		for cand in cls.__collect_raw_policy_roots(repo_or_root, allow_fallback=allow_fallback):
 			owner = RepoOwnerResolver.resolve_repo_owner(cand, allow_registry_scan=False, standalone_fallback=True)
 			for item in (owner, cand):
 				if None is not item and item not in out:
@@ -189,7 +196,7 @@ class StageAdapter:
 	# @used-by :meth:`StageAdapter.__resolve_policy_inputs()`
 	@classmethod
 	def __resolve_turns_and_cid(cls, tdir: Path | str | None, cid: str | None, root: Path | str | None, payload: Mapping[str, Any] | None) -> tuple[Path | str | None, str | None]:
-		eff_tdir = tdir if None is not tdir else (cls.__turns_dir_for_root(Path(root)) if None is not root else None)
+		eff_tdir = tdir if None is not tdir else (cls.turns_dir_for_root(Path(root)) if None is not root else None)
 		eff_cid = cid
 		if isinstance(payload, Mapping) and (None is eff_tdir or (not eff_cid)) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'cwd', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath', 'workspacePaths'))):
 			# 2026-12-30
@@ -197,7 +204,7 @@ class StageAdapter:
 			# https://github.com/dmitry-ai/harness/issues/1351
 			canon, p_td, p_cid = cls.__ana_spec().extract_payload_workspace(payload)
 			eff_cid = eff_cid or p_cid or None
-			eff_tdir = eff_tdir if None is not eff_tdir else (p_td if None is not p_td else (cls.__turns_dir_for_root(canon) if None is not canon else None))
+			eff_tdir = eff_tdir if None is not eff_tdir else (p_td if None is not p_td else (cls.turns_dir_for_root(canon) if None is not canon else None))
 		return (eff_tdir, eff_cid)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
@@ -230,20 +237,6 @@ class StageAdapter:
 			ptr = ActiveTurnPointer.read(s_tdir, cid)
 			is_child = isinstance(ptr, Mapping) and 'child' == str(ptr.get('role') or '').strip().lower()
 			r = (not is_child) and str(st.get('conversation_id') or '').strip().lower() == cid.strip().lower()
-		return r
-	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
-	# @used-by :meth:`StageAdapter.__follow_pointer_handoff()`
-	# @used-by :meth:`StageAdapter.__resolve_turns_and_cid()`
-	# @used-by :meth:`StageAdapter.resolve_live_policy()`
-	@staticmethod
-	def __turns_dir_for_root(root_path: Path) -> Path | None:
-		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
-		found = HookWorkspaceLocator.fast_turns_dir(root_path)
-		if None is not found:
-			r: Path | None = found[1]
-		else:
-			from Df.Harness.lib import journal as dfh_journal
-			r = dfh_journal.dfh_turns_dir(root_path, explicit_only=True)
 		return r
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
@@ -450,8 +443,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__resolve_staged_policy()`
-	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
-	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__live_policy()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__resolve_agent_policy()`
@@ -459,8 +451,10 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.is_waived()`
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.is_scope_waived()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
+	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.is_unrestricted_cli()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/101–120/103.py::T103::t4
+	# @used-by tests/101–120/117.py::T117::t9
 	# @used-by tests/141–160/151.py
 	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/141–160/151.py::T151::t10
@@ -475,14 +469,17 @@ class StageAdapter:
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::t6
 	@classmethod
-	def resolve_live_policy(cls, repo_or_root: Path | str | None, *, conversation_id: str | None=None) -> TurnAspectPolicy:
+	def resolve_live_policy(cls, repo_or_root: Path | str | None, *, conversation_id: str | None=None, allow_fallback: bool=True) -> TurnAspectPolicy:
 		import os
 		cid = str(conversation_id or '').strip() or next((str(os.environ.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID') if str(os.environ.get(k) or '').strip()), '')
 		r = TurnAspectPolicy.empty()
 		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+		# 2026-12-31
+		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+		# https://github.com/dmitry-ai/harness/issues/1487
 		if cid:
-			for base in cls.__live_policy_roots(repo_or_root):
-				tdir = cls.__turns_dir_for_root(base)
+			for base in cls.__live_policy_roots(repo_or_root, allow_fallback=allow_fallback):
+				tdir = cls.turns_dir_for_root(base)
 				if None is not tdir:
 					# 2026-12-27
 					# "Implement core Emergency Mode store and PreToolUse filter bypass":
@@ -573,4 +570,22 @@ class StageAdapter:
 			# https://github.com/dmitry-ai/harness/issues/1351
 			if r.is_analytical():
 				r = cls.__ana_spec().enforce_pre_tool_policy(r, payload) or TurnAspectPolicy.empty()
+		return r
+	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
+	# 2026-12-31
+	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
+	# https://github.com/dmitry-ai/harness/issues/1487
+	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__watch_paths()`
+	# @used-by :meth:`StageAdapter.__follow_pointer_handoff()`
+	# @used-by :meth:`StageAdapter.__resolve_turns_and_cid()`
+	# @used-by :meth:`StageAdapter.resolve_live_policy()`
+	@staticmethod
+	def turns_dir_for_root(root_path: Path) -> Path | None:
+		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+		found = HookWorkspaceLocator.fast_turns_dir(root_path)
+		if None is not found:
+			r: Path | None = found[1]
+		else:
+			from Df.Harness.lib import journal as dfh_journal
+			r = dfh_journal.dfh_turns_dir(root_path, explicit_only=True)
 		return r
