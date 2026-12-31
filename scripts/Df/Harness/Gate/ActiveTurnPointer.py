@@ -327,7 +327,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_active_open_turn()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_non_primary()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__latest_step_from_pointer()`
-	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.classify_payload()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_with_emergency()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__follow_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__load_pointer_turn_state()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
@@ -470,6 +470,8 @@ class ActiveTurnPointer:
 	# @used-by tests/181–200/190.py::T190::t2
 	# @used-by tests/181–200/190.py::T190::t4
 	# @used-by tests/181–200/197.py::T197::t7
+	# @used-by tests/201–220/206.py::T206::_seed
+	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4

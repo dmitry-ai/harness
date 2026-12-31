@@ -130,7 +130,10 @@ class T175(unittest.TestCase):
 		(tdir / f'{cid}-active-context.json').write_text(json.dumps({'canon_root': str(base), 'conversation_id': cid, 'handoff_target_root': str(dual), 'role': 'primary', 'turn_key': 'tk-a', 'turns_dir': str(tdir)}), encoding='utf-8')
 		self.assertEqual(d_tdir.resolve(), ActivePolicyProjection.resolve_handoff_turns_dir(tdir, cid))
 		(d_tdir / f'{cid}-emergency.json').write_text(json.dumps({'bypassed_gates': [], 'conversation_id': cid, 'epoch': 1, 'reason': 'e', 'schema_version': 1, 'status': 'active', 'trigger_source': 'slash_command'}), encoding='utf-8')
-		self.assertEqual('strict', FreestyleReadOnlyGuard.classify_payload(pay))
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		self.assertEqual('emergency', FreestyleReadOnlyGuard.classify_payload(pay))
 	# 2026-12-30
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
 	# https://github.com/dmitry-ai/harness/issues/1351

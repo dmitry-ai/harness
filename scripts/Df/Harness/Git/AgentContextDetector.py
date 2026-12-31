@@ -8,6 +8,7 @@ AGENT_PROCESS_NAMES = ('antigravity.exe', 'language_server.exe', 'codex.exe', 'c
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class AgentContextDetector:
 	# @used-by :func:`agent_tools.git_gate.is_agent_git_context()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__verify_user_cli_enable()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.run()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
@@ -28,6 +29,7 @@ class AgentContextDetector:
 				curr = ppid
 		return r
 	# @used-by :func:`agent_tools.git_gate.is_agent_git_context()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__verify_user_cli_enable()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.run()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`

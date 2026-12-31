@@ -1,7 +1,8 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Mapping, Sequence
-from contextlib import closing
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
@@ -18,8 +19,9 @@ class EmergencyOverrideStore:
 	SLASH_TOKEN = '/df--emergency'
 	SUFFIX = '-emergency.json'
 	TRIGGER_SOURCES = frozenset({'agent_cli', 'slash_command', 'user_nl_directive'})
+	__OVERLAY_SUSPENDED: ContextVar[bool] = ContextVar('df_em_overlay_suspended', default=False)
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
-	__UNQUOTED_META = frozenset(';&|<>(){}\n\r`')
+	__UNQUOTED_META = frozenset('&|<>(){}\n\r`')
 	__VALID_STATUSES = frozenset({'active', 'revoked'})
 	# 2026-12-29
 	# "Preserve Emergency Mode bypassed_gates audit trail across epoch re-activation":
@@ -58,23 +60,29 @@ class EmergencyOverrideStore:
 		ho_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, Mapping) else ''
 		ho_tdir = Path(ho_raw).resolve() / 'ꘖ/data/turns' if ho_raw else None
 		return ho_tdir if None is not ho_tdir and ho_tdir != tdir.resolve() and ho_tdir.is_dir() else None
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
 	# @used-by :meth:`EmergencyOverrideStore.is_clean_emergency_cli()`
 	@classmethod
-	def __has_clean_shell_syntax(cls, raw: str) -> bool:
+	def __split_clean_emergency_segs(cls, raw: str) -> list[str]:
 		ok = bool(raw.strip()) and (not any((tok in raw for tok in ('$(', '`', '\\"', "\\'"))))
-		quote, n = ('', len(raw))
-		for idx, ch in enumerate(raw if ok else ''):
-			if quote:
-				quote = '' if ch == quote else quote
-			elif ch in ('"', "'"):
-				quote = ch
-			elif ch in cls.__UNQUOTED_META or ('\\' == ch and (idx + 1 >= n or raw[idx + 1] in ('"', "'", ' ', '\t', ';', '&', '|', '<', '>'))):
-				ok = False
-				break
-		return ok and (not quote)
+		segs, cur, quote, i, n = ([], [], '', 0, len(raw))
+		while ok and i < n:
+			ch = raw[i]
+			if quote or ch in ('"', "'"):
+				quote, i = ('' if ch == quote else (quote or ch), i + 1)
+				cur.append(ch)
+			elif '2>&1' == raw[i:i + 4] and (0 == i or raw[i - 1].isspace()) and (n == i + 4 or raw[i + 4] in ' \t;&|'):
+				i += 4
+			elif ';' == ch or raw[i:i + 2] in ('&&', '||'):
+				seg = ''.join(cur).strip()
+				ok, cur, i = (bool(seg), [], i + (1 if ';' == ch else 2))
+				segs.append(seg)
+			else:
+				ok, i = (ch not in cls.__UNQUOTED_META and (not ('\\' == ch and (i + 1 >= n or raw[i + 1] in '"\' \t;&|<>'))), i + 1)
+				cur.append(ch)
+		return [*segs, tail] if ok and (not quote) and (tail := ''.join(cur).strip()) else []
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -247,6 +255,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/141–160/154.py::T154::t1
 	# @used-by tests/141–160/154.py::T154::t7
+	# @used-by tests/201–220/206.py::T206::t2
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -315,17 +324,14 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t11
 	# @used-by tests/101–120/103.py::T103::t6
 	# @used-by tests/101–120/103.py::T103::t9
+	# @used-by tests/201–220/206.py::T206::t3
 	@classmethod
 	def is_clean_emergency_cli(cls, command: str) -> bool:
-		raw, r = (str(command or ''), False)
-		if cls.__has_clean_shell_syntax(raw):
-			from Df.Harness.lib.trace_inspection import CommandParser
-			invs = CommandParser.parse_all(raw)
-			if 1 == len(invs):
-				inv = invs[0]
-				hit = CommandParser.classify_invocation(inv)
-				r = None is not hit and 'harness' == hit[0] and hit[1] in cls.EMERGENCY_CLI_SUBCMDS and all(('word' == t.kind for t in inv.tokens)) and cls.__is_trusted_harness_script(inv.python_target) and (not inv.env_overrides) and (not inv.redirects) and (not inv.has_heredoc) and (not inv.wrappers) and (not inv.is_inside_loop) and (not inv.is_non_exec)
-		return r
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		from Df.Harness.lib.trace_inspection import CommandParser
+		return bool(segs := cls.__split_clean_emergency_segs(str(command or ''))) and all((1 == len(invs := CommandParser.parse_all(seg)) and None is not (hit := CommandParser.classify_invocation(inv := invs[0])) and 'harness' == hit[0] and hit[1] in cls.EMERGENCY_CLI_SUBCMDS and all(('word' == t.kind for t in inv.tokens)) and cls.__is_trusted_harness_script(inv.python_target) and (not inv.env_overrides) and (not inv.redirects) and (not inv.has_heredoc) and (not inv.wrappers) and (not inv.is_inside_loop) and (not inv.is_non_exec) for seg in segs))
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -378,7 +384,7 @@ class EmergencyOverrideStore:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.resolve_capture_provenance()`
-	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__effective_presets()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.reconcile_doc()`
@@ -393,6 +399,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/112.py::T112::t5
 	# @used-by tests/101–120/112.py::T112::t6
 	# @used-by tests/141–160/153.py::T153::t4
+	# @used-by tests/201–220/206.py::T206::t2
 	@classmethod
 	def load_active(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		rec = cls.load(turns_dir, conversation_id)
@@ -407,7 +414,12 @@ class EmergencyOverrideStore:
 	@classmethod
 	def overlay_policy(cls, policy: Any, turns_dir: Path | str | None, conversation_id: str | None) -> Any:
 		r, cid = (policy, str(conversation_id or '').strip().lower())
-		if isinstance(policy, TurnAspectPolicy) and None is not turns_dir and cid:
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		if isinstance(policy, TurnAspectPolicy) and cls.__OVERLAY_SUSPENDED.get():
+			r = policy.with_emergency(False)
+		elif isinstance(policy, TurnAspectPolicy) and None is not turns_dir and cid:
 			# 2026-12-29
 			# "Inherit parent policy and overrides from child active-context pointers":
 			# https://github.com/dmitry-ai/harness/issues/1288
@@ -419,6 +431,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.fast_path_decision()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/141–160/151.py
@@ -448,7 +461,10 @@ class EmergencyOverrideStore:
 	@classmethod
 	def record_bypassed_gate(cls, turns_dir: Path | str, conversation_id: str, gate_name: str) -> None:
 		cid, clean = (str(conversation_id or '').strip().lower(), str(gate_name or '').strip())
-		if cid and clean and cls.store_path(turns_dir, cid).is_file():
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		if cid and clean and cls.store_path(turns_dir, cid).is_file() and clean not in ((cls.load(turns_dir, cid) or {}).get('bypassed_gates') or ()):
 			from Df.Harness.lib.completion_core import dfh_now
 			from Df.Harness.lib.storage import dfh_locked
 			tdir = Path(turns_dir)
@@ -520,6 +536,18 @@ class EmergencyOverrideStore:
 	@classmethod
 	def store_path(cls, turns_dir: Path | str, conversation_id: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_cid(conversation_id)}{cls.SUFFIX}'
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__invoke_preserved_mod()`
+	@classmethod
+	@contextmanager
+	def suspend_emergency_overlay(cls) -> Iterator[None]:
+		tok = cls.__OVERLAY_SUSPENDED.set(True)
+		try:
+			yield
+		finally:
+			cls.__OVERLAY_SUSPENDED.reset(tok)
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134

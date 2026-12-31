@@ -11,60 +11,17 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
 	# https://github.com/dmitry-ai/harness/issues/1351
-	FAST_PATH_MODES = frozenset({'analytical', 'intrinsic_freestyle', 'releasing_reviewer', 'user_freestyle'})
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	FAST_PATH_MODES = frozenset({'analytical', 'emergency', 'intrinsic_freestyle', 'releasing_reviewer', 'user_freestyle'})
 	MUTATING_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	PATH_KEYS = ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'filePath', 'file_path', 'path', 'workdir')
 	READ_TOOLS = frozenset({'find_by_name', 'glob', 'grep', 'grep_search', 'list_dir', 'read', 'read_file', 'view_file'})
 	REVIEWER_ISOLATION_TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec', 'exec_command', 'multi_replace_file_content', 'patch', 'read', 'read_file', 'replace_file_content', 'run_command', 'shell', 'view_file', 'write', 'write_file', 'write_to_file'})
 	SHELL_TOOLS = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell'})
+	__EC_SHELL_TOKENS = ('arch-dispatch', 'arch-prepare', 'arch_dispatch', 'arch_prepare')
 	__HARNESS_CORE_ROOT = Path(__file__).resolve().parents[4]
-	__PY_MUTATE_FUNCS = frozenset({'chmod', 'chown', 'copy', 'copy2', 'copyfile', 'copytree', 'hardlink_to', 'link', 'makedirs', 'mkdir', 'move', 'remove', 'rename', 'replace', 'rmdir', 'rmtree', 'symlink', 'symlink_to', 'touch', 'truncate', 'unlink', 'write_bytes', 'write_text'})
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__call_writes_non_temp()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.__open_writes_non_temp()`
-	@classmethod
-	def __arg_is_temp(cls, expr: ast.AST | None, pvars: dict[str, tuple[bool, str | None]], ctx: tuple[Path | None, Path | None, bool]) -> bool:
-		cwd_p, proj, allow_temp = ctx
-		is_tmp, lit = cls.__eval_path_expr(expr, pvars) if allow_temp else (False, None)
-		cand = None if None is lit else (Path(lit) if Path(lit).is_absolute() else ((cwd_p / lit) if None is not cwd_p else None))
-		return allow_temp and (is_tmp or (None is not cand and cls.is_system_temp_path(cand, proj)))
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__scan_py_node()`
-	@classmethod
-	def __bind_py_node(cls, node: Any, state: tuple[dict[str, tuple[bool, str | None]], set[str], set[str]], ctx: tuple[Path | None, Path | None, bool]) -> bool:
-		import ast
-		val = getattr(node, 'context_expr', getattr(node, 'value', None))
-		tgt = getattr(node, 'optional_vars', getattr(node, 'target', node.targets[0] if 1 == len(getattr(node, 'targets', ())) else None))
-		r = cls.__scan_py_node(val, state, ctx)
-		if (not r) and isinstance(tgt, ast.Name) and None is not val:
-			state[0][tgt.id] = cls.__eval_path_expr(val, state[0])
-		return r
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__scan_py_node()`
-	@classmethod
-	def __call_writes_non_temp(cls, node: Any, state: tuple[dict[str, tuple[bool, str | None]], set[str], set[str]], ctx: tuple[Path | None, Path | None, bool]) -> bool:
-		import ast
-		fn = node.func
-		fname = fn.attr if isinstance(fn, ast.Attribute) else (fn.id if isinstance(fn, ast.Name) else '')
-		return cls.__open_writes_non_temp(node, state[0], ctx) if 'open' == fname or (isinstance(fn, ast.Name) and fn.id in state[2]) else (bool(fname in cls.__PY_MUTATE_FUNCS and (isinstance(fn, ast.Attribute) or fname in state[1])) and ((not (tgts := cls.__mut_targets(node, fname))) or any((not cls.__arg_is_temp(t, state[0], ctx) for t in tgts))))
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__inv_mutates_non_temp()`
-	@classmethod
-	def __check_py_ast(cls, code: str, ctx: tuple[Path | None, Path | None, bool]) -> bool:
-		import ast
-		try:
-			r = cls.__scan_py_node(ast.parse(code), ({}, set(), set()), ctx)
-		except SyntaxError:
-			r = any((tok in code.lower() for tok in ('.open(', '.unlink(', '.write_bytes(', '.write_text(', 'open(', 'rmtree(')))
-		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -113,26 +70,45 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.classify_payload()`
-	@staticmethod
-	def __classify_store_mode(tdir: Path | None, cid: str, ptr: Mapping[str, Any] | None=None) -> str:
-		r = 'strict'
+	# @used-by :meth:`FreestyleReadOnlyGuard.__classify_with_emergency()`
+	@classmethod
+	def __classify_store_mode(cls, tdir: Path | None, cid: str, ptr: Mapping[str, Any] | None=None) -> tuple[str, dict[str, Any] | None]:
+		r: tuple[str, dict[str, Any] | None] = ('strict', None)
 		if None is not tdir and cid:
-			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-			from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
+			# 2026-12-31
+			# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+			# https://github.com/dmitry-ai/harness/issues/1474
+			em_rec = cls.__load_active_emergency(tdir, cid, ptr)
+			if None is not em_rec:
+				r = ('emergency', em_rec)
+			else:
+				from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
+				from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+				owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(tdir, cid, first_ptr=ptr)
+				eff = ActivePolicyProjection.resolve_handoff_turns_dir(tdir, owner) if owner and (not blocked) and (owner != cid or not isinstance(ptr, Mapping) or bool(str(ptr.get('handoff_target_root') or '').strip())) else tdir
+				mode = 'intrinsic_freestyle' if intrinsic else ('user_freestyle' if (not blocked) and bool(owner) and (None is not FreestyleOverrideStore.load_active(tdir, owner) or (eff != tdir and None is not FreestyleOverrideStore.load_active(eff, owner))) else ('analytical' if (not blocked) and bool(owner) and ActivePolicyProjection.resolve_analytical_owner(tdir, cid, first_ptr=ptr) else 'strict'))
+				r = (mode, None)
+		return r
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	# @used-by :meth:`FreestyleReadOnlyGuard.classify_payload()`
+	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
+	@classmethod
+	def __classify_with_emergency(cls, payload: Mapping[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+		r: tuple[str, dict[str, Any] | None] = ('strict', None)
+		if isinstance(payload, Mapping):
+			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
-			owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(tdir, cid, first_ptr=ptr)
-			# 2026-12-30
-			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
-			# https://github.com/dmitry-ai/harness/issues/1351
-			eff = ActivePolicyProjection.resolve_handoff_turns_dir(tdir, owner) if owner and (not blocked) and (owner != cid or not isinstance(ptr, Mapping) or bool(str(ptr.get('handoff_target_root') or '').strip())) else tdir
-			no_em = (not blocked) and bool(owner) and None is EmergencyOverrideStore.load_active(tdir, owner) and (eff == tdir or None is EmergencyOverrideStore.load_active(eff, owner))
-			r = 'intrinsic_freestyle' if intrinsic else ('user_freestyle' if no_em and (None is not FreestyleOverrideStore.load_active(tdir, owner) or (eff != tdir and None is not FreestyleOverrideStore.load_active(eff, owner))) else ('analytical' if no_em and ActivePolicyProjection.resolve_analytical_owner(tdir, cid, first_ptr=ptr) else 'strict'))
+			_, tdir, cid = cls.__extract_workspace(payload)
+			ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir and cid else None
+			tags = cls.__collect_role_tags(payload, ptr, cid, ActivePolicyProjection.RELEASING_REVIEWER_ROLES | ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES)
+			r = ('releasing_reviewer', None) if tags & ActivePolicyProjection.RELEASING_REVIEWER_ROLES else (('intrinsic_freestyle', None) if tags & ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES else cls.__classify_store_mode(tdir, cid, ptr))
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.classify_payload()`
+	# @used-by :meth:`FreestyleReadOnlyGuard.__classify_with_emergency()`
 	@classmethod
 	def __collect_role_tags(cls, payload: Mapping[str, Any], ptr: Mapping[str, Any] | None, cid: str, known: frozenset[str]) -> set[str]:
 		tags = {str(v).strip().lower() for m in (ptr or {}, payload) for k in ('agent', 'agent_name', 'role') if (v := m.get(k))}
@@ -153,29 +129,6 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__eval_path_expr()`
-	@classmethod
-	def __eval_path_call(cls, expr: ast.Call, pvars: dict[str, tuple[bool, str | None]]) -> tuple[bool, str | None]:
-		fn = getattr(expr.func, 'id', '') or getattr(expr.func, 'attr', '')
-		return (True, None) if fn in ('NamedTemporaryFile', 'SpooledTemporaryFile', 'TemporaryDirectory', 'TemporaryFile', 'gettempdir', 'mkdtemp', 'mkstemp') else (cls.__eval_path_expr(expr.args[0], pvars) if fn in ('Path', 'PosixPath', 'WindowsPath') and expr.args else ((True, None) if 'join' == fn and 2 <= len(expr.args) and cls.__eval_path_expr(expr.args[0], pvars)[0] and all((cls.__is_safe_rel_part(cls.__eval_path_expr(a, pvars)[1]) for a in expr.args[1:])) else (False, None)))
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__arg_is_temp()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.__bind_py_node()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.__eval_path_call()`
-	@classmethod
-	def __eval_path_expr(cls, expr: Any, pvars: dict[str, tuple[bool, str | None]]) -> tuple[bool, str | None]:
-		import ast
-		if not (isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div)):
-			r: tuple[bool, str | None] = (False, expr.value) if isinstance(expr, ast.Constant) and isinstance(expr.value, str) else (pvars.get(expr.id, (False, None)) if isinstance(expr, ast.Name) else (cls.__eval_path_call(expr, pvars) if isinstance(expr, ast.Call) else (False, None)))
-		else:
-			(lt, ll), (_, rl) = (cls.__eval_path_expr(expr.left, pvars), cls.__eval_path_expr(expr.right, pvars))
-			r = (True, None) if lt and cls.__is_safe_rel_part(rl) else ((False, f'{ll}/{rl}') if (not lt) and None is not ll and None is not rl else (False, None))
-		return r
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`FreestyleReadOnlyGuard.__inv_mutates_non_temp()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
 	@staticmethod
@@ -193,7 +146,7 @@ class FreestyleReadOnlyGuard:
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`FreestyleReadOnlyGuard.__check_readonly()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.classify_payload()`
+	# @used-by :meth:`FreestyleReadOnlyGuard.__classify_with_emergency()`
 	@staticmethod
 	def __extract_workspace(payload: Mapping[str, Any] | None) -> tuple[Path | None, Path | None, str]:
 		# 2026-12-30
@@ -210,8 +163,12 @@ class FreestyleReadOnlyGuard:
 		trk, proj, allow_temp = ctx
 		exe = str(getattr(inv, 'executable', '') or '').strip().lower()
 		if inv.is_python and ('inline_code' == inv.python_target_kind or getattr(inv, 'has_heredoc', False)):
+			# 2026-12-31
+			# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+			# https://github.com/dmitry-ai/harness/issues/1474
+			from Df.Harness.Gate.FreestylePyAstScanner import FreestylePyAstScanner
 			bodies = [str(inv.python_target or '')] if 'inline_code' == inv.python_target_kind else cls.__extract_heredocs(cmd)
-			r = (not bodies) or any((cls.__check_py_ast(b, (trk.resolve_target('.'), proj, allow_temp)) for b in bodies))
+			r = (not bodies) or any((FreestylePyAstScanner.check_py_ast(b, (trk.resolve_target('.'), proj, allow_temp)) for b in bodies))
 		elif exe in ('chmod', 'chown', 'clear-content', 'del', 'erase', 'mkdir', 'new-item', 'ni', 'rd', 'remove-item', 'ri', 'rm', 'rmdir', 'sc', 'touch', 'unlink'):
 			pos = [s for a in (getattr(inv, 'args', ()) or ()) if (s := str(a).strip()) and (not s.startswith('-'))]
 			r = (not pos) or (not allow_temp) or any((not (cls.__is_temp_unresolved(a) or (None is not (p := trk.resolve_target(a)) and cls.is_system_temp_path(p, proj))) for a in pos))
@@ -230,28 +187,11 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__eval_path_call()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.__eval_path_expr()`
-	@staticmethod
-	def __is_safe_rel_part(raw: str | None) -> bool:
-		return bool(n := str(raw or '').replace('\\', '/')) and (not n.startswith('/')) and (not (2 <= len(n) and ':' == n[1])) and ('..' not in n.split('/'))
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`FreestyleReadOnlyGuard.__inv_mutates_non_temp()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.__shell_targets_blocked()`
 	@staticmethod
 	def __is_temp_unresolved(raw_tok: str) -> bool:
 		return (n := str(raw_tok or '').strip().strip('\'"').replace('\\', '/')).lower().startswith(('$env:temp', '$env:tmp', '$temp', '$tmp', '%temp%', '%tmp%', '/tmp/', '/var/tmp/')) and ('..' not in n.split('/')) and ('%2e%2e' not in n.lower())
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__call_writes_non_temp()`
-	@classmethod
-	def __mut_targets(cls, node: Any, fname: str) -> list[Any]:
-		import ast
-		fn = node.func
-		return [node.args[1] if 2 <= len(node.args) else {k.arg: k.value for k in node.keywords}.get('dst')] if fname in ('copy', 'copy2', 'copyfile', 'copytree') else ((tgts if 2 == len(tgts := ([fn.value, *node.args[:1]] if isinstance(fn, ast.Attribute) and 1 == len(node.args) else list(node.args[:2]))) else []) if fname in ('hardlink_to', 'link', 'move', 'rename', 'replace', 'symlink', 'symlink_to') else ([node.args[0] if node.args else None] if isinstance(fn, ast.Name) or (isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in ('nt', 'os', 'posix', 'shutil')) else [fn.value]))
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -287,31 +227,57 @@ class FreestyleReadOnlyGuard:
 			raw_p = next((str(eff[k]) for k in ('patchText', 'input', 'patch', 'diff') if eff.get(k)), '')
 			r = [('edit_file', {**eff, 'Path': tp, 'Replacement': raw_p}) for tp in AppWriteContentProjector.target_paths(name, eff, payload)] or [('edit_file', {**eff, 'Replacement': raw_p})]
 		return r
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__call_writes_non_temp()`
-	@classmethod
-	def __open_writes_non_temp(cls, node: Any, pvars: dict[str, tuple[bool, str | None]], ctx: tuple[Path | None, Path | None, bool]) -> bool:
-		import ast
-		fn, kws = (node.func, {k.arg: k.value for k in node.keywords})
-		is_mod = isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in ('builtins', 'codecs', 'io', 'os')
-		is_pm = isinstance(fn, ast.Attribute) and (not is_mod)
-		path_e, m_node = (fn.value if is_pm else (node.args[0] if node.args else (kws.get('file') or kws.get('path'))), node.args[0 if is_pm else 1] if (0 if is_pm else 1) < len(node.args) else kws.get('mode'))
-		return ((is_mod and 'os' == fn.value.id) or (isinstance(m_node, ast.Constant) and isinstance(m_node.value, str) and any((ch in m_node.value for ch in ('+', 'a', 'w', 'x')))) or (None is not m_node and (not isinstance(m_node, ast.Constant)))) and (not cls.__arg_is_temp(path_e, pvars, ctx))
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	# @used-by :meth:`FreestyleReadOnlyGuard.__run_preserved_modules()`
 	@staticmethod
-	def __py_invokes_freestyle_enable(code: str) -> bool:
-		import ast
-		try:
-			toks = {t for n in ast.walk(ast.parse(code)) for t in ((n.id.lower(),) if isinstance(n, ast.Name) else ((n.attr.lower(),) if isinstance(n, ast.Attribute) else ((n.value.lower(),) if isinstance(n, ast.Constant) and isinstance(n.value, str) else (tuple(((a.name or '').lower().rsplit('.', 1)[-1] for a in n.names)) if isinstance(n, (ast.Import, ast.ImportFrom)) else ()))))}
-			r = any(('freestyle-enable' in t for t in toks)) or (any((t in toks for t in ('freestyleoverridecli', 'freestyleoverridestore'))) and any((t in toks for t in ('enable', 'exec_enable', 'getattr', 'trigger_source'))))
-		except SyntaxError:
-			r = 'freestyle-enable' in (low := code.lower()) or (('freestyleoverridestore' in low or 'freestyleoverridecli' in low) and any((k in low for k in ('enable', 'exec_enable', 'getattr', 'trigger_source'))))
+	def __invoke_preserved_mod(entry: dict, call: tuple[str, dict, dict], mode: str, mkey: str) -> str | None:
+		if 'emergency' == mode and mkey in ('browser_mcp', 'cdp_bypass'):
+			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+			with EmergencyOverrideStore.suspend_emergency_overlay():
+				r = entry['check'](call[0], call[1], call[2])
+		else:
+			r = entry['check'](call[0], call[1], call[2])
 		return r
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	# @used-by :meth:`FreestyleReadOnlyGuard.__classify_store_mode()`
+	@staticmethod
+	def __load_active_emergency(tdir: Path, cid: str, ptr: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+		if isinstance(ptr, Mapping) and 'primary' == str(ptr.get('role') or '').strip().lower() and (not str(ptr.get('parent_cid') or '').strip()) and (not str(ptr.get('handoff_target_root') or '').strip()):
+			r = EmergencyOverrideStore.load_active(tdir, cid) if str(ptr.get('agent') or '').strip().lower() not in ActivePolicyProjection.NON_PRIMARY_ROLES else None
+		else:
+			em_owner, em_blocked = ActivePolicyProjection.resolve_emergency_owner(tdir, cid)
+			em_eff = ActivePolicyProjection.resolve_handoff_turns_dir(tdir, em_owner) if em_owner and (not em_blocked) else tdir
+			r = None if em_blocked or (not em_owner) else (EmergencyOverrideStore.load_active(tdir, em_owner) or (None if em_eff == tdir else EmergencyOverrideStore.load_active(em_eff, em_owner)))
+		return r
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	# @used-by :meth:`FreestyleReadOnlyGuard.__run_preserved_modules()`
+	@classmethod
+	def __needs_preserved_mod(cls, mkey: str, tname: str, targs: dict, known: frozenset[str] | None) -> bool:
+		matches = None is known or any((tname.startswith(pat[:-1]) if pat.endswith('*') else tname == pat for pat in known))
+		if (not matches) or ('journal_write' == mkey and tname in cls.READ_TOOLS):
+			r = False
+		elif 'epistemic_convergence' == mkey and tname in cls.SHELL_TOOLS:
+			low = str(targs.get('CommandLine') or targs.get('command') or targs.get('cmd') or '').lower()
+			r = any((tok in low for tok in cls.__EC_SHELL_TOKENS))
+		else:
+			r = True
+		return r
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
+	@staticmethod
+	def __preserved_mods_for_mode(mode: str, kept: frozenset[str]) -> tuple[str, ...]:
+		base = kept - {'reviewer_isolation'}
+		return tuple(sorted((base - {'journal_write'}) if 'emergency' == mode else base))
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -332,36 +298,20 @@ class FreestyleReadOnlyGuard:
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
 	@classmethod
-	def __run_preserved_modules(cls, mod_keys: tuple[str, ...], call: tuple[str, dict, dict], loader: Callable[[str], dict | None]) -> dict[str, str]:
+	def __run_preserved_modules(cls, mod_keys: tuple[str, ...], call: tuple[str, dict, dict], loader: Callable[[str], dict | None], *, mode: str='') -> dict[str, str]:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		calls, payload, r = (cls.__normalized_calls(call[0], call[1], call[2]), call[2], {'decision': 'allow'})
 		for mkey in mod_keys:
 			known = PreToolRegistry.BUILTIN_TOOLS_MANIFEST.get(mkey)
 			for tname, targs in calls:
-				if (None is known or any((tname.startswith(pat[:-1]) if pat.endswith('*') else tname == pat for pat in known))) and None is not (entry := loader(mkey)) and (err := entry['check'](tname, targs, payload)):
+				# 2026-12-31
+				# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+				# https://github.com/dmitry-ai/harness/issues/1474
+				if cls.__needs_preserved_mod(mkey, tname, targs, known) and None is not (entry := loader(mkey)) and (err := cls.__invoke_preserved_mod(entry, (tname, targs, payload), mode, mkey)):
 					r = {'decision': 'deny', 'reason': f"REJECTED ({entry['name']}): {err}"}
 					break
 			if 'allow' != r['decision']:
 				break
-		return r
-	# 2026-12-30
-	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
-	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__bind_py_node()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.__check_py_ast()`
-	@classmethod
-	def __scan_py_node(cls, node: Any, state: tuple[dict[str, tuple[bool, str | None]], set[str], set[str]], ctx: tuple[Path | None, Path | None, bool]) -> bool:
-		import ast
-		if None is node:
-			r = False
-		elif isinstance(node, ast.ImportFrom):
-			state[2].update((al.asname or al.name for al in node.names if 'open' == al.name))
-			state[1].update((al.asname or al.name for al in node.names if al.name in cls.__PY_MUTATE_FUNCS))
-			r = False
-		elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.withitem)):
-			r = cls.__bind_py_node(node, state, ctx)
-		else:
-			r = (isinstance(node, ast.Call) and cls.__call_writes_non_temp(node, state, ctx)) or any((cls.__scan_py_node(ch, state, ctx) for ch in ast.iter_child_nodes(node)))
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
@@ -383,11 +333,15 @@ class FreestyleReadOnlyGuard:
 		r: str | None = None
 		if name in cls.SHELL_TOOLS and (cmd := str((args or {}).get('CommandLine') or (args or {}).get('command') or (args or {}).get('cmd') or '')) and ('freestyle' in (low := cmd.lower()) or 'exec_enable' in low or ('$' in cmd and 'enable' in low)):
 			from Df.Harness.Command.CommandParser import CommandParser
+			# 2026-12-31
+			# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+			# https://github.com/dmitry-ai/harness/issues/1474
+			from Df.Harness.Gate.FreestylePyAstScanner import FreestylePyAstScanner
 			invs = CommandParser.parse_all(cmd) + (CommandParser.parse_all(exp) if (exp := CommandParser.expand_local_vars(cmd)) != cmd else [])
 			hdocs = cls.__extract_heredocs(cmd) if any((getattr(i, 'has_heredoc', False) for i in invs)) else []
 			for inv in invs:
 				hit, py_src = (CommandParser.classify_invocation(inv), [str(inv.python_target or '')] if inv.is_python and 'inline_code' == inv.python_target_kind else (hdocs if inv.is_python and getattr(inv, 'has_heredoc', False) else []))
-				if (None is not hit and hit[0] in ('harness', 'upwork_project') and 'freestyle-enable' == hit[1]) or any((cls.__py_invokes_freestyle_enable(s) for s in py_src)):
+				if (None is not hit and hit[0] in ('harness', 'upwork_project') and 'freestyle-enable' == hit[1]) or any((FreestylePyAstScanner.py_invokes_freestyle_enable(s) for s in py_src)):
 					r = 'REJECTED (FREESTYLE-AGENT-ENABLE-GATE): Agent invocation of harness.py freestyle-enable is unconditionally prohibited; only the user may activate /df--freestyle.'
 					break
 		return r
@@ -417,7 +371,6 @@ class FreestyleReadOnlyGuard:
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__is_user_freestyle()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.check_releasing_reviewer_strict()`
-	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.is_fast_path_payload()`
 	# @used-by tests/141–160/154.py::T154::t16
 	# @used-by tests/141–160/154.py::T154::t19
@@ -426,17 +379,13 @@ class FreestyleReadOnlyGuard:
 	# @used-by tests/161–180/175.py::T175::t1
 	# @used-by tests/161–180/175.py::T175::t4
 	# @used-by tests/161–180/175.py::T175::t7
+	# @used-by tests/201–220/206.py::T206::t2
 	@classmethod
 	def classify_payload(cls, payload: Mapping[str, Any] | None) -> str:
-		r = 'strict'
-		if isinstance(payload, Mapping):
-			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
-			_, tdir, cid = cls.__extract_workspace(payload)
-			ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir and cid else None
-			tags = cls.__collect_role_tags(payload, ptr, cid, ActivePolicyProjection.RELEASING_REVIEWER_ROLES | ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES)
-			r = 'releasing_reviewer' if tags & ActivePolicyProjection.RELEASING_REVIEWER_ROLES else ('intrinsic_freestyle' if tags & ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES else cls.__classify_store_mode(tdir, cid, ptr))
-		return r
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		return cls.__classify_with_emergency(payload)[0]
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -451,18 +400,23 @@ class FreestyleReadOnlyGuard:
 	def fast_path_decision(cls, name: str, args: dict, payload: dict, *, loader: Callable[[str], dict | None]) -> dict[str, str] | None:
 		if None is not (en_err := cls.check_agent_freestyle_enable(name, args)):
 			r: dict[str, str] | None = {'decision': 'deny', 'reason': en_err}
-		elif (mode := cls.classify_payload(payload)) not in cls.FAST_PATH_MODES:
-			r = None
 		else:
-			# 2026-12-30
-			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
-			# https://github.com/dmitry-ai/harness/issues/1351
-			from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
-			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-			kept, rel = (GateEnforcementPolicy.freestyle_preserved_pre_tool_modules(), 'releasing_reviewer' == mode)
-			err = None if mode in ('analytical', 'user_freestyle') else cls.__check_readonly(name, args, payload, releasing=rel)
-			mods = tuple(sorted((kept - {'reviewer_isolation'}) if 'intrinsic_freestyle' == mode else kept))
-			r = None if 'analytical' == mode and (not AnalyticalToolCallSpecification.allows_call(name, args, payload)) else ({'decision': 'deny', 'reason': f"REJECTED ({('FREESTYLE-READONLY-GATE', 'REVIEWER-ISOLATION-GATE')[rel]}): {err}"} if None is not err else cls.__run_preserved_modules(mods, (name, args, payload), loader))
+			# 2026-12-31
+			# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+			# https://github.com/dmitry-ai/harness/issues/1474
+			mode, em_rec = cls.__classify_with_emergency(payload)
+			if mode not in cls.FAST_PATH_MODES:
+				r = None
+			else:
+				from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+				kept, rel, unres = (GateEnforcementPolicy.freestyle_preserved_pre_tool_modules(), 'releasing_reviewer' == mode, mode in ('emergency', 'user_freestyle'))
+				err = None if unres or 'analytical' == mode else cls.__check_readonly(name, args, payload, releasing=rel)
+				mods = cls.__preserved_mods_for_mode(mode, kept)
+				r = None if 'analytical' == mode and (not AnalyticalToolCallSpecification.allows_call(name, args, payload)) else ({'decision': 'deny', 'reason': f"REJECTED ({('FREESTYLE-READONLY-GATE', 'REVIEWER-ISOLATION-GATE')[rel]}): {err}"} if None is not err else cls.__run_preserved_modules(mods, (name, args, payload), loader, mode=mode))
+				if 'emergency' == mode and isinstance(r, dict) and 'allow' == r.get('decision') and 'EMERGENCY-FAST-PATH' not in ((em_rec or {}).get('bypassed_gates') or ()):
+					EmergencyOverrideStore.record_bypassed_for_payload(payload, 'EMERGENCY-FAST-PATH')
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
@@ -485,7 +439,6 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
-	# @used-by :meth:`FreestyleReadOnlyGuard.__arg_is_temp()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.__inv_mutates_non_temp()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.__shell_targets_blocked()`
 	@classmethod

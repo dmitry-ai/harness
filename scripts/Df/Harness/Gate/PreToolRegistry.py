@@ -101,6 +101,8 @@ class PreToolRegistry:
 	# @used-by tests/161–180/175.py::T175::t8
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
+	# @used-by tests/201–220/206.py::T206::t1
+	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -346,6 +348,8 @@ class PreToolRegistry:
 	# @used-by tests/161–180/175.py::T175::t8
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
+	# @used-by tests/201–220/206.py::T206::t1
+	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12

@@ -17,6 +17,10 @@ from Df.Harness.Gate.BrowserMcpGate import BrowserMcpGate
 from Df.Harness.Gate.CdpBypassGate import CdpBypassGate
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
+# 2026-12-31
+# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+# https://github.com/dmitry-ai/harness/issues/1474
+from Df.Harness.Gate.FreestylePyAstScanner import FreestylePyAstScanner as _warm_fpas
 from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.JournalWriteGate import JournalWriteGate
@@ -155,7 +159,10 @@ class T154(unittest.TestCase):
 		base, tdir, cid = self._seed_proj('t7', '77777777-7777-4777-8777-777777777777')
 		FreestyleOverrideStore.enable(tdir, cid, reason='analysis', options={'trigger_source': 'slash_command'})
 		EmergencyOverrideStore.enable(tdir, cid, reason='outage', options={'trigger_source': 'agent_cli'})
-		self.assertEqual('strict', FreestyleReadOnlyGuard.classify_payload({'conversationId': cid, 'cwd': str(base)}))
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		self.assertEqual('emergency', FreestyleReadOnlyGuard.classify_payload({'conversationId': cid, 'cwd': str(base)}))
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304

@@ -159,7 +159,10 @@ class T145(unittest.TestCase):
 		cid = '55555555-5555-5555-5555-555555555555'
 		ActiveTurnPointer.write(tdir, cid, {'canon_root': str(root), 'conversation_id': cid, 'role': 'primary', 'turn_key': 'tk5', 'turns_dir': str(tdir)})
 		(tdir / 'tk5.json').write_text(json.dumps({'conversation_id': cid, 'key': 'tk5', 'native_start_step': 9, 'status': 'open'}), encoding='utf-8')
-		with patch.dict(os.environ, {'ANTIGRAVITY_AGENT': '', 'ANTIGRAVITY_CONVERSATION_ID': '', 'ANTIGRAVITY_TRAJECTORY_ID': '', 'CODEX_THREAD_ID': '', 'OPENCODE_SESSION_ID': ''}, clear=False), patch.object(FreestyleOverrideCli, '_is_user_tty', return_value=True), patch.object(TurnScopeResolver, 'resolve_primary_cid', return_value=cid):
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		with patch.dict(os.environ, dict.fromkeys(FreestyleOverrideCli.AGENT_ENV_KEYS, ''), clear=False), patch.object(FreestyleOverrideCli, '_is_user_tty', return_value=True), patch.object(TurnScopeResolver, 'resolve_primary_cid', return_value=cid):
 			en = FreestyleOverrideCli.exec_enable(SimpleNamespace(backend=None, conversation=cid, project=root, reason='User shell freestyle'))
 			st = FreestyleOverrideCli.exec_status(SimpleNamespace(backend=None, conversation=cid, project=root))
 			dis = FreestyleOverrideCli.exec_disable(SimpleNamespace(backend=None, conversation=cid, project=root, reason='Done'))

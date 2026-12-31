@@ -22,8 +22,11 @@ import sys
 # https://github.com/dmitry-ai/harness/issues/1283
 # @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
 class FreestyleOverrideCli:
+	# 2026-12-31
+	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+	# https://github.com/dmitry-ai/harness/issues/1474
+	AGENT_ENV_KEYS = ('ANTIGRAVITY_AGENT', 'ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_SANDBOX', 'CODEX_THREAD_ID', 'HARNESS_AGENT_GIT', 'OPENCODE_INSTANCE', 'OPENCODE_SESSION_ID', 'SKY_CUA_NATIVE_PIPE', 'UPWORK_AGENT_GIT')
 	__ACTIVE_TURN_STATUSES = frozenset({'open', 'preparation_unverified', 'prepared'})
-	__AGENT_ENV_KEYS = ('ANTIGRAVITY_AGENT', 'ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID')
 	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'freestyle-oracle', 'strategist', 'upwork-aa'})
 	__RESOLVE_ERRORS = (OSError, RuntimeError, ValueError, sqlite3.Error)
 	# 2026-12-29
@@ -59,7 +62,10 @@ class FreestyleOverrideCli:
 	# @used-by :meth:`FreestyleOverrideCli.__verify_user_cli_enable()`
 	@classmethod
 	def __has_agent_env(cls) -> bool:
-		return any((bool(str(os.environ.get(k) or '').strip()) for k in cls.__AGENT_ENV_KEYS))
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
+		return any((bool(str(os.environ.get(k) or '').strip()) for k in cls.AGENT_ENV_KEYS))
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -181,10 +187,17 @@ class FreestyleOverrideCli:
 	# @used-by :meth:`FreestyleOverrideCli.exec_enable()`
 	@classmethod
 	def __verify_user_cli_enable(cls, turns_dir: Path, cid: str) -> None:
+		# 2026-12-31
+		# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
+		# https://github.com/dmitry-ai/harness/issues/1474
 		if cls.__has_agent_env():
 			raise ValueError('freestyle-enable is forbidden inside agent shell environments; only the user may activate /df--freestyle')
-		if cls.__is_active_open_turn(turns_dir, cid) and (not cls._is_user_tty()):
-			raise ValueError('freestyle-enable requires an interactive user terminal while an agent turn is open')
+		if not cls._is_user_tty():
+			from Df.Harness.Git.AgentContextDetector import AgentContextDetector
+			if AgentContextDetector().detect():
+				raise ValueError('freestyle-enable is forbidden inside agent shell environments; only the user may activate /df--freestyle')
+			if cls.__is_active_open_turn(turns_dir, cid):
+				raise ValueError('freestyle-enable requires an interactive user terminal while an agent turn is open')
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -215,6 +228,7 @@ class FreestyleOverrideCli:
 	# @used-by tests/141–160/145.py::T145::t11
 	# @used-by tests/141–160/145.py::T145::t7
 	# @used-by tests/141–160/145.py::T145::t8
+	# @used-by tests/201–220/206.py::T206::t4
 	@classmethod
 	def exec_enable(cls, args) -> dict[str, Any]:
 		reason = ' '.join(str(getattr(args, 'reason', '') or 'User CLI freestyle activation').strip().split()) or 'User CLI freestyle activation'

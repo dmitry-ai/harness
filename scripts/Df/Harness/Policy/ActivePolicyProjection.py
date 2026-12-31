@@ -319,6 +319,7 @@ class ActivePolicyProjection:
 	# https://github.com/dmitry-ai/harness/issues/1288
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.record_bypassed_for_payload()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
 	# @used-by tests/141–160/151.py::T151::t8
 	@classmethod
 	def resolve_emergency_owner(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, bool]:
@@ -351,6 +352,7 @@ class ActivePolicyProjection:
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`ActivePolicyProjection.resolve_analytical_owner()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
 	# @used-by tests/161–180/175.py::T175::t7
 	@staticmethod
 	def resolve_handoff_turns_dir(turns_dir: Path | str, owner_cid: str) -> Path:

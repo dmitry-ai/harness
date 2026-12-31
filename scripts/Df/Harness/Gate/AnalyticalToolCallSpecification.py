@@ -423,6 +423,7 @@ class AnalyticalToolCallSpecification:
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`AnalyticalToolCallSpecification.is_scratch_or_temp_path()`
+	# @used-by :meth:`Df.Harness.Gate.FreestylePyAstScanner.FreestylePyAstScanner.__arg_is_temp()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.is_system_temp_path()`
 	@classmethod
 	def is_system_temp_path(cls, path: Path, project_root: Path | None=None) -> bool:
