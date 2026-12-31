@@ -245,6 +245,11 @@ class T22(unittest.TestCase):
 		self.assertNotIn(AspectPolicyPresenter.FREESTYLE_CHARTER, em_msg)
 		for tok in ('DOC-*', 'FILE-3', 'first principles', 'Markdown tables', 'brevity', 'checklists', 'CHECKPOINT', '$TEMP or /tmp'):
 			self.assertIn(tok, AspectPolicyPresenter.FREESTYLE_CHARTER)
+		# 2026-12-31
+		# "Update AspectPolicyPresenter FREESTYLE_CHARTER for unrestricted user freestyle mode":
+		# https://github.com/dmitry-ai/harness/issues/1489
+		self.assertNotIn('without editing tracked workspace files', AspectPolicyPresenter.FREESTYLE_CHARTER)
+		self.assertIn('freestyle-enable', AspectPolicyPresenter.FREESTYLE_CHARTER)
 	# 2026-12-30
 	# "Inject ANALYTICAL_CHARTER in PreInvocation turn-begin formatting":
 	# https://github.com/dmitry-ai/harness/issues/1349
