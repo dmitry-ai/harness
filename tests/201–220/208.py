@@ -21,6 +21,11 @@ from Df.Harness.Git.WorktreeLander import WorktreeLander
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
+# 2026-12-31
+# "Expose explicit --batch flag on worktree-land CLI": https://github.com/dmitry-ai/harness/issues/1558
+from Df.Harness.lib.cli_registry_defs import dfh_add_registered_parsers
+from agent_tools.worktree_flow import dispatch_worktree_land
+import argparse
 import atexit
 import os
 import shutil
@@ -196,6 +201,27 @@ class T208(unittest.TestCase):
 		self.assertIsNotNone(blocked)
 		self.assertIsNone(allowed)
 		self.assertIsNotNone(blocked_sh)
+	# 2026-12-31
+	# "Expose explicit --batch flag on worktree-land CLI":
+	# https://github.com/dmitry-ai/harness/issues/1558
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root = self._TMP / 't10'
+		w1, w2 = (root / 'wt-a', root / 'wt-b')
+		p = argparse.ArgumentParser()
+		dfh_add_registered_parsers(p.add_subparsers(dest='cmd'), target_cmd='worktree-land')
+		ns_b = p.parse_args(['worktree-land', '--batch', str(w1), str(w2)])
+		ns_d = p.parse_args(['worktree-land', str(w1)])
+		self.assertTrue(ns_b.batch and [w1, w2] == ns_b.worktree and (not ns_d.batch))
+		base = {'batch': True, 'keep': False, 'no_tests': False, 'no_tests_reason': None, 'owner': 'o', 'push': False, 'record_impact': False, 'remove': False, 'repo': None, 'shell_wait_budget': None, 'suite_timeout': None, 'tag': False, 'target': 'main', 'timeout': 60.0, 'wait_ticket': None, 'workers': 2, 'worktree': [w1]}
+		for bad in (base, {**base, 'worktree': []}, {**base, 'wait_ticket': 'tk1', 'worktree': [w1, w2]}):
+			with self.assertRaises(ValueError):
+				dispatch_worktree_land(SimpleNamespace(**bad))
+		seen: list[list[Path]] = []
+		with patch('agent_tools.worktree_flow.worktree_land_batch', side_effect=lambda wts, **_k: (seen.append(list(wts)) or {'batch': True, 'landed': True, 'valid': True})):
+			r_exp = dispatch_worktree_land(SimpleNamespace(**{**base, 'worktree': [w1, w2]}))
+			r_imp = dispatch_worktree_land(SimpleNamespace(**{**base, 'batch': False, 'worktree': [w1, w2]}))
+		self.assertTrue(r_exp['valid'] and r_imp['valid'] and [[w1, w2], [w1, w2]] == seen)
 	# 2026-12-31
 	# "Resolve main-checkout generated-manifest deadlocks via safe restore specification":
 	# https://github.com/dmitry-ai/harness/issues/1490

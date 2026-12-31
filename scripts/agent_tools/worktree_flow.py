@@ -134,6 +134,17 @@ def _resolve_wait_ticket_repo(args, wts: list[Path], ticket_id: str) -> tuple[Pa
 # @used-by :func:`dispatch_worktree_land()`
 def _runtime_land_opts(kw: dict) -> dict:
 	return {'cleanup_fn': worktree_cleanup, 'git_exec_fn': _git_exec, 'health_fn': polyglot_land.run_repo_health_check, 'leases_dir': None, 'polyglot_test_fn': polyglot_land.run_polyglot_land_tests, 'post_merge_fn': None, 'promote_snapshot': None, 'snapshot_store': None, **kw}
+# 2026-12-31
+# "Expose explicit --batch flag on worktree-land CLI": https://github.com/dmitry-ai/harness/issues/1558
+# @used-by :func:`dispatch_worktree_land()`
+def _validate_land_args(args, wts: list[Path], wt_id: str) -> None:
+	if bool(getattr(args, 'keep', False)) and bool(getattr(args, 'remove', False)):
+		raise ValueError('Cannot combine --keep and --remove in worktree-land')
+	if bool(getattr(args, 'batch', False)):
+		if wt_id:
+			raise ValueError('Cannot combine --batch and --wait-ticket in worktree-land')
+		if 2 > len(wts):
+			raise ValueError('worktree-land --batch requires at least two worktree paths')
 # 2026-12-29
 # "Expose resumable cooperative worktree-land CLI ticket options":
 # https://github.com/dmitry-ai/harness/issues/1273
@@ -141,14 +152,17 @@ def _runtime_land_opts(kw: dict) -> dict:
 # @used-by tests/121–140/139.py::T139::t13
 # @used-by tests/121–140/139.py::T139::t14
 # @used-by tests/121–140/139.py::T139::t15
+# @used-by tests/201–220/208.py::T208::t10
 def dispatch_worktree_land(args) -> dict:
 	from .worktree_land_flow import execute_wait_ticket
-	if bool(getattr(args, 'keep', False)) and bool(getattr(args, 'remove', False)):
-		raise ValueError('Cannot combine --keep and --remove in worktree-land')
 	raw = getattr(args, 'worktree', None)
 	wts = [Path(w) for w in raw] if isinstance(raw, (list, tuple)) else ([Path(raw)] if None is not raw else [])
 	kw = {'no_tests_reason': args.no_tests_reason, 'owner': args.owner, 'push': bool(args.push), 'record_impact': bool(getattr(args, 'record_impact', False)), 'remove': not bool(args.keep), 'run_tests': not args.no_tests, 'suite_timeout': getattr(args, 'suite_timeout', None), 'tag': bool(args.tag), 'target_branch': args.target, 'wait_timeout': args.timeout, 'workers': args.workers}
 	budget, wt_id = (getattr(args, 'shell_wait_budget', None), str(getattr(args, 'wait_ticket', None) or '').strip())
+	# 2026-12-31
+	# "Expose explicit --batch flag on worktree-land CLI":
+	# https://github.com/dmitry-ai/harness/issues/1558
+	_validate_land_args(args, wts, wt_id)
 	if wt_id:
 		repo, ldir = _resolve_wait_ticket_repo(args, wts, wt_id)
 		r = execute_wait_ticket(repo, wt_id, _runtime_land_opts({**kw, 'leases_dir': ldir, 'shell_wait_budget': budget}))
