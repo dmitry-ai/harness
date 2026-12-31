@@ -1,10 +1,8 @@
 # 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from collections.abc import Mapping
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-import hashlib
 import json
 import os
 import re
@@ -14,9 +12,30 @@ import re
 class LiveTurnTelemetryBuilder:
 	LAND_TAIL_BYTES = 65536
 	MAX_LINE_CHARS = 220
-	SIDECAR_SUFFIX = '-status-facts.json'
+	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	__ACTIVE_ARCH_STATES = frozenset({'CONVERGING', 'DELTA_VERIFY', 'PIVOT_BUILDER_REQUIRED', 'PIVOT_ESCALATION_READY', 'STRATEGIC_PIVOT_REQUIRED'})
 	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	__SKIP_DENY_GATES = frozenset({'FILE-3-JOURNAL-GATE', 'REVIEWER-ISOLATION-GATE', 'STALL-CIRCUIT-GATE'})
+	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__has_queued_ticket()`
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_arch_metrics()`
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_land_metrics()`
+	@classmethod
+	def __add_worktree_name(cls, wt_dir: Path, raw_path: Any, out: set[str]) -> None:
+		txt = str(raw_path or '').strip()
+		if txt and wt_dir.is_dir() and (not cls.__is_link(wt_dir)):
+			try:
+				cand = Path(txt).resolve()
+				if cand.is_dir():
+					rel = cand.relative_to(wt_dir.resolve())
+					if rel.parts and (not rel.parts[0].startswith('.')):
+						out.add(rel.parts[0])
+			except (OSError, ValueError):
+				pass
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
@@ -38,46 +57,47 @@ class LiveTurnTelemetryBuilder:
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_queue_waiting()`
 	@classmethod
-	def __has_queued_ticket(cls, t_dir: Path, budget: int) -> tuple[bool, int]:
-		found, seen = (False, 0)
+	def __has_queued_ticket(cls, t_dir: Path, budget: int, scope: tuple[str, str], wts: set[str]) -> tuple[bool, int]:
+		found, seen, wt_root = (False, 0, t_dir.parent.parent / 'worktrees')
 		for fp in sorted(t_dir.glob('*.json'), reverse=True):
 			if fp.name.startswith('.'):
 				continue
 			seen += 1
-			if 'queued' == str(cls.__read_json(fp).get('status') or '').strip().lower():
-				found = True
-				break
+			doc = cls.__read_json(fp)
+			if cls.__ticket_matches_owner(doc, scope[0], scope[1]):
+				st = str(doc.get('status') or '').strip().lower()
+				if st in ('queued', 'running'):
+					cls.__add_worktree_name(wt_root, doc.get('worktree_path'), wts)
+				if 'queued' == st:
+					found = True
+					break
 			if budget <= seen:
 				break
 		return (found, seen)
 	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_arch_metrics()`
+	@classmethod
+	def __is_active_arch_ledger(cls, entry: Mapping[str, Any], cid_low: str) -> bool:
+		t_repo = str(entry.get('target_repo') or '').strip()
+		sigs = entry.get('last_signatures')
+		return str(entry.get('state') or 'OPEN') in cls.__ACTIVE_ARCH_STATES and str(entry.get('last_parent_id') or '').strip().lower() == cid_low and isinstance(sigs, list) and bool(sigs) and ((not t_repo) or Path(t_repo).is_dir())
+	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
-	# @used-by :meth:`LiveTurnTelemetryBuilder.__list_worktrees()`
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__add_worktree_name()`
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__load_arch_index_if_match()`
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_json()`
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_jsonl_tail()`
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_queue_waiting()`
-	# @used-by :meth:`LiveTurnTelemetryBuilder.write_status_facts_sidecar()`
 	@staticmethod
 	def __is_link(path: Path) -> bool:
 		return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
-	# 2026-12-31
-	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-	# https://github.com/dmitry-ai/harness/issues/1534
-	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
-	@classmethod
-	def __list_worktrees(cls, data_dir: Path) -> tuple[str, ...]:
-		wt_dir = data_dir / 'worktrees'
-		r: tuple[str, ...] = ()
-		if wt_dir.is_dir() and (not cls.__is_link(wt_dir)):
-			try:
-				r = tuple(sorted((p.name for p in wt_dir.iterdir() if p.is_dir() and (not p.name.startswith('.'))))[:16])
-			except OSError:
-				r = ()
-		return r
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
@@ -98,37 +118,22 @@ class LiveTurnTelemetryBuilder:
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
-	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_turn_metrics()`
-	@staticmethod
-	def __parse_elapsed_hm(raw_ts: Any, now_ts: float) -> str:
-		r = ''
-		if isinstance(raw_ts, str) and raw_ts.strip():
-			try:
-				started = datetime.fromisoformat(raw_ts.strip().replace('Z', '+00:00')).timestamp()
-				mins = max(0, int((now_ts - started) // 60))
-				r = f'{mins // 60:02d}ч{mins % 60:02d}м'
-			except ValueError:
-				r = ''
-		return r
-	# 2026-12-31
-	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-	# https://github.com/dmitry-ai/harness/issues/1534
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
 	@classmethod
-	def __read_arch_metrics(cls, data_dir: Path, cid_low: str) -> tuple[int, int]:
+	def __read_arch_metrics(cls, data_dir: Path, cid_low: str, wts: set[str]) -> tuple[int, int]:
 		doc = cls.__load_arch_index_if_match(data_dir / 'arch-reviews/index.json', cid_low)
 		ledgers = doc.get('convergence_ledgers') if isinstance(doc.get('convergence_ledgers'), dict) else {}
-		best_round, best_blockers = (0, 0)
+		best_round, best_blockers, wt_dir = (0, 0, data_dir / 'worktrees')
 		for entry in ledgers.values():
-			if not isinstance(entry, dict) or 'OPEN' == str(entry.get('state') or 'OPEN'):
+			if not (isinstance(entry, dict) and cls.__is_active_arch_ledger(entry, cid_low)):
 				continue
-			if str(entry.get('last_parent_id') or '').strip().lower() != cid_low:
-				continue
+			cls.__add_worktree_name(wt_dir, entry.get('target_repo'), wts)
 			raw_rnd = entry.get('total_rounds')
 			rnd = int(raw_rnd) if isinstance(raw_rnd, int) and (not isinstance(raw_rnd, bool)) and 0 < raw_rnd else 0
 			if rnd > best_round:
-				sigs = entry.get('last_signatures')
-				best_round, best_blockers = (rnd, len(sigs) if isinstance(sigs, list) else 0)
+				best_round, best_blockers = (rnd, len(entry['last_signatures']))
 		return (best_round, best_blockers)
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
@@ -197,34 +202,39 @@ class LiveTurnTelemetryBuilder:
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
 	@classmethod
-	def __read_land_metrics(cls, data_dir: Path, turn_key: str) -> tuple[int, str | None]:
-		failed, last_stage = (0, None)
+	def __read_land_metrics(cls, data_dir: Path, turn_key: str, wts: set[str]) -> tuple[int, str | None]:
+		failed, last_stage, wt_dir = (0, None, data_dir / 'worktrees')
 		if turn_key:
 			for row in cls.__read_jsonl_tail(data_dir / 'land-attempts/land-attempts.jsonl'):
 				if str(row.get('turn_key') or '').strip() != turn_key:
 					continue
+				for cand in (row.get('worktree'), *(row.get('worktrees') or ())):
+					cls.__add_worktree_name(wt_dir, cand, wts)
 				if bool(row.get('valid')):
 					failed, last_stage = (0, None)
 				else:
 					failed += 1
-					st = str(row.get('stage') or '').strip()
-					last_stage = st or last_stage or 'tests'
+					last_stage = str(row.get('stage') or '').strip() or last_stage or 'tests'
 		return (failed + 1 if 0 < failed else 0, last_stage)
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
 	@classmethod
-	def __read_queue_waiting(cls, data_dir: Path) -> bool:
+	def __read_queue_waiting(cls, data_dir: Path, scope: tuple[str, str], wts: set[str]) -> bool:
 		leases_dir = data_dir / 'repo-leases'
 		r, budget = (False, 64)
-		if leases_dir.is_dir() and (not cls.__is_link(leases_dir)):
+		if (scope[0] or scope[1]) and leases_dir.is_dir() and (not cls.__is_link(leases_dir)):
 			try:
 				for t_dir in sorted(leases_dir.glob('*-tickets')):
 					if t_dir.is_dir() and (not cls.__is_link(t_dir)):
-						found, used = cls.__has_queued_ticket(t_dir, budget)
+						found, used = cls.__has_queued_ticket(t_dir, budget, scope, wts)
 						budget -= used
 						if found or 0 >= budget:
 							r = found
@@ -235,17 +245,18 @@ class LiveTurnTelemetryBuilder:
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
 	@classmethod
-	def __read_turn_metrics(cls, turns_dir: Path, turn_key: str, now_ts: float) -> tuple[int, str | None, str]:
+	def __read_turn_metrics(cls, turns_dir: Path, turn_key: str) -> tuple[int, str | None]:
 		doc = cls.__read_json(turns_dir / f'{turn_key}.json') if turn_key else {}
 		raw_prep = doc.get('prepare_attempts')
 		prep_try = int(raw_prep) if isinstance(raw_prep, int) and (not isinstance(raw_prep, bool)) and 0 < raw_prep else 0
 		last_gate = str(doc.get('last_failed_prepare_gate') or '').strip() or None
 		if None is last_gate and isinstance((rc := doc.get('readiness_check')), dict) and False is rc.get('verified'):
 			last_gate = str(rc.get('gate_id') or '').strip() or None
-		elapsed = cls.__parse_elapsed_hm(doc.get('created_at') or doc.get('started_at'), now_ts)
-		return (prep_try, last_gate, elapsed)
+		return (prep_try, last_gate)
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
@@ -261,18 +272,25 @@ class LiveTurnTelemetryBuilder:
 			parts.append(f"bg={','.join(snapshot['active_bg_tasks'][:3])}")
 		if snapshot.get('active_subagents'):
 			parts.append(f"sub={','.join(snapshot['active_subagents'][:3])}")
-		if snapshot.get('elapsed_hm'):
-			parts.append(f"elapsed={snapshot['elapsed_hm']}")
 		return parts
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	# @used-by :meth:`LiveTurnTelemetryBuilder.__read_emergency_active()`
 	# @used-by :meth:`LiveTurnTelemetryBuilder.build()`
-	# @used-by :meth:`LiveTurnTelemetryBuilder.sidecar_path()`
 	@classmethod
 	def __safe_key(cls, raw: str) -> str:
 		return cls.__SAFE_KEY_RE.sub('_', str(raw or '').strip()).strip('_') or 'turn'
+	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	# @used-by :meth:`LiveTurnTelemetryBuilder.__has_queued_ticket()`
+	@staticmethod
+	def __ticket_matches_owner(doc: Mapping[str, Any], tk: str, cid_low: str) -> bool:
+		t_tk = str(doc.get('turn_key') or '').strip()
+		t_cid = str(doc.get('conversation_id') or '').strip().lower()
+		t_acid = str(doc.get('actor_conversation_id') or '').strip().lower()
+		return (bool(tk) and t_tk == tk) or (bool(cid_low) and (t_cid == cid_low or t_acid == cid_low))
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
@@ -295,32 +313,35 @@ class LiveTurnTelemetryBuilder:
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_status_facts_part()`
+	# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.evaluate_stop_context()`
 	# @used-by tests/221–240/222.py::T222::t1
 	# @used-by tests/221–240/222.py::T222::t2
 	# @used-by tests/221–240/222.py::T222::t3
-	# @used-by tests/221–240/222.py::T222::t4
 	# @used-by tests/221–240/222.py::T222::t6
 	# @used-by tests/221–240/225.py::T225::t6
+	# @used-by tests/221–240/230.py
 	@classmethod
 	def build(cls, turns_dir: Path, turn_key: str='', conversation_id: str='', *, runtime: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		tdir, rt = (Path(turns_dir), runtime if isinstance(runtime, Mapping) else {})
 		data_dir = tdir.parent
 		tk, cid_low = (str(turn_key or '').strip(), str(conversation_id or '').strip().lower())
 		safe_tk = cls.__safe_key(tk) if tk else ''
-		now_raw = rt.get('now_ts')
-		now_ts = float(now_raw) if isinstance(now_raw, (int, float)) else datetime.now(timezone.utc).timestamp()
-		arch_round, prev_blockers = cls.__read_arch_metrics(data_dir, cid_low)
-		land_try, last_land_stage = cls.__read_land_metrics(data_dir, tk)
-		prep_try, last_failed_gate, elapsed_hm = cls.__read_turn_metrics(tdir, tk, now_ts)
+		# 2026-12-31
+		# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+		# https://github.com/dmitry-ai/harness/issues/1550
+		wts = {str(x).strip() for x in (rt.get('active_worktrees') or ()) if str(x).strip()}
+		arch_round, prev_blockers = cls.__read_arch_metrics(data_dir, cid_low, wts)
+		land_try, last_land_stage = cls.__read_land_metrics(data_dir, tk, wts)
+		queue_waiting = cls.__read_queue_waiting(data_dir, (tk, cid_low), wts)
+		prep_try, last_failed_gate = cls.__read_turn_metrics(tdir, tk)
 		recent_denials, stall_streak = cls.__read_denials_and_stall(tdir, safe_tk)
 		bg = tuple((str(x).strip() for x in (rt.get('active_bg_tasks') or ()) if str(x).strip()))
 		subs = tuple((str(x).strip() for x in (rt.get('active_subagents') or ()) if str(x).strip()))
-		return {'active_bg_tasks': bg, 'active_subagents': subs, 'active_worktrees': cls.__list_worktrees(data_dir), 'arch_round': arch_round, 'elapsed_hm': elapsed_hm, 'emergency_active': cls.__read_emergency_active(tdir, cid_low), 'land_try': land_try, 'last_failed_gate': last_failed_gate, 'last_land_stage': last_land_stage, 'prep_try': prep_try, 'prev_blockers': prev_blockers, 'queue_waiting': cls.__read_queue_waiting(data_dir), 'recent_denials': recent_denials, 'stall_streak': stall_streak}
+		return {'active_bg_tasks': bg, 'active_subagents': subs, 'active_worktrees': tuple(sorted(wts)[:16]), 'arch_round': arch_round, 'emergency_active': cls.__read_emergency_active(tdir, cid_low), 'land_try': land_try, 'last_failed_gate': last_failed_gate, 'last_land_stage': last_land_stage, 'prep_try': prep_try, 'prev_blockers': prev_blockers, 'queue_waiting': queue_waiting, 'recent_denials': recent_denials, 'stall_streak': stall_streak}
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_status_facts_part()`
-	# @used-by :meth:`LiveTurnTelemetryBuilder.write_status_facts_sidecar()`
 	# @used-by tests/221–240/222.py::T222::t1
 	@classmethod
 	def format_status_facts(cls, snapshot: Mapping[str, Any]) -> str:
@@ -338,43 +359,17 @@ class LiveTurnTelemetryBuilder:
 	# 2026-12-31
 	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
 	# https://github.com/dmitry-ai/harness/issues/1534
+	# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.__reject_reason()`
+	# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.evaluate()`
 	# @used-by tests/221–240/222.py::T222::t3
+	# @used-by tests/221–240/230.py::T230::t1
 	@classmethod
 	def render_canonical_wait_line(cls, snapshot: Mapping[str, Any], *, target: str='') -> str:
 		eff_target = str(target or '').strip() or next((str(x) for seq in (snapshot.get('active_subagents') or (), snapshot.get('active_bg_tasks') or (), snapshot.get('active_worktrees') or ()) for x in seq if str(x).strip()), 'background task')
 		tags = cls.__wait_tags(snapshot)
 		head = f"Ожидаю {eff_target} [{'; '.join(tags)}]" if tags else f'Ожидаю {eff_target}'
-		extras: list[str] = []
-		if 0 < int(snapshot.get('recent_denials') or 0):
-			extras.append(f"отказов хуков: {int(snapshot['recent_denials'])}")
-		if snapshot.get('elapsed_hm'):
-			extras.append(f"ход {snapshot['elapsed_hm']}")
-		line = ' · '.join((head, *extras)) if extras else head
+		# 2026-12-31
+		# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+		# https://github.com/dmitry-ai/harness/issues/1550
+		line = f"{head} · отказов хуков: {int(snapshot['recent_denials'])}" if 0 < int(snapshot.get('recent_denials') or 0) else head
 		return line[:cls.MAX_LINE_CHARS]
-	# 2026-12-31
-	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-	# https://github.com/dmitry-ai/harness/issues/1534
-	# @used-by :meth:`LiveTurnTelemetryBuilder.write_status_facts_sidecar()`
-	@classmethod
-	def sidecar_path(cls, turns_dir: Path, turn_key: str) -> Path:
-		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}{cls.SIDECAR_SUFFIX}'
-	# 2026-12-31
-	# "Add pure-stdlib LiveTurnTelemetryBuilder and PreInvocation Status Facts injection":
-	# https://github.com/dmitry-ai/harness/issues/1534
-	# @used-by tests/221–240/222.py::T222::t4
-	@classmethod
-	def write_status_facts_sidecar(cls, turns_dir: Path, turn_key: str, snapshot: Mapping[str, Any]) -> Path | None:
-		r: Path | None = None
-		tdir = Path(turns_dir)
-		if turn_key and tdir.is_dir():
-			target = cls.sidecar_path(tdir, turn_key)
-			if not cls.__is_link(target):
-				line = cls.format_status_facts(snapshot)
-				if not line:
-					target.unlink(missing_ok=True)
-				else:
-					import pre_invocation_oc_fast
-					sha = hashlib.sha256(line.encode('utf-8')).hexdigest()
-					pre_invocation_oc_fast.atomic_write_json_fast(target, {'line': line, 'schema_version': 1, 'sha256': sha})
-					r = target
-		return r

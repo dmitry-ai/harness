@@ -179,32 +179,42 @@ class SubagentChecker:
 					break
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-	# @used-by :meth:`SubagentChecker.extract_active_bg_tasks()`
+	# @used-by :meth:`SubagentChecker.extract_bg_task_sets()`
 	@classmethod
-	def __scan_bg_calls(cls, calls: list[Mapping[str, Any]], outs: list[str], active_bg: set[str]) -> None:
+	def __scan_bg_calls(cls, calls: list[Mapping[str, Any]], outs: list[str], targets: tuple[set[str], set[str]]) -> None:
 		from Df.Harness.Tdd.OutcomeParser import OutcomeParser
+		active_bg, active_daemons = targets
 		for c_pos, call in enumerate(calls):
 			cname = str(call.get('name') or '')
 			if 'run_command' == cname:
+				# 2026-12-31
+				# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+				# https://github.com/dmitry-ai/harness/issues/1550
+				cargs = dfh_parse_tool_call_args(call.get('args', {}))
+				bucket = active_daemons if True is cargs.get('IsDaemon') else active_bg
 				matched = [outs[c_pos]] if c_pos < len(outs) else outs
 				for out_s in matched:
-					active_bg.update(OutcomeParser.extract_bg_task_ids(out_s))
+					bucket.update(OutcomeParser.extract_bg_task_ids(out_s))
 			elif 'manage_task' == cname:
 				cargs = dfh_parse_tool_call_args(call.get('args', {}))
-				if 'kill' == str(cargs.get('Action') or '').strip().lower():
-					kill_tid = str(cargs.get('TaskId') or '').strip()
-					if kill_tid:
-						active_bg.discard(kill_tid)
+				if 'kill' == str(cargs.get('Action') or '').strip().lower() and (kill_tid := str(cargs.get('TaskId') or '').strip()):
+					active_bg.discard(kill_tid)
+					active_daemons.discard(kill_tid)
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-	# @used-by :meth:`SubagentChecker.extract_active_bg_tasks()`
+	# @used-by :meth:`SubagentChecker.extract_bg_task_sets()`
 	@classmethod
-	def __scan_bg_status(cls, row: Mapping[str, Any], active_bg: set[str]) -> None:
-		if active_bg and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
+	def __scan_bg_status(cls, row: Mapping[str, Any], targets: tuple[set[str], set[str]]) -> None:
+		active_bg, active_daemons = targets
+		if (active_bg or active_daemons) and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
 			c_str = str(row.get('content'))
 			for m_e in cls.__BG_ENDED_RE.finditer(c_str):
-				active_bg.discard(m_e.group(1).strip())
+				tid = m_e.group(1).strip()
+				active_bg.discard(tid)
+				active_daemons.discard(tid)
 			for m_s in cls.__BG_SENDER_RE.finditer(c_str):
-				active_bg.discard(m_s.group(1).strip())
+				tid = m_s.group(1).strip()
+				active_bg.discard(tid)
+				active_daemons.discard(tid)
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`SubagentChecker.__resolve_cli_turn_begin_state()`
 	@classmethod
@@ -251,15 +261,19 @@ class SubagentChecker:
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	@classmethod
 	def extract_active_bg_tasks(cls, seg_rows: Sequence[Mapping[str, Any]]) -> set[str]:
-		active_bg: set[str] = set()
-		for pos, row in enumerate(seg_rows or ()):
-			if isinstance(row, Mapping):
-				cls.__scan_bg_status(row, active_bg)
-				calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, Mapping)]
-				if calls and any((c.get('name') in ('manage_task', 'run_command') for c in calls)):
-					outs = dfh_collect_generic_outputs(seg_rows[pos + 1:]) if any(('run_command' == c.get('name') for c in calls)) else []
-					cls.__scan_bg_calls(calls, outs, active_bg)
-		return active_bg
+		# 2026-12-31
+		# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+		# https://github.com/dmitry-ai/harness/issues/1550
+		return cls.extract_bg_task_sets(seg_rows)[0]
+	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by tests/221–240/230.py::T230::t3
+	@staticmethod
+	def extract_active_subagent_labels(seg_rows: Sequence[Mapping[str, Any]], sub_state: Mapping[str, Any]) -> tuple[str, ...]:
+		from Df.Harness.Hook.ActiveWaitStopGuard import ActiveWaitStopGuard
+		return ActiveWaitStopGuard.extract_active_subagent_labels(seg_rows, sub_state)
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`SubagentChecker.__is_prepared_segment()`
 	# @used-by tests/41–60/51.py::T51::t13
@@ -271,6 +285,24 @@ class SubagentChecker:
 				r = True
 				break
 		return r
+	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by :meth:`SubagentChecker.extract_active_bg_tasks()`
+	# @used-by :meth:`SubagentChecker.is_silent_wait()`
+	# @used-by tests/221–240/230.py::T230::t3
+	@classmethod
+	def extract_bg_task_sets(cls, seg_rows: Sequence[Mapping[str, Any]]) -> tuple[set[str], set[str]]:
+		active_bg, active_daemons = (set(), set())
+		for pos, row in enumerate(seg_rows or ()):
+			if isinstance(row, Mapping):
+				cls.__scan_bg_status(row, (active_bg, active_daemons))
+				calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, Mapping)]
+				if calls and any((c.get('name') in ('manage_task', 'run_command') for c in calls)):
+					outs = dfh_collect_generic_outputs(seg_rows[pos + 1:]) if any(('run_command' == c.get('name') for c in calls)) else []
+					cls.__scan_bg_calls(calls, outs, (active_bg, active_daemons))
+		return (active_bg, active_daemons)
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	@staticmethod
@@ -317,14 +349,18 @@ class SubagentChecker:
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by tests/221–240/230.py::T230::t3
 	@staticmethod
 	def is_silent_wait(segment: Sequence[Mapping[str, Any]], sub_state: Mapping[str, Any], has_sub: bool, fully_idle: Any) -> bool:
 		if has_sub:
 			r = not str(sub_state.get('post_subagent_planner_text') or '').strip()
-		elif False is fully_idle:
-			r = not dfh_tail_planner_text(segment)
 		else:
-			r = False
+			# 2026-12-31
+			# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+			# https://github.com/dmitry-ai/harness/issues/1550
+			active_bg, active_daemons = SubagentChecker.extract_bg_task_sets(segment)
+			eff_bg = bool(active_bg) or (False is fully_idle and (not active_daemons))
+			r = (not dfh_tail_planner_text(segment)) if eff_bg else False
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`

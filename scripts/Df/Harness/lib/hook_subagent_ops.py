@@ -198,9 +198,10 @@ def _update_planner_text(row: Mapping, has_calls: bool, state: dict) -> None:
 			state['post_subagent_planner_text'] = text
 # 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 # @used-by :func:`_process_row_calls()`
+# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.extract_active_subagent_labels()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__resolve_cli_turn_begin_state()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__row_has_passing_prepare()`
-# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.extract_active_bg_tasks()`
+# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.extract_bg_task_sets()`
 def dfh_collect_generic_outputs(tail: Sequence[Mapping]) -> list[str]:
 	out: list[str] = []
 	for nxt in tail:
@@ -278,6 +279,7 @@ def dfh_is_row_running(row: dict) -> bool:
 	return r
 # 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 # @used-by :func:`_apply_call()`
+# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.__collect_call_labels()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__row_has_passing_prepare()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__scan_bg_calls()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__state_from_turn_begin_call()`

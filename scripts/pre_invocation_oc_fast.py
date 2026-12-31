@@ -337,7 +337,6 @@ def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tup
 # @used-by :func:`drain_advisories_fast()`
 # @used-by :func:`write_active_context_if_changed_fast()`
 # @used-by :func:`write_handoff_marker_fast()`
-# @used-by :meth:`Df.Harness.Hook.LiveTurnTelemetryBuilder.LiveTurnTelemetryBuilder.write_status_facts_sidecar()`
 # @used-by tests/201–220/210.py::T210::t10
 # @used-by tests/201–220/210.py::T210::t11
 def atomic_write_json_fast(target: Path, data: dict) -> bool:

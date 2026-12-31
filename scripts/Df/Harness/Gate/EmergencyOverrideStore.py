@@ -257,6 +257,8 @@ class EmergencyOverrideStore:
 	# @used-by tests/141–160/154.py::T154::t1
 	# @used-by tests/141–160/154.py::T154::t7
 	# @used-by tests/201–220/206.py::T206::t2
+	# @used-by tests/221–240/230.py::T230::t4
+	# @used-by tests/221–240/230.py::T230::t5
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -401,6 +403,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/112.py::T112::t6
 	# @used-by tests/141–160/153.py::T153::t4
 	# @used-by tests/201–220/206.py::T206::t2
+	# @used-by tests/221–240/230.py
 	@classmethod
 	def load_active(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		rec = cls.load(turns_dir, conversation_id)

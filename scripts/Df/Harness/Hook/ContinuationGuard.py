@@ -9,6 +9,7 @@ class ContinuationGuard:
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_emergency_mode()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_synthetic_spoof()`
 	def __init__(self, t_dir: Path, session_id: str, last_user_step: int, matched_state: dict | None, decision: dict, payload: dict, *, segment: list[dict] | None=None, emergency_ctx: dict[str, Any] | None=None) -> None:
 		self.__t_dir = t_dir
 		self.__session_id = session_id
@@ -22,6 +23,7 @@ class ContinuationGuard:
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_emergency_mode()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_synthetic_spoof()`
 	def run(self) -> dict:
 		gfile = dfh_guard_file_path(self.__t_dir, self.__session_id, self.__last_user_step, self.__matched_state)
 		if 'continue' != self.__decision.get('decision'):

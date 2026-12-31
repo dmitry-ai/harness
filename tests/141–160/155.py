@@ -110,7 +110,11 @@ class T155(unittest.TestCase):
 			dec_bg = StopGate({**pay, 'fullyIdle': False}, backend_override=be, settings_fn=cfg_fn).run()
 		self.assertEqual('allow', dec_ok['decision'])
 		self.assertEqual([True], called)
-		self.assertEqual('continue', dec_bg['decision'])
+		# 2026-12-31
+		# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+		# https://github.com/dmitry-ai/harness/issues/1550
+		# RATCHET-OK: Issue #1550 / ꙮ.≺.666 (R5) decouples Freestyle detection in StopGate.__evaluate_freestyle_mode from capture_ctx so active Freestyle turns return allow during background work while still skipping FreestyleCapturer
+		self.assertEqual('allow', dec_bg['decision'])
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
 	# https://github.com/dmitry-ai/harness/issues/1307

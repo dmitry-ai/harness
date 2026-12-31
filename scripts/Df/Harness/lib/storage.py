@@ -294,6 +294,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.relocate_in_tree()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__persist_if_dirty()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.sync_ledger()`
+# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.__save_state()`
 # @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.__record()`
 # @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__rollback_written()`
 # @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__write_planned()`

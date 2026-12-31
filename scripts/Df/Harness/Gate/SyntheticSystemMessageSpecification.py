@@ -12,6 +12,10 @@ class SyntheticSystemMessageSpecification:
 	GATE_ID = 'synthetic_system_message'
 	__FENCE_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
 	__MESSAGE_HDR_RE = re.compile(r'(?i)^\s*\[Message\]\s+timestamp=\S+\s+sender=\S+')
+	# 2026-12-31
+	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+	# https://github.com/dmitry-ai/harness/issues/1550
+	__QUOTE_RE = re.compile(r'^\s*>')
 	__SYS_TAG_RE = re.compile(r'(?i)</?SYSTEM_MESSAGE>')
 	# 2026-12-31
 	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
@@ -94,6 +98,7 @@ class SyntheticSystemMessageSpecification:
 	# 2026-12-31
 	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
 	# https://github.com/dmitry-ai/harness/issues/1539
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_synthetic_spoof()`
 	# @used-by tests/221–240/225.py::T225::t5
 	@classmethod
 	def evaluate_stop_text(cls, text: str | None) -> dict[str, str] | None:
@@ -102,6 +107,7 @@ class SyntheticSystemMessageSpecification:
 	# 2026-12-31
 	# "Add unconditional SyntheticSystemMessageSpecification across completion and stop gates":
 	# https://github.com/dmitry-ai/harness/issues/1539
+	# @used-by :meth:`Df.Harness.Gate.WaitYieldStatusSpecification.WaitYieldStatusSpecification.structural_violations()`
 	# @used-by :meth:`SyntheticSystemMessageSpecification.check_context()`
 	# @used-by :meth:`SyntheticSystemMessageSpecification.check_preparer()`
 	# @used-by :meth:`SyntheticSystemMessageSpecification.check_stop_state()`
@@ -112,6 +118,11 @@ class SyntheticSystemMessageSpecification:
 	def violations(cls, text: str | None) -> list[str]:
 		out: list[str] = []
 		for ln_no, clean in cls.__strip_code_spans(str(text or '')):
+			# 2026-12-31
+			# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+			# https://github.com/dmitry-ai/harness/issues/1550
+			if None is not cls.__QUOTE_RE.match(clean):
+				continue
 			if None is not cls.__SYS_TAG_RE.search(clean):
 				out.append(f'SYNTHETIC-SYSTEM-MESSAGE: fabricated <SYSTEM_MESSAGE> envelope at line {ln_no}')
 			elif None is not cls.__MESSAGE_HDR_RE.match(clean):

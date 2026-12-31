@@ -192,6 +192,7 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/156.py::T156::t6
 	# @used-by tests/141–160/156.py::T156::t8
 	# @used-by tests/201–220/206.py::T206::t1
+	# @used-by tests/221–240/230.py::T230::t5
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now

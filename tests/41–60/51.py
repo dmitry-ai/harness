@@ -51,7 +51,11 @@ class T51(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Реализуй 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}]
-			_, b1, p1 = self._seed_stop_fixture(root / 'c1', [*base, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'I dispatched arch-auditor while waiting.'}], sub_running=True)
+			# 2026-12-31
+			# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+			# https://github.com/dmitry-ai/harness/issues/1550
+			# RATCHET-OK: Issue #1550 allows a single-line status naming arch-auditor while rejecting targetless wait prose
+			_, b1, p1 = self._seed_stop_fixture(root / 'c1', [*base, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'Waiting for work.'}], sub_running=True)
 			self.assertEqual('continue', StopGate(p1, backend_override=b1, settings_fn=lambda: {}).run()['decision'])
 			_, b2, p2 = self._seed_stop_fixture(root / 'c1', base, sub_running=True)
 			self.assertEqual('allow', StopGate(p2, backend_override=b2, settings_fn=lambda: {}).run()['decision'])
@@ -117,12 +121,17 @@ class T51(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Реализуй 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'Dispatched arch-auditor while waiting.'}]
+			# 2026-12-31
+			# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
+			# https://github.com/dmitry-ai/harness/issues/1550
+			# RATCHET-OK: Issue #1550 caps stuck targetless active-wait rejections at 2 via ActiveWaitStopGuard before degrading to allow without EmergencyCapturer
+			base = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Реализуй 555'}, {'step_index': 1, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {'TypeName': 'arch-auditor'}}]}, {'step_index': 2, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}, {'step_index': 3, 'type': 'PLANNER_RESPONSE', 'content': 'Still working.'}]
 			_, b1, p1 = self._seed_stop_fixture(root / 'obey', [*base, {'step_index': 4, 'type': 'PLANNER_RESPONSE', 'content': ''}], sub_running=True)
 			self.assertEqual('allow', StopGate(p1, backend_override=b1, settings_fn=lambda: {}).run()['decision'])
 			_, b2, p2 = self._seed_stop_fixture(root / 'obey', base, sub_running=True)
 			with patch('Df.Harness.Hook.EmergencyCapturer.dfh_record_emergency_locked') as rec_mock:
 				self.assertEqual('continue', StopGate(p2, backend_override=b2, settings_fn=lambda: {}).run()['decision'])
+				self.assertEqual('continue', StopGate({**p2, 'continuationActive': True, 'executionNum': 2}, backend_override=b2, settings_fn=lambda: {}).run()['decision'])
 				self.assertEqual('allow', StopGate({**p2, 'continuationActive': True, 'executionNum': 3}, backend_override=b2, settings_fn=lambda: {}).run()['decision'])
 				self.assertEqual(0, rec_mock.call_count)
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003

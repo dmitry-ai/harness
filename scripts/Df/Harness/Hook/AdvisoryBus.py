@@ -115,6 +115,11 @@ class AdvisoryBus:
 	# https://github.com/dmitry-ai/harness/issues/1494
 	# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__format_begin_response()`
 	# @used-by tests/201–220/210.py::T210::t6
+	# @used-by tests/221–240/230.py::T230::t2
+	# @used-by tests/221–240/230.py::T230::t4
+	# @used-by tests/221–240/230.py::T230::t5
+	# @used-by tests/221–240/230.py::T230::t7
+	# @used-by tests/221–240/230.py::T230::t8
 	@staticmethod
 	def drain(turns_dir: Path, turn_key: str) -> list[dict[str, Any]]:
 		import pre_invocation_oc_fast
@@ -149,6 +154,8 @@ class AdvisoryBus:
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
+	# @used-by :meth:`Df.Harness.Hook.ActiveWaitStopGuard.ActiveWaitStopGuard.__publish_advisory()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_synthetic_spoof()`
 	# @used-by tests/201–220/210.py::T210::t1
 	# @used-by tests/201–220/210.py::T210::t3
 	# @used-by tests/201–220/210.py::T210::t5

@@ -273,6 +273,7 @@ def dfh_is_continuation_reentry(payload: dict, prev: dict[str, Any], last_user_s
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_corrupt_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
+# @used-by tests/221–240/230.py
 def dfh_is_journal_opt_out(payload: dict, rows: list[dict], last_user_step: int, matched_state: dict | None) -> bool:
 	r = False
 	if isinstance(matched_state, dict):
