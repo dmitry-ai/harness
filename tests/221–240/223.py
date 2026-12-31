@@ -220,6 +220,10 @@ class T223(unittest.TestCase):
 		gate = TagImmutabilityGate()
 		self.assertIsNone(gate.check('run_command', {'CommandLine': 'echo hello'}, {}))
 		self.assertIsNone(gate.check('write_file', {'CommandLine': 'git tag -d 11.7.4'}, {}))
+		# 2026-12-31 "Forward payload cwd in TagImmutabilityGate.check":
+		# https://github.com/dmitry-ai/harness/issues/1562
+		(repo / '.git/refs/tags/11.7.4').write_text('a' * 40 + '\n', encoding='utf-8')
+		self.assertIsNotNone(gate.check('run_command', {'CommandLine': 'git push --delete origin 11.7.4'}, {'cwd': str(repo)}))
 		subset = [g for g in PreToolRegistry.discover(tool_name='run_command') if 'agent_tools.gates.tag_immutability' == g['module']]
 		seen: list[tuple[str, tuple[str, ...]]] = []
 		pol_ti = TurnAspectPolicy(grants={'git.tag_immutability': frozenset({'any'})}, policy_sha256='ti2')

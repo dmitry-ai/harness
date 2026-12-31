@@ -18,5 +18,8 @@ class TagImmutabilityGate:
 			cmd = str((args or {}).get('CommandLine') or '')
 			if 'git' in cmd.lower():
 				from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
-				r = TagImmutabilitySpecification.command_violation(cmd)
+				# 2026-12-31 "Forward payload cwd in TagImmutabilityGate.check":
+				# https://github.com/dmitry-ai/harness/issues/1562
+				cwd = payload.get('cwd') if isinstance(payload, dict) else None
+				r = TagImmutabilitySpecification.command_violation(cmd, cwd=cwd)
 		return r
