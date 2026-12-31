@@ -11,8 +11,24 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 	 * 2026-12-31
 	 * "Adapt PhpStanRunner for isolated mage2pro worktree analysis":
 	 * https://github.com/dmitry-ai/harness/issues/1451
+	 * @used-by scripts/Df/Apps/Magento/Php/Test/PhpStanBootstrap.php
 	 */
 	final class Mage2ProPhpDocNodeVisitor extends _P {
+		/**
+		 * 2026-12-31
+		 * "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+		 * https://github.com/dmitry-ai/harness/issues/1475
+		 * @override
+		 * @see \PhpParser\NodeVisitorAbstract::beforeTraverse()
+		 * @used-by \PhpParser\NodeTraverser::traverse()
+		 * @param Node[] $nodes
+		 * @return null
+		 */
+		function beforeTraverse(array $nodes) {
+			self::relocateTrailingVarDocs($nodes);
+			return null;
+		}
+
 		/**
 		 * 2026-12-31
 		 * @override
@@ -21,12 +37,21 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 		 * @return null
 		 */
 		function enterNode(Node $node) {
+			# 2026-12-31
+			# "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+			# https://github.com/dmitry-ai/harness/issues/1475
+			if (property_exists($node, 'stmts') && is_array($node->stmts)) {
+				self::relocateTrailingVarDocs($node->stmts);
+			}
 			$comments = $node->getComments();
 			if ($comments) {
 				$changed = false;
 				$updated = [];
 				foreach ($comments as $c) {
-					if ($c instanceof Doc && false !== stripos($t = $c->getText(), 'array(') && false !== strpos($t, '=>')) {
+					# 2026-12-31
+					# "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+					# https://github.com/dmitry-ai/harness/issues/1475
+					if ($c instanceof Doc && false !== stripos($t = $c->getText(), 'array(')) {
 						$n = self::normalizeDoc($t);
 						if ($n !== $t) {
 							$c = new Doc($n, $c->getStartLine(), $c->getStartFilePos(), $c->getStartTokenPos(), $c->getEndLine(), $c->getEndFilePos(), $c->getEndTokenPos());
@@ -46,6 +71,7 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 		 * 2026-12-31
 		 * @used-by self::enterNode()
 		 * @used-by self::normalizeDoc()
+		 * @used-by \Df\Harness\PhpStan\Test\PhpStanBootstrap::t01()
 		 */
 		static function normalizeDoc(string $doc):string {
 			$r = '';
@@ -70,9 +96,21 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 				}
 				else {
 					[$arrow, $close] = $split;
-					$k = self::normalizeDoc(trim(substr($doc, $hit + 6, $arrow - ($hit + 6))));
-					$v = self::normalizeDoc(trim(substr($doc, $arrow + 2, $close - ($arrow + 2))));
-					$r .= substr($doc, $pos, $hit - $pos) . "array<{$k}, {$v}>";
+					# 2026-12-31
+					# "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+					# https://github.com/dmitry-ai/harness/issues/1475
+					if (null === $arrow && '' === ($inner = trim(substr($doc, $hit + 6, $close - ($hit + 6))))) {
+						$r .= substr($doc, $pos, $close + 1 - $pos);
+					}
+					elseif (null === $arrow) {
+						$v = self::normalizeDoc($inner);
+						$r .= substr($doc, $pos, $hit - $pos) . "array<int, {$v}>";
+					}
+					else {
+						$k = self::normalizeDoc(trim(substr($doc, $hit + 6, $arrow - ($hit + 6))));
+						$v = self::normalizeDoc(trim(substr($doc, $arrow + 2, $close - ($arrow + 2))));
+						$r .= substr($doc, $pos, $hit - $pos) . "array<{$k}, {$v}>";
+					}
 					$pos = $close + 1;
 				}
 			}
@@ -82,7 +120,7 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 		/**
 		 * 2026-12-31
 		 * @used-by self::normalizeDoc()
-		 * @return int[]|null
+		 * @return mixed[]|null
 		 */
 		private static function findTopArrowAndClose(string $s, int $start, int $len):?array {
 			$depth = 0;
@@ -96,12 +134,18 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 					}
 					$i++;
 				}
+				elseif ("\n" === $ch || "\r" === $ch) {
+					break;
+				}
 				elseif ('(' === $ch || '<' === $ch || '{' === $ch || '[' === $ch) {
 					$depth++;
 				}
 				elseif (')' === $ch) {
 					if (0 === $depth) {
-						$r = null !== $arrow ? [$arrow, $i] : null;
+						# 2026-12-31
+						# "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+						# https://github.com/dmitry-ai/harness/issues/1475
+						$r = [$arrow, $i];
 						break;
 					}
 					$depth--;
@@ -113,6 +157,42 @@ if (class_exists(_P::class) && !class_exists(Mage2ProPhpDocNodeVisitor::class, f
 				}
 			}
 			return $r;
+		}
+
+		/**
+		 * 2026-12-31
+		 * "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+		 * https://github.com/dmitry-ai/harness/issues/1475
+		 * @used-by self::beforeTraverse()
+		 * @used-by self::enterNode()
+		 * @param mixed[] $stmts
+		 */
+		private static function relocateTrailingVarDocs(array $stmts):void {
+			$list = array_values($stmts);
+			$n = count($list);
+			for ($i = 0; $i + 1 < $n; $i++) {
+				$prev = $list[$i];
+				$next = $list[$i + 1];
+				if ($prev instanceof Node && $next instanceof Node && 0 < ($end = $prev->getEndLine())) {
+					$comments = $next->getComments();
+					if ($comments) {
+						$kept = [];
+						$moved = [];
+						foreach ($comments as $c) {
+							if ($c instanceof Doc && $c->getStartLine() === $end && false !== strpos($c->getText(), '@var')) {
+								$moved[] = $c;
+							}
+							else {
+								$kept[] = $c;
+							}
+						}
+						if ($moved) {
+							$prev->setAttribute('comments', array_merge($prev->getComments(), $moved));
+							$next->setAttribute('comments', $kept);
+						}
+					}
+				}
+			}
 		}
 	}
 }

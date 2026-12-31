@@ -155,6 +155,11 @@ class T134(unittest.TestCase):
 		self.assertTrue((not r_empty['valid']) and r_host['valid'] and r_wt['valid'] and r_host['cache_dir'] != r_wt['cache_dir'] and '--autoload-file' in seen_cmd[1])
 		self.assertTrue(wt.resolve().as_posix() in wt_neon and wt_neon.index(wt.resolve().as_posix()) < wt_neon.index('generated/code'))
 		self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(env['ml'], 'magento_phpstan', wt))
+		# 2026-12-31
+		# "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
+		# https://github.com/dmitry-ai/harness/issues/1475
+		self.assertEqual(str(PhpStanRunner.BOOTSTRAP_FILE), seen_cmd[1][seen_cmd[1].index('--autoload-file') + 1])
+		self.assertTrue((PhpStanRunner.BOOTSTRAP_FILE.parent / 'Test/PhpStanBootstrap.php').is_file() and 'Df.Apps.Magento.Php.phpstan_mage2pro_bootstrap' == '.'.join(PhpStanRunner.BOOTSTRAP_FILE.relative_to(Path(__file__).resolve().parents[2] / 'scripts').with_suffix('').parts))
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
