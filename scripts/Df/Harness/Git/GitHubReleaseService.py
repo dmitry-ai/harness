@@ -6,15 +6,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+# 2026-12-31
+# "Add transactional verify-before-tag release publishing and Packagist parity":
+# https://github.com/dmitry-ai/harness/issues/1547
+from Df.Harness.Git.ReleaseTagPublisher import ReleaseTagPublisher
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.SessionDetector import SessionDetector
 from Df.Harness.lib.cli_input import dfh_consume_unchanged_files, dfh_verify_scratch_input_path
-from Df.Harness.lib.worktree import dfh_git_config_file
 from agent_tools.storage import replace_bytes
 # 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 from contextlib import redirect_stdout
 import argparse
-import configparser
 import io
 import json
 import os
@@ -31,6 +33,9 @@ class GitHubReleaseService:
 	# @used-by tests/161–180/166.py::T166::t8
 	# @used-by tests/161–180/166.py::T166::t9
 	# @used-by tests/1–20/17.py::T17::t7
+	# @used-by tests/221–240/227.py::T227::t6
+	# @used-by tests/221–240/227.py::T227::t7
+	# @used-by tests/221–240/227.py::T227::t8
 	# @used-by tests/61–80/73.py::T73::t6
 	# @used-by tests/61–80/73.py::T73::t7
 	def __init__(self, *, gh_runner: Callable[..., Any] | None=None, issue_number: int | None=None, close_issue: bool=False, close_fn: Callable[..., int] | None=None) -> None:
@@ -39,6 +44,10 @@ class GitHubReleaseService:
 		if close_issue and None is issue_number:
 			raise ValueError('--close-issue requires --issue <number>')
 		self.__gh_runner, self.__issue_number, self.__close_issue, self.__close_fn = (gh_runner, issue_number, bool(close_issue), close_fn)
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		self.__create_tag, self.__offline, self.__publisher, self.__target_commitish = (True, False, None, None)
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.__finalize_result()`
 	def __close_bound_issue(self, slug: str, project_root: Path | None, resolved: Path | None) -> dict[str, Any]:
@@ -127,6 +136,15 @@ class GitHubReleaseService:
 			if None is primary:
 				primary = str(target)
 		return primary
+	# 2026-12-31
+	# "Add transactional verify-before-tag release publishing and Packagist parity":
+	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`GitHubReleaseService.create()`
+	def __resolve_create_head(self, pub: Any, resolved: Path | None, eff_tag: str) -> str | None:
+		head_sha = pub.inspect_tag_state(resolved, eff_tag)['head_sha'] if None is not resolved else None
+		if None is not resolved and None is not head_sha and self.__target_commitish and self.__target_commitish.lower() != head_sha.lower():
+			raise ValueError(f'--target-commitish {self.__target_commitish!r} does not match HEAD {head_sha[:12]} in {resolved}')
+		return head_sha
 	# @used-by :meth:`GitHubReleaseService.__fetch_json()`
 	# @used-by :meth:`GitHubReleaseService.__send_mutation()`
 	def __run_gh(self, argv: list[str], *, input_text: str | None=None) -> Any:
@@ -153,19 +171,28 @@ class GitHubReleaseService:
 	# @used-by tests/161–180/166.py::T166::t6
 	# @used-by tests/161–180/166.py::T166::t8
 	# @used-by tests/161–180/166.py::T166::t9
+	# @used-by tests/221–240/227.py::T227::t6
+	# @used-by tests/221–240/227.py::T227::t8
 	# @used-by tests/61–80/73.py::T73::t6
 	# @used-by tests/61–80/73.py::T73::t7
 	def create(self, *, repo_root: Path | None=None, repo: str | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
-		slug, eff_tag, head_sha, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=None is not repo_root)
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		slug, eff_tag, resolved, is_magento = self.__resolve_target(repo_root, repo, tag)
+		pub = self.__publisher if None is not self.__publisher else ReleaseTagPublisher()
+		head_sha = self.__resolve_create_head(pub, resolved, eff_tag)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
 		raw_tag = str(tag or '').strip()
 		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 		# https://github.com/dmitry-ai/harness/issues/1316
 		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if None is not resolved and (resolved / 'composer.json').is_file() else ''
-		self.__validate_magento_policy((resolved, eff_tag), payload, {'is_create': True, 'is_magento': is_magento, 'project_root': project_root, 'require_bump': (not raw_tag) or raw_tag == default_ver})
-		if head_sha:
-			payload['target_commitish'] = head_sha
+		self.__validate_magento_policy((resolved, eff_tag), payload, {'create_tag': self.__create_tag, 'default_version': default_ver, 'is_create': True, 'is_magento': is_magento, 'offline': self.__offline, 'project_root': project_root, 'require_bump': is_magento or (not raw_tag) or raw_tag == default_ver})
+		if None is not resolved and None is not head_sha:
+			pub.publish(resolved, eff_tag, head_sha=head_sha, create_tag=self.__create_tag)
+		if eff_commitish := (self.__target_commitish or head_sha):
+			payload['target_commitish'] = eff_commitish
 		created = self.__send_mutation('POST', f'repos/{slug}/releases', payload)
 		rid = created.get('id')
 		if not isinstance(rid, int) or isinstance(rid, bool):
@@ -177,9 +204,15 @@ class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	# @used-by tests/161–180/166.py::T166::t6
 	# @used-by tests/1–20/17.py::T17::t7
+	# @used-by tests/221–240/227.py::T227::t7
 	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
-		slug, eff_tag, _, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=False)
+		slug, eff_tag, resolved, is_magento = self.__resolve_target(repo_root, repo, tag)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		if self.__target_commitish:
+			payload['target_commitish'] = self.__target_commitish
 		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 		# https://github.com/dmitry-ai/harness/issues/1316
 		self.__validate_magento_policy((resolved, eff_tag), payload, {'is_create': False, 'is_magento': is_magento, 'project_root': project_root, 'require_bump': False})
@@ -192,6 +225,19 @@ class GitHubReleaseService:
 		self.__verify_readback(fetched, payload)
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 		return self.__finalize_result('edit', slug, fetched, (eff_tag, project_root, resolved))
+	# 2026-12-31
+	# "Add transactional verify-before-tag release publishing and Packagist parity":
+	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/221–240/227.py::T227::t6
+	# @used-by tests/221–240/227.py::T227::t7
+	# @used-by tests/221–240/227.py::T227::t8
+	def with_options(self, *, create_tag: bool=True, target_commitish: str | None=None, offline: bool=False, publisher: Any=None) -> GitHubReleaseService:
+		self.__create_tag = bool(create_tag)
+		self.__target_commitish = str(target_commitish).strip() or None if None is not target_commitish else None
+		self.__offline = bool(offline)
+		self.__publisher = publisher
+		return self
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	@staticmethod
@@ -201,7 +247,6 @@ class GitHubReleaseService:
 		slug = str(EvidenceWorkspace.origin_repo_slug(git_root) or '').strip() if None is not git_root else ''
 		want = str(req_repo or '').strip()
 		return git_root if slug and ((not want) or slug.lower() == want.lower()) else None
-	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
 	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
 	@staticmethod
 	def __git_read(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -229,38 +274,6 @@ class GitHubReleaseService:
 	def __magento_spec() -> Any:
 		from Df.Harness.App.AppRegistry import AppRegistry
 		return AppRegistry.load_symbol('magento', 'module_release_spec')
-	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
-	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
-	@staticmethod
-	def __parse_refs(raw: str, *, local: bool) -> dict[str, str]:
-		direct, peeled = ({}, {})
-		for line in (raw or '').splitlines():
-			parts = line.split('\t') if local else line.strip().split('\t', 1)
-			if local and 3 == len(parts) and parts[2].strip():
-				direct[parts[2].strip()] = parts[1].strip() or parts[0].strip()
-			elif (not local) and 2 == len(parts) and parts[1].startswith('refs/tags/'):
-				ref = parts[1][len('refs/tags/'):]
-				if ref.endswith('^{}'):
-					peeled[ref[:-3]] = parts[0].strip()
-				else:
-					direct[ref] = parts[0].strip()
-		return {name: peeled.get(name, sha) for name, sha in direct.items() if peeled.get(name, sha)}
-	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
-	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
-	@staticmethod
-	def __read_origin_target(repo: Path) -> str:
-		cfg_file = dfh_git_config_file(repo)
-		r = ''
-		if None is not cfg_file and cfg_file.is_file():
-			parser = configparser.RawConfigParser(strict=False)
-			try:
-				parser.read_string(cfg_file.read_text(encoding='utf-8', errors='replace'))
-				sec = 'remote "origin"'
-				if parser.has_section(sec):
-					r = (parser.get(sec, 'pushurl', fallback='') or parser.get(sec, 'url', fallback='')).strip()
-			except (OSError, configparser.Error):
-				pass
-		return r
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	@staticmethod
 	def __read_text_arg(flag_name: str, inline: str | None, file_path: Path | None, *, consume_input: bool, scratch_root: Path | None) -> tuple[str, tuple[Path, bytes] | None]:
@@ -278,7 +291,7 @@ class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	@staticmethod
-	def __resolve_target(repo_root: Path | None, repo: str | None, tag: str | None, *, verify_git: bool) -> tuple[str, str, str | None, Path | None, bool]:
+	def __resolve_target(repo_root: Path | None, repo: str | None, tag: str | None) -> tuple[str, str, Path | None, bool]:
 		resolved = Path(repo_root).resolve() if None is not repo_root else None
 		slug, eff_tag, is_magento = (str(repo or '').strip(), str(tag or '').strip(), False)
 		if None is not resolved:
@@ -287,8 +300,7 @@ class GitHubReleaseService:
 			raise RuntimeError('Both repository slug (--repo or --repo-root) and release tag (--tag or composer.json version) are required')
 		if not _SLUG_RE.match(slug) or any((seg in ('.', '..') for seg in slug.split('/'))):
 			raise ValueError(f'Invalid GitHub repository slug {slug!r}; expected owner/repo')
-		head_sha = GitHubReleaseService.__verify_repo_tag(resolved, eff_tag) if None is not resolved and verify_git else None
-		return (slug, eff_tag, head_sha, resolved, is_magento)
+		return (slug, eff_tag, resolved, is_magento)
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	# @uses :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.validate_github_release()`
@@ -304,27 +316,15 @@ class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	@staticmethod
 	def __verify_readback(fetched: dict[str, Any], payload: dict[str, Any]) -> None:
-		bad = [f'{k}: expected {payload[k]!r}, got {fetched.get(k)!r}' for k in ('tag_name', 'name', 'body', 'draft', 'prerelease') if not ((payload[k] is fetched.get(k)) if isinstance(payload[k], bool) else (payload[k] == fetched.get(k)))]
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		keys = ('tag_name', 'name', 'body', 'draft', 'prerelease', *(['target_commitish'] if 'target_commitish' in payload else ()))
+		bad = [f'{k}: expected {payload[k]!r}, got {fetched.get(k)!r}' for k in keys if not ((payload[k] is fetched.get(k)) if isinstance(payload[k], bool) else (payload[k] == fetched.get(k)))]
 		if bad:
 			raise RuntimeError(f"GitHub release read-back mismatch ({', '.join(bad)})")
-	# @used-by :meth:`GitHubReleaseService.__resolve_target()`
-	@classmethod
-	def __verify_repo_tag(cls, resolved: Path, eff_tag: str) -> str:
-		st_p = cls.__git_read(resolved, '-c', 'core.quotePath=false', 'status', '--porcelain')
-		dirty = [ln[3:].strip() for ln in st_p.stdout.splitlines() if 3 <= len(ln) and not ln[3:].strip().startswith(('ꘖ/', 'ꙮ/', 'ꘖ', 'ꙮ'))]
-		if 0 != st_p.returncode or dirty:
-			raise RuntimeError(f'Working tree in {resolved} has uncommitted changes')
-		head_sha = cls.__git_read(resolved, 'rev-parse', 'HEAD').stdout.strip()
-		local_p = cls.__git_read(resolved, 'for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', 'refs/tags')
-		if not head_sha or 0 != local_p.returncode or head_sha != cls.__parse_refs(local_p.stdout, local=True).get(eff_tag):
-			raise RuntimeError(f'HEAD in {resolved} is not tagged with {eff_tag!r}')
-		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-		if not cls.__read_origin_target(resolved):
-			raise RuntimeError(f'Repository {resolved} has no origin remote configured')
-		if head_sha.lower() != str(cls.resolve_pushed_tag_sha(resolved, eff_tag) or '').lower():
-			raise RuntimeError(f'Release tag {eff_tag!r} in {resolved} is not pushed to origin matching HEAD')
-		return head_sha
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_github_release()`
+	# @used-by tests/221–240/227.py::T227::t7
 	# @used-by tests/61–80/73.py::T73::t11
 	# @used-by tests/61–80/73.py::T73::t8
 	@classmethod
@@ -338,7 +338,10 @@ class GitHubReleaseService:
 		title, t_item = cls.__read_text_arg('title', getattr(args, 'title', None), getattr(args, 'title_file', None), consume_input=consume, scratch_root=scratch_root)
 		body, n_item = cls.__read_text_arg('notes', getattr(args, 'notes', None), getattr(args, 'notes_file', None), consume_input=consume, scratch_root=scratch_root)
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-		svc = cls(issue_number=getattr(args, 'issue', None), close_issue=bool(getattr(args, 'close_issue', False)))
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		svc = cls(issue_number=getattr(args, 'issue', None), close_issue=bool(getattr(args, 'close_issue', False))).with_options(create_tag=bool(getattr(args, 'create_tag', True)), target_commitish=getattr(args, 'target_commitish', None), offline=bool(getattr(args, 'offline', False)))
 		common = {'body': body, 'draft': bool(getattr(args, 'draft', False)), 'prerelease': bool(getattr(args, 'prerelease', False)), 'project_root': proj_root, 'repo': repo_arg, 'repo_root': repo_root, 'tag': getattr(args, 'tag', None), 'title': title}
 		res = svc.create(**common) if 'create' == args.action else svc.edit(**common)
 		pending = [item for item in (t_item, n_item) if None is not item]
@@ -347,25 +350,11 @@ class GitHubReleaseService:
 		return res
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_release_or_raise()`
-	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
 	# @used-by tests/61–80/73.py::T73::t10
 	# @used-by tests/61–80/73.py::T73::t12
 	@classmethod
 	def resolve_pushed_tag_sha(cls, repo: Path, tag_name: str) -> str | None:
-		res_repo = Path(repo).resolve()
-		origin = cls.__read_origin_target(res_repo)
-		r: str | None = None
-		if origin and tag_name:
-			from Df.Harness.Git.LocalTagRefReader import LocalTagRefReader
-			local_dir = LocalTagRefReader.resolve_local_origin_dir(res_repo, origin)
-			if None is local_dir:
-				rem_p = cls.__git_read(res_repo, 'ls-remote', '--tags', 'origin')
-				r = cls.__parse_refs(rem_p.stdout, local=False).get(tag_name) if 0 == rem_p.returncode else None
-			else:
-				oid, needs_pack = LocalTagRefReader.resolve_tag_oid(local_dir, tag_name)
-				if not needs_pack:
-					r = oid
-				else:
-					loc_p = cls.__git_read(local_dir, 'for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', f'refs/tags/{tag_name}')
-					r = cls.__parse_refs(loc_p.stdout, local=True).get(tag_name) if 0 == loc_p.returncode else None
-		return r
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		return ReleaseTagPublisher.resolve_pushed_tag_sha(repo, tag_name, git_read_fn=cls.__git_read)

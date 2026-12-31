@@ -172,7 +172,10 @@ class T12(unittest.TestCase):
 			out_map = {'rev-parse': sha, 'status': '', 'for-each-ref': f'{sha}\t\t1.0.2\n', 'rev-list': f'{sha}\n', 'merge-base': '', 'ls-remote': f'{tag_obj}\trefs/tags/1.0.2\n{sha}\trefs/tags/1.0.2^{{}}\n', 'diff-tree': 'Plugin/A.php\n'}
 			gh_out = json.dumps({'body': '', 'draft': False, 'name': '', 'prerelease': False, 'tag_name': '1.0.2'})
 			fake_run = lambda cmd, **_kw: SimpleNamespace(returncode=0, stdout=gh_out if 'gh' == cmd[0] else next((v for k, v in out_map.items() if k in cmd), ''), stderr='')
-			spec = ModuleReleaseSpecification()
+			# 2026-12-31
+			# "Add transactional verify-before-tag release publishing and Packagist parity":
+			# https://github.com/dmitry-ai/harness/issues/1547
+			spec = ModuleReleaseSpecification(packagist_lookup_fn=lambda _p: None)
 			with patch('subprocess.run', side_effect=fake_run):
 				tgt = spec.evaluate_target(mod, offline=False)
 				self.assertTrue(tgt['valid'] and ModuleReleaseSpecification.commit_touches_programming(mod, sha))

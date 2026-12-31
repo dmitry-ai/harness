@@ -145,8 +145,8 @@ class ComposerModuleLocator:
 	# @used-by :meth:`Df.Apps.Magento.Common.ComposerVersionPolicy.ComposerVersionPolicy.next_version()`
 	# @used-by :meth:`Df.Apps.Magento.Common.ComposerVersionPolicy.ComposerVersionPolicy.violation_message()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.ComposerBypassEvaluator.ComposerBypassEvaluator.__eval_one()`
-	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__max_ancestor_semver()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
+	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.PackagistParitySpecification.PackagistParitySpecification.max_cross_source_semver()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__highest_semver_tag()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__max_ancestor_semver()`
 	# @used-by tests/1–20/12.py::T12::t2

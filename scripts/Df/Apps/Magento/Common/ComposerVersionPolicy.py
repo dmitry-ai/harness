@@ -103,7 +103,7 @@ class ComposerVersionPolicy:
 	# @used-by :meth:`ComposerVersionPolicy.audit_repo_version_bump()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ComposerVersionDigitsCheck.ComposerVersionDigitsCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__check_create_tag_digits()`
-	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.evaluate_repo()`
+	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__record_digits_policy()`
 	# @used-by tests/161–180/166.py::T166::t1
 	@classmethod
 	def violation_message(cls, version: str, *, prev_version: str | None=None, repo_label: str='', allow_v: bool=True) -> str | None:

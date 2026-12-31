@@ -139,7 +139,7 @@ class LocalTagRefReader:
 	def read_peeled_tag_oid(cls, repo_dir: Path, tag_name: str) -> str | None:
 		return cls.resolve_tag_oid(repo_dir, tag_name)[0]
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.resolve_pushed_tag_sha()`
+	# @used-by :meth:`Df.Harness.Git.ReleaseTagPublisher.ReleaseTagPublisher.probe_pushed_tag_sha()`
 	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__read_remote_tags()`
 	@staticmethod
 	def resolve_local_origin_dir(repo_dir: Path, origin: str) -> Path | None:
@@ -153,7 +153,7 @@ class LocalTagRefReader:
 				r = None
 		return r
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.resolve_pushed_tag_sha()`
+	# @used-by :meth:`Df.Harness.Git.ReleaseTagPublisher.ReleaseTagPublisher.probe_pushed_tag_sha()`
 	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__resolve_src_sha()`
 	# @used-by :meth:`LocalTagRefReader.read_peeled_tag_oid()`
 	# @used-by tests/61–80/73.py::T73::t12

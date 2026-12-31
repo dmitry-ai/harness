@@ -113,7 +113,10 @@ class T166(unittest.TestCase):
 		_, fake_bad = self._make_release_env('11.6.19', '11.6.18', has_release=False)
 		rel_json = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.6.18', 'id': 9, 'name': '', 'prerelease': False, 'tag_name': '11.6.18', 'target_commitish': 'a' * 40, 'url': 'https://api.github.com/repos/mage2pro/core/releases/9'})
 		svc = GitHubReleaseService(gh_runner=lambda argv, input_text=None: SimpleNamespace(returncode=0, stderr='', stdout=rel_json))
-		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(root / 'ev', 'project')]):
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch('Df.Apps.Magento.ModuleRelease.PackagistParitySpecification.PackagistParitySpecification.fetch_package_versions', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(root / 'ev', 'project')]):
 			with patch('subprocess.run', side_effect=fake_bad):
 				with self.assertRaisesRegex(RuntimeError, '11\\.7\\.0'):
 					svc.create(repo_root=mod_bad, project_root=root)
@@ -141,7 +144,10 @@ class T166(unittest.TestCase):
 		_, fake_ok = self._make_release_env('11.7.0', '11.6.18', has_release=False)
 		rel_ok = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.7.0', 'id': 11, 'name': '', 'prerelease': False, 'tag_name': '11.7.0', 'target_commitish': 'a' * 40, 'url': 'https://api.github.com/repos/mage2pro/core/releases/11'})
 		svc = GitHubReleaseService(gh_runner=lambda argv, input_text=None: SimpleNamespace(returncode=0, stderr='', stdout=rel_ok))
-		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(root / 'ev', 'project')]):
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch('Df.Apps.Magento.ModuleRelease.PackagistParitySpecification.PackagistParitySpecification.fetch_package_versions', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(root / 'ev', 'project')]):
 			with patch('subprocess.run', side_effect=fake_lib):
 				with self.assertRaisesRegex(RuntimeError, '1\\.3\\.0'):
 					svc.create(repo_root=lib, tag='1.2.10', project_root=root)
@@ -154,7 +160,10 @@ class T166(unittest.TestCase):
 	def t9(self) -> None:
 		root, vcs_lib, mod_diff = self._T9_FIX
 		svc = GitHubReleaseService(gh_runner=lambda argv, input_text=None: SimpleNamespace(returncode=0, stderr='', stdout='{}'))
-		with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		with patch('Df.Apps.Magento.ModuleRelease.PackagistParitySpecification.PackagistParitySpecification.fetch_package_versions', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 			for repo_p, tag, want in ((vcs_lib, '1.2.10', '1\\.3\\.0'), (vcs_lib, 'v1.2.10', '1\\.3\\.0'), (mod_diff, '11.6.19', '11\\.7\\.0')):
 				_, fake_run = self._make_release_env(tag, '1.2.9', has_release=False)
 				with patch('subprocess.run', side_effect=fake_run), self.assertRaisesRegex(RuntimeError, want):
@@ -236,7 +245,10 @@ class T166(unittest.TestCase):
 		out_map = {'rev-parse': sha, 'status': '', 'for-each-ref': f'{sha}\t\t{ver}\n{prev_sha}\t\t{prev}\n', 'rev-list': f'{sha}\n{prev_sha}\n', 'merge-base': '', 'ls-remote': f'{sha}\trefs/tags/{ver}\n{prev_sha}\trefs/tags/{prev}\n'}
 		fake_run = lambda cmd, **_kw: SimpleNamespace(returncode=0, stdout=next((v for k, v in out_map.items() if k in cmd), ''), stderr='')
 		rel_obj = {'body': '', 'draft': False, 'name': '', 'prerelease': False, 'tag_name': ver} if has_release else None
-		return (ModuleReleaseSpecification(release_lookup_fn=lambda _s, _t: rel_obj, remote_tags_fn=lambda _r: {ver: sha}), fake_run)
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		return (ModuleReleaseSpecification(packagist_lookup_fn=lambda _p: None, release_lookup_fn=lambda _s, _t: rel_obj, remote_tags_fn=lambda _r: {ver: sha}), fake_run)
 	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 	# https://github.com/dmitry-ai/harness/issues/1316
 	# @used-by :meth:`T166.t2()`

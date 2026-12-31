@@ -9,6 +9,10 @@ from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
 # https://github.com/dmitry-ai/harness/issues/1316
 from Df.Apps.Magento.Common.ComposerVersionPolicy import ComposerVersionPolicy
 # 2026-12-31
+# "Add transactional verify-before-tag release publishing and Packagist parity":
+# https://github.com/dmitry-ai/harness/issues/1547
+from Df.Apps.Magento.ModuleRelease.PackagistParitySpecification import PackagistParitySpecification
+# 2026-12-31
 # "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 # https://github.com/dmitry-ai/harness/issues/1453
 from Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy import MagentoReleaseVerificationPolicy
@@ -30,12 +34,18 @@ class ModuleReleaseSpecification:
 	# @used-by tests/1–20/12.py::T12::t10
 	# @used-by tests/1–20/12.py::T12::t11
 	# @used-by tests/1–20/12.py::T12::t7
-	def __init__(self, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None, remote_tags_fn: Callable[[Path], dict[str, str]] | None=None) -> None:
+	# @used-by tests/221–240/227.py::T227::t3
+	# @used-by tests/221–240/227.py::T227::t8
+	def __init__(self, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None, remote_tags_fn: Callable[[Path], dict[str, str]] | None=None, packagist_lookup_fn: Callable[[str], dict[str, str] | None] | None=None) -> None:
 		self.__instance_release_lookup = release_lookup_fn
 		self.__remote_tags_fn = remote_tags_fn
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		self.__packagist_lookup_fn = packagist_lookup_fn
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
-	def __evaluate_git_state(self, resolved: Path, version: str, parsed: tuple[int, int, int, int, str] | None, errors: list[str]) -> dict[str, Any]:
+	def __evaluate_git_state(self, resolved: Path, version: str, opts: dict[str, Any], errors: list[str]) -> dict[str, Any]:
 		clean = self.__is_working_tree_clean(resolved)
 		if not clean:
 			errors.append(f'Working tree in {resolved} has uncommitted changes')
@@ -43,14 +53,14 @@ class ModuleReleaseSpecification:
 		local_tags = self.__read_local_tag_shas(resolved)
 		head_tags = sorted((t for t, sha in local_tags.items() if sha == head_sha))
 		expected_tag, head_tagged = (version, bool(version and version in head_tags))
-		if version and (not head_tagged):
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		allow_missing = bool(opts.get('allow_missing_tag', False))
+		if version and (not head_tagged) and (not allow_missing):
 			errors.append(f'HEAD {head_sha[:12]} in {resolved} lacks Git semver tag matching composer.json version {version}')
-		prev = self.__max_ancestor_semver(local_tags, self.__read_ancestor_commits(resolved), head_sha)
-		bumped = None is parsed or None is prev or parsed > prev[0]
-		if not bumped and None is not prev:
-			errors.append(f'composer.json version {version} in {resolved} is not bumped above prior release tag {prev[1]}')
-		rem_cfg, branch_pushed, tag_pushed = self.__check_remote_state(resolved, head_sha, expected_tag, head_tagged, self.__remote_tags_fn, errors)
-		return {'branch_pushed': branch_pushed, 'bumped': bumped, 'clean': clean, 'expected_tag': expected_tag, 'head_sha': head_sha, 'head_tagged': head_tagged, 'head_tags': head_tags, 'prev_tag': prev[1] if None is not prev else None, 'rem_cfg': rem_cfg, 'tag_pushed': tag_pushed}
+		rem_cfg, branch_pushed, tag_pushed, rem_tags, rem_ok = self.__check_remote_state(resolved, (head_sha, expected_tag, head_tagged), (allow_missing, bool(opts.get('require_branch_pushed', True)), bool(opts.get('offline', False)), self.__remote_tags_fn), errors)
+		return {'branch_pushed': branch_pushed, 'clean': clean, 'expected_tag': expected_tag, 'head_sha': head_sha, 'head_tagged': head_tagged, 'head_tags': head_tags, 'local_tags': local_tags, 'rem_cfg': rem_cfg, 'rem_ok': rem_ok, 'rem_tags': rem_tags, 'tag_pushed': tag_pushed}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by tests/161–180/166.py::T166::t5
 	# @used-by tests/1–20/12.py::T12::t10
@@ -76,21 +86,22 @@ class ModuleReleaseSpecification:
 	# @used-by tests/161–180/166.py::T166::_eval_mock_repo
 	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/12.py::T12::t7
-	def evaluate_repo(self, repo: Path, *, offline: bool=False, check_version_digits: bool | None=None) -> dict[str, Any]:
-		resolved, errors, warnings = (Path(repo).resolve(), [], [])
+	# @used-by tests/221–240/227.py::T227::t3
+	# @used-by tests/221–240/227.py::T227::t8
+	def evaluate_repo(self, repo: Path, *, offline: bool=False, check_version_digits: bool | None=None, policy_opts: dict[str, Any] | None=None) -> dict[str, Any]:
+		resolved, errors, warnings, opts = (Path(repo).resolve(), [], [], {'offline': offline, **dict(policy_opts or {})})
 		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
-		git_st = self.__evaluate_git_state(resolved, version, parsed, errors)
+		git_st = self.__evaluate_git_state(resolved, version, opts, errors)
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		pkg_ctx = PackagistParitySpecification.fetch_if_applicable(pkg_name, git_st['rem_cfg'], (offline, bool(opts.get('check_packagist', not offline)), self.__packagist_lookup_fn), errors)
+		prev_tag, bumped, pkg_ver = PackagistParitySpecification.evaluate_bump_and_parity((resolved, pkg_name, version, parsed), git_st, pkg_ctx, errors)
 		slug = EvidenceWorkspace.origin_repo_slug(resolved)
 		lookup_fn = self.__instance_release_lookup if None is not self.__instance_release_lookup else type(self).__release_lookup_fn
-		gh_ok, gh_err = self.__check_github_release(slug, git_st['expected_tag'], version, git_st['rem_cfg'], lookup_fn=lookup_fn, offline=offline)
-		if False is gh_ok and None is not gh_err:
-			errors.append(gh_err)
-		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
-		# https://github.com/dmitry-ai/harness/issues/1316
-		digits_err = ComposerVersionPolicy.violation_message(version, prev_version=git_st['prev_tag'], repo_label=pkg_name or resolved.as_posix()) if None is not parsed else None
-		if None is not digits_err:
-			(errors if True is check_version_digits or (None is check_version_digits and bool(errors)) else warnings).append(digits_err)
-		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'previous_release_tag': git_st['prev_tag'], 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': git_st['bumped'], 'version_digits_valid': None is digits_err, 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
+		gh_ok = self.__evaluate_gh_release((slug, git_st['expected_tag'], version, git_st['rem_cfg']), (lookup_fn, offline, bool(opts.get('check_github_release', True))), errors)
+		digits_ok = self.__record_digits_policy((pkg_name or resolved.as_posix(), version, parsed, prev_tag), check_version_digits, (errors, warnings))
+		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'packagist_verified': pkg_ver, 'previous_release_tag': prev_tag, 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': bumped, 'version_digits_valid': digits_ok, 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
 	# @used-by tests/1–20/12.py::T12::t10
@@ -133,7 +144,7 @@ class ModuleReleaseSpecification:
 			if None is not (d_err := ComposerVersionPolicy.violation_message(eff_tag, prev_version=prev_hint, repo_label=label, allow_v=True)):
 				raise RuntimeError(f'Composer package {resolved} failed release policy: {d_err}')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
+	# @used-by :meth:`ModuleReleaseSpecification.__evaluate_gh_release()`
 	@classmethod
 	def __check_github_release(cls, slug: str | None, tag: str, version: str, remote_cfg: dict[str, str], *, lookup_fn: Callable[[str, str], dict[str, Any] | None] | None, offline: bool) -> tuple[bool | None, str | None]:
 		if not slug or offline or (None is lookup_fn and remote_cfg['local_bare']):
@@ -151,16 +162,35 @@ class ModuleReleaseSpecification:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__evaluate_git_state()`
 	@classmethod
-	def __check_remote_state(cls, resolved: Path, head_sha: str, expected_tag: str, head_tagged: bool, remote_tags_fn: Callable[[Path], dict[str, str]] | None, errors: list[str]) -> tuple[dict[str, str], bool, bool]:
+	def __check_remote_state(cls, resolved: Path, tag_ctx: tuple[str, str, bool], cfg_ctx: tuple[bool, bool, bool, Callable[[Path], dict[str, str]] | None], errors: list[str]) -> tuple[dict[str, str], bool, bool, dict[str, str], bool]:
+		head_sha, expected_tag, head_tagged = tag_ctx
+		allow_missing, require_branch, offline, remote_tags_fn = cfg_ctx
 		rem_cfg = cls.__read_origin_config(resolved)
 		branch_pushed = cls.__has_upstream_pushed(resolved, head_sha, bool(rem_cfg['target']))
-		if not branch_pushed:
+		# 2026-12-31
+		# "Add transactional verify-before-tag release publishing and Packagist parity":
+		# https://github.com/dmitry-ai/harness/issues/1547
+		if require_branch and (not branch_pushed):
 			errors.append(f'Commit {head_sha[:12]} in {resolved} is not pushed to upstream branch')
 		rem_tags, rem_ok = cls.__read_remote_tag_shas(resolved, rem_cfg, remote_tags_fn)
 		tag_pushed = not rem_cfg['target'] or (rem_ok and head_tagged and rem_tags.get(expected_tag) == head_sha)
-		if rem_cfg['target'] and (not tag_pushed):
+		if rem_cfg['target'] and (not rem_ok) and (not offline):
+			errors.append(f'Failed to query origin tags in {resolved} via git ls-remote')
+		elif rem_cfg['target'] and (not tag_pushed) and (not allow_missing):
 			errors.append(f'Release tag {expected_tag} on {head_sha[:12]} is not pushed to origin')
-		return (rem_cfg, branch_pushed, tag_pushed)
+		return (rem_cfg, branch_pushed, tag_pushed, rem_tags, rem_ok)
+	# 2026-12-31
+	# "Add transactional verify-before-tag release publishing and Packagist parity":
+	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
+	@classmethod
+	def __evaluate_gh_release(cls, gh_ctx: tuple[str | None, str, str, dict[str, str]], cfg: tuple[Callable[[str, str], dict[str, Any] | None] | None, bool, bool], errors: list[str]) -> bool | None:
+		slug, expected_tag, version, rem_cfg = gh_ctx
+		lookup_fn, offline, check_gh = cfg
+		gh_ok, gh_err = cls.__check_github_release(slug, expected_tag, version, rem_cfg, lookup_fn=lookup_fn, offline=offline) if check_gh else (None, None)
+		if False is gh_ok and None is not gh_err:
+			errors.append(gh_err)
+		return gh_ok
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__check_github_release()`
 	@staticmethod
@@ -183,7 +213,6 @@ class ModuleReleaseSpecification:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__has_upstream_pushed()`
 	# @used-by :meth:`ModuleReleaseSpecification.__is_working_tree_clean()`
-	# @used-by :meth:`ModuleReleaseSpecification.__read_ancestor_commits()`
 	# @used-by :meth:`ModuleReleaseSpecification.__read_head_sha()`
 	# @used-by :meth:`ModuleReleaseSpecification.__read_local_tag_shas()`
 	# @used-by :meth:`ModuleReleaseSpecification.__read_remote_tag_shas()`
@@ -210,36 +239,6 @@ class ModuleReleaseSpecification:
 		proc = cls.__git_read(repo, '-c', 'core.quotePath=false', 'status', '--porcelain')
 		dirty = [ln[3:].strip() for ln in proc.stdout.splitlines() if 3 <= len(ln) and not ln[3:].strip().startswith(('ꘖ/', 'ꙮ/', 'ꘖ', 'ꙮ'))] if 0 == proc.returncode else ['error']
 		return 0 == proc.returncode and (not dirty)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.__evaluate_git_state()`
-	@staticmethod
-	def __max_ancestor_semver(tag_shas: dict[str, str], ancestors: set[str], head_sha: str) -> tuple[tuple[int, int, int, int, str], str] | None:
-		best: tuple[tuple[int, int, int, int, str], str] | None = None
-		for tag, sha in tag_shas.items():
-			if sha != head_sha and sha in ancestors and None is not (parsed := ComposerModuleLocator.parse_semver(tag, allow_v=True)):
-				if None is best or parsed > best[0]:
-					best = (parsed, tag)
-		return best
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.__read_remote_tag_shas()`
-	@staticmethod
-	def __parse_ls_remote_tag_shas(raw: str) -> dict[str, str]:
-		direct, peeled = ({}, {})
-		for line in (raw or '').splitlines():
-			parts = line.strip().split('\t', 1)
-			if 2 == len(parts) and parts[1].startswith('refs/tags/'):
-				ref = parts[1][len('refs/tags/'):]
-				if ref.endswith('^{}'):
-					peeled[ref[:-3]] = parts[0].strip()
-				else:
-					direct[ref] = parts[0].strip()
-		return {name: peeled.get(name, sha) for name, sha in direct.items()}
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.__evaluate_git_state()`
-	@classmethod
-	def __read_ancestor_commits(cls, repo: Path) -> set[str]:
-		proc = cls.__git_read(repo, 'rev-list', 'HEAD')
-		return {ln.strip() for ln in proc.stdout.splitlines() if ln.strip()} if 0 == proc.returncode else set()
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__evaluate_git_state()`
 	@classmethod
@@ -291,8 +290,23 @@ class ModuleReleaseSpecification:
 			r = ({}, True)
 		else:
 			proc = cls.__git_read(repo, 'ls-remote', '--tags', 'origin')
-			r = (cls.__parse_ls_remote_tag_shas(proc.stdout), True) if 0 == proc.returncode else ({}, False)
+			# 2026-12-31
+			# "Add transactional verify-before-tag release publishing and Packagist parity":
+			# https://github.com/dmitry-ai/harness/issues/1547
+			r = (PackagistParitySpecification.parse_ls_remote_tag_shas(proc.stdout), True) if 0 == proc.returncode else ({}, False)
 		return r
+	# 2026-12-31
+	# "Add transactional verify-before-tag release publishing and Packagist parity":
+	# https://github.com/dmitry-ai/harness/issues/1547
+	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
+	@staticmethod
+	def __record_digits_policy(meta: tuple[str, str, tuple[int, int, int, int, str] | None, str | None], check_digits: bool | None, buckets: tuple[list[str], list[str]]) -> bool:
+		label, version, parsed, prev_tag = meta
+		errors, warnings = buckets
+		digits_err = ComposerVersionPolicy.violation_message(version, prev_version=prev_tag, repo_label=label) if None is not parsed else None
+		if None is not digits_err:
+			(errors if True is check_digits or (None is check_digits and bool(errors)) else warnings).append(digits_err)
+		return None is digits_err
 	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 	# https://github.com/dmitry-ai/harness/issues/1316
 	# @used-by :meth:`ModuleReleaseSpecification.validate_github_release()`
@@ -388,19 +402,26 @@ class ModuleReleaseSpecification:
 	@classmethod
 	def validate_github_release(cls, resolved: Path | None, eff_tag: str, payload: dict[str, Any], *, opts: dict[str, Any]) -> None:
 		is_mag, req_bump = (bool(opts.get('is_magento')), bool(opts.get('require_bump')))
-		is_create = bool(opts.get('is_create', req_bump))
-		chk_digits = cls.__should_check_version_digits(resolved, opts.get('project_root'))
+		is_create, chk_digits = (bool(opts.get('is_create', req_bump)), cls.__should_check_version_digits(resolved, opts.get('project_root')))
+		if is_create and chk_digits and None is not resolved:
+			cls.__check_create_tag_digits(resolved, eff_tag)
 		if is_mag:
 			if None is not (meta_err := cls.release_metadata_error(payload, eff_tag)):
 				raise ValueError(meta_err)
+			# 2026-12-31
+			# "Add transactional verify-before-tag release publishing and Packagist parity":
+			# https://github.com/dmitry-ai/harness/issues/1547
+			def_ver = str(opts.get('default_version') or '').strip()
+			if is_create and None is not resolved and def_ver and eff_tag != def_ver:
+				raise RuntimeError(f'Magento module {resolved} --tag {eff_tag!r} must match composer.json version {def_ver!r}')
 			if req_bump and None is not resolved:
-				st = cls().evaluate_repo(resolved, offline=True, check_version_digits=chk_digits)
-				if (not st['version_valid']) or (not st['version_bumped']) or (not st['branch_pushed']) or (chk_digits and (not st['version_digits_valid'])):
+				offline, create_tag = (bool(opts.get('offline', False)), bool(opts.get('create_tag', False)))
+				p_opts = {'allow_missing_tag': bool(opts.get('allow_missing_tag', create_tag)), 'check_github_release': False, 'check_packagist': bool(opts.get('check_packagist', not offline)), 'require_branch_pushed': bool(opts.get('require_branch_pushed', not create_tag))}
+				st = cls(packagist_lookup_fn=opts.get('packagist_lookup_fn'), remote_tags_fn=opts.get('remote_tags_fn')).evaluate_repo(resolved, offline=offline, check_version_digits=chk_digits, policy_opts=p_opts)
+				if (not st['released']) or (chk_digits and (not st['version_digits_valid'])):
 					raise RuntimeError(f"Magento module {resolved} failed release policy: {'; '.join(st['errors'])}")
 			# 2026-12-31
 			# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 			# https://github.com/dmitry-ai/harness/issues/1453
 			if is_create and None is not resolved and MagentoReleaseVerificationPolicy.should_check_receipts(resolved, opts.get('project_root')) and None is not (r_err := MagentoReleaseVerificationPolicy.audit_verification_receipts(resolved, project_root=opts.get('project_root'))):
 				raise RuntimeError(f'Magento module {resolved} failed verification receipt policy: {r_err}')
-		if is_create and chk_digits and None is not resolved:
-			cls.__check_create_tag_digits(resolved, eff_tag)
