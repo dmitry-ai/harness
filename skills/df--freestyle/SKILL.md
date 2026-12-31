@@ -1,6 +1,6 @@
 ---
 name: df--freestyle
-description: "Activates, operates, and deactivates user-controlled Analytical Freestyle Mode (𝗙) with zero-friction read-only exploration, batched Python inspection, clean chat replies, and automatic StopGate journaling; use for /df--freestyle and /df--strict."
+description: "Activates, operates, and deactivates user-controlled Analytical Freestyle Mode (𝗙) with zero-friction unrestricted CLI execution, batched Python inspection, clean chat replies, and automatic StopGate journaling; use for /df--freestyle and /df--strict."
 ---
 <!-- 2026-12-30 "Synchronize normative rules, skills, and protocols for freestyle mode, isolated ORACLE/AA, and AF retirement": https://github.com/dmitry-ai/harness/issues/1355 -->  
 # Analytical Freestyle Mode (`𝗙`)
@@ -16,7 +16,8 @@ Analytical Freestyle Mode (`𝗙`) provides a single, user-controlled analytical
 
 ## 2. Operating Protocol Inside `𝗙`
 
-1. **`O(1)` tool fast path and safety preservation:** `FreestyleReadOnlyGuard` short-circuits strict coding/review gates in `PreToolUse` and `PostToolUse` while preserving destructive-safety boundaries (`FREESTYLE-AGENT-ENABLE-GATE`, `REVIEWER-ISOLATION-GATE`, lock-free `git --no-optional-locks`, and `EXEC-3` browser isolation).  
+<!-- 2027-01-01 "Synchronize normative rules and skills for 4-tier CLI architecture": https://github.com/dmitry-ai/harness/issues/1601 -->  
+1. **`O(1)` `< 5` ms unrestricted CLI bypass and safety preservation:** `FreestyleReadOnlyGuard`, `GateEnforcementPolicy`, Watchdog (`_watchdog_tool_decision`), `TurnAspectPolicy.is_unrestricted_cli()`, `GitShim`, `HookRunner`, `PushValidator`, and `HermeticTestFirewall` short-circuit coding, file-edit, shell, Git, and test restrictions in `𝗙` without running `FREESTYLE_PRESERVED_PRE_TOOL_MODULES` (automated `GIT_OPTIONAL_LOCKS=0` replaces manual `--no-optional-locks`), while preserving `FREESTYLE-AGENT-ENABLE-GATE`, formal reviewer read-only isolation (`REVIEWER-ISOLATION-GATE` for `arch-auditor` and `upwork-aa`), `EXEC-3` browser isolation, and Zero User Friction (no OS ACLs/Read-Only attributes on user journals or worktrees).  
 1. **Batched Python inspection against context compaction:** prefer compact read-only Python scripts (AST, JSON, and SQLite `?mode=ro` queries, using system `$TEMP`/`/tmp` if scratch space is needed) over long chains of single-file reads to avoid `CHECKPOINT` context compaction.  
 1. **Clean chat output and automatic `ꙮ` journaling:** respond directly in chat using whatever structure fits the question (prose, lists, Markdown tables, clickable links) without `scratch/answer-*`, `answer-prepare`, or status footers; `StopGate` automatically records the verbatim request/response pair in `ꙮ/{≻,≺}` with `"status": "delivered"` and `"Provenance": "freestyle_mode"` and synchronizes the conversation title.  
 <!-- 2026-12-30 "Document unified manual journal topology, coordinate grammar, and journal-read CLI": https://github.com/dmitry-ai/harness/issues/1422 -->  

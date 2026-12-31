@@ -23,7 +23,9 @@ Do not generate per-project skill wrappers or role copies; retire only exact rec
 <!-- 2026-10-23 "Implement turn-completion contract, journal watcher, primary source admission, and Codex root AGENTS.md loader": https://github.com/dmitry-ai/harness/issues/16 -->  
 Once the root of the primary conversation is established, run `turn-begin <root> --platform codex`; routine inspection of rules is also covered by the [turn completion contract](../references/turn-completion.md#turn-begin).  
 <!-- 2026-10-24 "Enforce Git --no-optional-locks read gate, add git_shim.py wrapper, and add PreToolUse rules budget and server hygiene gates": https://github.com/dmitry-ai/harness/issues/17 -->  
+<!-- 2027-01-01 "Synchronize normative rules and skills for 4-tier CLI architecture": https://github.com/dmitry-ai/harness/issues/1601 -->  
 Read rules in batches without output truncation from the `exec` token budget (do not concatenate all `rules/*.md` into a single `Get-Content` subcommand) and do not bundle `git` calls into a single `Promise.allSettled` batch before `turn-begin` completes and rule texts are loaded.  
+`ShellCallNormalizer` normalizes Codex shell invocations (`exec_command`, `exec`, `shell`, `bash`, `run_command`), `GIT_OPTIONAL_LOCKS=0` is provisioned globally so manual `--no-optional-locks` flags are no longer required, C# shims (`shim/git.exe`, `shim/powershell.exe`) pass human invocations straight through without Python startup while delivering 1-line `stderr` `[HARNESS HINT]` advisories and `HARNESS_ADVISED_OVERRIDE` support for agent runs (without assuming Antigravity `PreInvocation`), and active `/df--emergency` / `/df--freestyle` sessions run unrestricted CLI commands.  
 Native instructions and role TOML files are generated; edit their canonical sources instead.  
 
 A new analysis starts with the `/upwork-init <URL>` or `$upwork-init <URL>` skill.  
