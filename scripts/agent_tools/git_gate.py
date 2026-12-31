@@ -5,6 +5,10 @@ from Df.Harness.Git.BlobSizeValidator import EXTRACTED_MAX_BYTES, GITHUB_MAX_BLO
 from Df.Harness.Git.CredentialLockCleaner import CredentialLockCleaner
 from Df.Harness.Git.RepoGate import RepoGate as GitRepoGate
 from Df.Harness.Git.RepoResolver import RepoResolver
+# 2026-12-31
+# "Enforce Git tag immutability across Harness Git enforcement planes":
+# https://github.com/dmitry-ai/harness/issues/1529
+from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
 from Df.Harness.Git.WorktreeTransaction import WorktreeTransaction as WorktreeCommitTransaction
 from .path_registry import tool_path
 from .shell_audit import READ_SUBCOMMANDS, ShellCommandInspector, _COMMIT_MESSAGE_ISSUE_URL_RE, _CYGDRIVE_RE, _GITHUB_ISSUE_URL_RE, _ISSUE_LINKED_CODE_SUFFIXES, _VALUE_GLOBAL_OPTS, _iter_shell_git_segments, _parse_commit_subcommand_args, _scan_git_global_opts, _split_shell_segments, _unquote, classify_git_argv, extract_comment_issue_urls, extract_issue_actions_from_outputs, extract_issue_urls, is_code_file, normalize_commit_message, normalize_host_path, parse_issue_url, prohibited_git_write_commands, unflagged_git_read_commands, unpersisted_http_fetch_commands
@@ -100,7 +104,10 @@ def run_git_read(root: Path, args: list[str] | tuple[str, ...], *, check: bool=T
 def verify_git_write_invocation(argv: list[str] | tuple[str, ...], cwd: Path | None=None, *, agent_context: bool | None=None, policy=None) -> None:
 	cleanup_stale_credential_locks()
 	subcommand, _ = classify_git_argv(argv)
-	if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
+	# 2026-12-31
+	# "Enforce Git tag immutability across Harness Git enforcement planes":
+	# https://github.com/dmitry-ai/harness/issues/1529
+	if subcommand in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS:
 		repo_root = resolve_git_repo_from_argv(argv, cwd=cwd)
 		if None is not repo_root:
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985

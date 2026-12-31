@@ -93,6 +93,10 @@ class HarnessGateSpecs:
 		'rules_semantic_ratchet': ('gate.rules_semantic_ratchet',),
 		'xref': ('gate.xref',),
 	}
+	# 2026-12-31
+	# "Enforce Git tag immutability across Harness Git enforcement planes":
+	# https://github.com/dmitry-ai/harness/issues/1529
+	TAG_IMMUTABILITY_ASPECT_ID = 'git.tag_immutability'
 	__SPEC_ROWS: tuple[tuple[str, str, str], ...] = (
 		('gate.addon_observability', 'VERIFY-4', 'Addon observability verification on completion'),
 		('gate.app_aspects', 'SCOPE-1', 'All declarative App PreTool aspect gates'),
@@ -153,6 +157,10 @@ class HarnessGateSpecs:
 		('gate.workflow', 'FILE-3', 'Workflow state and adoption completion gate'),
 		('gate.worktree_isolation', 'EXEC-5', 'Linked-worktree edit isolation gate'),
 		('gate.xref', 'CODE-3', 'Cross-reference annotation sync gate'),
+		# 2026-12-31
+		# "Enforce Git tag immutability across Harness Git enforcement planes":
+		# https://github.com/dmitry-ai/harness/issues/1529
+		(TAG_IMMUTABILITY_ASPECT_ID, 'EXEC-5', 'Immutable published Git tags and destructive tag or force-push prohibition / иммутабельность опубликованных Git-тегов и запрет удаления или перезаписи тегов и force-push'),
 	)
 	__SPECS_CACHE: tuple[AspectSpec, ...] | None = None
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980

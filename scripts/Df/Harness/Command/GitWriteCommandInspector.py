@@ -270,6 +270,7 @@ class GitWriteCommandInspector:
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_unparsed_env_seg()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.extract_mutating_target_paths()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.command_violation()`
 	# @used-by :meth:`GitWriteCommandInspector.__collect_segment()`
 	@classmethod
 	def extract_git_invocations(cls, cmd: str, *, inherited_env: dict[str, str] | None=None, inherited_cwd: str | None=None) -> list[tuple[list[str], dict[str, str], str | None]]:
@@ -327,6 +328,7 @@ class GitWriteCommandInspector:
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__extract_inv_target_paths()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.argv_violation()`
 	# @used-by :meth:`GitWriteCommandInspector.is_mutating_argv()`
 	@staticmethod
 	def normalize_git_argv(argv: list[str] | tuple[str, ...]) -> list[str]:
@@ -343,7 +345,9 @@ class GitWriteCommandInspector:
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__git_subcommand()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__extract_inv_target_paths()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_tag_immutability()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.argv_violation()`
 	# @used-by :meth:`GitWriteCommandInspector.expand_attached_global_opts()`
 	# @used-by :meth:`GitWriteCommandInspector.is_mutating_argv()`
 	@classmethod

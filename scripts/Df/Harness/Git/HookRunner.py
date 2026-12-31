@@ -2,6 +2,10 @@
 from __future__ import annotations
 from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
+# 2026-12-31
+# "Enforce Git tag immutability across Harness Git enforcement planes":
+# https://github.com/dmitry-ai/harness/issues/1529
+from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
 # 2026-12-30
 # "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
 # https://github.com/dmitry-ai/harness/issues/1427
@@ -15,6 +19,7 @@ class HookRunner:
 	# @used-by tests/181–200/192.py::T192::t4
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
+	# @used-by tests/221–240/223.py::T223::t7
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# 2026-12-28
@@ -69,15 +74,21 @@ class HookRunner:
 				if is_agent:
 					self.__gate.verify_agent_staged(staged, use_index=True, policy=pol)
 	# @used-by :meth:`HookRunner.run()`
-	def __run_pre_push(self, stdin_text: str | None) -> None:
+	def __run_pre_push(self, stdin_text: str | None, is_agent: bool) -> None:
 		# 2026-12-28
 		# "Bypass Git hook and push blob-size guards during active Emergency Mode":
 		# https://github.com/dmitry-ai/harness/issues/1177
 		# 2026-12-31
 		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 		# https://github.com/dmitry-ai/harness/issues/1487
-		if not self.__live_policy().is_unrestricted_cli():
+		pol = self.__live_policy()
+		if not pol.is_unrestricted_cli():
 			lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
+			# 2026-12-31
+			# "Enforce Git tag immutability across Harness Git enforcement planes":
+			# https://github.com/dmitry-ai/harness/issues/1529
+			if is_agent and (not TagImmutabilitySpecification.is_waived(policy=pol)) and None is not (err := TagImmutabilitySpecification.verify_pre_push_lines(lines)):
+				raise ValueError(err)
 			self.__gate.verify_push_blob_sizes(stdin_lines=lines)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
 	# @used-by tests/101–120/117.py::T117::t1
@@ -85,6 +96,7 @@ class HookRunner:
 	# @used-by tests/181–200/192.py::T192::t4
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
+	# @used-by tests/221–240/223.py::T223::t7
 	def run(self, hook_name: str, argv: list[str] | tuple[str, ...]=(), *, stdin_text: str | None=None, agent_context: bool | None=None) -> int:
 		is_agent = AgentContextDetector().detect() if None is agent_context else bool(agent_context)
 		r = 0
@@ -94,7 +106,10 @@ class HookRunner:
 			elif 'commit-msg' == hook_name and is_agent:
 				self.__run_commit_msg(argv)
 			elif 'pre-push' == hook_name:
-				self.__run_pre_push(stdin_text)
+				# 2026-12-31
+				# "Enforce Git tag immutability across Harness Git enforcement planes":
+				# https://github.com/dmitry-ai/harness/issues/1529
+				self.__run_pre_push(stdin_text, is_agent)
 			# 2026-12-30
 			# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
 			# https://github.com/dmitry-ai/harness/issues/1427

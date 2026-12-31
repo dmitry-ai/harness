@@ -96,6 +96,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__policy_grants()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/101–120/117.py::T117::t5
@@ -256,6 +257,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.is_unrestricted_cli()`
 	# @used-by tests/101–120/117.py::T117::t5
 	def is_unrestricted_cli(self) -> bool:
@@ -293,6 +295,8 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/145.py::T145::t14
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9
+	# @used-by tests/221–240/223.py::T223::t6
+	# @used-by tests/221–240/223.py::T223::t7
 	def with_freestyle(self, active: bool, *, intrinsic: bool=False) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		if not active:
@@ -307,6 +311,7 @@ class TurnAspectPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1487
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.is_waived()`
 	# @used-by tests/101–120/117.py::T117::t5
 	def without_intrinsic_freestyle(self) -> TurnAspectPolicy:
 		return self.with_freestyle(False) if self.is_intrinsic_freestyle() else self
@@ -409,6 +414,8 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/221.py::T221::t1
 	# @used-by tests/221–240/221.py::T221::t2
 	# @used-by tests/221–240/221.py::T221::t3
+	# @used-by tests/221–240/223.py::T223::t6
+	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/61–80/63.py::T63::t14

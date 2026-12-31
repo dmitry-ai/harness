@@ -87,6 +87,9 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__resolve_sha()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__read_local_tags()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__read_remote_tags()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__resolve_rev_sha()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__map_path_to_repo()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__current_branch()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
@@ -137,6 +140,7 @@ class RepoGate:
 	# @used-by tests/21–40/37.py::T37::t16
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/21–40/37.py::T37::t18
+	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/61–80/71.py::T71::t2
 	# @used-by tests/81–100/89.py::T89::t8
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
@@ -338,6 +342,9 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__resolve_sha()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__read_local_tags()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__read_remote_tags()`
+	# @used-by :meth:`Df.Harness.Git.TagImmutabilitySpecification.TagImmutabilitySpecification.__resolve_rev_sha()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__current_branch()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__current_branch()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__run_git()`

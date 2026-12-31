@@ -7,6 +7,10 @@ from Df.Core.Git.SystemGitResolver import SystemGitResolver
 # 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
+# 2026-12-31
+# "Enforce Git tag immutability across Harness Git enforcement planes":
+# https://github.com/dmitry-ai/harness/issues/1529
+from Df.Harness.Git.TagImmutabilitySpecification import TagImmutabilitySpecification
 from Df.Harness.Git.WorktreeRemovalGuard import WorktreeRemovalGuard
 from Df.Harness.lib.path_resolve import dfh_tool_list, dfh_tool_path
 from agent_tools.git_gate import READ_SUBCOMMANDS, cleanup_stale_credential_locks, is_agent_git_context, normalize_host_path, resolve_git_repo_from_argv, run_git_hook, verify_git_write_invocation
@@ -29,6 +33,7 @@ class GitShim:
 	# @used-by tests/201–220/211.py::T211::t8
 	# @used-by tests/201–220/211.py::T211::t9
 	# @used-by tests/21–40/37.py::T37::t17
+	# @used-by tests/221–240/223.py::T223::t6
 	# @used-by tests/41–60/42.py::T42::t6
 	def __init__(self, argv: list[str] | None=None, *, mode: str='prepare', shim_mode: str | None=None, cwd: Path | None=None, script_dir: Path | None=None) -> None:
 		self.__argv = list(sys.argv[1:] if None is argv else argv)
@@ -181,7 +186,10 @@ class GitShim:
 		# https://github.com/dmitry-ai/harness/issues/1487
 		if not (None is not pol and pol.is_unrestricted_cli()):
 			MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd, policy=pol)
-			if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
+			# 2026-12-31
+			# "Enforce Git tag immutability across Harness Git enforcement planes":
+			# https://github.com/dmitry-ai/harness/issues/1529
+			if subcommand in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS:
 				verify_git_write_invocation(expanded, cwd=self.__cwd, policy=pol)
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
@@ -196,6 +204,7 @@ class GitShim:
 	# @used-by tests/201–220/211.py::T211::t8
 	# @used-by tests/201–220/211.py::T211::t9
 	# @used-by tests/21–40/37.py::T37::t17
+	# @used-by tests/221–240/223.py::T223::t6
 	# @used-by tests/41–60/42.py::T42::t6
 	def run(self) -> Any:
 		if 'main' == self.__mode:
