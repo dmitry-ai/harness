@@ -82,6 +82,7 @@ class SystemGitResolver:
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
 	# @used-by :meth:`Df.Harness.Git.ReleaseTagPublisher.ReleaseTagPublisher.__exec_git()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_read()`
+	# @used-by :meth:`Df.Harness.Git.StagedGateReceiptCache.StagedGateReceiptCache.read_index_sig()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__changed_files()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeFsyncer.WorktreeFsyncer.__git_global_config()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeFsyncer.WorktreeFsyncer._git_diff_names()`

@@ -11,6 +11,10 @@ from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 from Df.Harness.Git.IssueWorkflowVerifier import IssueWorkflowVerifier
 from Df.Harness.Git.PushValidator import PushValidator
+# 2026-12-31
+# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+# https://github.com/dmitry-ai/harness/issues/1578
+from Df.Harness.Git.StagedGateReceiptCache import StagedGateReceiptCache
 from Df.Harness.Git.WorktreeTransaction import WorktreeTransaction
 from Df.Harness.lib.shell import READ_SUBCOMMANDS, dfh_extract_comment_issue_urls
 import os
@@ -132,6 +136,7 @@ class RepoGate:
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/101–120/117.py::T117::t6
 	# @used-by tests/101–120/117.py::T117::t7
+	# @used-by tests/201–220/213.py::T213::t12
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t16
@@ -380,6 +385,7 @@ class RepoGate:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.verify()`
 	# @used-by tests/101–120/117.py::T117::t10
+	# @used-by tests/201–220/213.py::T213::t12
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/81–100/89.py::T89::t8
@@ -412,7 +418,14 @@ class RepoGate:
 			# 2026-12-27
 			# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
 			# https://github.com/dmitry-ai/harness/issues/1086
-			self.__run_staged_gate('code_size_gate', 'verify_staged_code_size_ratchet', self.root, relative, use_index=use_index, policy=policy)
+			# 2026-12-31
+			# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+			# https://github.com/dmitry-ai/harness/issues/1578
+			pol_sha = str(getattr(policy, 'policy_sha256', '') or '')
+			fp = StagedGateReceiptCache.compute_fingerprint(self.root, 'code_size', relative, pol_sha) if use_index else None
+			if not StagedGateReceiptCache.has_valid_receipt(self.root, fp):
+				self.__run_staged_gate('code_size_gate', 'verify_staged_code_size_ratchet', self.root, relative, use_index=use_index, policy=policy)
+				StagedGateReceiptCache.record_pass(self.root, fp)
 	# @used-by :func:`agent_tools.git_gate.verify_repo_issue_ready_for_close()`
 	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.__verify_repo_close()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`

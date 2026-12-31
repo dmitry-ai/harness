@@ -33,6 +33,10 @@ from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecif
 from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
 # 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecification
+# 2026-12-31
+# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+# https://github.com/dmitry-ai/harness/issues/1578
+from Df.Harness.Git.StagedGateReceiptCache import StagedGateReceiptCache
 from Df.Harness.Tdd.Enforcement import Enforcement
 from agent_tools.arch.enforcement import verify_staged_arch_audit
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -53,6 +57,7 @@ class StagedGates:
 	# @used-by tests/201–220/205.py::T205::t11
 	# @used-by tests/201–220/205.py::T205::t12
 	# @used-by tests/201–220/213.py
+	# @used-by tests/201–220/213.py::T213::t11
 	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
@@ -187,7 +192,21 @@ class StagedGates:
 				if None is not atom_eng and CodeOperationalAtomicityCheck.is_target_rel(rel):
 					out.extend((v.message for v in atom_eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']))
 		return out
+	# 2026-12-31
+	# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+	# https://github.com/dmitry-ai/harness/issues/1578
+	# @used-by :meth:`StagedGates.verify()`
+	def __verify_per_file_cached(self, pol: TurnAspectPolicy) -> list[str]:
+		fp = StagedGateReceiptCache.compute_fingerprint(self.__repo_root, 'staged_per_file', self.__staged_paths, pol.policy_sha256) if self.__use_index else None
+		if StagedGateReceiptCache.has_valid_receipt(self.__repo_root, fp):
+			r: list[str] = []
+		else:
+			r = self.verify_per_file(policy=pol)
+			if not r:
+				StagedGateReceiptCache.record_pass(self.__repo_root, fp)
+		return r
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by tests/201–220/213.py::T213::t11
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/22.py::T22::t8
@@ -200,7 +219,10 @@ class StagedGates:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		pol = self.__resolve_staged_policy()
-		violations = self.verify_per_file(policy=pol)
+		# 2026-12-31
+		# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+		# https://github.com/dmitry-ai/harness/issues/1578
+		violations = self.__verify_per_file_cached(pol)
 		if not GateEnforcementPolicy.allows_staged_gate('rules_audit', pol):
 			violations.extend(RulesAuditor.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
@@ -218,7 +240,7 @@ class StagedGates:
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.check_modified_tests()`
-	# @used-by :meth:`StagedGates.verify()`
+	# @used-by :meth:`StagedGates.__verify_per_file_cached()`
 	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/201–220/205.py::T205::t11

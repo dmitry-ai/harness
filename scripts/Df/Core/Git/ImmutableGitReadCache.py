@@ -218,6 +218,7 @@ class ImmutableGitReadCache:
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__has_diverged_main()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
+	# @used-by :meth:`Df.Harness.Git.StagedGateReceiptCache.StagedGateReceiptCache.compute_fingerprint()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_head_oid()`
 	# @used-by :meth:`ImmutableGitReadCache.resolve_head_context()`
 	@classmethod

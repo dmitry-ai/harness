@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck import Code1LiteralUnicodeCheck
 from Df.Harness.Aspect.StageAdapter import StageAdapter
@@ -10,6 +11,11 @@ from Df.Harness.Gate.CodeStylePreToolGate import CodeStylePreToolGate
 from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 from Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer import PolyglotLiteralUnicodeAnalyzer
 from Df.Harness.Gate.StagedGates import StagedGates
+# 2026-12-31
+# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+# https://github.com/dmitry-ai/harness/issues/1578
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Git.StagedGateReceiptCache import StagedGateReceiptCache
 from Df.Harness.Tdd.Enforcement import Enforcement
 # 2026-12-31 "Pre-warm cold style gate imports in T213": https://github.com/dmitry-ai/harness/issues/1530
 from agent_tools import path_registry
@@ -142,5 +148,49 @@ class T213(unittest.TestCase):
 		self.assertEqual(['Ⰿ'], chars('a.kt', 'val a = """trailing\\"""\nval b = "\\u2c0f"\n'))
 		self.assertEqual(['Ⰿ'], chars('a.js', 'const a = "hi\\\r\nworld";\r\nconst b = "\\u2c0f";\r\n'))
 		self.assertEqual(['Ⰿ'], chars('a.js', 'if (x) { f(); }\n`\\u2c0f`\n'))
+	# 2026-12-31
+	# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+	# https://github.com/dmitry-ai/harness/issues/1578
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			with patch.object(StagedGateReceiptCache, 'read_index_sig', return_value='idx1'), patch.object(ImmutableGitReadCache, 'read_head_oid', return_value='h1'):
+				fp1 = StagedGateReceiptCache.compute_fingerprint(repo, 'staged_per_file', ['a.py'], 'pol1')
+				fp_pol = StagedGateReceiptCache.compute_fingerprint(repo, 'staged_per_file', ['a.py'], 'pol2')
+			with patch.object(StagedGateReceiptCache, 'read_index_sig', return_value='idx2'), patch.object(ImmutableGitReadCache, 'read_head_oid', return_value='h1'):
+				fp_idx = StagedGateReceiptCache.compute_fingerprint(repo, 'staged_per_file', ['a.py'], 'pol1')
+			self.assertTrue(bool(fp1) and fp1 != fp_pol and fp1 != fp_idx)
+			self.assertFalse(StagedGateReceiptCache.has_valid_receipt(repo, fp1))
+			StagedGateReceiptCache.record_pass(repo, fp1)
+			self.assertTrue(StagedGateReceiptCache.has_valid_receipt(repo, fp1))
+			self.assertFalse(StagedGateReceiptCache.has_valid_receipt(repo, fp_pol))
+			self.assertFalse(StagedGateReceiptCache.has_valid_receipt(repo, fp_idx))
+			StagedGateReceiptCache.cache_path(repo).write_text('{corrupt', encoding='utf-8')
+			self.assertFalse(StagedGateReceiptCache.has_valid_receipt(repo, fp1))
+	# 2026-12-31
+	# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+	# https://github.com/dmitry-ai/harness/issues/1578
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			with patch.object(StagedGateReceiptCache, 'compute_fingerprint', side_effect=lambda _r, sc, _p, _ps: f'{sc}:fp1'), patch.object(StagedGates, 'verify_per_file', return_value=[]) as pf, patch('Df.Harness.Gate.StagedGates.XrefStagedGate.verify', return_value=[]) as xref, patch('Df.Harness.Gate.StagedGates.verify_staged_arch_audit', return_value=[]) as arch, patch('Df.Harness.Gate.StagedGates.DiffPlanePuritySpecification.verify_staged', return_value=[]):
+				self.assertEqual([], StagedGates(repo, ['a.py'], use_index=True).verify())
+				self.assertEqual([], StagedGates(repo, ['a.py'], use_index=True).verify())
+				self.assertEqual((1, 2, 2), (pf.call_count, xref.call_count, arch.call_count))
+	# 2026-12-31
+	# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
+	# https://github.com/dmitry-ai/harness/issues/1578
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			rg = RepoGate(repo)
+			with patch.object(StagedGateReceiptCache, 'compute_fingerprint', side_effect=lambda _r, sc, _p, _ps: f'{sc}:fp1'), patch.object(rg, 'verify_issue_workflow') as iw, patch.object(rg, 'verify_tdd_commit') as tdd, patch('agent_tools.subprocess_hygiene_gate.run_staged_gate') as rsg:
+				rg.verify_agent_staged(['a.py'], use_index=True)
+				rg.verify_agent_staged(['a.py'], use_index=True)
+				cs_calls = [c for c in rsg.call_args_list if 'code_size_gate' == c.args[0]]
+				self.assertEqual((2, 2, 1), (iw.call_count, tdd.call_count, len(cs_calls)))
 if '__main__' == __name__:
 	unittest.main()
