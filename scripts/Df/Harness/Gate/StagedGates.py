@@ -1,6 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from collections.abc import Mapping
+# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+# https://github.com/dmitry-ai/harness/issues/1579
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 # 2026-12-27
 # "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
@@ -39,9 +42,16 @@ from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecifica
 from Df.Harness.Git.StagedGateReceiptCache import StagedGateReceiptCache
 from Df.Harness.Tdd.Enforcement import Enforcement
 from agent_tools.arch.enforcement import verify_staged_arch_audit
+# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+# https://github.com/dmitry-ai/harness/issues/1579
+import os
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
 class StagedGates:
+	# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+	# https://github.com/dmitry-ai/harness/issues/1579
+	PARALLEL_MAX_WORKERS = 4
+	PARALLEL_THRESHOLD = 32
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
@@ -58,6 +68,7 @@ class StagedGates:
 	# @used-by tests/201–220/205.py::T205::t12
 	# @used-by tests/201–220/213.py
 	# @used-by tests/201–220/213.py::T213::t11
+	# @used-by tests/201–220/213.py::T213::t13
 	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
@@ -100,7 +111,7 @@ class StagedGates:
 	# 2026-12-27
 	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 	# https://github.com/dmitry-ai/harness/issues/1131
-	# @used-by :meth:`StagedGates.verify_per_file()`
+	# @used-by :meth:`StagedGates.__eval_text_items()`
 	def __eval_text_file(self, rel: str, text: str, eval_ctx: tuple[GateEngine, bool, TurnAspectPolicy, Mapping[str, str | None] | None]) -> list[str]:
 		eng, has_app_ratchet, eff_pol, baselines = eval_ctx
 		# 2026-12-31
@@ -115,6 +126,20 @@ class StagedGates:
 		extra = {'git_head_resolver': (lambda r=rel: baselines[r] if has_base else Enforcement.git_head_text(self.__repo_root, r))} if None is base and self.__is_code_style_target(rel) else None
 		tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=str(self.__repo_root), surface=surf, extra=extra, policy=eff_pol)
 		return [v.message for v in eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']]
+	# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+	# https://github.com/dmitry-ai/harness/issues/1579
+	# @used-by :meth:`StagedGates.verify_per_file()`
+	def __eval_text_items(self, text_items: list[tuple[str, str]], eval_ctx: tuple[GateEngine, bool, TurnAspectPolicy, Mapping[str, str | None] | None]) -> list[str]:
+		violations: list[str] = []
+		if StagedGates.PARALLEL_THRESHOLD > len(text_items):
+			for rel, text in text_items:
+				violations.extend(self.__eval_text_file(rel, text, eval_ctx))
+		else:
+			workers = min(StagedGates.PARALLEL_MAX_WORKERS, max(1, os.cpu_count() or 1))
+			with ThreadPoolExecutor(max_workers=workers) as pool:
+				for item_errs in pool.map(lambda it: self.__eval_text_file(it[0], it[1], eval_ctx), text_items):
+					violations.extend(item_errs)
+		return violations
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	def __normalized_paths(self) -> list[str]:
 		out: list[str] = []
@@ -246,6 +271,7 @@ class StagedGates:
 	# @used-by tests/201–220/205.py::T205::t11
 	# @used-by tests/201–220/205.py::T205::t12
 	# @used-by tests/201–220/213.py
+	# @used-by tests/201–220/213.py::T213::t13
 	# @used-by tests/201–220/213.py::T213::t6
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
@@ -267,15 +293,18 @@ class StagedGates:
 		# 2026-12-27
 		# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 		# https://github.com/dmitry-ai/harness/issues/1131
-		violations, bin_rels = ([], [])
+		# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+		# https://github.com/dmitry-ai/harness/issues/1579
+		text_items, bin_rels = ([], [])
 		for rel in self.__normalized_paths():
 			if (not has_app) and (not self.__is_per_file_target(rel)):
 				continue
 			text = self.__read_staged_text(rel)
 			if None is not text:
-				violations.extend(self.__eval_text_file(rel, text, eval_ctx))
+				text_items.append((rel, text))
 			else:
 				bin_rels.append(rel)
+		violations = self.__eval_text_items(text_items, eval_ctx)
 		# 2026-12-31
 		# "Route atomicity targets and 0x00 blobs universally in StagedGates":
 		# https://github.com/dmitry-ai/harness/issues/1476

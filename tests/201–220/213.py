@@ -1,11 +1,17 @@
 # 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+# https://github.com/dmitry-ai/harness/issues/1579
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck import Code1LiteralUnicodeCheck
 from Df.Harness.Aspect.StageAdapter import StageAdapter
+# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+# https://github.com/dmitry-ai/harness/issues/1579
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.CodeStyleChecker import CodeStyleChecker
 from Df.Harness.Gate.CodeStylePreToolGate import CodeStylePreToolGate
 from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
@@ -192,5 +198,25 @@ class T213(unittest.TestCase):
 				rg.verify_agent_staged(['a.py'], use_index=True)
 				cs_calls = [c for c in rsg.call_args_list if 'code_size_gate' == c.args[0]]
 				self.assertEqual((2, 2, 1), (iw.call_count, tdd.call_count, len(cs_calls)))
+	# 2026-12-31 "Parallelize StagedGates.verify_per_file for large commits":
+	# https://github.com/dmitry-ai/harness/issues/1579
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		self.assertEqual(32, StagedGates.PARALLEL_THRESHOLD)
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			rels = [f'tools/f{i:02d}.ps1' for i in range(32)]
+			(repo / 'tools').mkdir()
+			for i, rel in enumerate(rels):
+				(repo / rel).write_text('Write-Output "`u{2c0f}"\n' if i in (0, 15, 31) else 'Write-Output "ok"\n', encoding='utf-8')
+			bases, pol = (dict.fromkeys(rels, None), TurnAspectPolicy.empty())
+			with patch('Df.Harness.Gate.StagedGates.ThreadPoolExecutor', wraps=ThreadPoolExecutor) as spy:
+				ser = StagedGates(repo, rels[:16], use_index=False, policy=pol).verify_per_file(policy=pol, baseline_texts=bases)
+				self.assertEqual(0, spy.call_count)
+				par = StagedGates(repo, rels, use_index=False, policy=pol).verify_per_file(policy=pol, baseline_texts=bases)
+				self.assertEqual(1, spy.call_count)
+				self.assertLessEqual(spy.call_args.kwargs['max_workers'], 4)
+			self.assertEqual(['tools/f00.ps1', 'tools/f15.ps1', 'tools/f31.ps1'], [next((r for r in rels if r in e), '') for e in par])
+			self.assertEqual(ser, par[:2])
 if '__main__' == __name__:
 	unittest.main()
