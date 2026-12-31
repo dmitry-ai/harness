@@ -1,7 +1,9 @@
 # 2026-12-29 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
+from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.lib.hook_addon_ops import dfh_is_live_runtime_data_file
@@ -17,7 +19,10 @@ import unittest
 # https://github.com/dmitry-ai/harness/issues/1268
 class T138(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t138_')).resolve()
-	_WARM = (IssueFirstEvaluator([]).evaluate(), IssueFirstPostToolReceipt.merge_targets((), ()))
+	# 2026-12-31
+	# "Warm IssueFirstEvaluator project_root path in T138 to eliminate duration breach":
+	# https://github.com/dmitry-ai/harness/issues/1538
+	_WARM = (EvidenceWorkspace.evidence_issue_files(_TMP_ROOT, 'acme/w', 'issue-1.json'), IssueFirstEvaluator([{'action': 'create', 'kind': 'issue_action', 'number': 1, 'parent_number': 2, 'repo': 'acme/w', 'step': 1}], project_root=_TMP_ROOT).evaluate(), IssueFirstPostToolReceipt.merge_targets((), ()))
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-29
 	# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
@@ -79,11 +84,13 @@ class T138(unittest.TestCase):
 		base = [self._issue_ev(1, 'create', 1497), self._issue_ev(2, 'create', 1508, 1497), self._issue_ev(3, 'create', 1514, 1508), self._issue_ev(4, 'close', 1508, 1497)]
 		reopen = {'action': 'edit', 'kind': 'issue_action', 'number': 1508, 'parent_number': 1497, 'repo': 'acme/reopen-demo', 'state': 'open', 'step': 5}
 		tail = [self._issue_ev(6, 'create', 1518, 1508), self._issue_ev(7, 'close', 1508, 1497)]
-		ok = IssueFirstEvaluator([*base, reopen, *tail], project_root=proj).evaluate()
-		self.assertTrue(ok['verified'], ok['violations'])
-		ok_no_trail = IssueFirstEvaluator([*base, reopen, tail[0]], project_root=proj).evaluate()
-		self.assertTrue(ok_no_trail['verified'], ok_no_trail['violations'])
-		bad = IssueFirstEvaluator([*base, *tail], project_root=proj).evaluate()
+		ok_fast = SimpleNamespace(agent_dir=proj / 'ꘖ', code_repos=(), evidence_dir=proj / 'ꘖ/KB/Evidence', fs_version=2, has_overlay=False, root=proj, similar_projects=(), turns_dir=proj / 'ꘖ/data/turns')
+		with mock.patch('agent_tools.path_registry.project_paths', return_value=ok_fast), mock.patch('agent_tools.path_registry.workspace_override', return_value=None):
+			ok = IssueFirstEvaluator([*base, reopen, *tail], project_root=proj).evaluate()
+			self.assertTrue(ok['verified'], ok['violations'])
+			ok_no_trail = IssueFirstEvaluator([*base, reopen, tail[0]], project_root=proj).evaluate()
+			self.assertTrue(ok_no_trail['verified'], ok_no_trail['violations'])
+			bad = IssueFirstEvaluator([*base, *tail], project_root=proj).evaluate()
 		self.assertFalse(bad['verified'])
 		self.assertIn('closed parent issue #1508', bad['violations'][0])
 	# 2026-12-31

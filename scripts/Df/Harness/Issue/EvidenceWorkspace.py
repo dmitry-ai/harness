@@ -288,6 +288,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.resolve_parent_number()`
 	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__load_issue_record()`
 	# @used-by :meth:`EvidenceWorkspace.evidence_issue_state()`
+	# @used-by tests/121–140/138.py
 	@staticmethod
 	def evidence_issue_files(root: Path, repo_slug: str, fname: str, candidate_repos=()) -> list[Path]:
 		from agent_tools.path_registry import project_paths, store_path
