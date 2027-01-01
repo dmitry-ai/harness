@@ -33,6 +33,7 @@ class PolyglotYodaScanner:
 	# "Extend code1.yoda check to polyglot code and SQL predicates":
 	# https://github.com/dmitry-ai/harness/issues/1387
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1YodaCheck.Code1YodaCheck.__eval_non_py()`
+	# @used-by :meth:`Df.Harness.Tdd.YodaLiteralRefactorSpecification.YodaLiteralRefactorSpecification.__lex_equivalent()`
 	# @used-by :meth:`PolyglotYodaScanner.scan_lines()`
 	# @used-by tests/181–200/187.py::T187::t6
 	@classmethod

@@ -140,5 +140,87 @@ class T214(unittest.TestCase):
 			with patch('Df.Harness.Issue.AcceptanceGate.subprocess.run', return_value=cp_files), patch('Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.read_batch_text', return_value=bad_blobs):
 				err = gate.check_receipt(sha, code_repo=root)
 			self.assertTrue(None is not err and 'shadow-replay receipt' in err)
+	# 2027-01-01
+	# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+	# https://github.com/dmitry-ai/harness/issues/1619
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		old_p, new_p = (self._php("if ($v !== '') { echo 1; }\n"), self._php("# 2027-01-01 https://github.com/mage2pro/core/issues/528\nif ('' !== $v) { echo 1; }\n"))
+		self.assertIn('yoda_literal_refactor', DiffExecutability.NON_EXECUTABLE_CATEGORIES)
+		self.assertIn('yoda_literal_refactor', LiteralUnicodeRefactorSpecification.PURE_REFACTOR_CATEGORIES)
+		self.assertEqual('yoda_literal_refactor', DiffExecutability.classify_text_diff('Sentry/Client.php', old_p, new_p))
+		self.assertTrue(DiffExecutability.is_non_executable_diff('Sentry/Client.php', old_p, new_p))
+		self.assertTrue(LiteralUnicodeRefactorSpecification.is_pure_refactor('Sentry/Client.php', old_p, new_p))
+		self.assertTrue(LiteralUnicodeRefactorSpecification.has_pure_refactor_counts({'yoda_literal_refactor': 1}))
+		fake_info = {'category_counts': {'yoda_literal_refactor': 1}, 'classification': 'yoda_literal_refactor', 'executable_files': [], 'file_categories': {'Sentry/Client.php': 'yoda_literal_refactor'}, 'is_executable': False, 'non_executable_files': ['Sentry/Client.php']}
+		plan = DiffExecutability.resolve_land_test_plan(Path('.'), 'main', run_tests=True, classify_range_fn=lambda *_a, **_kw: fake_info)
+		self.assertTrue(plan['should_run_tests'] and None is plan['blocked_error'])
+		self.assertFalse(TriggerClassifier().classify_code_change('Sentry/Client.php', old_p, new_p, changed_prod_files=['Sentry/Client.php', 'Sentry/Other.php'])['triggered'])
+	# 2027-01-01
+	# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+	# https://github.com/dmitry-ai/harness/issues/1619
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		from Df.Harness.Tdd.YodaLiteralRefactorSpecification import YodaLiteralRefactorSpecification as Y
+		ok = (
+			('a.php', self._php("$u = $this->_u;\nif ($u === null && $c->len() > 0) { $a = foo() === null; }\n"), self._php("$u = $this->_u; /** @var array|null $u */\nif (null === $u && 0 < $c->len()) { $a = null === foo(); }\n")),
+			('a.js', "if (e.key === 'Enter' && n >= 0) { run(); }\n", "if ('Enter' === e.key && 0 <= n) { run(); }\n"),
+			('a.py', "def f(x, n):\n\treturn x is None or n != -1 or n >= 0\n", "def f(x, n):\n\treturn None is x or -1 != n or 0 <= n\n"),
+		)
+		for rel, old_s, new_s in ok:
+			self.assertTrue(Y.is_yoda_literal_only(rel, old_s, new_s), rel)
+			self.assertFalse(Y.is_yoda_literal_only(rel, new_s, old_s), rel)
+	# 2027-01-01
+	# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+	# https://github.com/dmitry-ai/harness/issues/1619
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from Df.Harness.Tdd.YodaLiteralRefactorSpecification import YodaLiteralRefactorSpecification as Y
+		bad = (
+			('a.php', self._php('$a = foo() === null;\n'), self._php('null === $a = foo();\n')),
+			('a.php', self._php("$x = $a ?? $b === '';\n"), self._php("$x = '' === $a ?? $b;\n")),
+			('a.php', self._php('$x = $a && $b === 1;\n'), self._php('$x = 1 === $a && $b;\n')),
+			('a.php', self._php('if ($a + $b === 1) {}\n'), self._php('if (1 === $a + $b) {}\n')),
+			('a.php', self._php('if ($n > 0) {}\n'), self._php('if (0 > $n) {}\n')),
+			('a.php', self._php('if ($s === "hi $x") {}\n'), self._php('if ("hi $x" === $s) {}\n')),
+			('a.php', self._php('if ($a === $b) {}\n'), self._php('if ($b === $a) {}\n')),
+			('a.php', self._php("if ($v !== '') { echo 1; }\n"), self._php("if ('' !== $v) { echo 2; }\n")),
+			('a.py', 'def f(x):\n\treturn x == 1\n', 'def f(x):\n\treturn 1 != x\n'),
+		)
+		for rel, old_s, new_s in bad:
+			self.assertFalse(Y.is_yoda_literal_only(rel, old_s, new_s), rel)
+	# 2027-01-01
+	# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+	# https://github.com/dmitry-ai/harness/issues/1619
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		from Df.Harness.Tdd.YodaLiteralRefactorSpecification import YodaLiteralRefactorSpecification as Y
+		bad = (
+			('a.js', 'const x = a +\n  b === 1;\n', 'const x = a +\n  1 === b;\n'),
+			('a.js', 'const x = -\n  b < 2;\n', 'const x = -\n  2 > b;\n'),
+			('a.js', 'const x = typeof\n  b === "string";\n', 'const x = typeof\n  "string" === b;\n'),
+			('a.js', 'const x = a ===\n  b === true;\n', 'const x = a ===\n  true === b;\n'),
+			('a.js', 'const y = k === 0;\nconst x = a === 1\n  + b;\n', 'const y = 0 === k;\nconst x = 1 === a\n  + b;\n'),
+			('a.js', 'if (foo() === NULL) {}\n', 'if (NULL === foo()) {}\n'),
+			('a.js', 'if (foo() === True) {}\n', 'if (True === foo()) {}\n'),
+			('A.java', 'class A { boolean f() { return foo() == NULL; } }\n', 'class A { boolean f() { return NULL == foo(); } }\n'),
+			('A.java', 'class A { boolean f() { return foo() == undefined; } }\n', 'class A { boolean f() { return undefined == foo(); } }\n'),
+			('a.php', self._php('if (foo() === undefined) {}\n'), self._php('if (undefined === foo()) {}\n')),
+			('a.php', self._php('if ($a . $b === "xy") {}\n'), self._php('if ("xy" === $a . $b) {}\n')),
+		)
+		for rel, old_s, new_s in bad:
+			self.assertFalse(Y.is_yoda_literal_only(rel, old_s, new_s), rel)
+		self.assertTrue(Y.is_yoda_literal_only('a.js', 'const x = a === 1\nconst y = 2\n', 'const x = 1 === a\nconst y = 2\n'))
+		self.assertTrue(Y.is_yoda_literal_only('a.php', self._php('if ($x === NULL) {}\n'), self._php('if (NULL === $x) {}\n')))
+	# 2027-01-01
+	# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+	# https://github.com/dmitry-ai/harness/issues/1619
+	# @used-by :meth:`T214.t10()`
+	# @used-by :meth:`T214.t11()`
+	# @used-by :meth:`T214.t8()`
+	# @used-by :meth:`T214.t9()`
+	@staticmethod
+	def _php(body: str) -> str:
+		return '<' + '?php\n' + body
 if '__main__' == __name__:
 	unittest.main()

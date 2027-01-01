@@ -7,6 +7,10 @@ from Df.Core.lib.fs import df_path_suffix
 from Df.Harness.Gate.PolyglotLiteralUnicodeAnalyzer import PolyglotLiteralUnicodeAnalyzer
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+# 2027-01-01
+# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+# https://github.com/dmitry-ai/harness/issues/1619
+from Df.Harness.Tdd.YodaLiteralRefactorSpecification import YodaLiteralRefactorSpecification
 import ast
 import re
 import warnings
@@ -14,7 +18,10 @@ import warnings
 # "Add LiteralUnicodeRefactorSpecification for verified literal-Unicode diff routing":
 # https://github.com/dmitry-ai/harness/issues/1503
 class LiteralUnicodeRefactorSpecification:
-	PURE_REFACTOR_CATEGORIES = frozenset({'literal_unicode_refactor', 'member_order_refactor'})
+	# 2027-01-01
+	# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+	# https://github.com/dmitry-ai/harness/issues/1619
+	PURE_REFACTOR_CATEGORIES = frozenset({'literal_unicode_refactor', 'member_order_refactor', 'yoda_literal_refactor'})
 	__RE_ESC_RE = re.compile(r'(\\+)(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))')
 	__RE_FUNCS = frozenset({'compile', 'findall', 'finditer', 'fullmatch', 'match', 'search', 'split', 'sub', 'subn'})
 	# 2026-12-31
@@ -127,6 +134,11 @@ class LiteralUnicodeRefactorSpecification:
 			r: str | None = 'member_order_refactor'
 		elif cls.is_literal_unicode_only(path, old_text, new_text):
 			r = 'literal_unicode_refactor'
+		# 2027-01-01
+		# "Exempt verified literal Yoda comparison flips in TDD diff executability":
+		# https://github.com/dmitry-ai/harness/issues/1619
+		elif YodaLiteralRefactorSpecification.is_yoda_literal_only(path, old_text, new_text):
+			r = 'yoda_literal_refactor'
 		else:
 			r = None
 		return r
@@ -135,6 +147,7 @@ class LiteralUnicodeRefactorSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1503
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.resolve_land_test_plan()`
 	# @used-by tests/201–220/214.py::T214::t4
+	# @used-by tests/201–220/214.py::T214::t8
 	@classmethod
 	def has_pure_refactor_counts(cls, counts: Mapping[str, Any] | None) -> bool:
 		return any((0 < int((counts or {}).get(cat) or 0) for cat in cls.PURE_REFACTOR_CATEGORIES))
@@ -167,6 +180,7 @@ class LiteralUnicodeRefactorSpecification:
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.classify_code_change()`
 	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__classify_one()`
 	# @used-by tests/201–220/214.py::T214::t4
+	# @used-by tests/201–220/214.py::T214::t8
 	@classmethod
 	def is_pure_refactor(cls, path: str | Path, old_text: str | None, new_text: str | None) -> bool:
 		return None is not cls.classify_pure_refactor(path, old_text, new_text)

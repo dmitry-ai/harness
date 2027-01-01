@@ -71,6 +71,7 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by tests/121–140/131.py::T131::t7
 	# @used-by tests/201–220/214.py::T214::t5
+	# @used-by tests/201–220/214.py::T214::t8
 	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=(), repo_root: Path | None=None, workspace_root: Path | None=None) -> dict:
 		norm = Path(rel_path).as_posix()
 		is_reg = TriggerClassifier.__is_registry_path(norm, old_text, new_text)

@@ -68,6 +68,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.detect_language()`
 # @used-by :meth:`Df.Harness.Tdd.LiteralUnicodeRefactorSpecification.LiteralUnicodeRefactorSpecification.is_literal_unicode_only()`
 # @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.is_member_order_only()`
+# @used-by :meth:`Df.Harness.Tdd.YodaLiteralRefactorSpecification.YodaLiteralRefactorSpecification.is_yoda_literal_only()`
 # @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__apply_overrides()`
 # @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__build_baseline_slices()`
 # @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__iter_repo_php_files()`
