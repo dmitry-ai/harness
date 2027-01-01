@@ -13,7 +13,10 @@ class LocalSequenceSuffixVerifier:
 	# 2026-12-30
 	# "Extract LocalSequenceSuffixVerifier PHP probe blob into sequence_suffix_probe.php":
 	# https://github.com/dmitry-ai/harness/issues/1366
-	__PROBE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/sequence_suffix_probe.php').resolve()
+	# 2027-01-01
+	# "Refactor sequence_suffix_probe.php into SequenceSuffixProbe class":
+	# https://github.com/dmitry-ai/harness/issues/1651
+	__PROBE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/SequenceSuffixProbe.php').resolve()
 	# 2026-12-30
 	# "Verify local Magento sales_sequence_profile suffix against port":
 	# https://github.com/dmitry-ai/harness/issues/1321

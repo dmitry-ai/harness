@@ -130,7 +130,10 @@ class T163(unittest.TestCase):
 			return SimpleNamespace(returncode=0, stderr='', stdout=out)
 		env_php = (self._SEEDS['t4']['store'] / 'app/etc/env.php').resolve()
 		rows, err = LocalSequenceSuffixVerifier.query_active_profiles(env_php, probe_runner=_cap)
-		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php/sequence_suffix_probe.php').resolve()
+		# 2027-01-01
+		# "Refactor sequence_suffix_probe.php into SequenceSuffixProbe class":
+		# https://github.com/dmitry-ai/harness/issues/1651
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php/SequenceSuffixProbe.php').resolve()
 		self.assertEqual((1, None), (len(rows), err))
 		self.assertTrue(expected.is_file() and ('php', str(expected), env_php.as_posix()) == seen[0])
 		self.assertNotIn('-r', seen[0])
