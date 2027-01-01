@@ -12,6 +12,10 @@ class SelfRepairContextSpecification:
 	__CLOSED_STATUSES = frozenset({'abandoned', 'delivered'})
 	__TIMEOUT_DECISIONS = frozenset({'timeout_deny', 'timeout_self_repair_allow'})
 	__TURNS_REL = 'ꘖ/data/turns'
+	# 2027-01-02
+	# "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1674
+	__V3_TURNS_REL = 'ꘖ/Ⰿ/♕/turns'
 	# 2026-12-27
 	# "Expand Harness self-repair pacing bypass to active gate blockers":
 	# https://github.com/dmitry-ai/harness/issues/1108
@@ -45,7 +49,12 @@ class SelfRepairContextSpecification:
 	# @used-by :meth:`SelfRepairContextSpecification.harness_turns_dir()`
 	@classmethod
 	def __chain_unlinked(cls, root: Path, leaf: Path) -> bool:
-		return not any((cls.__is_link(p) for p in (root, root / 'ꘖ', root / 'ꘖ/data', leaf)))
+		# 2027-01-02
+		# "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1674
+		v3 = '♕' == leaf.parent.name
+		chain = (root, root / 'ꘖ', root / 'ꘖ/Ⰿ', root / 'ꘖ/Ⰿ/♕', root / 'ꘖ/Ⰿ/♕/.v3-layout.json', leaf) if v3 else (root, root / 'ꘖ', root / 'ꘖ/data', leaf)
+		return not any((cls.__is_link(p) for p in chain))
 	# 2026-12-27
 	# "Expand Harness self-repair pacing bypass to active gate blockers":
 	# https://github.com/dmitry-ai/harness/issues/1108
@@ -138,15 +147,18 @@ class SelfRepairContextSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1108
 	# @used-by :meth:`SelfRepairContextSpecification.__append_harness_turns()`
 	# @used-by tests/1–20/11.py::T11::t15
+	# @used-by tests/241–260/256.py::T256::t6
 	@classmethod
 	def harness_turns_dir(cls) -> Path | None:
-		r = next((cand for p in Path(__file__).resolve().parents if (cand := p / cls.__TURNS_REL).is_dir() and cls.__chain_unlinked(p, cand)), None)
+		# 2027-01-02
+		# "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1674
+		pick = lambda p: (v3.resolve() if (p / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file() and (v3 := p / cls.__V3_TURNS_REL).is_dir() and cls.__chain_unlinked(p, v3) else (leg.resolve() if (leg := p / cls.__TURNS_REL).is_dir() and cls.__chain_unlinked(p, leg) else None))
+		r = next((hit for p in Path(__file__).resolve().parents if None is not (hit := pick(p))), None)
 		if None is r:
 			with suppress(ImportError, KeyError, OSError, ValueError):
 				from Df.Harness.lib.path_resolve import dfh_var_value
-				meta = Path(dfh_var_value('HARNESS_META'))
-				cand = meta / cls.__TURNS_REL
-				r = cand.resolve() if cand.is_dir() and cls.__chain_unlinked(meta, cand) else None
+				r = pick(Path(dfh_var_value('HARNESS_META')))
 		return r
 	# 2026-12-27
 	# "Expand Harness self-repair pacing bypass to active gate blockers":

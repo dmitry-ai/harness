@@ -7,6 +7,10 @@ from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 # https://github.com/dmitry-ai/harness/issues/1673
 from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
 # 2027-01-02
+# "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1674
+from Df.Harness.Gate.SelfRepairContextSpecification import SelfRepairContextSpecification
+# 2027-01-02
 # "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1670
 from Df.Harness.Git.WorktreeCommandGuard import WorktreeCommandGuard
@@ -106,3 +110,16 @@ class T256(unittest.TestCase):
 			leg = Path(tmp).resolve() / 'leg'
 			(leg / 'ꘖ/data/scratch').mkdir(parents=True)
 			self.assertTrue(AnalyticalToolCallSpecification.is_scratch_or_temp_path(leg / 'ꘖ/data/scratch/a.md', leg))
+	# 2027-01-02
+	# "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1674
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			td = v3 / 'ꘖ/Ⰿ/♕/turns'
+			td.mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			with mock.patch('Df.Harness.Gate.SelfRepairContextSpecification.Path.parents', new_callable=mock.PropertyMock, return_value=()), mock.patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(v3)):
+				self.assertEqual(td, SelfRepairContextSpecification.harness_turns_dir())
