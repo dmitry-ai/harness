@@ -267,6 +267,30 @@ class T227(unittest.TestCase):
 		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes'), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(self._TMP / 'ev', 'project')]), patch.object(ModuleReleaseSpecification, 'validate_github_release'):
 			res = GitHubReleaseService(gh_runner=gh_real).with_options(create_tag=True, publisher=fake_pub).create(repo_root=mod, project_root=self._TMP)
 		self.assertTrue(res['verified'] and 91 == res['id'])
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		cli_registry_defs.dfh_ensure_builtin_plugins('github-release')
+		flags = {item[0] for item in cli_registry_defs.REGISTRY['github-release']['specs']}
+		self.assertTrue({'--reason', '--skip-verify-emergency'}.issubset(flags))
+		b, mod, saved = ('b' * 40, self._mk_mod('t13_mod', 'mage2pro/core', '11.7.5'), [])
+		rel_ok = json.dumps({'body': '', 'draft': False, 'html_url': 'https://github.com/mage2pro/core/releases/tag/11.7.5', 'id': 99, 'name': '', 'prerelease': False, 'tag_name': '11.7.5', 'target_commitish': b, 'url': 'https://api.github.com/repos/mage2pro/core/releases/99'})
+		gh_ok = lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=rel_ok)
+		fake_pub = SimpleNamespace(inspect_tag_state=lambda _r, _t, **_k: {'head_sha': b, 'local_sha': b, 'remote_sha': b}, publish=lambda *_a, **_k: {'branch_pushed': False, 'head_sha': b, 'tag_created': False, 'tag_pushed': False})
+		with self.assertRaisesRegex(ValueError, 'create'):
+			GitHubReleaseService(gh_runner=gh_ok).with_options(reason='hotfix', skip_verify_emergency=True).edit(repo='mage2pro/core', tag='11.7.5', project_root=self._TMP)
+		with self.assertRaisesRegex(ValueError, 'Magento'):
+			GitHubReleaseService(gh_runner=gh_ok).with_options(reason='hotfix', skip_verify_emergency=True).create(repo='example/app', tag='1.0.0', project_root=self._TMP)
+		with self.assertRaisesRegex(ValueError, '--reason'):
+			GitHubReleaseService(gh_runner=gh_ok).with_options(reason='', skip_verify_emergency=True, publisher=fake_pub).create(repo_root=mod, project_root=self._TMP)
+		with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			with self.assertRaisesRegex(RuntimeError, 'Emergency Mode'):
+				GitHubReleaseService(gh_runner=gh_ok).with_options(reason='outage', skip_verify_emergency=True, publisher=fake_pub).create(repo_root=mod, project_root=self._TMP)
+		with patch('Df.Harness.Git.GitHubReleaseService.replace_bytes', side_effect=lambda _p, raw: saved.append(json.loads(raw.decode('utf-8')))), patch.object(SessionDetector, 'detect', return_value=('antigravity', '')), patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=[(self._TMP / 'ev', 'project')]), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty().with_emergency(True)), patch.object(ModuleReleaseSpecification, 'validate_github_release'):
+			res = GitHubReleaseService(gh_runner=gh_ok).with_options(create_tag=True, publisher=fake_pub, reason='live checkout 503', skip_verify_emergency=True).create(repo_root=mod, project_root=self._TMP)
+		self.assertTrue(res['verified'] and saved[0]['skip_verify_emergency'] and 'live checkout 503' == saved[0]['skip_verify_reason'])
 	# 2026-12-31
 	# "Add transactional verify-before-tag release publishing and Packagist parity":
 	# https://github.com/dmitry-ai/harness/issues/1547
@@ -317,6 +341,7 @@ class T227(unittest.TestCase):
 	# @used-by :meth:`T227.t10()`
 	# @used-by :meth:`T227.t11()`
 	# @used-by :meth:`T227.t12()`
+	# @used-by :meth:`T227.t13()`
 	# @used-by :meth:`T227.t3()`
 	# @used-by :meth:`T227.t4()`
 	# @used-by :meth:`T227.t5()`

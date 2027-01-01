@@ -310,6 +310,7 @@ class MagentoWorkspaceRouter:
 	# https://github.com/dmitry-ai/harness/issues/1256
 	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.__routed_data_dirs()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__candidate_workspaces()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__run_phpstan_autorun()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.run_targets()`
 	# @used-by tests/121–140/133.py::T133::t2
 	# @used-by tests/121–140/133.py::T133::t3

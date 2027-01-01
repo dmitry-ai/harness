@@ -158,6 +158,7 @@ class MagentoWorktreeAnalysisSandbox:
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__missing_phpstan_targets()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__scoped_receipt_error()`
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_file_receipts()`
 	# @used-by tests/121–140/134.py::T134::t9
@@ -225,6 +226,8 @@ class MagentoWorktreeAnalysisSandbox:
 	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__ensure_idea_verified()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__ensure_phpstan_verified()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.is_receipt_fresh()`
 	# @used-by :meth:`MagentoWorktreeAnalysisSandbox.write_receipt()`

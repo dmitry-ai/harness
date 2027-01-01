@@ -36,6 +36,7 @@ class GitHubReleaseService:
 	# @used-by tests/221–240/227.py::T227::t10
 	# @used-by tests/221–240/227.py::T227::t11
 	# @used-by tests/221–240/227.py::T227::t12
+	# @used-by tests/221–240/227.py::T227::t13
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t7
 	# @used-by tests/221–240/227.py::T227::t8
@@ -51,6 +52,11 @@ class GitHubReleaseService:
 		# "Add transactional verify-before-tag release publishing and Packagist parity":
 		# https://github.com/dmitry-ai/harness/issues/1547
 		self.__create_tag, self.__offline, self.__publisher, self.__target_commitish = (True, False, None, None)
+		# 2027-01-01
+		# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+		# https://github.com/dmitry-ai/harness/issues/1656
+		self.__phpstan_runner_fn: Callable[..., dict[str, Any]] | None = None
+		self.__skip_verify_emergency, self.__skip_verify_reason = (False, '')
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.__finalize_result()`
 	def __close_bound_issue(self, slug: str, project_root: Path | None, resolved: Path | None) -> dict[str, Any]:
@@ -149,7 +155,10 @@ class GitHubReleaseService:
 		safe_tag = _SAFE_TAG_RE.sub('_', tag).strip('_') or 'unknown'
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 		iss_extra = {'issue_number': self.__issue_number, 'issue_url': f'https://github.com/{slug}/issues/{self.__issue_number}'} if None is not self.__issue_number else {}
-		record = {'action': action, 'api_url': fetched.get('url'), 'body': fetched.get('body'), 'conversation_id': cid or None, 'draft': fetched.get('draft'), 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'kind': 'release', 'name': fetched.get('name'), 'prerelease': fetched.get('prerelease'), 'published_at': fetched.get('published_at'), 'raw': fetched, 'repo': slug, 'tag_name': fetched.get('tag_name'), 'target_commitish': fetched.get('target_commitish'), 'turn_key': os.environ.get('HARNESS_TURN_KEY') or None, 'url': fetched.get('html_url'), 'verified': True, **iss_extra}
+		# 2027-01-01
+		# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+		# https://github.com/dmitry-ai/harness/issues/1656
+		record = {'action': action, 'api_url': fetched.get('url'), 'body': fetched.get('body'), 'conversation_id': cid or None, 'draft': fetched.get('draft'), 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'kind': 'release', 'name': fetched.get('name'), 'prerelease': fetched.get('prerelease'), 'published_at': fetched.get('published_at'), 'raw': fetched, 'repo': slug, 'skip_verify_emergency': self.__skip_verify_emergency, 'skip_verify_reason': self.__skip_verify_reason, 'tag_name': fetched.get('tag_name'), 'target_commitish': fetched.get('target_commitish'), 'turn_key': os.environ.get('HARNESS_TURN_KEY') or None, 'url': fetched.get('html_url'), 'verified': True, **iss_extra}
 		payload_bytes = (json.dumps(record, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 		primary: str | None = None
 		for gh_root, _ in EvidenceWorkspace().resolve_issue_targets([], slug, project_root=project_root, code_repo=repo_root):
@@ -212,6 +221,24 @@ class GitHubReleaseService:
 		if not isinstance(data, dict):
 			raise RuntimeError(f'GitHub release {method} {endpoint} returned non-object payload')
 		return data
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :meth:`GitHubReleaseService.create()`
+	# @used-by :meth:`GitHubReleaseService.edit()`
+	def __validate_emergency_skip(self, action: str, is_magento: bool, resolved: Path | None, project_root: Path | None) -> None:
+		if self.__skip_verify_emergency:
+			if 'create' != action:
+				raise ValueError('--skip-verify-emergency is only allowed on github-release create, not edit')
+			if not is_magento:
+				raise ValueError('--skip-verify-emergency is only allowed for Magento Composer module repositories')
+			if not self.__skip_verify_reason:
+				raise ValueError('--skip-verify-emergency requires a non-empty --reason audit rationale')
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			pol_root = Path(project_root).resolve() if None is not project_root else resolved
+			pol = StageAdapter.resolve_live_policy(pol_root) if None is not pol_root else None
+			if None is pol or (not pol.is_emergency()):
+				raise RuntimeError('--skip-verify-emergency requires active Emergency Mode (TurnAspectPolicy.is_emergency())')
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	# @used-by tests/161–180/166.py::T166::t6
 	# @used-by tests/161–180/166.py::T166::t8
@@ -219,6 +246,7 @@ class GitHubReleaseService:
 	# @used-by tests/221–240/227.py::T227::t10
 	# @used-by tests/221–240/227.py::T227::t11
 	# @used-by tests/221–240/227.py::T227::t12
+	# @used-by tests/221–240/227.py::T227::t13
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t8
 	# @used-by tests/61–80/73.py::T73::t6
@@ -228,6 +256,10 @@ class GitHubReleaseService:
 		# "Add transactional verify-before-tag release publishing and Packagist parity":
 		# https://github.com/dmitry-ai/harness/issues/1547
 		slug, eff_tag, resolved, is_magento = self.__resolve_target(repo_root, repo, tag)
+		# 2027-01-01
+		# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+		# https://github.com/dmitry-ai/harness/issues/1656
+		self.__validate_emergency_skip('create', is_magento, resolved, project_root)
 		pub = self.__publisher if None is not self.__publisher else ReleaseTagPublisher()
 		head_sha = self.__resolve_create_head(pub, resolved, eff_tag)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
@@ -236,7 +268,7 @@ class GitHubReleaseService:
 		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
 		# https://github.com/dmitry-ai/harness/issues/1316
 		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if None is not resolved and (resolved / 'composer.json').is_file() else ''
-		self.__validate_magento_policy((resolved, eff_tag), payload, {'create_tag': self.__create_tag, 'default_version': default_ver, 'is_create': True, 'is_magento': is_magento, 'offline': self.__offline, 'project_root': project_root, 'require_bump': is_magento or (not raw_tag) or raw_tag == default_ver})
+		self.__validate_magento_policy((resolved, eff_tag), payload, {'create_tag': self.__create_tag, 'default_version': default_ver, 'is_create': True, 'is_magento': is_magento, 'offline': self.__offline, 'phpstan_runner_fn': self.__phpstan_runner_fn, 'project_root': project_root, 'require_bump': is_magento or (not raw_tag) or raw_tag == default_ver, 'skip_verify_emergency': self.__skip_verify_emergency, 'skip_verify_reason': self.__skip_verify_reason})
 		if None is not resolved and None is not head_sha:
 			pub.publish(resolved, eff_tag, head_sha=head_sha, create_tag=self.__create_tag)
 		if eff_commitish := (head_sha or self.__target_commitish):
@@ -249,9 +281,14 @@ class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	# @used-by tests/161–180/166.py::T166::t6
 	# @used-by tests/1–20/17.py::T17::t7
+	# @used-by tests/221–240/227.py::T227::t13
 	# @used-by tests/221–240/227.py::T227::t7
 	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
 		slug, eff_tag, resolved, is_magento = self.__resolve_target(repo_root, repo, tag)
+		# 2027-01-01
+		# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+		# https://github.com/dmitry-ai/harness/issues/1656
+		self.__validate_emergency_skip('edit', is_magento, resolved, project_root)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
 		# 2026-12-31
 		# "Add transactional verify-before-tag release publishing and Packagist parity":
@@ -277,14 +314,22 @@ class GitHubReleaseService:
 	# @used-by tests/221–240/227.py::T227::t10
 	# @used-by tests/221–240/227.py::T227::t11
 	# @used-by tests/221–240/227.py::T227::t12
+	# @used-by tests/221–240/227.py::T227::t13
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t7
 	# @used-by tests/221–240/227.py::T227::t8
-	def with_options(self, *, create_tag: bool=True, target_commitish: str | None=None, offline: bool=False, publisher: Any=None) -> GitHubReleaseService:
-		self.__create_tag = bool(create_tag)
+	def with_options(self, *, create_tag: bool=True, target_commitish: str | None=None, offline: bool=False, **extra: Any) -> GitHubReleaseService:
+		# 2027-01-01
+		# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+		# https://github.com/dmitry-ai/harness/issues/1656
+		bad = sorted(set(extra) - {'phpstan_runner_fn', 'publisher', 'reason', 'skip_verify_emergency'})
+		if bad:
+			raise TypeError(f"Unexpected with_options() keyword(s): {', '.join(bad)}")
+		self.__create_tag, self.__offline = (bool(create_tag), bool(offline))
 		self.__target_commitish = str(target_commitish).strip() or None if None is not target_commitish else None
-		self.__offline = bool(offline)
-		self.__publisher = publisher
+		self.__publisher, self.__phpstan_runner_fn = (extra.get('publisher'), extra.get('phpstan_runner_fn'))
+		self.__skip_verify_emergency = bool(extra.get('skip_verify_emergency', False))
+		self.__skip_verify_reason = str(extra.get('reason') or '').strip()
 		return self
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
@@ -390,7 +435,10 @@ class GitHubReleaseService:
 		# 2026-12-31
 		# "Add transactional verify-before-tag release publishing and Packagist parity":
 		# https://github.com/dmitry-ai/harness/issues/1547
-		svc = cls(issue_number=getattr(args, 'issue', None), close_issue=bool(getattr(args, 'close_issue', False))).with_options(create_tag=bool(getattr(args, 'create_tag', True)), target_commitish=getattr(args, 'target_commitish', None), offline=bool(getattr(args, 'offline', False)))
+		# 2027-01-01
+		# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+		# https://github.com/dmitry-ai/harness/issues/1656
+		svc = cls(issue_number=getattr(args, 'issue', None), close_issue=bool(getattr(args, 'close_issue', False))).with_options(create_tag=bool(getattr(args, 'create_tag', True)), target_commitish=getattr(args, 'target_commitish', None), offline=bool(getattr(args, 'offline', False)), reason=str(getattr(args, 'reason', '') or ''), skip_verify_emergency=bool(getattr(args, 'skip_verify_emergency', False)))
 		common = {'body': body, 'draft': bool(getattr(args, 'draft', False)), 'prerelease': bool(getattr(args, 'prerelease', False)), 'project_root': proj_root, 'repo': repo_arg, 'repo_root': repo_root, 'tag': getattr(args, 'tag', None), 'title': title}
 		res = svc.create(**common) if 'create' == args.action else svc.edit(**common)
 		pending = [item for item in (t_item, n_item) if None is not item]

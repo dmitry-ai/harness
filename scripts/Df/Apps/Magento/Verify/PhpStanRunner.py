@@ -44,6 +44,7 @@ class PhpStanRunner:
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__run_phpstan_autorun()`
 	# @used-by :meth:`PhpStanRunner.exec_cli()`
 	# @used-by tests/121–140/134.py::T134::t12
 	# @used-by tests/121–140/134.py::T134::t13
@@ -102,6 +103,7 @@ class PhpStanRunner:
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__run_phpstan_autorun()`
 	# @used-by :meth:`PhpStanRunner.exec_cli()`
 	# @used-by tests/121–140/134.py::T134::t12
 	# @used-by tests/121–140/134.py::T134::t13

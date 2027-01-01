@@ -85,6 +85,7 @@ class TurnAspectPolicy:
 				r = {'action': 'GRANT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__resolve_release_mode()`
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__policy_flags()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
@@ -171,11 +172,13 @@ class TurnAspectPolicy:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__resolve_release_mode()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_emergency_skip()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_commit()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
@@ -201,6 +204,7 @@ class TurnAspectPolicy:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__resolve_release_mode()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
@@ -223,6 +227,7 @@ class TurnAspectPolicy:
 	# 2026-12-31
 	# "Distinguish intrinsic read-only freestyle from user freestyle in TurnAspectPolicy":
 	# https://github.com/dmitry-ai/harness/issues/1486
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoReleaseVerificationPolicy.MagentoReleaseVerificationPolicy.__resolve_release_mode()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
 	# @used-by :meth:`TurnAspectPolicy.is_unrestricted_cli()`
 	# @used-by :meth:`TurnAspectPolicy.without_intrinsic_freestyle()`
@@ -281,6 +286,8 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/151.py::T151::t2
 	# @used-by tests/141–160/151.py::T151::t4
 	# @used-by tests/181–200/182.py::T182::t18
+	# @used-by tests/201–220/201.py::T201::t9
+	# @used-by tests/221–240/227.py::T227::t13
 	# @used-by tests/221–240/231.py::T231::t4
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
 		nxt = set(self.presets)
@@ -304,6 +311,8 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/181–200/182.py::T182::t18
+	# @used-by tests/201–220/201.py::T201::t10
+	# @used-by tests/201–220/201.py::T201::t9
 	# @used-by tests/221–240/223.py::T223::t6
 	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/221–240/231.py::T231::t4
@@ -400,9 +409,11 @@ class TurnAspectPolicy:
 	# @used-by tests/181–200/182.py::T182::t18
 	# @used-by tests/181–200/193.py
 	# @used-by tests/1–20/20.py::T20::t6
+	# @used-by tests/201–220/201.py::T201::t10
 	# @used-by tests/201–220/201.py::T201::t3
 	# @used-by tests/201–220/201.py::T201::t4
 	# @used-by tests/201–220/201.py::T201::t8
+	# @used-by tests/201–220/201.py::T201::t9
 	# @used-by tests/201–220/204.py::T204::t11
 	# @used-by tests/201–220/204.py::T204::t2
 	# @used-by tests/201–220/204.py::T204::t7
@@ -439,6 +450,7 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/223.py::T223::t6
 	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/221–240/226.py::T226::t4
+	# @used-by tests/221–240/227.py::T227::t13
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t8
 	# @used-by tests/221–240/228.py::T228::t5

@@ -432,5 +432,8 @@ class ModuleReleaseSpecification:
 			# 2026-12-31
 			# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 			# https://github.com/dmitry-ai/harness/issues/1453
-			if is_create and None is not resolved and MagentoReleaseVerificationPolicy.should_check_receipts(resolved, opts.get('project_root')) and None is not (r_err := MagentoReleaseVerificationPolicy.audit_verification_receipts(resolved, project_root=opts.get('project_root'))):
-				raise RuntimeError(f'Magento module {resolved} failed verification receipt policy: {r_err}')
+			# 2027-01-01
+			# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+			# https://github.com/dmitry-ai/harness/issues/1656
+			if is_create and None is not resolved:
+				MagentoReleaseVerificationPolicy.verify_release_receipts(resolved, project_root=opts.get('project_root'), m_latest_root=opts.get('m_latest_root'), phpstan_runner_fn=opts.get('phpstan_runner_fn'), skip_verify_emergency=bool(opts.get('skip_verify_emergency', False)), skip_verify_reason=str(opts.get('skip_verify_reason') or ''))

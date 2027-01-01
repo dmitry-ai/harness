@@ -35,6 +35,7 @@ class MagentoReleaseVerificationPolicy:
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.verify_release_receipts()`
 	@staticmethod
 	def __candidate_workspaces(repo_p: Path, project_root: Path | str | None, m_latest_root: Path | str | None) -> tuple[Path, ...]:
 		eff_ml = MagentoWorkspaceRouter.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root
@@ -46,6 +47,29 @@ class MagentoReleaseVerificationPolicy:
 				cands.extend((Path(v).resolve() for k in ('workspace_root', 'magento_root') if None is not (v := ctx.get(k))))
 		cands.extend((Path(raw).resolve() for raw in (project_root, eff_ml) if None is not raw and str(raw).strip()))
 		return tuple(dict.fromkeys(cands))
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.verify_release_receipts()`
+	@classmethod
+	def __ensure_idea_verified(cls, repo_p: Path, wss: Sequence[Path]) -> None:
+		if not cls.__has_matching_receipt(wss, 'magento_idea_inspect', MagentoWorktreeAnalysisSandbox.tree_sha256(repo_p), cls.__idea_severity_ok):
+			idea_sp = ('magento_idea_inspect', cls.__idea_severity_ok, f'min_severity <= {cls.MIN_IDEA_SEVERITY}', 'magento-idea-inspect')
+			if None is not (i_err := cls.__scoped_receipt_error(wss, repo_p, idea_sp, cls.__scoped_php_files(repo_p, None))):
+				raise RuntimeError(f'Magento module {repo_p} failed verification receipt policy: {i_err}')
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.verify_release_receipts()`
+	@classmethod
+	def __ensure_phpstan_verified(cls, repo_p: Path, wss: Sequence[Path], ctx: tuple[Path | str | None, Path | str | None, Callable[..., Mapping[str, Any]] | None]) -> bool:
+		ran = False
+		if not cls.__has_matching_receipt(wss, 'magento_phpstan', MagentoWorktreeAnalysisSandbox.tree_sha256(repo_p), cls.__phpstan_level_ok):
+			targets = cls.__missing_phpstan_targets(repo_p, wss)
+			if targets:
+				cls.__run_phpstan_autorun(repo_p, targets, ctx)
+				ran = True
+		return ran
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
@@ -86,6 +110,8 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_idea_verified()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_phpstan_verified()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	@classmethod
 	def __has_matching_receipt(cls, wss: Sequence[Path], tool: str, want_sha: str, pred: Callable[[Mapping[str, Any]], bool]) -> bool:
@@ -112,6 +138,7 @@ class MagentoReleaseVerificationPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1453
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.auto_verification_spec()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.verify_release_receipts()`
 	@classmethod
 	def __has_php_files(cls, root: Path) -> bool:
 		r = False
@@ -125,6 +152,7 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_idea_verified()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	@classmethod
 	def __idea_severity_ok(cls, doc: Mapping[str, Any]) -> bool:
@@ -141,6 +169,21 @@ class MagentoReleaseVerificationPolicy:
 	def __max_ancestor_semver(tag_shas: Mapping[str, str], ancs: set[str], head_sha: str) -> str | None:
 		cands = [(parsed, tag) for tag, sha in tag_shas.items() if sha != head_sha and sha in ancs and None is not (parsed := ComposerModuleLocator.parse_semver(tag, allow_v=True))]
 		return max(cands, key=lambda it: it[0])[1] if cands else None
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_phpstan_verified()`
+	@classmethod
+	def __missing_phpstan_targets(cls, repo_p: Path, wss: Sequence[Path]) -> tuple[Path, ...]:
+		scoped = cls.__scoped_php_files(repo_p, None)
+		if None is scoped:
+			r: tuple[Path, ...] = (repo_p,)
+		elif not scoped:
+			r = ()
+		else:
+			shas = cls.__verified_file_shas(wss, 'magento_phpstan', cls.__phpstan_level_ok)
+			r = tuple((fp for fp in scoped if MagentoWorktreeAnalysisSandbox.file_sha256(fp) not in shas))
+		return r
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
@@ -156,6 +199,8 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1453
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_phpstan_verified()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__missing_phpstan_targets()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	@classmethod
 	def __phpstan_level_ok(cls, doc: Mapping[str, Any]) -> bool:
@@ -206,9 +251,55 @@ class MagentoReleaseVerificationPolicy:
 					if target_sha:
 						out[parts[2].strip()] = target_sha
 		return out
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.verify_release_receipts()`
+	@classmethod
+	def __resolve_release_mode(cls, repo_p: Path, project_root: Path | str | None, skip_cfg: tuple[bool, str]) -> tuple[str, bool]:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		skip_em, reason = skip_cfg
+		pol_root = Path(project_root).resolve() if None is not project_root else repo_p
+		pol = StageAdapter.resolve_live_policy(pol_root)
+		is_em = None is not pol and pol.is_emergency()
+		if is_em and skip_em:
+			if not reason:
+				raise ValueError('--skip-verify-emergency requires a non-empty --reason audit rationale')
+			r = ('emergency_bypass', False)
+		elif skip_em:
+			raise RuntimeError('--skip-verify-emergency requires active Emergency Mode (TurnAspectPolicy.is_emergency())')
+		elif is_em:
+			r = ('emergency', False)
+		elif None is not pol and ((pol.is_freestyle() and (not pol.is_intrinsic_freestyle())) or pol.grants_aspect(cls.ASPECT_ID, 'any')):
+			r = ('freestyle_or_waived', False)
+		else:
+			r = ('strict', True)
+		return r
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_phpstan_verified()`
+	@staticmethod
+	def __run_phpstan_autorun(repo_p: Path, targets: tuple[Path, ...], route_cfg: tuple[Path | str | None, Path | str | None, Callable[..., Mapping[str, Any]] | None]) -> None:
+		project_root, m_latest_root, runner_fn = route_cfg
+		eff_ml = MagentoWorkspaceRouter.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root
+		m_ctx, _ = MagentoWorkspaceRouter.resolve_targets((repo_p,), project_root=None, m_latest_root=eff_ml, require_idea=False)
+		eff_proj = None if None is not m_ctx else project_root
+		if None is not runner_fn:
+			res = runner_fn(targets, project_root=eff_proj, m_latest_root=eff_ml)
+		else:
+			from Df.Apps.Magento.Verify.PhpStanRunner import PhpStanRunner
+			res = PhpStanRunner(opts={'m_latest_root': eff_ml, 'project_root': eff_proj}).run_targets(targets)
+		if not isinstance(res, Mapping) or True is not res.get('valid'):
+			errs = list(res.get('errors') or ()) if isinstance(res, Mapping) else []
+			probs = list(res.get('problems') or ()) if isinstance(res, Mapping) else []
+			detail = '; '.join((str(e) for e in errs[:3])) or (f'{len(probs)} PHPStan problem(s)' if probs else 'invalid PHPStan result')
+			raise RuntimeError(f'Magento module {repo_p} failed automatic PHPStan release verification: {detail}')
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_idea_verified()`
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__missing_phpstan_targets()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	@classmethod
 	def __scoped_php_files(cls, repo_p: Path, commit_sha: str | None) -> list[Path] | None:
@@ -224,6 +315,7 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__ensure_idea_verified()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.missing_receipt_errors()`
 	@classmethod
 	def __scoped_receipt_error(cls, wss: Sequence[Path], repo_p: Path, spec: tuple[str, Callable[[Mapping[str, Any]], bool], str, str], scoped: list[Path] | None) -> str | None:
@@ -249,6 +341,7 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
+	# @used-by :meth:`MagentoReleaseVerificationPolicy.__missing_phpstan_targets()`
 	# @used-by :meth:`MagentoReleaseVerificationPolicy.__scoped_receipt_error()`
 	@classmethod
 	def __verified_file_shas(cls, wss: Sequence[Path], tool: str, pred: Callable[[Mapping[str, Any]], bool]) -> set[str]:
@@ -266,7 +359,6 @@ class MagentoReleaseVerificationPolicy:
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
-	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.validate_github_release()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__run_magento_release_checks()`
 	@classmethod
 	def audit_verification_receipts(cls, repo: Path | str, *, project_root: Path | str | None=None, commit_sha: str | None=None) -> str | None:
@@ -308,13 +400,29 @@ class MagentoReleaseVerificationPolicy:
 			scoped = cls.__scoped_php_files(repo_p, commit_sha) if need else None
 			errs.extend((err for sp in need if None is not (err := cls.__scoped_receipt_error(wss, repo_p, sp, scoped))))
 		return errs
-	# 2026-12-31
-	# "Enforce Magento PHPStan and IDEA receipts across release and close gates":
-	# https://github.com/dmitry-ai/harness/issues/1453
+	# 2027-01-01
+	# "Enforce PHPStan release verification across Strict, Freestyle, and Emergency modes":
+	# https://github.com/dmitry-ai/harness/issues/1656
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.validate_github_release()`
+	# @used-by tests/201–220/201.py::T201::t10
+	# @used-by tests/201–220/201.py::T201::t9
 	@classmethod
-	def should_check_receipts(cls, resolved: Path | None, proj_root: Any) -> bool:
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		pol_root = Path(proj_root).resolve() if None is not proj_root else resolved
-		pol = StageAdapter.resolve_live_policy(pol_root) if None is not pol_root else None
-		return not StageAdapter.allows_aspect_for_turn(cls.ASPECT_ID, 'any', policy=pol)
+	def verify_release_receipts(cls, repo: Path | str, *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None, **opts: Any) -> dict[str, Any]:
+		bad = sorted(set(opts) - {'phpstan_runner_fn', 'skip_verify_emergency', 'skip_verify_reason'})
+		if bad:
+			raise TypeError(f"Unexpected verify_release_receipts() keyword(s): {', '.join(bad)}")
+		repo_p = Path(repo).resolve()
+		skip_em, reason = (bool(opts.get('skip_verify_emergency', False)), str(opts.get('skip_verify_reason') or '').strip())
+		if (not ComposerModuleLocator.is_magento_composer_module(repo_p)) or (not cls.__has_php_files(repo_p)):
+			r: dict[str, Any] = {'mode': 'skipped_non_php', 'phpstan_autorun': False, 'skip_verify_emergency': False}
+		else:
+			mode, req_idea = cls.__resolve_release_mode(repo_p, project_root, (skip_em, reason))
+			if 'emergency_bypass' == mode:
+				r = {'mode': mode, 'phpstan_autorun': False, 'skip_verify_emergency': True, 'skip_verify_reason': reason}
+			else:
+				wss = cls.__candidate_workspaces(repo_p, project_root, m_latest_root)
+				ran = cls.__ensure_phpstan_verified(repo_p, wss, (project_root, m_latest_root, opts.get('phpstan_runner_fn')))
+				if req_idea:
+					cls.__ensure_idea_verified(repo_p, wss)
+				r = {'mode': mode, 'phpstan_autorun': ran, 'skip_verify_emergency': False}
+		return r
