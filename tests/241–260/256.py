@@ -10,6 +10,10 @@ from Df.Harness.Git.WorktreeCommandGuard import WorktreeCommandGuard
 # "Protect V3 tracked containers in WorktreeExcludeManager (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1671
 from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
+# 2027-01-02
+# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1672
+from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 from types import SimpleNamespace
 from unittest import mock
 import tempfile
@@ -66,3 +70,19 @@ class T256(unittest.TestCase):
 				res = WorktreeExcludeManager(root / 'ꘖ/♺/worktrees').ensure()
 				self.assertTrue(res['excluded'])
 				self.assertEqual('/ꘖ/♺/worktrees/', res['pattern'])
+	# 2027-01-02
+	# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1672
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3, leg = (Path(tmp).resolve() / 'v3', Path(tmp).resolve() / 'leg')
+			td_v3, wt_v3, td_leg = (v3 / 'ꘖ/Ⰿ/♕/turns', v3 / 'ꘖ/♺/worktrees/task-1/sub', leg / 'ꘖ/data/turns')
+			for d in (td_v3, wt_v3, td_leg):
+				d.mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			with mock.patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', side_effect=lambda p=None, explicit_turns_dir=None, env=None: Path(explicit_turns_dir).resolve() if None is not explicit_turns_dir else None):
+				self.assertEqual((td_leg, td_v3), CrossRepoReceiptLocator.resolve_turns_dirs(td_leg, [wt_v3], env={}))
+			with mock.patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(v3)), mock.patch('Df.Harness.Receipt.CrossRepoReceiptLocator.Path.parents', new_callable=mock.PropertyMock, return_value=()):
+				self.assertIn(td_v3, CrossRepoReceiptLocator.collect_target_paths(None, [{'repo': 'dmitry-ai/harness'}]))

@@ -14,6 +14,10 @@ class CrossRepoReceiptLocator:
 	__HARNESS_MARKS = ('ai/harness', 'dmitry-ai/harness')
 	__PAYLOAD_ARG_KEYS = ('AbsolutePath', 'Cwd', 'FilePath', 'Path', 'TargetFile', 'cwd', 'filePath', 'file_path', 'path', 'workdir')
 	__TURNS_REL = 'ꘖ/data/turns'
+	# 2027-01-02
+	# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1672
+	__V3_TURNS_REL = 'ꘖ/Ⰿ/♕/turns'
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
 	# https://github.com/dmitry-ai/harness/issues/1107
@@ -46,7 +50,10 @@ class CrossRepoReceiptLocator:
 	@classmethod
 	def __append_targets(cls, tgts: tuple[str | Path, ...], out: list[tuple[Path, bool]], seen: set[str], tmp: Path) -> None:
 		anchor = out[0][0] if out else (cls.__anchor_path(tgts[0], None) if tgts else None)
-		prim_root = out[0][0].parents[2] if out and 3 <= len(out[0][0].parts) and ('ꘖ', 'data', 'turns') == tuple((x.lower() for x in out[0][0].parts[-3:])) else None
+		# 2027-01-02
+		# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1672
+		prim_root = out[0][0].parents[3] if out and 4 <= len(out[0][0].parts) and ('ꘖ', 'Ⰿ'.casefold(), '♕', 'turns') == tuple((x.casefold() for x in out[0][0].parts[-4:])) else (out[0][0].parents[2] if out and 3 <= len(out[0][0].parts) and ('ꘖ', 'data', 'turns') == tuple((x.lower() for x in out[0][0].parts[-3:])) else None)
 		prim_tmp = False
 		with suppress(OSError, ValueError):
 			prim_tmp = None is not anchor and anchor.resolve().is_relative_to(tmp)
@@ -87,11 +94,14 @@ class CrossRepoReceiptLocator:
 	# @used-by :meth:`CrossRepoReceiptLocator.__resolve_one_target()`
 	@classmethod
 	def __fast_local_turns(cls, cand: Path, filename: str) -> Path | None:
-		if cand.is_dir() and (not cls.__is_link(cand)) and (('ꘖ', 'data', 'turns') == tuple((p.lower() for p in cand.parts[-3:])) or (cand / filename).is_file()):
+		# 2027-01-02
+		# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1672
+		if cand.is_dir() and (not cls.__is_link(cand)) and (('ꘖ', 'data', 'turns') == tuple((p.lower() for p in cand.parts[-3:])) or ('ꘖ', 'Ⰿ'.casefold(), '♕', 'turns') == tuple((p.casefold() for p in cand.parts[-4:])) or (cand / filename).is_file()):
 			r: Path | None = cand.resolve()
 		else:
-			wt_d = next((td.resolve() for i in range(len(cand.parts) - 3) if ('ꘖ', 'data', 'worktrees') == (cand.parts[i], cand.parts[i + 1].lower(), cand.parts[i + 2].lower()) and (td := Path(*cand.parts[:i + 2]) / 'turns').is_dir() and (not cls.__is_link(td))), None)
-			r = wt_d or next((d.resolve() for anc in (cand, *cand.parents[:7]) for rel in (cls.__TURNS_REL, '_/ꘖ/data/turns') if (d := anc / rel).is_dir() and (not cls.__is_link(d))), None)
+			wt_d = next((td for i in range(len(cand.parts) - 3) if None is not (td := (cls.__v3_turns_at(Path(*cand.parts[:i])) if ('ꘖ', '♺', 'worktrees') == (cand.parts[i], cand.parts[i + 1], cand.parts[i + 2].lower()) else (p.resolve() if ('ꘖ', 'data', 'worktrees') == (cand.parts[i], cand.parts[i + 1].lower(), cand.parts[i + 2].lower()) and (p := Path(*cand.parts[:i + 2]) / 'turns').is_dir() and (not cls.__is_link(p)) else None)))), None)
+			r = wt_d or next((d for anc in (cand, *cand.parents[:7]) if None is not (d := cls.__v3_turns_at(anc) or next((p.resolve() for rel in (cls.__TURNS_REL, '_/ꘖ/data/turns') if (p := anc / rel).is_dir() and (not cls.__is_link(p))), None))), None)
 		return r
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
@@ -102,11 +112,14 @@ class CrossRepoReceiptLocator:
 		r: Path | None = None
 		with suppress(ImportError, KeyError, OSError, ValueError):
 			if None is anchor or (not anchor.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())):
-				ok = lambda p, c: c.is_dir() and (not any((cls.__is_link(x) for x in (p, p / 'ꘖ', p / 'ꘖ/data', c))))
-				r = next((c.resolve() for p in Path(__file__).resolve().parents if ok(p, c := p / cls.__TURNS_REL)), None)
+				# 2027-01-02
+				# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+				# https://github.com/dmitry-ai/harness/issues/1672
+				pick = lambda p: cls.__v3_turns_at(p) or (c.resolve() if (c := p / cls.__TURNS_REL).is_dir() and (not any((cls.__is_link(x) for x in (p, p / 'ꘖ', p / 'ꘖ/data', c)))) else None)
+				r = next((hit for p in Path(__file__).resolve().parents if None is not (hit := pick(p))), None)
 				if None is r:
 					from Df.Harness.lib.path_resolve import dfh_var_value
-					r = next((c.resolve() for p in (Path(dfh_var_value('HARNESS_META')),) if ok(p, c := p / cls.__TURNS_REL)), None)
+					r = pick(Path(dfh_var_value('HARNESS_META')))
 		return r
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
@@ -114,6 +127,7 @@ class CrossRepoReceiptLocator:
 	# @used-by :meth:`CrossRepoReceiptLocator.__append_dir()`
 	# @used-by :meth:`CrossRepoReceiptLocator.__fast_local_turns()`
 	# @used-by :meth:`CrossRepoReceiptLocator.__harness_turns_dir()`
+	# @used-by :meth:`CrossRepoReceiptLocator.__v3_turns_at()`
 	@staticmethod
 	def __is_link(path: Path) -> bool:
 		return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
@@ -157,6 +171,15 @@ class CrossRepoReceiptLocator:
 					cand = WorktreeScope.extract_worktree_root(str(abs_c)) or abs_c
 					r = ExecutionReceiptRepository.resolve_turns_dir(cand, env={}) if cand.exists() else None
 		return r
+	# 2027-01-02
+	# "Resolve V3 turns and worktree paths in CrossRepoReceiptLocator (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1672
+	# @used-by :meth:`CrossRepoReceiptLocator.__fast_local_turns()`
+	# @used-by :meth:`CrossRepoReceiptLocator.__harness_turns_dir()`
+	@classmethod
+	def __v3_turns_at(cls, root: Path) -> Path | None:
+		s, td = (root / 'ꘖ/Ⰿ/♕/.v3-layout.json', root / cls.__V3_TURNS_REL)
+		return td.resolve() if td.is_dir() and s.is_file() and (not any((cls.__is_link(x) for x in (root, root / 'ꘖ', root / 'ꘖ/Ⰿ', root / 'ꘖ/Ⰿ/♕', s, td)))) else None
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
 	# https://github.com/dmitry-ai/harness/issues/1107
@@ -172,6 +195,7 @@ class CrossRepoReceiptLocator:
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__run_segment()`
 	# @used-by tests/101–120/119.py::T119::t1
 	# @used-by tests/101–120/119.py::T119::t12
+	# @used-by tests/241–260/256.py::T256::t4
 	@classmethod
 	def collect_target_paths(cls, cwd: str | Path | None, events: Sequence[Mapping[str, Any]]=(), *, payload: Mapping[str, Any] | None=None) -> tuple[Path, ...]:
 		ev_raws, has_h = cls.__extract_event_raws(events)
@@ -234,6 +258,7 @@ class CrossRepoReceiptLocator:
 	# @used-by :meth:`CrossRepoReceiptLocator.receipts_signature()`
 	# @used-by tests/101–120/119.py::T119::t1
 	# @used-by tests/101–120/119.py::T119::t12
+	# @used-by tests/241–260/256.py::T256::t4
 	@classmethod
 	def resolve_turns_dirs(cls, primary_turns_dir: str | Path | Sequence[str | Path] | None, target_paths: str | Path | Sequence[str | Path] | None=(), *, env: Mapping[str, str] | None=None) -> tuple[Path, ...]:
 		return tuple((d for d, _ in cls.resolve_tagged_turns_dirs(primary_turns_dir, target_paths, env=env)))
