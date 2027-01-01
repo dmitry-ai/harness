@@ -9,6 +9,11 @@ from unittest import mock
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2027-01-02
+# "Resolve V3 turns and worktree paths in EmergencyOverrideStore (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1681
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Git.HookRunner import HookRunner
 # 2027-01-02
 # "Route LandingLease and LandingQueue to V3 temp leases dir (Slice S4)":
@@ -19,6 +24,7 @@ from Df.Harness.Git.LandingQueue import LandingQueue
 # "Route WorkerSemaphore default slots dir to V3 temp dir (Slice S4)":
 # https://github.com/dmitry-ai/harness/issues/1679
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
+import os
 import tempfile
 import unittest
 # 2027-01-02
@@ -91,3 +97,21 @@ class T257(unittest.TestCase):
 			self.assertEqual(v3 / 'ꘖ/♺/arch-reviews', ReviewIndexRepository.temp_arch_dir(v3))
 			self.assertEqual(leg / 'ꘖ/data/arch-reviews', ReviewIndexRepository.arch_dir(leg))
 			self.assertEqual(leg / 'ꘖ/data/arch-reviews', ReviewIndexRepository.temp_arch_dir(leg))
+	# 2027-01-02
+	# "Resolve V3 turns and worktree paths in EmergencyOverrideStore (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1681
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t5(self) -> None:
+		self.assertTrue(EmergencyOverrideStore.is_clean_emergency_cli('python "C:/work/proj/ꘖ/♺/worktrees/wt1/scripts/harness.py" emergency-status "C:/work/proj"'))
+		with tempfile.TemporaryDirectory() as tmp, mock.patch('os.fsync'):
+			src, dst, cid = (Path(tmp).resolve() / 'src', Path(tmp).resolve() / 'dst', '11111111-1681-4111-8111-000000000001')
+			for r in (src, dst):
+				(r / 'ꘖ/Ⰿ/♕/turns').mkdir(parents=True)
+				(r / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+				EmergencyOverrideStore.enable(r / 'ꘖ/Ⰿ/♕/turns', cid, reason='outage', options={'trigger_source': 'slash_command'})
+			ActiveTurnPointer.write(src / 'ꘖ/Ⰿ/♕/turns', cid, {'conversation_id': cid, 'handoff_target_root': str(dst), 'role': 'primary', 'turn_key': 'tk1'})
+			with mock.patch.dict(os.environ, {'HARNESS_PATHS_FILE': str(src / 'custom-paths.json')}, clear=False):
+				EmergencyOverrideStore.record_bypassed_for_payload({'conversationId': cid, 'cwd': str(src)}, 'GATE-V3')
+			self.assertEqual(['GATE-V3'], EmergencyOverrideStore.load(src / 'ꘖ/Ⰿ/♕/turns', cid)['bypassed_gates'])
+			self.assertEqual(['GATE-V3'], EmergencyOverrideStore.load(dst / 'ꘖ/Ⰿ/♕/turns', cid)['bypassed_gates'])

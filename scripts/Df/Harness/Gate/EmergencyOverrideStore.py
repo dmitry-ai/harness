@@ -6,6 +6,10 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2027-01-02
+# "Resolve V3 turns and worktree paths in EmergencyOverrideStore (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1681
+from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 import hashlib
 import json
 import re
@@ -43,10 +47,12 @@ class EmergencyOverrideStore:
 			norm = dict(payload)
 			for dst, srcs in (('conversationId', ('conversation_id', 'trajectory_id')), ('dbPath', ('db_path',)), ('sessionId', ('session_id',)), ('transcriptPath', ('transcript_path',))):
 				norm.setdefault(dst, next((norm.get(s) for s in srcs if norm.get(s)), None))
-			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			cid, raw_root, t_path, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
 			eff_cid = str(cid or norm.get('conversationId') or norm.get('sessionId') or '').strip().lower()
-			tdir = found[1] if None is not found else (raw_root / 'ꘖ/data/turns' if None is not raw_root and (raw_root / 'ꘖ/data/turns').is_dir() else None)
+			# 2027-01-02
+			# "Resolve V3 turns and worktree paths in EmergencyOverrideStore (Slice S4)":
+			# https://github.com/dmitry-ai/harness/issues/1681
+			tdir = found[1] if None is not found else (fb if None is not raw_root and (fb := raw_root / ('ꘖ/Ⰿ/♕/turns' if HookWorkspaceLocator.is_v3_root(raw_root) else 'ꘖ/data/turns')).is_dir() else None)
 			r = (tdir, eff_cid, t_path, norm)
 		return r
 	# 2026-12-29
@@ -58,7 +64,10 @@ class EmergencyOverrideStore:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 		ptr = ActiveTurnPointer.read(tdir, owner)
 		ho_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, Mapping) else ''
-		ho_tdir = Path(ho_raw).resolve() / 'ꘖ/data/turns' if ho_raw else None
+		# 2027-01-02
+		# "Resolve V3 turns and worktree paths in EmergencyOverrideStore (Slice S4)":
+		# https://github.com/dmitry-ai/harness/issues/1681
+		ho_tdir = (ho_r := Path(ho_raw).resolve()) / ('ꘖ/Ⰿ/♕/turns' if HookWorkspaceLocator.is_v3_root(ho_r) else 'ꘖ/data/turns') if ho_raw else None
 		return ho_tdir if None is not ho_tdir and ho_tdir != tdir.resolve() and ho_tdir.is_dir() else None
 	# 2026-12-31
 	# "Short-circuit workflow CLI gates in O(1) for freestyle and emergency sessions":
@@ -120,7 +129,10 @@ class EmergencyOverrideStore:
 		norm = str(raw_target or '').strip().replace('\\', '/')
 		cf = norm.casefold()
 		tails = ('/Ⰿ/≻/♕/⛯/scripts/harness.py'.casefold(), '/artifacts/≻/deliverables/⛯/scripts/harness.py'.casefold())
-		trusted_suf = cf in ('harness.py', 'scripts/harness.py', './harness.py', './scripts/harness.py') or cf.endswith(tails) or (('/data/worktrees/' in cf or '/runtime-snapshots/' in cf) and cf.endswith('/scripts/harness.py'))
+		# 2027-01-02
+		# "Resolve V3 turns and worktree paths in EmergencyOverrideStore (Slice S4)":
+		# https://github.com/dmitry-ai/harness/issues/1681
+		trusted_suf = cf in ('harness.py', 'scripts/harness.py', './harness.py', './scripts/harness.py') or cf.endswith(tails) or (any((tok in cf for tok in ('/data/worktrees/', '/♺/worktrees/', '/runtime-snapshots/'))) and cf.endswith('/scripts/harness.py'))
 		if trusted_suf:
 			r = True
 		else:
@@ -261,6 +273,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/221–240/230.py::T230::t4
 	# @used-by tests/221–240/230.py::T230::t5
 	# @used-by tests/241–260/251.py::T251::_seed_em
+	# @used-by tests/241–260/257.py::T257::t5
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -330,6 +343,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t6
 	# @used-by tests/101–120/103.py::T103::t9
 	# @used-by tests/201–220/206.py::T206::t3
+	# @used-by tests/241–260/257.py::T257::t5
 	@classmethod
 	def is_clean_emergency_cli(cls, command: str) -> bool:
 		# 2026-12-31
@@ -376,6 +390,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/241–260/251.py::T251::t4
 	# @used-by tests/241–260/251.py::T251::t5
 	# @used-by tests/241–260/251.py::T251::t6
+	# @used-by tests/241–260/257.py::T257::t5
 	@classmethod
 	def load(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		r, cid = (None, str(conversation_id or '').strip().lower())
@@ -450,6 +465,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/141–160/151.py
 	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/141–160/151.py::T151::t8
+	# @used-by tests/241–260/257.py::T257::t5
 	@classmethod
 	def record_bypassed_for_payload(cls, payload: Mapping[str, Any] | None, gate_name: str) -> None:
 		tdir, cid, _, _ = cls.__extract_payload_turns(payload)

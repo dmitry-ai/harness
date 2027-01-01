@@ -268,6 +268,8 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.pointer_path()`
 	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.__resolve_ws_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.is_scratch_or_temp_path()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__extract_payload_turns()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__handoff_turns_dir()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
 	@classmethod
 	def is_v3_root(cls, cur: Path) -> bool:
