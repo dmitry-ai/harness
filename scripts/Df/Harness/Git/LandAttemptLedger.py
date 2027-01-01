@@ -41,7 +41,27 @@ class LandAttemptLedger:
 		sel_mode = str(tr.get('selection_mode') or res.get('selection_mode') or '').strip() or None
 		exec_files = [str(p) for p in (res.get('executable_files') or ()) if str(p).strip()]
 		wts = cls.__normalize_worktrees(worktree, extra_worktrees, res)
-		return {'candidate_tree_sha': str(candidate_tree_sha or ''), 'executable_files': exec_files, 'failed_module': str(tr.get('failed_module') or '').strip() or None, 'landed': bool(res.get('landed')), 'landed_head_sha': str(res.get('head') or '').strip() or None, 'main_head_sha': str(main_head_sha or ''), 'selection_mode': sel_mode, 'stage': stage or None, 'timed_out': timed_out, 'timeout_signature': timed_out or (is_test and cls.has_timeout_signature(fail_txt)), 'ts': datetime.now(timezone.utc).isoformat(), 'turn_key': cls.resolve_turn_key(main_repo, turn_key), 'valid': bool(res.get('valid')), 'workers': eff_w, 'worktree': Path(worktree).resolve().as_posix(), 'worktrees': wts}
+		# 2027-01-01
+		# "Require module overlap for untouched duration_ratchet landing escalation":
+		# https://github.com/dmitry-ai/harness/issues/1636
+		f_mods = cls.__extract_failed_modules(tr)
+		return {'candidate_tree_sha': str(candidate_tree_sha or ''), 'executable_files': exec_files, 'failed_module': str(tr.get('failed_module') or '').strip() or None, 'failed_modules': f_mods, 'has_touched_breaches': bool(tr.get('touched_breaches')), 'landed': bool(res.get('landed')), 'landed_head_sha': str(res.get('head') or '').strip() or None, 'main_head_sha': str(main_head_sha or ''), 'selection_mode': sel_mode, 'stage': stage or None, 'timed_out': timed_out, 'timeout_signature': timed_out or (is_test and cls.has_timeout_signature(fail_txt)), 'ts': datetime.now(timezone.utc).isoformat(), 'turn_key': cls.resolve_turn_key(main_repo, turn_key), 'valid': bool(res.get('valid')), 'workers': eff_w, 'worktree': Path(worktree).resolve().as_posix(), 'worktrees': wts}
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandAttemptLedger.__build_entry()`
+	@staticmethod
+	def __extract_failed_modules(tr: dict[str, Any]) -> list[str]:
+		raw_mods = tr.get('failed_modules')
+		if isinstance(raw_mods, (list, tuple)) and raw_mods:
+			src: tuple[str, ...] = tuple((str(m).strip() for m in raw_mods))
+		elif isinstance(tr.get('confirmed_breaches'), dict) and tr['confirmed_breaches']:
+			src = tuple((str(nid).split('::', 1)[0] for nid in tr['confirmed_breaches']))
+		elif isinstance(tr.get('untouched_breaches'), dict) and tr['untouched_breaches']:
+			src = tuple((str(nid).split('::', 1)[0] for nid in tr['untouched_breaches']))
+		else:
+			src = (str(tr.get('failed_module') or '').strip(),)
+		return sorted({Path(item).stem for item in src if item and Path(item).stem})
 	# @used-by :meth:`LandAttemptLedger.read_recent()`
 	# @used-by :meth:`LandAttemptLedger.record()`
 	@staticmethod
@@ -152,12 +172,14 @@ class LandAttemptLedger:
 	@staticmethod
 	def has_timeout_signature(text: str | None) -> bool:
 		return bool(LandAttemptLedger.TIMEOUT_SIGNATURE_RE.search(str(text or '')))
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__classify_disjoint_result()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.check_preflight()`
 	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.detect()`
 	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t11
 	# @used-by tests/121–140/139.py::T139::t6
+	# @used-by tests/181–200/182.py::T182::t15
 	# @used-by tests/181–200/182.py::T182::t5
 	# @used-by tests/81–100/99.py::T99::t10
 	@classmethod
@@ -167,6 +189,7 @@ class LandAttemptLedger:
 		return rows[-max(1, int(limit)):]
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_success_ledger()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.run_guarded()`
+	# @used-by tests/181–200/182.py::T182::t17
 	@classmethod
 	def record(cls, main_repo: Path | str, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], ledger_path: Path | None=None, turn_key: str | None=None, max_entries: int=MAX_ENTRIES, extra_worktrees: Sequence[Path | str]=()) -> dict[str, Any]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)

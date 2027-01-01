@@ -25,8 +25,13 @@ class LandTimeoutEscalationSpecification:
 	ACTIVE_REPAIR_TTL_SECONDS = 2700
 	AWAITING_REPAIR_STAGE = 'awaiting_active_repair_worktree'
 	CLOCK_FN: Callable[[], float] | None = None
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	DISJOINT_DURATION_ESCALATION_THRESHOLD = 4
 	ESCALATION_STAGE = 'exec1_harness_defect_escalation'
 	REPEAT_THRESHOLD = 2
+	TRANSIENT_CONTENTION_STAGE = 'transient_host_contention'
 	# 2026-12-29
 	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
 	# https://github.com/dmitry-ai/harness/issues/1296
@@ -40,6 +45,7 @@ class LandTimeoutEscalationSpecification:
 	__SKIP_RECORD_STAGES = frozenset({'awaiting_active_repair_worktree', 'dirty_worktree', 'exec1_harness_defect_escalation', 'lease_timeout', 'queued_pending', 'tdd_parity', 'transient_host_contention', 'worker_slot_timeout'})
 	__TRACKED_TEST_STAGES = frozenset({'', 'duration_ratchet', 'tests'})
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__classify_disjoint_result()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
 	@classmethod
 	def __active_failure_streak(cls, main_repo: Path, rows: list[dict[str, Any]], target_wts: set[str], target_branch: str) -> list[dict[str, Any]]:
@@ -65,7 +71,26 @@ class LandTimeoutEscalationSpecification:
 		base = WorktreeDiffBaseSpecification(wt_path, target_branch).resolve()
 		proc = RepoGate(wt_path).run_read(['diff', '--name-only', f'{base}...HEAD'], check=False)
 		return [ln.strip().replace('\\', '/') for ln in proc.stdout.decode('utf-8', errors='replace').splitlines() if ln.strip()] if 0 == proc.returncode else []
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.run_guarded()`
+	@classmethod
+	def __classify_disjoint_result(cls, main_repo: Path, res: dict[str, Any], entry: dict[str, Any], ctx: tuple[Path, Sequence[Path], str, Path | None, int | None]) -> dict[str, Any]:
+		r = res
+		if (not bool(res.get('valid'))) and cls.__is_pure_untouched_duration_row(entry):
+			wt_path, extra_worktrees, target_branch, ledger_path, workers = ctx
+			rows = LandAttemptLedger.read_recent(main_repo, ledger_path=ledger_path, limit=LandAttemptLedger.MAX_ENTRIES)
+			target_wts = {Path(w).resolve().as_posix() for w in (wt_path, *extra_worktrees)}
+			streak = cls.__active_failure_streak(main_repo, rows, target_wts, target_branch)
+			_, related = cls.__collect_scope(main_repo, (wt_path, *extra_worktrees), target_branch)
+			unrelated = [row for row in streak if cls.__is_unrelated_row(row, related)]
+			dur = [row for row in unrelated if cls.__is_duration_ratchet_row(row)]
+			if cls.__is_unrelated_row(entry, related) and cls.REPEAT_THRESHOLD <= len(dur) < cls.DISJOINT_DURATION_ESCALATION_THRESHOLD and None is cls.__escalation_message(unrelated, workers, related):
+				r = {**res, 'stage': cls.TRANSIENT_CONTENTION_STAGE}
+		return r
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__classify_disjoint_result()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
 	# @used-by tests/1–20/1.py::T1::t4
 	@classmethod
@@ -84,22 +109,38 @@ class LandTimeoutEscalationSpecification:
 	def __diff_commit_range(main_repo: Path, base_sha: str, head_sha: str) -> list[str]:
 		proc = RepoGate(main_repo).run_read(['diff', '--name-only', f'{base_sha}..{head_sha}'], check=False)
 		return [ln.strip().replace('\\', '/') for ln in proc.stdout.decode('utf-8', errors='replace').splitlines() if ln.strip()] if 0 == proc.returncode else []
-	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
-	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
-	@staticmethod
-	def __evaluate_unrelated(main_repo: Path, wt_path: Path, branch: str, unrelated: list[dict[str, Any]], workers: int | None) -> dict[str, Any] | None:
-		t_rows = [row for row in unrelated if bool(row.get('timed_out')) or bool(row.get('timeout_signature'))]
-		prev_w = max((int(row['workers']) for row in t_rows if isinstance(row.get('workers'), int) and (not isinstance(row.get('workers'), bool))), default=None)
-		mods = ', '.join(sorted({str(row.get('failed_module') or 'unknown') for row in unrelated})[:4])
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__classify_disjoint_result()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__evaluate_unrelated()`
+	@classmethod
+	def __escalation_message(cls, unrelated: list[dict[str, Any]], workers: int | None, related: set[str]) -> str | None:
+		prev_w = cls.__prev_timeout_workers(unrelated)
+		dur = [row for row in unrelated if cls.__is_duration_ratchet_row(row)]
+		hard_n = len(unrelated) - len(dur)
+		mods = ', '.join(sorted({m for row in unrelated for m in (cls.__unrelated_modules(row, related) or {'unknown'})})[:4])
+		ov = cls.__overlapping_modules(dur, related)
 		if isinstance(workers, int) and (not isinstance(workers, bool)) and None is not prev_w and workers < prev_w:
-			msg = f'EXEC-1 escalation: worker downgrade ({prev_w} -> {workers}) blocked after unrelated timeout ({mods}); repair the Harness defect in a separate worktree and run install-global'
-			r: dict[str, Any] | None = dfh_fail_land(main_repo, wt_path, branch, LandTimeoutEscalationSpecification.ESCALATION_STAGE, msg)
-		elif LandTimeoutEscalationSpecification.REPEAT_THRESHOLD <= len(unrelated):
-			msg = f'EXEC-1 escalation: {len(unrelated)} repeated unrelated land test failures ({mods}); repair the Harness defect in a separate worktree and run install-global'
-			r = dfh_fail_land(main_repo, wt_path, branch, LandTimeoutEscalationSpecification.ESCALATION_STAGE, msg)
+			r: str | None = f'EXEC-1 escalation: worker downgrade ({prev_w} -> {workers}) blocked after unrelated timeout ({mods}); repair the Harness defect in a separate worktree and run install-global'
+		elif cls.REPEAT_THRESHOLD <= hard_n:
+			r = f'EXEC-1 escalation: {hard_n} repeated unrelated land test failures ({mods}); repair the Harness defect in a separate worktree and run install-global'
+		elif ov:
+			r = f"EXEC-1 escalation: repeated overlapping duration_ratchet failures ({', '.join(ov[:4])}); repair the Harness defect in a separate worktree and run install-global"
+		elif cls.DISJOINT_DURATION_ESCALATION_THRESHOLD <= len(dur):
+			r = f'EXEC-1 escalation: {len(dur)} consecutive disjoint untouched duration_ratchet failures ({mods}); repair PerTestDurationGate or TestRunner in a separate worktree and run install-global'
 		else:
 			r = None
 		return r
+	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	@staticmethod
+	def __evaluate_unrelated(main_repo: Path, wt_path: Path, branch: str, unrelated: list[dict[str, Any]], ctx: tuple[int | None, set[str]]) -> dict[str, Any] | None:
+		# 2027-01-01
+		# "Require module overlap for untouched duration_ratchet landing escalation":
+		# https://github.com/dmitry-ai/harness/issues/1636
+		msg = LandTimeoutEscalationSpecification.__escalation_message(unrelated, ctx[0], ctx[1])
+		return dfh_fail_land(main_repo, wt_path, branch, LandTimeoutEscalationSpecification.ESCALATION_STAGE, msg) if None is not msg else None
 	# 2026-12-30
 	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1397
@@ -125,6 +166,22 @@ class LandTimeoutEscalationSpecification:
 	def __git_rev(repo: Path, rev: str) -> str:
 		proc = RepoGate(repo).run_read(['rev-parse', '--verify', rev], check=False)
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__classify_disjoint_result()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__escalation_message()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_pure_untouched_duration_row()`
+	@classmethod
+	def __is_duration_ratchet_row(cls, row: dict[str, Any]) -> bool:
+		return 'duration_ratchet' == str(row.get('stage') or '').strip() and (not bool(row.get('timed_out'))) and (not bool(row.get('timeout_signature'))) and bool(cls.__row_failed_modules(row))
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__classify_disjoint_result()`
+	@classmethod
+	def __is_pure_untouched_duration_row(cls, row: dict[str, Any]) -> bool:
+		return cls.__is_duration_ratchet_row(row) and (not bool(row.get('has_touched_breaches')))
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__active_failure_streak()`
 	@classmethod
@@ -132,7 +189,10 @@ class LandTimeoutEscalationSpecification:
 		r = False
 		if streak and bool(row.get('landed')):
 			files = cls.__landed_row_paths(main_repo, row, target_branch)
-			stems = {Path(str(it['failed_module'])).stem for it in streak if it.get('failed_module')}
+			# 2027-01-01
+			# "Require module overlap for untouched duration_ratchet landing escalation":
+			# https://github.com/dmitry-ai/harness/issues/1636
+			stems = {m for it in streak for m in cls.__row_failed_modules(it)}
 			r = bool(files) and cls.__is_repair_worktree(files, stems)
 		return r
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__find_active_sibling_repair()`
@@ -150,7 +210,16 @@ class LandTimeoutEscalationSpecification:
 		# 2026-12-29
 		# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 		# https://github.com/dmitry-ai/harness/issues/1272
-		return bool(row.get('timed_out')) or bool(row.get('timeout_signature')) or 'duration_ratchet' == stage or (stage in cls.__TRACKED_TEST_STAGES and bool(row.get('failed_module')))
+		return bool(row.get('timed_out')) or bool(row.get('timeout_signature')) or 'duration_ratchet' == stage or (stage in cls.__TRACKED_TEST_STAGES and bool(cls.__row_failed_modules(row)))
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__classify_disjoint_result()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	@classmethod
+	def __is_unrelated_row(cls, row: dict[str, Any], related: set[str]) -> bool:
+		mods = cls.__row_failed_modules(row)
+		return not (mods and mods <= related)
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_repair_landing()`
 	@classmethod
@@ -186,6 +255,24 @@ class LandTimeoutEscalationSpecification:
 			if None is not cur_p:
 				out.append((cur_p, cur_br))
 		return out
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__escalation_message()`
+	@classmethod
+	def __overlapping_modules(cls, rows: list[dict[str, Any]], related: set[str]) -> list[str]:
+		counts: dict[str, int] = {}
+		for row in rows:
+			for stem in cls.__unrelated_modules(row, related):
+				counts[stem] = counts.get(stem, 0) + 1
+		return sorted((stem for stem, cnt in counts.items() if cls.REPEAT_THRESHOLD <= cnt))
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__escalation_message()`
+	@staticmethod
+	def __prev_timeout_workers(unrelated: list[dict[str, Any]]) -> int | None:
+		return max((int(row['workers']) for row in unrelated if (bool(row.get('timed_out')) or bool(row.get('timeout_signature'))) and isinstance(row.get('workers'), int) and (not isinstance(row.get('workers'), bool))), default=None)
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__collect_scope()`
 	# @used-by tests/1–20/1.py::T1::t4
@@ -219,6 +306,24 @@ class LandTimeoutEscalationSpecification:
 				raw_d = Path(first[7:].strip())
 				r = (raw_d if raw_d.is_absolute() else (wt_path / raw_d)).resolve() / 'index'
 		return r if None is not r and r.is_file() else None
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_duration_ratchet_row()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_repair_landing()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_trackable_test_failure()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_unrelated_row()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__unrelated_modules()`
+	@staticmethod
+	def __row_failed_modules(row: dict[str, Any]) -> set[str]:
+		raw = row.get('failed_modules')
+		if isinstance(raw, (list, tuple)) and raw:
+			r = {Path(str(m).strip()).stem for m in raw if str(m).strip()}
+		elif row.get('failed_module'):
+			r = {Path(str(row['failed_module']).strip()).stem}
+		else:
+			r = set()
+		return {s for s in r if s}
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__active_failure_streak()`
 	@staticmethod
@@ -254,30 +359,20 @@ class LandTimeoutEscalationSpecification:
 		raw_st = proc.stdout.decode('utf-8', errors='replace').splitlines() if 0 == proc.returncode else ()
 		dirty = [ln[3:].split(' -> ')[-1].strip().strip('"').replace('\\', '/') for ln in raw_st if 3 < len(ln)]
 		return list(dict.fromkeys((*committed, *(p for p in dirty if p))))
-	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
-	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-	# 2026-12-30
-	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1397
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__escalation_message()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__overlapping_modules()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
 	@classmethod
-	def __find_active_sibling_repair(cls, main_repo: Path, excluded: set[str], timed_stems: set[str], target_branch: str) -> tuple[Path, str] | None:
-		now = float(cls.CLOCK_FN()) if None is not cls.CLOCK_FN else time.time()
-		cutoff = now - cls.ACTIVE_REPAIR_TTL_SECONDS
-		r: tuple[Path, str] | None = None
-		for sib_path, sib_br in cls.__list_linked_worktrees(main_repo):
-			norm = sib_path.resolve().as_posix()
-			if norm in excluded or (not sib_path.is_dir()):
-				continue
-			act_ts = cls.__sibling_activity_ts(sib_path)
-			if None is not act_ts and cutoff <= act_ts:
-				paths = cls.__sibling_changed_paths(sib_path, target_branch)
-				if paths and cls.__is_repair_worktree(paths, timed_stems):
-					r = (sib_path, sib_br)
-					break
-		return r
+	def __unrelated_modules(cls, row: dict[str, Any], related: set[str]) -> set[str]:
+		return cls.__row_failed_modules(row) - related
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.run_guarded()`
+	# @used-by tests/181–200/182.py::T182::t15
+	# @used-by tests/181–200/182.py::T182::t16
+	# @used-by tests/181–200/182.py::T182::t17
 	# @used-by tests/181–200/182.py::T182::t5
 	# @used-by tests/181–200/182.py::T182::t6
 	@classmethod
@@ -289,10 +384,13 @@ class LandTimeoutEscalationSpecification:
 		r: dict[str, Any] | None = None
 		if streak:
 			changed, related = cls.__collect_scope(main_repo, (wt_path, *extra_worktrees), target_branch)
-			unrelated = [row for row in streak if not (row.get('failed_module') and Path(str(row['failed_module'])).stem in related)]
-			timed_stems = {Path(str(row['failed_module'])).stem for row in unrelated if row.get('failed_module')}
+			# 2027-01-01
+			# "Require module overlap for untouched duration_ratchet landing escalation":
+			# https://github.com/dmitry-ai/harness/issues/1636
+			unrelated = [row for row in streak if cls.__is_unrelated_row(row, related)]
+			timed_stems = {m for row in unrelated for m in cls.__unrelated_modules(row, related)}
 			if unrelated and (not cls.__is_repair_worktree(changed, timed_stems)):
-				r = cls.__evaluate_unrelated(main_repo, wt_path, branch, unrelated, workers)
+				r = cls.__evaluate_unrelated(main_repo, wt_path, branch, unrelated, (workers, related))
 				# 2026-12-30
 				# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
 				# https://github.com/dmitry-ai/harness/issues/1397
@@ -309,6 +407,9 @@ class LandTimeoutEscalationSpecification:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land_single_under_lease()`
 	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/139.py::T139::t6
+	# @used-by tests/181–200/182.py::T182::t15
+	# @used-by tests/181–200/182.py::T182::t16
+	# @used-by tests/181–200/182.py::T182::t17
 	# @used-by tests/181–200/182.py::T182::t5
 	# @used-by tests/181–200/182.py::T182::t6
 	@classmethod
@@ -321,5 +422,9 @@ class LandTimeoutEscalationSpecification:
 			cand_tree = '+'.join((cls.__git_rev(w, 'HEAD^{tree}') for w in (wt_path, *extra_worktrees)))
 			r = run_fn()
 			if str(r.get('stage') or '') not in cls.__SKIP_RECORD_STAGES:
-				LandAttemptLedger.record(main_repo, worktree=wt_path, extra_worktrees=extra_worktrees, candidate_tree_sha=cand_tree, main_head_sha=main_head, workers=workers, res=r, ledger_path=ledger_path, turn_key=turn_key)
+				entry = LandAttemptLedger.record(main_repo, worktree=wt_path, extra_worktrees=extra_worktrees, candidate_tree_sha=cand_tree, main_head_sha=main_head, workers=workers, res=r, ledger_path=ledger_path, turn_key=turn_key)
+				# 2027-01-01
+				# "Require module overlap for untouched duration_ratchet landing escalation":
+				# https://github.com/dmitry-ai/harness/issues/1636
+				r = cls.__classify_disjoint_result(main_repo, r, entry, (wt_path, extra_worktrees, target_branch, ledger_path, workers))
 		return r

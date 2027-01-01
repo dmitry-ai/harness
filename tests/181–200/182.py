@@ -288,5 +288,61 @@ class T182(unittest.TestCase):
 		self.assertEqual((0, 0), (rc1, rc2))
 		self.assertAlmostEqual(0.02, rec1['tests/1–20/1.py::T1::t2']['total'], places=6)
 		self.assertAlmostEqual(0.13, rec2['tests/1–20/1.py::T1::t2']['total'], places=6)
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, wt, lp = (Path(td).resolve(), Path(td).resolve() / 'wt', Path(td).resolve() / 'la.jsonl')
+			wt.mkdir()
+			mk = lambda ms: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'confirmed_breaches': {f'tests/1–20/{m}.py::T{m}::t1': {'total': 0.14} for m in ms}, 'failed_module': ms[0], 'ok': False, 'touched_breaches': {}}, 'valid': False}
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')):
+				r1 = LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk(('20', '21')), ledger_path=lp, turn_key='tk')
+				r2 = LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk(('239',)), ledger_path=lp, turn_key='tk')
+				pre2 = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+				r3 = LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk(('78',)), ledger_path=lp, turn_key='tk')
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk(('31',)), ledger_path=lp, turn_key='tk')
+				pre4 = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+				rows = LandAttemptLedger.read_recent(root, ledger_path=lp)
+		self.assertEqual((['20', '21'], False, 'duration_ratchet', 'transient_host_contention', None, 'transient_host_contention'), (rows[0]['failed_modules'], rows[0]['has_touched_breaches'], r1['stage'], r2['stage'], pre2, r3['stage']))
+		self.assertTrue(None is not pre4 and LandTimeoutEscalationSpecification.ESCALATION_STAGE == pre4['stage'] and 'PerTestDurationGate' in pre4['error'])
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, wt, lp1, lp2 = (Path(td).resolve(), Path(td).resolve() / 'wt', Path(td).resolve() / 'ov.jsonl', Path(td).resolve() / 'ts.jsonl')
+			wt.mkdir()
+			mk = lambda stg, ms: {'error': 'fail', 'landed': False, 'stage': stg, 'test_result': {'confirmed_breaches': {f'tests/1–20/{m}.py::T{m}::t1': {'total': 0.14} for m in ms}, 'failed_module': ms[0], 'ok': False, 'touched_breaches': {}}, 'valid': False}
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')):
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk('duration_ratchet', ('20', '31')), ledger_path=lp1, turn_key='tk')
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk('duration_ratchet', ('31', '78')), ledger_path=lp1, turn_key='tk')
+				ov_pre = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp1)
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk('tests', ('20',)), ledger_path=lp2, turn_key='tk')
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk('tests', ('78',)), ledger_path=lp2, turn_key='tk')
+				ts_pre = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp2)
+		self.assertTrue(None is not ov_pre and LandTimeoutEscalationSpecification.ESCALATION_STAGE == ov_pre['stage'] and '31' in ov_pre['error'])
+		self.assertTrue(None is not ts_pre and LandTimeoutEscalationSpecification.ESCALATION_STAGE == ts_pre['stage'])
+	# 2027-01-01
+	# "Require module overlap for untouched duration_ratchet landing escalation":
+	# https://github.com/dmitry-ai/harness/issues/1636
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, wt, lp1, lp2 = (Path(td).resolve(), Path(td).resolve() / 'wt', Path(td).resolve() / 'f1.jsonl', Path(td).resolve() / 'f3.jsonl')
+			wt.mkdir()
+			ent = LandAttemptLedger.record(root, worktree=wt, candidate_tree_sha='c', main_head_sha='m', workers=2, res={'landed': False, 'stage': 'duration_ratchet', 'test_result': {'confirmed_breaches': {'tests/1–20/20.py::T20::t1': {'total': 0.14}}, 'untouched_breaches': {'tests/1–20/20.py::T20::t1': {'total': 0.14}, 'tests/1–20/99.py::T99::t1': {'total': 0.14}}}, 'valid': False}, ledger_path=lp1, turn_key='tk')
+			mk_u = lambda m: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'confirmed_breaches': {f'tests/1–20/{m}.py::T{m}::t1': {'total': 0.14}}, 'failed_module': m, 'ok': False, 'touched_breaches': {}}, 'valid': False}
+			mk_t = lambda m: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'confirmed_breaches': {'tests/1–20/10.py::T10::t1': {'total': 0.14}, f'tests/1–20/{m}.py::T{m}::t1': {'total': 0.14}}, 'failed_module': '10', 'ok': False, 'touched_breaches': {'tests/1–20/10.py::T10::t1': {'total': 0.14}}}, 'valid': False}
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')), patch.object(DiffCoverage, 'select_targeted_test_modules', return_value=[wt / 'tests/1–20/10.py']):
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk_u('21'), ledger_path=lp1, turn_key='tk')
+				r_touch = LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk_t('78'), ledger_path=lp1, turn_key='tk')
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'scripts/a.py\n')), patch.object(DiffCoverage, 'select_targeted_test_modules', return_value=[wt / 'tests/1–20/10.py']):
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk_t('20'), ledger_path=lp2, turn_key='tk')
+				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk_t('78'), ledger_path=lp2, turn_key='tk')
+				pre_mix = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp2)
+		self.assertEqual((['20'], 'duration_ratchet', None), (ent['failed_modules'], r_touch['stage'], pre_mix))
 if '__main__' == __name__:
 	unittest.main()
