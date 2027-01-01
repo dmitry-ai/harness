@@ -142,7 +142,10 @@ class T134(unittest.TestCase):
 		self.assertEqual('5', PhpStanRunner.DEFAULT_LEVEL)
 		env = self._seed_store(self._base() / 't8', full_static=True)
 		neon_txt = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t8', env['m_dir']).read_text(encoding='utf-8')
-		self.assertTrue('phpstan_mage2pro_bootstrap.php' in neon_txt and 'Mage2ProPhpDocNodeVisitor' in neon_txt and 'phpstan.parser.richParserNodeVisitor' in neon_txt)
+		# 2027-01-01
+		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+		# https://github.com/dmitry-ai/harness/issues/1638
+		self.assertTrue('PhpStanAutoloader.php' in neon_txt and 'Mage2ProPhpDocNodeVisitor' in neon_txt and 'phpstan.parser.richParserNodeVisitor' in neon_txt)
 		wt, empty_d = (env['root'] / 'wt-core', env['root'] / 'wt-core/docs')
 		empty_d.mkdir(parents=True)
 		(wt / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
@@ -155,11 +158,11 @@ class T134(unittest.TestCase):
 		self.assertTrue((not r_empty['valid']) and r_host['valid'] and r_wt['valid'] and r_host['cache_dir'] != r_wt['cache_dir'] and '--autoload-file' in seen_cmd[1])
 		self.assertTrue(wt.resolve().as_posix() in wt_neon and wt_neon.index(wt.resolve().as_posix()) < wt_neon.index('generated/code'))
 		self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(env['ml'], 'magento_phpstan', wt))
-		# 2026-12-31
-		# "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
-		# https://github.com/dmitry-ai/harness/issues/1475
+		# 2027-01-01
+		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+		# https://github.com/dmitry-ai/harness/issues/1638
 		self.assertEqual(str(PhpStanRunner.BOOTSTRAP_FILE), seen_cmd[1][seen_cmd[1].index('--autoload-file') + 1])
-		self.assertTrue((PhpStanRunner.BOOTSTRAP_FILE.parent / 'Test/PhpStanBootstrap.php').is_file() and 'Df.Apps.Magento.Php.phpstan_mage2pro_bootstrap' == '.'.join(PhpStanRunner.BOOTSTRAP_FILE.relative_to(Path(__file__).resolve().parents[2] / 'scripts').with_suffix('').parts))
+		self.assertTrue((PhpStanRunner.BOOTSTRAP_FILE.parent / 'Test/PhpStanBootstrap.php').is_file() and 'Df/Apps/Magento/Php/PhpStanAutoloader.php' == PhpStanRunner.BOOTSTRAP_FILE.relative_to(Path(__file__).resolve().parents[2] / 'scripts').as_posix())
 	# 2026-12-31
 	# "Support per-file Magento verification receipts in release and close gates":
 	# https://github.com/dmitry-ai/harness/issues/1472
@@ -188,14 +191,17 @@ class T134(unittest.TestCase):
 	def t10(self) -> None:
 		env = self._seed_store(self._base() / 't10')
 		stub = PhpStanRunner.PHPUNIT_ATTR_STUB
-		self.assertTrue(stub.is_file())
+		# 2027-01-01
+		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+		# https://github.com/dmitry-ai/harness/issues/1638
+		self.assertTrue(stub.is_file() and stub.as_posix().endswith('/Stub/PHPUnit/Framework/Attributes/Test.php') and (not (PhpStanRunner.BOOTSTRAP_FILE.parent / 'phpstan_phpunit_attributes_stub.php').exists()))
 		neon_pu9 = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t10-pu9', env['m_dir']).read_text(encoding='utf-8')
 		self.assertTrue('scanFiles:' in neon_pu9 and stub.resolve().as_posix() in neon_pu9)
 		attr_f = env['m_dir'] / 'vendor/phpunit/phpunit/src/Framework/Attributes/Test.php'
 		attr_f.parent.mkdir(parents=True, exist_ok=True)
 		attr_f.write_text('<?php\n', encoding='utf-8')
 		neon_pu12 = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t10-pu12', env['m_dir']).read_text(encoding='utf-8')
-		self.assertTrue('scanFiles:' not in neon_pu12 and 'phpstan_phpunit_attributes_stub.php' not in neon_pu12)
+		self.assertTrue('scanFiles:' not in neon_pu12 and 'Stub/PHPUnit/Framework/Attributes/Test.php' not in neon_pu12)
 	# 2027-01-01
 	# "Preserve Interface|Concrete unions in PhpStanRunner via BenevolentUnionType resolver":
 	# https://github.com/dmitry-ai/harness/issues/1618
@@ -205,12 +211,34 @@ class T134(unittest.TestCase):
 		neon_txt = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t11', env['m_dir']).read_text(encoding='utf-8')
 		self.assertIn('Df\\Harness\\PhpStan\\Mage2ProUnionTypeNodeResolverExtension', neon_txt)
 		self.assertIn('tags: [phpstan.phpDoc.typeNodeResolverExtension]', neon_txt)
+	# 2027-01-01
+	# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+	# https://github.com/dmitry-ai/harness/issues/1638
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		env = self._seed_store(self._base() / 't12')
+		pdir = env['root'] / 'php-helpers'
+		pdir.mkdir(parents=True)
+		boot = pdir / 'PhpStanAutoloader.php'
+		vis = pdir / 'Mage2ProPhpDocNodeVisitor.php'
+		boot.write_text('<?php // v1\n', encoding='utf-8')
+		vis.write_text('<?php // vis-v1\n', encoding='utf-8')
+		probe_out = json.dumps({'errors': ['probe'], 'files': [], 'totals': {'errors': 1, 'file_errors': 0}})
+		runner = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=1, stderr='', stdout=probe_out))
+		with patch.object(PhpStanRunner, 'BOOTSTRAP_FILE', boot):
+			r1 = runner.run_targets((env['core'] / 'Info.php',))
+			vis.write_text('<?php // vis-v2\n', encoding='utf-8')
+			r2 = runner.run_targets((env['core'] / 'Info.php',))
+		self.assertTrue(r1['cache_dir'] and r2['cache_dir'] and r1['cache_dir'] != r2['cache_dir'])
+		pd = PhpStanRunner.BOOTSTRAP_FILE.parent
+		self.assertTrue((pd / 'Mage2ProPhpDocNodeVisitor.php').is_file() and (pd / 'Mage2ProUnionTypeNodeResolverExtension.php').is_file() and (not (pd / 'phpstan_mage2pro_bootstrap.php').exists()))
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`T134.t1()`
 	# @used-by :meth:`T134.t10()`
 	# @used-by :meth:`T134.t11()`
+	# @used-by :meth:`T134.t12()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`
@@ -232,6 +260,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t1()`
 	# @used-by :meth:`T134.t10()`
 	# @used-by :meth:`T134.t11()`
+	# @used-by :meth:`T134.t12()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`

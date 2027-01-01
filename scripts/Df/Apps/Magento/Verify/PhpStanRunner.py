@@ -23,7 +23,10 @@ class PhpStanRunner:
 	# 2026-12-31
 	# "Adapt PhpStanRunner for isolated mage2pro worktree analysis":
 	# https://github.com/dmitry-ai/harness/issues/1451
-	BOOTSTRAP_FILE = Path(__file__).resolve().parents[1] / 'Php/phpstan_mage2pro_bootstrap.php'
+	# 2027-01-01
+	# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+	# https://github.com/dmitry-ai/harness/issues/1638
+	BOOTSTRAP_FILE = Path(__file__).resolve().parents[1] / 'Php/PhpStanAutoloader.php'
 	DEFAULT_LEVEL = '5'
 	DEFAULT_M_LATEST = MagentoWorkspaceRouter.DEFAULT_M_LATEST
 	DEFAULT_MEMORY_LIMIT = '2G'
@@ -32,13 +35,17 @@ class PhpStanRunner:
 	# 2026-12-31
 	# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
 	# https://github.com/dmitry-ai/harness/issues/1480
-	PHPUNIT_ATTR_STUB = Path(__file__).resolve().parents[1] / 'Php/phpstan_phpunit_attributes_stub.php'
+	# 2027-01-01
+	# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+	# https://github.com/dmitry-ai/harness/issues/1638
+	PHPUNIT_ATTR_STUB = Path(__file__).resolve().parents[1] / 'Php/Stub/PHPUnit/Framework/Attributes/Test.php'
 	__BIN_CANDIDATES = ('vendor/phpstan/phpstan/phpstan', 'vendor/bin/phpstan')
 	__SLUG_RE = re.compile(r'[^a-zA-Z0-9._-]+')
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.exec_cli()`
+	# @used-by tests/121–140/134.py::T134::t12
 	# @used-by tests/121–140/134.py::T134::t3
 	# @used-by tests/121–140/134.py::T134::t4
 	# @used-by tests/121–140/134.py::T134::t5
@@ -95,6 +102,7 @@ class PhpStanRunner:
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.exec_cli()`
+	# @used-by tests/121–140/134.py::T134::t12
 	# @used-by tests/121–140/134.py::T134::t3
 	# @used-by tests/121–140/134.py::T134::t4
 	# @used-by tests/121–140/134.py::T134::t5
@@ -160,9 +168,12 @@ class PhpStanRunner:
 		# 2026-12-31
 		# "Adapt PhpStanRunner for isolated mage2pro worktree analysis":
 		# https://github.com/dmitry-ai/harness/issues/1451
-		parts = [m_root.resolve().as_posix().lower(), *(p.resolve().as_posix().lower() for p in overlay_roots)]
-		h = hashlib.sha256('|'.join(parts).encode('utf-8')).hexdigest()[:8]
-		return f'{base}-{h}'
+		# 2027-01-01
+		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+		# https://github.com/dmitry-ai/harness/issues/1638
+		helpers = (cls.BOOTSTRAP_FILE, *sorted(cls.BOOTSTRAP_FILE.parent.glob('Mage2Pro*.php'))) if cls.BOOTSTRAP_FILE.parent.is_dir() else ()
+		parts = [m_root.resolve().as_posix().lower(), *(p.resolve().as_posix().lower() for p in overlay_roots), *(f'{f.name}:{hashlib.sha256(f.read_bytes()).hexdigest()[:8]}' for f in helpers if f.is_file())]
+		return f"{base}-{hashlib.sha256('|'.join(parts).encode('utf-8')).hexdigest()[:8]}"
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262

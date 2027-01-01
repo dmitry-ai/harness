@@ -46,6 +46,10 @@ final class PhpStanBootstrap extends _P {
 	 */
 	#[Test]
 	function t01():void {
+		# 2027-01-01
+		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+		# https://github.com/dmitry-ai/harness/issues/1638
+		self::assertTrue((new RC(\Df\Harness\PhpStan\PhpStanAutoloader::class))->getMethod('load')->isPublic());
 		self::assertSame('@param array<int, int|string> $a', V::normalizeDoc('@param array(int|string) $a'));
 		self::assertSame(
 			'@return array<int, array<string, mixed>>'
@@ -145,7 +149,10 @@ final class PhpStanBootstrap extends _P {
 		if (is_file($phar = "{$v}/phpstan/phpstan/phpstan.phar")) {
 			require_once "phar://{$phar}/vendor/autoload.php";
 		}
-		require_once dirname(__DIR__) . '/phpstan_mage2pro_bootstrap.php';
+		# 2027-01-01
+		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
+		# https://github.com/dmitry-ai/harness/issues/1638
+		require_once dirname(__DIR__) . '/PhpStanAutoloader.php';
 	}
 
 	/**
