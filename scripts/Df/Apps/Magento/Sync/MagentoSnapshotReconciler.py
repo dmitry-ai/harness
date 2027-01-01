@@ -181,7 +181,10 @@ class MagentoSnapshotReconciler:
 		# 2026-12-30
 		# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
 		# https://github.com/dmitry-ai/harness/issues/1371
-		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\n{self.__php_subshell('drift_hashes.php', SshPosixTransport.posix_quote(base64.b64encode(json.dumps(sorted(local_hashes)).encode('utf-8')).decode('ascii')))}\n"
+		# 2027-01-01
+		# "Refactor snapshot sync PHP scripts into OOP command classes":
+		# https://github.com/dmitry-ai/harness/issues/1659
+		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\n{self.__php_subshell('DriftHashesProbe.php', SshPosixTransport.posix_quote(base64.b64encode(json.dumps(sorted(local_hashes)).encode('utf-8')).decode('ascii')))}\n"
 		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 		doc, err = (None, f"DRIFT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}" if not res.get('ok') else '')
 		if not err:
@@ -202,7 +205,10 @@ class MagentoSnapshotReconciler:
 		# 2026-12-30
 		# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
 		# https://github.com/dmitry-ai/harness/issues/1371
-		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\n{self.__php_subshell('inspect_remote.php', f'{pol.max_file_bytes} ' + SshPosixTransport.posix_quote(json.dumps(sorted((*pol.DENIED_DIR_SEGMENTS, 'bin')))))}\n"
+		# 2027-01-01
+		# "Refactor snapshot sync PHP scripts into OOP command classes":
+		# https://github.com/dmitry-ai/harness/issues/1659
+		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\n{self.__php_subshell('RemoteStoreInspector.php', f'{pol.max_file_bytes} ' + SshPosixTransport.posix_quote(json.dumps(sorted((*pol.DENIED_DIR_SEGMENTS, 'bin')))))}\n"
 		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 		if not res.get('ok'):
 			r: dict[str, Any] = {'anomalies': (), 'blocking_anomalies': (), 'core_version': '', 'env': env_name, 'errors': [f"INSPECT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'inventory': {}, 'root_dir': root_dir, 'valid': False, 'warnings': ()}
@@ -281,7 +287,10 @@ class MagentoSnapshotReconciler:
 		# 2026-12-30
 		# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
 		# https://github.com/dmitry-ai/harness/issues/1371
-		pipe_mid = ' | ' + cls.__php_subshell('delta_filter.php', '"$_DF_BASE"') if baseline_b64 else ''
+		# 2027-01-01
+		# "Refactor snapshot sync PHP scripts into OOP command classes":
+		# https://github.com/dmitry-ai/harness/issues/1659
+		pipe_mid = ' | ' + cls.__php_subshell('DeltaFilter.php', '"$_DF_BASE"') if baseline_b64 else ''
 		tar_pre = '_TAR_PRE=(nice -n 19)\nif _io=$(command -v ionice 2>/dev/null) && "$_io" -c 3 true 2>/dev/null; then _TAR_PRE=(nice -n 19 "$_io" -c 3); fi'
 		return f'cd {SshPosixTransport.posix_quote(root_dir)}\n{delta_pre}_R=()\nfor _p in {roots_q}; do [ -e "$_p" ] && _R+=("$_p"); done\n[ "${{#_R[@]}}" -gt 0 ] || exit 0\n{tar_pre}\n{find_cmd}{pipe_mid} | "${{_TAR_PRE[@]}}" tar --null -T - -czf -\n'
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986

@@ -130,11 +130,14 @@ class T38(unittest.TestCase):
 			rec.audit_drift('production')
 			rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='delta', reconcile_gitignore=False))
 			php_dir = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php').resolve()
-			self.assertTrue(all(((php_dir / f).is_file() for f in ('delta_filter.php', 'drift_hashes.php', 'inspect_remote.php'))))
+			# 2027-01-01
+			# "Refactor snapshot sync PHP scripts into OOP command classes":
+			# https://github.com/dmitry-ai/harness/issues/1659
+			self.assertTrue(all(((php_dir / f).is_file() for f in ('DeltaFilter.php', 'DriftHashesProbe.php', 'RemoteStoreInspector.php'))) and all((not (php_dir / f).exists() for f in ('delta_filter.php', 'drift_hashes.php', 'inspect_remote.php'))))
 			self.assertTrue(3 == len(seen) and all(('-r' not in re.findall(r'php\s+(-\w)', s) and '( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in s for s in seen)))
 			self.assertIn(' | ( _df_php=$(mktemp);', seen[2])
 			decs = [base64.b64decode(m.group(1)).decode('utf-8') for s in seen if (m := re.search(r"printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d > \"\$_df_php\"; php -f \"\$_df_php\" --", s))]
-			self.assertTrue(3 == len(decs) and all((d.startswith('<?php') for d in decs)) and 'hashes' in decs[0] and 'estimated_allowlist_files' in decs[1] and 'stream_get_contents(STDIN)' in decs[2])
+			self.assertTrue(3 == len(decs) and all((d.startswith('<?php') for d in decs)) and 'final class DriftHashesProbe' in decs[0] and 'hashes' in decs[0] and 'final class RemoteStoreInspector' in decs[1] and 'estimated_allowlist_files' in decs[1] and 'final class DeltaFilter' in decs[2] and 'stream_get_contents(STDIN)' in decs[2])
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`T38.t1()`
 	# @used-by :meth:`T38.t2()`
