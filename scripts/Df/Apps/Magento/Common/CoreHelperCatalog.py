@@ -240,6 +240,19 @@ class CoreHelperCatalog:
 				elif ent.is_file(follow_symlinks=False) and ent.name.lower().endswith('.php'):
 					st, pos = (ent.stat(follow_symlinks=False), ent.path.replace('\\', '/'))
 					out.append((pos[len(pfx):] if pos.lower().startswith(pfx.lower()) else ent.name, Path(ent.path), st.st_size, st.st_mtime_ns))
+	# 2027-01-01
+	# "Prevent CoreHelperCatalog.resolve_core_root from escaping tempfile.gettempdir()":
+	# https://github.com/dmitry-ai/harness/issues/1616
+	# @used-by :meth:`CoreHelperCatalog.resolve_core_root()`
+	@staticmethod
+	def __scoped_ancestors(target: Path | str | None) -> tuple[list[Path], bool]:
+		r: tuple[list[Path], bool] = ([], False)
+		if None is not target:
+			tmp_root, tp = (Path(tempfile.gettempdir()).resolve(), Path(target).resolve())
+			base = tp if tp.is_dir() else tp.parent
+			in_tmp = base.is_relative_to(tmp_root)
+			r = ([a for a in (base, *base.parents) if (not in_tmp) or (a != tmp_root and a.is_relative_to(tmp_root))], in_tmp)
+		return r
 	# 2026-12-30
 	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
 	# https://github.com/dmitry-ai/harness/issues/1437
@@ -352,11 +365,16 @@ class CoreHelperCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1437
 	# @used-by :meth:`CoreHelperCatalog.exec_cli()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.evaluate()`
+	# @used-by tests/181–200/199.py::T199::t6
 	@classmethod
 	def resolve_core_root(cls, target: Path | str | None=None, *, m_latest_root: Path | str | None=None) -> Path | None:
-		tp = Path(target).resolve() if None is not target else None
-		ancs = (tp if tp.is_dir() else tp.parent, *(tp if tp.is_dir() else tp.parent).parents) if None is not tp else ()
-		cands = [p for a in ancs for p in (a, a / 'vendor/mage2pro/core')] + [Path(cls.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root).resolve() / 'Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯/vendor/mage2pro/core']
+		# 2027-01-01
+		# "Prevent CoreHelperCatalog.resolve_core_root from escaping tempfile.gettempdir()":
+		# https://github.com/dmitry-ai/harness/issues/1616
+		ancs, in_tmp = cls.__scoped_ancestors(target)
+		cands = [p for a in ancs for p in (a, a / 'vendor/mage2pro/core')]
+		if not (in_tmp and None is m_latest_root):
+			cands.append(Path(cls.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root).resolve() / 'Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯/vendor/mage2pro/core')
 		return next((c.resolve() for c in cands if (c / 'Core/lib').is_dir() and (c / 'composer.json').is_file()), None)
 	# 2026-12-30
 	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":

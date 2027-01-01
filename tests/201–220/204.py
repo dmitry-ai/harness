@@ -9,6 +9,10 @@ from Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck import MagentoPhpDocStyleChe
 from Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck import PhpDiAbiCompatibilityCheck
 from Df.Apps.Magento.Aspect.PhpTestHygieneCheck import PhpTestHygieneCheck
 from Df.Apps.Magento.Common.AuthorExemplarCatalog import AuthorExemplarCatalog
+# 2027-01-01
+# "Prevent CoreHelperCatalog.resolve_core_root from escaping tempfile.gettempdir()":
+# https://github.com/dmitry-ai/harness/issues/1616
+from Df.Apps.Magento.Common.CoreHelperCatalog import CoreHelperCatalog
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Arch.ArchReportContract import ARCH_FINDING_CLASSES
 from Df.Harness.Arch.PreflightSourceGuards import PreflightSourceGuards
@@ -58,7 +62,10 @@ class T204(unittest.TestCase):
 		bad_php = '\n'.join(('<?php', 'spl_autoload_register(function():void {});', '$x = 1;', '$r = $x === 1;'))
 		with tempfile.TemporaryDirectory() as td:
 			root, repo = self._mk_magento_repo(Path(td), bad_php)
-			with patch.object(ReviewContextEnricher, 'dirty_test_files', return_value=['Catalog/Test/Plugin/Image.php']), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={}), patch.object(PreflightSourceGuards, 'resolve_policy', return_value=TurnAspectPolicy.empty()):
+			# 2027-01-01
+			# "Prevent CoreHelperCatalog.resolve_core_root from escaping tempfile.gettempdir()":
+			# https://github.com/dmitry-ai/harness/issues/1616
+			with patch.object(CoreHelperCatalog, 'load', side_effect=AssertionError('must not escape temp dir')), patch.object(ReviewContextEnricher, 'dirty_test_files', return_value=['Catalog/Test/Plugin/Image.php']), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={}), patch.object(PreflightSourceGuards, 'resolve_policy', return_value=TurnAspectPolicy.empty()):
 				errs = ReviewContextEnricher.check_modified_tests('code_diff', repo, root)
 		self.assertTrue(errs)
 		self.assertTrue(any(('TEST_STATIC_ASPECT_VIOLATION' in e for e in errs)))

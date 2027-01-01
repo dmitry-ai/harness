@@ -104,6 +104,22 @@ class T199(unittest.TestCase):
 			self.assertTrue(any(('df_metadata_pool' == m['name'] for m in res['matches'])), res)
 			self.assertIn('df_metadata_pool', spec['text_fn'](res, ns))
 			self.assertIn('df_metadata_pool', CoreHelperCatalog.format_text(res))
+	# 2027-01-01
+	# "Prevent CoreHelperCatalog.resolve_core_root from escaping tempfile.gettempdir()":
+	# https://github.com/dmitry-ai/harness/issues/1616
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			empty_repo = root / 'ws/vendor/mage2pro/core'
+			empty_repo.mkdir(parents=True, exist_ok=True)
+			(empty_repo / 'composer.json').write_text(json.dumps({'name': 'mage2pro/core', 'type': 'magento2-module'}), encoding='utf-8')
+			self.assertIsNone(CoreHelperCatalog.resolve_core_root(empty_repo))
+			fake_m = root / 'm_latest'
+			seeded = self._seed_mini_core(fake_m / 'Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯/vendor/mage2pro/core')
+			self.assertEqual(seeded.resolve(), CoreHelperCatalog.resolve_core_root(empty_repo, m_latest_root=fake_m))
+			local_core = self._seed_mini_core(root / 'local/vendor/mage2pro/core')
+			self.assertEqual(local_core.resolve(), CoreHelperCatalog.resolve_core_root(root / 'local'))
 	# 2026-12-30
 	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
 	# https://github.com/dmitry-ai/harness/issues/1437
@@ -134,6 +150,7 @@ class T199(unittest.TestCase):
 	# @used-by :meth:`T199.t3()`
 	# @used-by :meth:`T199.t4()`
 	# @used-by :meth:`T199.t5()`
+	# @used-by :meth:`T199.t6()`
 	@classmethod
 	def _seed_mini_core(cls, core: Path) -> Path:
 		core.mkdir(parents=True, exist_ok=True)
