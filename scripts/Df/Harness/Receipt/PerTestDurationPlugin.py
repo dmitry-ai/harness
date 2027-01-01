@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2027-01-01
+# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+# https://github.com/dmitry-ai/harness/issues/1631
+from Df.Harness.Receipt.WarmDurationRetryPolicy import WarmDurationRetryPolicy
 import json
 import os
 # 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
@@ -13,11 +17,12 @@ class PerTestDurationPlugin:
 	# 2026-12-30
 	# "Implement local warm anti-jitter retries in duration test runners":
 	# https://github.com/dmitry-ai/harness/issues/1396
-	MAX_LOCAL_RETRIES = 2
+	MAX_LOCAL_RETRIES = WarmDurationRetryPolicy.MAX_LOCAL_RETRIES
 	SHARDS_DIR_ENV = 'HARNESS_DURATION_SHARDS_DIR'
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationPlugin.from_env()`
 	# @used-by tests/181–200/182.py::T182::t1
+	# @used-by tests/181–200/182.py::T182::t13
 	# @used-by tests/181–200/182.py::T182::t2
 	# @used-by tests/1–20/4.py::T4::t1
 	# @used-by tests/1–20/4.py::T4::t11
@@ -49,7 +54,10 @@ class PerTestDurationPlugin:
 		nid = str(getattr(item, 'nodeid', '') or '')
 		if None is not best_ent:
 			self.__records[nid] = best_ent
-			if best_ent.get('passed', True) and self.__max_seconds < best_ent['total']:
+			# 2027-01-01
+			# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+			# https://github.com/dmitry-ai/harness/issues/1631
+			if WarmDurationRetryPolicy.should_enforce_local(self.__shards_dir) and best_ent.get('passed', True) and self.__max_seconds < best_ent['total']:
 				for rep in best_rep:
 					self.__enforce_local_report(rep, nid, str(getattr(rep, 'when', '') or ''), best_ent)
 		for rep in best_rep:
@@ -68,14 +76,9 @@ class PerTestDurationPlugin:
 		finally:
 			self.__defer_nid = None
 		return (reps, self.__records.get(nid))
-	# 2026-12-30
-	# "Implement local warm anti-jitter retries in duration test runners":
-	# https://github.com/dmitry-ai/harness/issues/1396
-	# @used-by :meth:`PerTestDurationPlugin.pytest_runtest_protocol()`
-	def __should_stop_retry(self, ent: dict[str, float] | None) -> bool:
-		return (not ent) or (not ent.get('passed', True)) or self.__max_seconds >= ent['total']
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationPlugin.pytest_sessionfinish()`
+	# @used-by tests/181–200/182.py::T182::t13
 	# @used-by tests/1–20/4.py::T4::t1
 	def flush(self) -> Path | None:
 		worker = str(os.environ.get('PYTEST_XDIST_WORKER') or 'main').strip()
@@ -92,25 +95,25 @@ class PerTestDurationPlugin:
 	# https://github.com/dmitry-ai/harness/issues/1396
 	# @used-by pytest
 	# @used-by tests/181–200/182.py::T182::t1
+	# @used-by tests/181–200/182.py::T182::t13
 	# @used-by tests/181–200/182.py::T182::t2
 	# @used-by tests/1–20/4.py::T4::t11
 	def pytest_runtest_protocol(self, item: Any, nextitem: Any) -> bool | None:
-		if None is not self.__shards_dir:
-			r: bool | None = None
-		else:
-			from _pytest.runner import runtestprotocol
-			item.ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
-			best_rep, best_ent = ([], None)
-			for idx in range(1 + PerTestDurationPlugin.MAX_LOCAL_RETRIES):
-				reps, ent = self.__run_attempt(item, nextitem if PerTestDurationPlugin.MAX_LOCAL_RETRIES == idx else None, runtestprotocol)
-				if (not best_rep) or PerTestDurationPlugin.__is_better_attempt(best_ent, ent):
-					best_rep, best_ent = (reps, ent)
-				if self.__should_stop_retry(ent):
-					break
-			self.__finalize_local_reports(item, best_rep, best_ent)
-			item.ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
-			r = True
-		return r
+		# 2027-01-01
+		# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+		# https://github.com/dmitry-ai/harness/issues/1631
+		from _pytest.runner import runtestprotocol
+		item.ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+		best_rep, best_ent = ([], None)
+		for _ in range(1 + PerTestDurationPlugin.MAX_LOCAL_RETRIES):
+			reps, ent = self.__run_attempt(item, nextitem, runtestprotocol)
+			if (not best_rep) or WarmDurationRetryPolicy.is_better_attempt(best_ent, ent):
+				best_rep, best_ent = (reps, ent)
+			if WarmDurationRetryPolicy.should_stop_retry(ent, self.__max_seconds):
+				break
+		self.__finalize_local_reports(item, best_rep, best_ent)
+		item.ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+		return True
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by pytest
 	def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
@@ -118,6 +121,7 @@ class PerTestDurationPlugin:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationPlugin.pytest_runtest_makereport()`
 	# @used-by tests/181–200/182.py::T182::t1
+	# @used-by tests/181–200/182.py::T182::t13
 	# @used-by tests/181–200/182.py::T182::t2
 	# @used-by tests/1–20/4.py::T4::t1
 	# @used-by tests/1–20/4.py::T4::t2
@@ -134,7 +138,10 @@ class PerTestDurationPlugin:
 			# 2026-12-30
 			# "Implement local warm anti-jitter retries in duration test runners":
 			# https://github.com/dmitry-ai/harness/issues/1396
-			if None is self.__shards_dir and self.__defer_nid != nid:
+			# 2027-01-01
+			# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+			# https://github.com/dmitry-ai/harness/issues/1631
+			if WarmDurationRetryPolicy.should_enforce_local(self.__shards_dir) and self.__defer_nid != nid:
 				self.__enforce_local_report(rep, nid, when, entry)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`PerTestDurationPlugin.__init__()`
@@ -151,13 +158,6 @@ class PerTestDurationPlugin:
 					wrapped = pt.hookimpl(**kw)(fn)
 					wrapped._df_hookimpl_attached = True
 					setattr(cls, name, wrapped)
-	# 2026-12-30
-	# "Implement local warm anti-jitter retries in duration test runners":
-	# https://github.com/dmitry-ai/harness/issues/1396
-	# @used-by :meth:`PerTestDurationPlugin.pytest_runtest_protocol()`
-	@staticmethod
-	def __is_better_attempt(best_ent: dict[str, float] | None, ent: dict[str, float] | None) -> bool:
-		return None is not ent and bool(ent.get('passed', True)) and (None is best_ent or ent['total'] < best_ent['total'])
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :func:`conftest.pytest_configure()`
 	@classmethod

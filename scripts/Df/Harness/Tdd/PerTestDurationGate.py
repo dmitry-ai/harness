@@ -290,6 +290,8 @@ class PerTestDurationGate:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
+	# @used-by tests/181–200/182.py::T182::t13
+	# @used-by tests/181–200/182.py::T182::t14
 	# @used-by tests/1–20/4.py::T4::t1
 	# @used-by tests/1–20/4.py::T4::t12
 	# @used-by tests/1–20/4.py::T4::t7

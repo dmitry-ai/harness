@@ -175,7 +175,11 @@ class T4(unittest.TestCase):
 			(tdir / '1–20').mkdir(parents=True)
 			mod_p = tdir / '1–20/9.py'
 			mod_p.write_text('import unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n\tdef t2(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
-			ticks = iter((1.0, 1.02, 2.0, 2.15))
+			# 2027-01-01
+			# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+			# https://github.com/dmitry-ai/harness/issues/1631
+			# RATCHET-OK: Issue #1631 enables 2 warm in-process retries (3 total samples) in shard mode in UnittestDurationRunner
+			ticks = iter((1.0, 1.02, 2.0, 2.15, 3.0, 3.15, 4.0, 4.15))
 			rc = UnittestDurationRunner.run_module(mod_p, tdir, shards_dir=sdir, perf_counter_fn=lambda: next(ticks))
 			self.assertEqual(0, rc)
 			loaded = PerTestDurationGate.load_shards(sdir)

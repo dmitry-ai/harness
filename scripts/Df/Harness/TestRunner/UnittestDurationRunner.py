@@ -6,6 +6,10 @@ from typing import Any, TextIO
 # 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 from Df.Harness.Receipt.HermeticTestFirewall import HermeticTestFirewall
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
+# 2027-01-01
+# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+# https://github.com/dmitry-ai/harness/issues/1631
+from Df.Harness.Receipt.WarmDurationRetryPolicy import WarmDurationRetryPolicy
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 import argparse
 import fnmatch
@@ -21,7 +25,7 @@ class UnittestDurationRunner:
 	# 2026-12-30
 	# "Implement local warm anti-jitter retries in duration test runners":
 	# https://github.com/dmitry-ai/harness/issues/1396
-	MAX_LOCAL_RETRIES = 2
+	MAX_LOCAL_RETRIES = WarmDurationRetryPolicy.MAX_LOCAL_RETRIES
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :meth:`UnittestDurationRunner.run_module()`
@@ -61,7 +65,10 @@ class UnittestDurationRunner:
 	def __execute_suite(suite: unittest.TestSuite, repo_root: Path, *, failfast: bool, buffer_output: bool, shards_dir: Path | None, worker: str, perf_counter_fn: Callable[[], float] | None, stream: TextIO | None) -> int:
 		records: dict[str, dict[str, Any]] = {}
 		clock = perf_counter_fn if None is not perf_counter_fn else time.perf_counter
-		res_cls = UnittestDurationRunner.__make_result_class(repo_root, records, enforce_local=None is shards_dir, clock_fn=clock)
+		# 2027-01-01
+		# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+		# https://github.com/dmitry-ai/harness/issues/1631
+		res_cls = UnittestDurationRunner.__make_result_class(repo_root, records, enforce_local=WarmDurationRetryPolicy.should_enforce_local(shards_dir), clock_fn=clock)
 		out_stream = stream if None is not stream else (io.StringIO() if None is not perf_counter_fn else sys.stderr)
 		res = unittest.TextTestRunner(stream=out_stream, failfast=failfast, buffer=buffer_output, resultclass=res_cls).run(suite)
 		PerTestDurationPlugin.write_records_shard(shards_dir, records, worker=worker)
@@ -141,12 +148,15 @@ class UnittestDurationRunner:
 		dur = round(max(0.0, float(clock_fn()) - res._df_t0.pop(id(test), 0.0)), 6)
 		nid = UnittestDurationRunner.__nodeid_for(test, repo_root)
 		passed = id(test) not in res._df_failed
-		if enforce_local and passed and max_s < dur:
+		# 2027-01-01
+		# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+		# https://github.com/dmitry-ai/harness/issues/1631
+		if WarmDurationRetryPolicy.should_retry_warm(passed, dur, max_s):
 			# 2026-12-30
 			# "Implement local warm anti-jitter retries in duration test runners":
 			# https://github.com/dmitry-ai/harness/issues/1396
 			dur = UnittestDurationRunner.__retry_local_duration(test, clock_fn, dur)
-			if max_s < dur:
+			if enforce_local and max_s < dur:
 				passed = False
 				res.failures.append((test, f'PER-TEST-DURATION-GATE: {nid} took {dur:.4f}s, exceeding hard limit {max_s:.3f}s (0 waivers)\n'))
 				if res.failfast:
@@ -186,9 +196,13 @@ class UnittestDurationRunner:
 				t0 = float(clock_fn())
 				type(test)(meth).run(scratch)
 				cand = round(max(0.0, float(clock_fn()) - t0), 6)
-				if scratch.wasSuccessful() and cand < best_dur:
+				# 2027-01-01
+				# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+				# https://github.com/dmitry-ai/harness/issues/1631
+				ok = scratch.wasSuccessful()
+				if WarmDurationRetryPolicy.is_better_duration(best_dur, cand, passed=ok):
 					best_dur = cand
-				if scratch.wasSuccessful() and max_s >= best_dur:
+				if ok and (not WarmDurationRetryPolicy.should_retry_warm(ok, best_dur, max_s)):
 					break
 		return best_dur
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
@@ -249,6 +263,7 @@ class UnittestDurationRunner:
 			return UnittestDurationRunner.__execute_suite(suite, repo_root, failfast=failfast, buffer_output=buffer_output, shards_dir=shards_dir, worker=f'ut-{Path(module_path).stem}', perf_counter_fn=perf_counter_fn, stream=stream)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`UnittestDurationRunner.main()`
+	# @used-by tests/181–200/182.py::T182::t14
 	# @used-by tests/181–200/182.py::T182::t3
 	# @used-by tests/181–200/182.py::T182::t4
 	# @used-by tests/1–20/18.py::T18::t11

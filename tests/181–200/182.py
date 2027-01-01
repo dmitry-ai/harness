@@ -43,7 +43,11 @@ class T182(unittest.TestCase):
 			return [rep]
 		with patch('_pytest.runner.runtestprotocol', side_effect=_proto):
 			self.assertTrue(pl.pytest_runtest_protocol(item, 'next-item'))
-		self.assertEqual([(False, None), (False, None)], seen_next)
+		# 2027-01-01
+		# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+		# https://github.com/dmitry-ai/harness/issues/1631
+		# RATCHET-OK: Issue #1631 propagates real nextitem on every attempt so pytest preserves class/module/session fixtures
+		self.assertEqual([(False, 'next-item'), (False, 'next-item')], seen_next)
 		self.assertTrue(1 == len(logged) and 'passed' == logged[0].outcome)
 	# 2026-12-30
 	# "Implement local warm anti-jitter retries in duration test runners":
@@ -61,10 +65,15 @@ class T182(unittest.TestCase):
 			return [rep]
 		with patch('_pytest.runner.runtestprotocol', side_effect=_slow):
 			self.assertTrue(pl.pytest_runtest_protocol(item, 'nxt'))
-		self.assertEqual([None, None, 'nxt'], calls)
+		# 2027-01-01
+		# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+		# https://github.com/dmitry-ai/harness/issues/1631
+		# RATCHET-OK: Issue #1631 enables warm in-process retries in shard mode and propagates real nextitem on every attempt
+		self.assertEqual(['nxt', 'nxt', 'nxt'], calls)
 		self.assertTrue(1 == len(logged) and 'failed' == logged[0].outcome and 'PER-TEST-DURATION-GATE' in str(logged[0].longrepr))
 		with tempfile.TemporaryDirectory() as td:
-			self.assertIsNone(PerTestDurationPlugin(shards_dir=Path(td)).pytest_runtest_protocol(item, 'nxt'))
+			with patch('_pytest.runner.runtestprotocol', side_effect=_slow):
+				self.assertTrue(PerTestDurationPlugin(shards_dir=Path(td)).pytest_runtest_protocol(item, 'nxt'))
 	# 2026-12-30
 	# "Implement local warm anti-jitter retries in duration test runners":
 	# https://github.com/dmitry-ai/harness/issues/1396
@@ -236,5 +245,48 @@ class T182(unittest.TestCase):
 				with patch.object(PerTestDurationGate, 'evaluate', return_value=(False, ['slow'], bad_tel)), patch.object(PerTestDurationGate, 'reconfirm_nodeids', side_effect=AssertionError('must not retry')):
 					self.assertFalse(LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)[0])
 		self.assertTrue(ok_rec and res_rec['host_contention_recovered'] and 1 == m_rec.call_count and (not ok_p) and 'duration_ratchet' == res_p['failure_stage'])
+	# 2027-01-01
+	# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+	# https://github.com/dmitry-ai/harness/issues/1631
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		from Df.Harness.Receipt.WarmDurationRetryPolicy import WarmDurationRetryPolicy
+		self.assertEqual((2, False, True), (WarmDurationRetryPolicy.MAX_LOCAL_RETRIES, WarmDurationRetryPolicy.should_enforce_local(Path('.')), WarmDurationRetryPolicy.should_enforce_local(None)))
+		with tempfile.TemporaryDirectory() as td:
+			sdir, logged, calls = (Path(td).resolve(), [], [])
+			pl = PerTestDurationPlugin(shards_dir=sdir)
+			ih = SimpleNamespace(pytest_runtest_logfinish=lambda **_k: None, pytest_runtest_logreport=lambda report: logged.append(report), pytest_runtest_logstart=lambda **_k: None)
+			seq = iter((('passed', 0.16), ('passed', 0.02), ('passed', 0.15), ('passed', 0.14), ('passed', 0.13), ('failed', 0.17)))
+			# @used-by :meth:`T182.t13()`
+			def _proto(it, *, log=True, nextitem=None):
+				calls.append((log, nextitem))
+				out, dur = next(seq)
+				rep = SimpleNamespace(duration=dur, longrepr=None, nodeid=it.nodeid, outcome=out, when='call')
+				pl.record_report(rep)
+				return [rep]
+			with patch('_pytest.runner.runtestprotocol', side_effect=_proto):
+				for nid, nxt in (('tests/1–20/1.py::T1::t1', 'nxt'), ('tests/1–20/1.py::T1::t2', 'nxt2'), ('tests/1–20/1.py::T1::t3', 'nxt3')):
+					self.assertTrue(pl.pytest_runtest_protocol(SimpleNamespace(ihook=ih, location=('t.py', 1, 't'), nodeid=nid), nxt))
+			pl.flush()
+			recs = PerTestDurationGate.load_shards(sdir)
+		self.assertEqual(([(False, 'nxt'), (False, 'nxt'), (False, 'nxt2'), (False, 'nxt2'), (False, 'nxt2'), (False, 'nxt3')], ('passed', 'passed', 'failed'), (0.02, 0.13, 0.17)), (calls, tuple((r.outcome for r in logged)), (recs['tests/1–20/1.py::T1::t1']['total'], recs['tests/1–20/1.py::T1::t2']['total'], recs['tests/1–20/1.py::T1::t3']['total'])))
+	# 2027-01-01
+	# "Enable fixture-preserving warm duration retries in shard-mode test runners":
+	# https://github.com/dmitry-ai/harness/issues/1631
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		tdir = Path(__file__).resolve().parents[1]
+		with tempfile.TemporaryDirectory() as td:
+			s1, s2 = (Path(td).resolve() / 's1', Path(td).resolve() / 's2')
+			s1.mkdir()
+			s2.mkdir()
+			warm_ticks = iter((1.0, 1.16, 2.0, 2.02))
+			rc1 = UnittestDurationRunner.run_nodeids(tdir, ['tests/1–20/1.py::T1::t2'], shards_dir=s1, perf_counter_fn=lambda: next(warm_ticks))
+			slow_ticks = iter((1.0, 1.15, 2.0, 2.14, 3.0, 3.13))
+			rc2 = UnittestDurationRunner.run_nodeids(tdir, ['tests/1–20/1.py::T1::t2'], shards_dir=s2, perf_counter_fn=lambda: next(slow_ticks))
+			rec1, rec2 = (PerTestDurationGate.load_shards(s1), PerTestDurationGate.load_shards(s2))
+		self.assertEqual((0, 0), (rc1, rc2))
+		self.assertAlmostEqual(0.02, rec1['tests/1–20/1.py::T1::t2']['total'], places=6)
+		self.assertAlmostEqual(0.13, rec2['tests/1–20/1.py::T1::t2']['total'], places=6)
 if '__main__' == __name__:
 	unittest.main()
