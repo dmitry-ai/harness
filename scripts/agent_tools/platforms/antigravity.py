@@ -29,6 +29,7 @@ except (OSError, ValueError, KeyError, TypeError):
 	ANTIGRAVITY_FOLDERS_JSON = None
 _INITIAL_ANTIGRAVITY_FOLDERS_JSON = ANTIGRAVITY_FOLDERS_JSON
 # @used-by :func:`native_answers()`
+# @used-by :func:`native_answers_with_options()`
 # @used-by :func:`native_executor_metadata()`
 # @used-by :func:`native_review_proof()`
 # @used-by :func:`native_tool_trace()`
@@ -72,6 +73,12 @@ def discover_live_daemon(backend=None, *, instance=None, conversation_id=None, p
 # @used-by unused
 def native_answers(root, conversation_id, *, backend=None, instance=None):
 	return AntigravityTurnScanner(root, conversation_id, backend=backend, instance=instance, _ops=_ag_ops()).scan()
+# 2027-01-01
+# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+# https://github.com/dmitry-ai/harness/issues/1617
+# @used-by unused
+def native_answers_with_options(root, conversation_id, opts):
+	return AntigravityTurnScanner(root, conversation_id, backend=opts.get('backend'), instance=opts.get('instance'), _ops=_ag_ops()).scan(scan_options=opts.get('scan_options'))
 # @used-by unused
 def native_executor_metadata(root, conversation_id, *, role='primary', parent_id=None, backend=None, instance=None):
 	return ExecutorMetadataReader(root, conversation_id, role=role, parent_id=parent_id, backend=backend, instance=instance, _ops=_ag_ops()).run()

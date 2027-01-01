@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Journal.IdleProbeCache import IdleProbeCache
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
+# 2027-01-01
+# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+# https://github.com/dmitry-ai/harness/issues/1617
+from Df.Harness.Platform.Antigravity.IncrementalScanPolicy import IncrementalScanPolicy
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
 from Df.Harness.lib.journal_integrity_ops import dfh_prune_stale_open_reservations, dfh_prune_terminal_conflict_reservations, dfh_route_foreign_sync_error, dfh_route_foreign_sync_outcome
@@ -149,16 +153,19 @@ def _sync_foreign_batch(root: Path, ordered: list[tuple[str, dict[str, Any]]], c
 	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
 	# https://github.com/dmitry-ai/harness/issues/1602
 	started, cache, max_probes = (time.monotonic(), IdleProbeCache(Path(folder_fn(root)), time.time()), max(DEFAULT_FOREIGN_MAX_PROBES, max_entries * 2))
-	synced, skipped, seen_cids, checked, probed = ([], [], set(), set(), 0)
+	synced, skipped, seen_cids, checked = ([], [], set(), set())
 	for turn_key, entry in ordered:
-		if (0 < max_entries and max_entries <= len(synced)) or max_probes <= probed or (0.0 < time_budget_s and time_budget_s <= time.monotonic() - started):
+		if (0 < max_entries and max_entries <= len(synced)) or max_probes <= len(checked) or (0.0 < time_budget_s and time_budget_s <= time.monotonic() - started):
 			break
 		cid = str(entry.get('conversation_id') or '').strip()
 		if (not cid) or cid.lower() == cur_low or cid.lower() in seen_cids or cache.is_fresh(turn_key):
 			continue
 		checked.add(turn_key)
-		probed += 1
-		hit, miss = _try_sync_foreign_entry(root, turn_key, entry, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn)
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		with IncrementalScanPolicy.foreign_scan_scope(IncrementalScanPolicy.resolve_foreign_from_step(Path(folder_fn(root)), ordered, cid, read_fn)):
+			hit, miss = _try_sync_foreign_entry(root, turn_key, entry, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn)
 		cache.apply_outcome(turn_key, hit, miss)
 		if None is not hit:
 			seen_cids.add(cid.lower())
@@ -285,6 +292,7 @@ def dfh_reconcile_current_before_begin(root: Path, native: dict[str, Any], turn:
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__reconcile_foreign_best_effort()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 # @used-by tests/221–240/236.py::T236::t10
+# @used-by tests/241–260/244.py::T244::t4
 def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None, *, journal_directory: Any=None, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int=DEFAULT_FOREIGN_MAX_ENTRIES, time_budget_s: float=DEFAULT_FOREIGN_TIME_BUDGET_S) -> list[dict[str, Any]]:
 	from Df.Harness.Journal.PendingIndex import PendingIndex
 	jdir = dir_fn(root, journal_directory)
@@ -329,6 +337,7 @@ def dfh_resolve_sync_provenance(value: dict[str, Any], *, adopt_conflict: bool) 
 		r = 'existing_journal'
 	return r
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
+# @used-by tests/241–260/244.py::T244::t4
 def dfh_run_all_open_sweep(root_p: Path, jdir: Path, journal_directory: Any, *, adopt_conflict: bool, from_step: int, folder_fn: Any, read_fn: Any, sync_fn: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 	synced: list[dict[str, Any]] = []
 	skipped: list[dict[str, Any]] = []

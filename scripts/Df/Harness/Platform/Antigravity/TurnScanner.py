@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
@@ -10,6 +11,10 @@ from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
 # 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 from Df.Harness.Hook.SubagentChecker import SubagentChecker
+# 2027-01-01
+# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+# https://github.com/dmitry-ai/harness/issues/1617
+from Df.Harness.Platform.Antigravity.IncrementalScanPolicy import IncrementalScanPolicy
 from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter
 # 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 from Df.Harness.Platform.SubagentAnchorResolver import SubagentAnchorResolver
@@ -33,7 +38,9 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`
+	# @used-by :func:`agent_tools.platforms.antigravity.native_answers_with_options()`
 	# @used-by tests/221–240/230.py::T230::t10
+	# @used-by tests/241–260/244.py::T244::t2
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -115,7 +122,10 @@ class TurnScanner:
 		for idx, item in enumerate(grouped, 1):
 			item['turn_index'] = idx
 		# 2026-12-20 "Implement platform turn artifact replay adapters across Antigravity Codex and OpenCode": https://github.com/dmitry-ai/harness/issues/790
-		return TurnArtifactAdapter.attach_turns(grouped, self.__rows, brain_dir=self.__paths['brain_dir'], conversation_id=self.__conversation_id)
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		return TurnArtifactAdapter.attach_turns_bounded(grouped, self.__rows, {'brain_dir': self.__paths['brain_dir'], 'conversation_id': self.__conversation_id, 'skipped_starts': frozenset(self.__skipped_starts)})
 	# @used-by :meth:`TurnScanner.__scan_segment_row()`
 	def __handle_system_message(self, c_str: str, step_idx, seg: dict) -> None:
 		from agent_tools.issue_first_bg import handle_antigravity_bg_task_message
@@ -123,23 +133,15 @@ class TurnScanner:
 		handle_antigravity_bg_task_message(c_str, step_idx, seg, parse_command_outcome)
 	# @used-by :meth:`TurnScanner.__init__()`
 	def __init_scan_state(self) -> None:
-		self.__summary: dict | None = None
-		self.__path: Any = None
-		self.__rows: list = []
-		self.__inputs: list = []
-		self.__requests: dict = {}
-		self.__statuses: dict = {}
-		self.__jdir: Any = None
-		self.__journal_groups: dict = {}
-		self.__boundaries: list[int] = []
-		self.__completed_turn_cids: set[str] = set()
-		self.__scope_active = False
-		self.__scope_binding = None
-		self.__expected_job_id: str | None = None
-		self.__workspace_root: str | None = None
-		self.__row_by_step: dict = {}
+		self.__summary, self.__path, self.__rows, self.__inputs = (None, None, [], [])
+		self.__requests, self.__statuses, self.__jdir, self.__journal_groups = ({}, {}, None, {})
+		self.__boundaries, self.__completed_turn_cids, self.__row_by_step = ([], set(), {})
+		self.__scope_active, self.__scope_binding, self.__expected_job_id, self.__workspace_root = (False, None, None, None)
 		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-		self.__pending_start: int | None = None
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		self.__pending_start, self.__scan_options, self.__skipped_starts = (None, {}, set())
 	# @used-by :meth:`TurnScanner.__resolve_segment_completion()`
 	def __is_final_idle(self, start: int, last: dict) -> tuple[bool, bool]:
 		final_step = last.get('step_index')
@@ -315,10 +317,19 @@ class TurnScanner:
 		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 		seg = dfh_init_turn_accumulator(extra={'issue_actions': [], 'bg_tdd_index': {}})
 		seg_models: list[str] = []
-		for pos, row in enumerate(segment):
-			if isinstance(row, dict):
-				self.__scan_segment_row(segment, pos, row, seg, seg_models)
-		return self.__finalize_segment(start, end, segment, seg, self.__collect_subagent_bfs(position, segment, seg), seg_models)
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		min_s = IncrementalScanPolicy.resolve_min_start_step(self.__scan_options)
+		if IncrementalScanPolicy.should_skip_delivered(min_s, start, end, {'journal_entry': self.__journal_groups.get(f'{self.__conversation_id}-{start}'), 'pending_start': self.__pending_start}):
+			self.__skipped_starts.add(start)
+			visited = IncrementalScanPolicy.skipped_visited_cids(self.__conversation_id, segment)
+		else:
+			for pos, row in enumerate(segment):
+				if isinstance(row, dict):
+					self.__scan_segment_row(segment, pos, row, seg, seg_models)
+			visited = self.__collect_subagent_bfs(position, segment, seg)
+		return self.__finalize_segment(start, end, segment, seg, visited, seg_models)
 	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :meth:`TurnScanner.__scan_segment()`
 	def __scan_segment_row(self, segment: list, pos: int, row: dict, seg: dict, seg_models: list[str]) -> None:
@@ -366,8 +377,14 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`
+	# @used-by :func:`agent_tools.platforms.antigravity.native_answers_with_options()`
 	# @used-by tests/221–240/230.py::T230::t10
-	def scan(self) -> dict[str, Any]:
+	# @used-by tests/241–260/244.py::T244::t2
+	def scan(self, *, scan_options: Mapping[str, Any] | None=None) -> dict[str, Any]:
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		self.__scan_options, self.__skipped_starts = (dict(scan_options) if isinstance(scan_options, Mapping) else {}, set())
 		self.__load_context()
 		grouped = self.__group_segments()
 		active = grouped[-1] if grouped and (not grouped[-1]['completed']) else None

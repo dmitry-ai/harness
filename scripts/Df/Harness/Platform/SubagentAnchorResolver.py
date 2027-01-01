@@ -28,6 +28,7 @@ class SubagentAnchorResolver:
 			r = (st, sub, k_ord)
 		return r
 	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.IncrementalScanPolicy.IncrementalScanPolicy.skipped_visited_cids()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__collect_subagent_bfs()`
 	# @used-by tests/21–40/35.py::T35::t1
 	# @used-by tests/21–40/35.py::T35::t7

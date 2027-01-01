@@ -187,6 +187,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by tests/221–240/230.py
 # @used-by tests/221–240/234.py
 # @used-by tests/241–260/243.py
+# @used-by tests/241–260/244.py
 # @used-by tests/41–60/51.py
 # @used-by tests/41–60/53.py
 # @used-by tests/41–60/54.py

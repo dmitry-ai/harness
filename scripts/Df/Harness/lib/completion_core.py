@@ -93,9 +93,13 @@ def _run_ag_title_sync(cid: str, title: str, steps: list[int], backend: Any, ops
 	return r
 # @used-by :func:`dfh_native_scan()`
 def _scan_native_for_platform(root_p: Path, platform: str, conversation: str, backend: Any, ops: dict[str, Any]) -> dict[str, Any]:
-	adapter_fn = ops.get('adapter')
+	# 2027-01-01
+	# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1617
+	adapter_fn, scan_opts = (ops.get('adapter'), ops.get('scan_options'))
 	if None is not adapter_fn:
-		r = adapter_fn(platform).native_answers(root_p, conversation, backend=backend)
+		adp = adapter_fn(platform)
+		r = adp.native_answers_with_options(root_p, conversation, {'backend': backend, 'scan_options': scan_opts}) if scan_opts and hasattr(adp, 'native_answers_with_options') else adp.native_answers(root_p, conversation, backend=backend)
 	else:
 		settings_fn = ops.get('settings') or (lambda: SettingsLoader().run())
 		plat_cfg = (settings_fn().get('platforms') or {}).get(platform)
@@ -110,7 +114,7 @@ def _scan_native_for_platform(root_p: Path, platform: str, conversation: str, ba
 			r = OcScanner(root_p, conversation, backend=backend, _ops=oc_ops).scan()
 		else:
 			from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner as AgScanner
-			r = AgScanner(root_p, conversation, backend=backend).scan()
+			r = AgScanner(root_p, conversation, backend=backend).scan(scan_options=scan_opts)
 	return r
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`_native_source_sig()`
@@ -256,6 +260,7 @@ def dfh_hash(value: bytes) -> str:
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.resolve_prepare_native()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
 	native_fn, adapter_fn = (ops.get('native'), ops.get('adapter'))
 	nat_ok = None is native_fn or native_fn is dfh_native_scan or ('function' == type(native_fn).__name__ and 'agent_tools.completion' == getattr(native_fn, '__module__', '') and '_native' == getattr(native_fn, '__name__', ''))
@@ -327,6 +332,7 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__scan_native_artifacts()`
 # @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
+# @used-by tests/241–260/244.py::T244::t5
 def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	settings_fn = eff_ops.get('settings')

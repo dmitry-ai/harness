@@ -69,7 +69,7 @@ class TurnArtifactAdapter:
 			if parts and name_low.endswith('.md') and name_low not in _IGNORED_NAMES and '.resolved' not in name_low and all((seg.lower() not in _IGNORED_SEGMENTS for seg in parts[:-1])):
 				r = (rel, posix)
 		return r
-	# @used-by :meth:`TurnArtifactAdapter.extract_turn_artifacts()`
+	# @used-by :meth:`TurnArtifactAdapter.__extract_from_ordered()`
 	@classmethod
 	def __build_descriptor(cls, state: dict[str, Any], chat_body: str, brain_dir: Path | str | None, conversation_id: str) -> dict[str, Any] | None:
 		sidecar = cls.__read_sidecar(brain_dir, conversation_id, state['artifact_id']) if not state['has_later'] else {}
@@ -110,6 +110,18 @@ class TurnArtifactAdapter:
 		elif 'multi_replace_file_content' == cname and isinstance(args.get('ReplacementChunks'), list):
 			r = [(str(c.get('TargetContent') or ''), str(c.get('ReplacementContent') or ''), c.get('StartLine'), c.get('EndLine'), bool(c.get('AllowMultiple', False))) for c in args['ReplacementChunks'] if isinstance(c, Mapping)]
 		return r
+	# 2027-01-01
+	# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1617
+	# @used-by :meth:`TurnArtifactAdapter.attach_turns_bounded()`
+	# @used-by :meth:`TurnArtifactAdapter.extract_turn_artifacts()`
+	@classmethod
+	def __extract_from_ordered(cls, ordered_rows: list[Mapping[str, Any]], ctx: Mapping[str, Any]) -> list[dict[str, Any]]:
+		states, order = ({}, [])
+		cid, s_step, e_step = (ctx['conversation_id'], ctx['start_step'], ctx['end_step'])
+		for pos, row in enumerate(ordered_rows):
+			cls.__visit_row(ordered_rows, pos, row, cid, s_step, e_step, states, order)
+		return [built for key in order if None is not (built := cls.__build_descriptor(states[key], ctx['chat_body'], ctx['brain_dir'], cid))]
 	# @used-by :meth:`TurnArtifactAdapter.__collect_edit_spans()`
 	@classmethod
 	def __find_chunk_spans(cls, text: str, chunk: tuple[str, str, Any, Any, bool]) -> list[tuple[int, int, str]]:
@@ -212,7 +224,7 @@ class TurnArtifactAdapter:
 			matched = cls.__brain_rel_path(raw_p, conversation_id)
 			if None is not matched:
 				cls.__record_mutation(step_idx, cname, args, matched[0], matched[1], start_step, end_step, states, order)
-	# @used-by :meth:`TurnArtifactAdapter.extract_turn_artifacts()`
+	# @used-by :meth:`TurnArtifactAdapter.__extract_from_ordered()`
 	@classmethod
 	def __visit_row(cls, rows: list[Mapping[str, Any]], pos: int, row: Mapping[str, Any], conversation_id: str, start_step: int, end_step: int | None, states: dict[str, dict[str, Any]], order: list[str]) -> None:
 		step_idx = row.get('step_index')
@@ -222,27 +234,38 @@ class TurnArtifactAdapter:
 			for c_idx, call in enumerate(calls):
 				out_s = outs[c_idx] if c_idx < len(outs) else ''
 				cls.__visit_call(step_idx, call, out_s, conversation_id, start_step, end_step, states, order)
-	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__group_segments()`
+	# @used-by unused
 	@classmethod
 	def attach_turns(cls, turns: list[dict[str, Any]], rows: list[Any], *, conversation_id: str, brain_dir: Path | str | None=None) -> list[dict[str, Any]]:
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		return cls.attach_turns_bounded(turns, rows, {'brain_dir': brain_dir, 'conversation_id': conversation_id, 'skipped_starts': frozenset()})
+	# 2027-01-01
+	# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+	# https://github.com/dmitry-ai/harness/issues/1617
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__group_segments()`
+	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
+	# @used-by tests/241–260/244.py::T244::t3
+	@classmethod
+	def attach_turns_bounded(cls, turns: list[dict[str, Any]], rows: list[Any], ctx: Mapping[str, Any]) -> list[dict[str, Any]]:
+		ordered_rows = sorted((r for r in rows or () if isinstance(r, Mapping)), key=lambda item: item.get('step_index', -1))
+		skipped = frozenset((s for s in (ctx.get('skipped_starts') or ()) if int is type(s)))
 		for idx, turn in enumerate(turns):
-			next_start = turns[idx + 1]['start_step'] if idx + 1 < len(turns) else None
-			final_s = turn.get('final_step')
-			end_bound = final_s if None is not final_s else (next_start - 1 if None is not next_start else None)
-			turn['turn_artifacts'] = cls.extract_turn_artifacts(rows, brain_dir=brain_dir, chat_body=str(turn.get('response') or ''), conversation_id=conversation_id, end_step=end_bound, start_step=int(turn.get('start_step') or 0))
+			start_s = int(turn.get('start_step') or 0)
+			if start_s in skipped:
+				turn['turn_artifacts'] = []
+			else:
+				next_start = turns[idx + 1]['start_step'] if idx + 1 < len(turns) else None
+				final_s = turn.get('final_step')
+				end_bound = final_s if None is not final_s else (next_start - 1 if None is not next_start else None)
+				turn['turn_artifacts'] = cls.__extract_from_ordered(ordered_rows, {'brain_dir': ctx.get('brain_dir'), 'chat_body': str(turn.get('response') or ''), 'conversation_id': ctx['conversation_id'], 'end_step': end_bound, 'start_step': start_s})
 		return turns
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__reconstruct_artifacts()`
-	# @used-by :meth:`TurnArtifactAdapter.attach_turns()`
 	@classmethod
 	def extract_turn_artifacts(cls, rows: list[Any], *, conversation_id: str, start_step: int=0, end_step: int | None=None, chat_body: str='', brain_dir: Path | str | None=None) -> list[dict[str, Any]]:
 		ordered_rows = sorted((r for r in rows or () if isinstance(r, Mapping)), key=lambda item: item.get('step_index', -1))
-		states: dict[str, dict[str, Any]] = {}
-		order: list[str] = []
-		for pos, row in enumerate(ordered_rows):
-			cls.__visit_row(ordered_rows, pos, row, conversation_id, start_step, end_step, states, order)
-		r: list[dict[str, Any]] = []
-		for key in order:
-			built = cls.__build_descriptor(states[key], chat_body, brain_dir, conversation_id)
-			if None is not built:
-				r.append(built)
-		return r
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		return cls.__extract_from_ordered(ordered_rows, {'brain_dir': brain_dir, 'chat_body': chat_body, 'conversation_id': conversation_id, 'end_step': end_step, 'start_step': start_step})

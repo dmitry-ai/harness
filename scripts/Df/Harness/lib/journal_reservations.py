@@ -259,6 +259,7 @@ def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[
 # @used-by tests/221–240/236.py::T236::t2
 # @used-by tests/221–240/236.py::T236::t3
 # @used-by tests/221–240/236.py::T236::t7
+# @used-by tests/241–260/244.py::T244::t4
 def dfh_reserve_turn_steps(directory: Path, turn_key: str, conversation_id: str, request_ids: list[str]) -> list[int]:
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":

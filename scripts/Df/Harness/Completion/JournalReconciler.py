@@ -14,7 +14,11 @@ from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecific
 from Df.Harness.Hook.SubagentChecker import SubagentChecker
 # 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 from Df.Harness.Journal.ConflictReconcileCompatibility import ConflictReconcileCompatibility
-from Df.Harness.lib.completion_core import dfh_hash, dfh_journal_dir, dfh_journal_lock, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
+# 2027-01-01
+# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+# https://github.com/dmitry-ai/harness/issues/1617
+from Df.Harness.Platform.Antigravity.IncrementalScanPolicy import IncrementalScanPolicy
+from Df.Harness.lib.completion_core import dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_journal_lock, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.completion_record import dfh_record
 from Df.Harness.lib.completion_state import dfh_conflict, dfh_load_turn_state
 from Df.Harness.lib.journal_core import dfh_norm_journal_response_text, dfh_resolve_migrated_step_file
@@ -35,6 +39,7 @@ class JournalReconciler:
 	# @used-by tests/141–160/155.py::T155::t10
 	# @used-by tests/221–240/230.py::T230::t11
 	# @used-by tests/241–260/243.py::T243::t7
+	# @used-by tests/241–260/244.py::T244::t5
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -45,7 +50,12 @@ class JournalReconciler:
 			raise ValueError('Native from-step must be a nonnegative integer')
 		self.__ops = _ops or {}
 		self.root = dfh_canonicalize_root_dir(root, dfh_load_registry())
-		native_fn = self.__ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=self.__ops, **kw))
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		scan_opts = IncrementalScanPolicy.reconciler_scan_options(from_step, self.__ops.get('scan_options'))
+		scan_ops = {**self.__ops, 'scan_options': scan_opts} if scan_opts else self.__ops
+		native_fn = self.__ops.get('native') if (None is not self.__ops.get('native') and (not dfh_is_default_native_ops(self.__ops))) else (lambda r, c, **kw: dfh_native_scan(r, c, ops=scan_ops, **kw))
 		self.native = preloaded_native if None is not preloaded_native else native_fn(self.root, conversation, platform=platform, backend=backend)
 		self.from_step = from_step
 		self.journal_directory = journal_directory
@@ -353,7 +363,10 @@ class JournalReconciler:
 		if not any((turn['owned'] for turn in self.native['turns'])):
 			raise ValueError('Native conversation has no user turns owned by this project')
 		dfh_ensure_project_journal_upgraded(self.root, selected=self.journal_directory)
-		eligible = [turn for turn in self.native['turns'] if turn['owned'] and turn['completed'] and (not turn['aborted']) and turn['start_step'] >= self.from_step]
+		# 2027-01-01
+		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
+		# https://github.com/dmitry-ai/harness/issues/1617
+		eligible = [turn for turn in self.native['turns'] if turn['owned'] and turn['completed'] and (not turn['aborted']) and IncrementalScanPolicy.turn_meets_from_step(turn, self.from_step)]
 		if not eligible:
 			r = {'valid': True, 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': [], 'pending_native_turn': self.native['active_turn_id'], 'private_reasoning_retained': False}
 		else:

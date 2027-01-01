@@ -47,6 +47,7 @@ def _record_ask_call(row: dict, call: dict, out_row: dict | None) -> dict[str, A
 	return {'ask_step': row.get('step_index'), 'answer_step': out_row.get('step_index') if isinstance(out_row, dict) else None, 'asked_at': asked_at, 'answered_at': env_answered or out_ts, 'questions': _extract_question_texts(call), 'answers': answers, 'raw_output': clean_body}
 # @used-by :func:`agent_tools.platforms.clarifications.build_segment_metadata()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__finalize_segment()`
+# @used-by tests/241–260/244.py
 def dfh_build_segment_metadata(segment: list[dict], seg_models: list[str] | tuple[str, ...], config_fn) -> dict[str, Any]:
 	raw_model = df_last(seg_models)
 	model_name, effort_val = (None, None)
