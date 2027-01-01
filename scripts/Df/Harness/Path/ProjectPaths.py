@@ -90,6 +90,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.assemble()`
 	# @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.__deleted_worktree_repos()`
+	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_context_config()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`ProjectPaths.__apply_v2_legacy_dir_names()`
@@ -675,6 +676,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
+	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def temp_dir(self) -> Path:

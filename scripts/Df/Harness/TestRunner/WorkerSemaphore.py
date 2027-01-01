@@ -264,9 +264,14 @@ class WorkerSemaphore:
 		return int(raw) if raw.isdigit() and 0 < int(raw) else min(10, max(4, (os.cpu_count() or 4) - 2))
 	# @used-by :func:`agent_tools.worker_semaphore.default_slots_dir()`
 	# @used-by :meth:`WorkerSemaphore.__resolve_slots_dir()`
+	# @used-by tests/241–260/257.py::T257::t3
 	@staticmethod
 	def default_slots_dir() -> Path:
-		return project_paths(PRIMARY).data_dir / 'test-worker-slots'
+		# 2027-01-02
+		# "Route WorkerSemaphore default slots dir to V3 temp dir (Slice S4)":
+		# https://github.com/dmitry-ai/harness/issues/1679
+		pp = project_paths(PRIMARY)
+		return (pp.temp_dir if pp.is_v3 else pp.data_dir) / 'test-worker-slots'
 	# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":

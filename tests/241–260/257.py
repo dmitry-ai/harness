@@ -11,6 +11,10 @@ from Df.Harness.Git.HookRunner import HookRunner
 # https://github.com/dmitry-ai/harness/issues/1678
 from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.LandingQueue import LandingQueue
+# 2027-01-02
+# "Route WorkerSemaphore default slots dir to V3 temp dir (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1679
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 import tempfile
 import unittest
 # 2027-01-02
@@ -53,3 +57,18 @@ class T257(unittest.TestCase):
 			t_leg = LandingQueue(leg).enqueue({'branch': 'task/b', 'head_sha': 'b' * 40, 'worktree_path': str(leg)})
 			self.assertTrue(any((p.name == f'{t_v3.ticket_id}.json' for p in (v3 / 'ꘖ/♺/leases').glob('*-tickets/*.json'))))
 			self.assertTrue(any((p.name == f'{t_leg.ticket_id}.json' for p in (leg / 'ꘖ/data/repo-leases').glob('*-tickets/*.json'))))
+	# 2027-01-02
+	# "Route WorkerSemaphore default slots dir to V3 temp dir (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1679
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3, leg = (Path(tmp).resolve() / 'v3', Path(tmp).resolve() / 'leg')
+			(v3 / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(leg / 'ꘖ/data').mkdir(parents=True)
+			with mock.patch('Df.Harness.TestRunner.WorkerSemaphore.PRIMARY', v3):
+				self.assertEqual(v3 / 'ꘖ/♺/test-worker-slots', WorkerSemaphore.default_slots_dir())
+			with mock.patch('Df.Harness.TestRunner.WorkerSemaphore.PRIMARY', leg):
+				self.assertEqual(leg / 'ꘖ/data/test-worker-slots', WorkerSemaphore.default_slots_dir())
