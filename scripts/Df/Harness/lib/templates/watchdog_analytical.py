@@ -75,6 +75,7 @@ def _is_analytical_harness_cmd(toks: list[str], idx: int) -> bool:
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
+# @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_mutating_emergency_tool()`
 # @used-by :func:`Df.Harness.lib.templates.watchdog_routing._watchdog_analytical_allow()`
 # @used-by tests/161–180/179.py::T179::t11
 # @used-by tests/161–180/179.py::T179::t12
@@ -361,8 +362,12 @@ def _wd_read_json(p: Path) -> dict | None:
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
 # @used-by :func:`Df.Harness.lib.templates.hook_runner_template._try_unrestricted_fast_path()`
+# @used-by :func:`Df.Harness.lib.templates.watchdog_routing._watchdog_unrestricted_mode()`
 def _wd_record_emergency_fast_path(eff: Path, safe: str) -> None:
-	if isinstance(doc := _wd_read_json(eff / f'{safe}-emergency.json'), dict) and 'active' == doc.get('status') and 'EMERGENCY-FAST-PATH' not in [str(g).strip() for g in (doc.get('bypassed_gates') or ())]:
+	# 2027-01-01
+	# "Record PRETOOL-MUTATION-BYPASS on mutating Emergency calls in watchdog templates":
+	# https://github.com/dmitry-ai/harness/issues/1643
+	if isinstance(doc := _wd_read_json(eff / f'{safe}-emergency.json'), dict) and 'active' == doc.get('status') and 'PRETOOL-MUTATION-BYPASS' not in [str(g).strip() for g in (doc.get('bypassed_gates') or ())]:
 		try:
 			with os.fdopen(os.open(str(eff / f'{safe}-emergency.lock'), os.O_RDWR | os.O_CREAT | getattr(os, 'O_BINARY', 0), 0o600), 'r+b') as lfh:
 				if _wd_lock_fd(lfh.fileno(), True, 50):
@@ -451,8 +456,11 @@ def _wd_walk_unrestricted(root: Path, safe: str) -> tuple[str | None, Path | Non
 # @used-by tests/161–180/179.py::T179::t17
 def _wd_write_emergency_locked(eff: Path, safe: str) -> None:
 	doc = _wd_read_json(p := eff / f'{safe}-emergency.json')
-	if isinstance(doc, dict) and 'active' == doc.get('status') and 1 == doc.get('schema_version', 1) and safe == str(doc.get('conversation_id') or safe).strip().lower() and 'EMERGENCY-FAST-PATH' not in (gates := [str(g).strip() for g in (doc.get('bypassed_gates') or ()) if str(g).strip()]):
-		doc.update({'bypassed_gates': [*gates, 'EMERGENCY-FAST-PATH'], 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
+	# 2027-01-01
+	# "Record PRETOOL-MUTATION-BYPASS on mutating Emergency calls in watchdog templates":
+	# https://github.com/dmitry-ai/harness/issues/1643
+	if isinstance(doc, dict) and 'active' == doc.get('status') and 1 == doc.get('schema_version', 1) and safe == str(doc.get('conversation_id') or safe).strip().lower() and 'PRETOOL-MUTATION-BYPASS' not in (gates := [str(g).strip() for g in (doc.get('bypassed_gates') or ()) if str(g).strip()]):
+		doc.update({'bypassed_gates': [*gates, 'PRETOOL-MUTATION-BYPASS'], 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
 		tmp = eff / f'.{safe}-emergency.{os.getpid()}.{os.urandom(4).hex()}.tmp'
 		try:
 			with os.fdopen(os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600), 'wb') as fh:

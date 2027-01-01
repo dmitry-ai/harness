@@ -10,7 +10,7 @@ from Df.Harness.lib.templates.runner_common import _exec_release_script, _run_fr
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
 from Df.Harness.lib.templates.watchdog_analytical import _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _wd_record_emergency_fast_path
-from Df.Harness.lib.templates.watchdog_routing import _watchdog_seconds
+from Df.Harness.lib.templates.watchdog_routing import _is_mutating_emergency_tool, _watchdog_seconds
 import json
 import os
 import sys
@@ -392,7 +392,10 @@ def _try_unrestricted_fast_path(script_name: str, raw_stdin: str, ctx: tuple[Pat
 		data, tname, targs, raw_pc = _parse_fast_tool(raw_stdin)
 		mode, eff, owner = _is_unrestricted_turn_active(data)
 		if None is not mode and _is_unrestricted_tool_safe(tname, targs, raw_pc, mode):
-			if 'emergency' == mode and None is not eff and owner:
+			# 2027-01-01
+			# "Record PRETOOL-MUTATION-BYPASS on mutating Emergency calls in watchdog templates":
+			# https://github.com/dmitry-ai/harness/issues/1643
+			if 'emergency' == mode and None is not eff and owner and _is_mutating_emergency_tool(tname, raw_pc):
 				_wd_record_emergency_fast_path(eff, owner)
 			out = '{"decision":"allow"}\n'
 			sys.stdout.write(out)

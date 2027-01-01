@@ -9,7 +9,7 @@ from __future__ import annotations
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
 from pathlib import Path
-from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _skip_py_flags, _split_compound_safe_cmds, _wd_cid_safe, _wd_decode_path, _wd_is_link, _wd_read_json, _wd_turns_under, _wd_ws_roots, _wt_path_parts
+from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _skip_py_flags, _split_compound_safe_cmds, _wd_cid_safe, _wd_decode_path, _wd_is_link, _wd_read_json, _wd_record_emergency_fast_path, _wd_turns_under, _wd_ws_roots, _wt_path_parts
 import json
 import os
 # __HARNESS_TEMPLATE_BODY__
@@ -19,7 +19,10 @@ _WATCHDOG_DENY_REASON = 'REJECTED (HOOK-WATCHDOG-TIMEOUT): PreToolUse exceeded w
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
 _WATCHDOG_EMERGENCY_SUBCMDS = frozenset({'emergency-disable', 'emergency-enable', 'emergency-status'})
-_WATCHDOG_READONLY_TOOLS = frozenset({'find_by_name', 'grep_search', 'list_dir', 'read_file', 'view_file'})
+# 2027-01-01
+# "Record PRETOOL-MUTATION-BYPASS on mutating Emergency calls in watchdog templates":
+# https://github.com/dmitry-ai/harness/issues/1643
+_WATCHDOG_READONLY_TOOLS = frozenset({'command_status', 'find_by_name', 'glob', 'grep', 'grep_search', 'list_dir', 'list_resources', 'read', 'read_file', 'read_resource', 'read_terminal', 'search_web', 'view_code_item', 'view_file', 'view_file_outline'})
 _WATCHDOG_RECOVERY_SUBCMDS = frozenset({'answer-check', 'answer-prepare', 'install-global', 'journal-sync', 'recover-checkpoint', 'recover-turn-violation', 'runtime-promote', 'runtime-status', 'turn-begin'})
 _WATCHDOG_SELF_REPAIR_GIT = frozenset({'add', 'apply', 'commit', 'diff', 'rev-parse', 'status'})
 # 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
@@ -67,6 +70,13 @@ def _is_emergency_recovery_toks(toks: list[str]) -> bool:
 			res = _wd_decode_path(toks[i]) if sp.is_absolute() and (not _wd_is_link(sp)) and (not any((_wd_is_link(a) for a in sp.parents[:4] if a.exists()))) else None
 			r = None is not res and 'harness.py' == res.name.lower() and ((bool(fb) and res == _wd_decode_path(f'{fb}/scripts/harness.py')) or (bool(st) and None is not (rel_d := _wd_decode_path(f'{st}/releases')) and res.is_relative_to(rel_d) and 'scripts' == res.parent.name.lower()))
 	return r
+# 2027-01-01
+# "Record PRETOOL-MUTATION-BYPASS on mutating Emergency calls in watchdog templates":
+# https://github.com/dmitry-ai/harness/issues/1643
+# @used-by :func:`Df.Harness.lib.templates.hook_runner_template._try_unrestricted_fast_path()`
+# @used-by :func:`_watchdog_unrestricted_mode()`
+def _is_mutating_emergency_tool(tname: str, raw_pc: tuple[str, str]) -> bool:
+	return (not _is_analytical_safe_cmd(raw_pc[1])) if tname in _WATCHDOG_SHELL_TOOLS else tname not in _WATCHDOG_READONLY_TOOLS
 # 2026-12-31
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
@@ -309,6 +319,7 @@ def _watchdog_seconds(script_name: str) -> float | None:
 # @used-by :func:`Df.Harness.lib.templates.runner_common._timeout_fallback_exit()`
 # @used-by tests/161–180/179.py::T179::t13
 # @used-by tests/161–180/179.py::T179::t16
+# @used-by tests/161–180/179.py::T179::t18
 # @used-by tests/161–180/179.py::T179::t5
 def _watchdog_timeout_response(script_name: str, raw_stdin: str) -> tuple[str, int, str]:
 	if script_name in ('check_post_tool_delta.py', 'check_pre_invocation.py'):
@@ -344,8 +355,13 @@ def _watchdog_tool_decision(data: dict | None) -> tuple[str, int, str]:
 # @used-by :func:`_watchdog_allow_reason()`
 def _watchdog_unrestricted_mode(tname: str, targs: dict, raw_pc: tuple[str, str], data: dict | None) -> str | None:
 	try:
-		mode = _is_unrestricted_turn_active(data)[0]
+		# 2027-01-01
+		# "Record PRETOOL-MUTATION-BYPASS on mutating Emergency calls in watchdog templates":
+		# https://github.com/dmitry-ai/harness/issues/1643
+		mode, eff, owner = _is_unrestricted_turn_active(data)
 		r = mode if None is not mode and _is_unrestricted_tool_safe(tname, targs, raw_pc, mode) else None
+		if 'emergency' == r and None is not eff and owner and _is_mutating_emergency_tool(tname, raw_pc):
+			_wd_record_emergency_fast_path(eff, owner)
 	except Exception:
 		r = None
 	return r
