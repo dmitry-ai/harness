@@ -88,7 +88,10 @@ class T50(unittest.TestCase):
 			bad_r = self._BASE_RULE.replace('`--blocked-report` ', '')
 			bad_a = '---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n## MAGENTO-1\nKeep `magento-deploy` verified.  \n'
 			reg = PreToolRegistry()
-			with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None):
+			# 2027-01-01
+			# "Isolate T50 pre-tool tests from ancestor Git repositories":
+			# https://github.com/dmitry-ai/harness/issues/1637
+			with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None), patch('Df.Core.lib.git.df_git_root', return_value=None):
 				budget_only = TurnAspectPolicy(grants={'gate.rules_budget': frozenset({'rule_file'})}, policy_sha256='g-b1')
 				with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=budget_only):
 					self.assertIn('RULES-SEMANTIC-RATCHET', str(reg.run('write_file', {'Content': bad_r, 'Path': str(r_path)}, {'cwd': str(repo)}, record_stall=False).get('reason') or ''))
@@ -210,7 +213,11 @@ class T50(unittest.TestCase):
 			(repo / 'references/rules/comments.md').write_text('# Comments\nKeep [CODE-1](../../rules/11-code.md#code-1) active across files and explain every required `issue_url` comment placement in detail.  \n', encoding='utf-8', newline='\n')
 			frag_new = '---\ntrigger: model_decision\n---\n# Code\n## CODE-1\nBase style.\n## CODE-3\nFollow comment placement per [comments.md](../references/rules/comments.md) before modifying code.  \n'
 			self.assertEqual((True, 'RULE_EXTRACT'), (lambda r: (r['valid'], r['classification']))(RuleSemanticRatchet(repo / 'rules/11-code.md', frag_base, frag_new, repo_root=repo).evaluate()))
-			self.assertIn('RULES-SEMANTIC-RATCHET', str(rsr_gate.check('write_file', {'Path': 'rules/11-code.md', 'Content': self._BASE_RULE.replace('`--blocked-report` ', '')}, {'cwd': str(repo)}) or ''))
+			# 2027-01-01
+			# "Isolate T50 pre-tool tests from ancestor Git repositories":
+			# https://github.com/dmitry-ai/harness/issues/1637
+			with patch('Df.Core.lib.git.df_git_root', return_value=None):
+				self.assertIn('RULES-SEMANTIC-RATCHET', str(rsr_gate.check('write_file', {'Path': 'rules/11-code.md', 'Content': self._BASE_RULE.replace('`--blocked-report` ', '')}, {'cwd': str(repo)}) or ''))
 	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
