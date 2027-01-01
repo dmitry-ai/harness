@@ -195,6 +195,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__resolve_tdd_step()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__sorted_step_ts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.merge_issue_first_events()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__delta_rec_needs_replay()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_require_replay()`
 	# @used-by :meth:`ExecutionReceiptRepository.__matches_filters()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`

@@ -343,6 +343,53 @@ class T102(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t21(self) -> None:
 		self._assert_issue_bg_pins('git init demo', 't21')
+	# 2027-01-01
+	# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+	# https://github.com/dmitry-ai/harness/issues/1611
+	# @used-by :mod:`unittest`
+	def t22(self) -> None:
+		root, tdir, wt, tf, tx, pay, rows = self._seed_wt_tx('t22', 'wt-s1', 'aaaaaaaa-1611-4111-8111-111111111611')
+		(rp := tdir / 'execution-receipts.jsonl').write_bytes(b'')
+		res0, _ = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t22')
+		self.assertEqual(['TEST_WRITTEN'], [s['state'] for s in res0['scopes'].values()])
+		recs = [{'conversation_id': pay['conversationId'], 'exit_code': 1, 'failed': 1, 'kind': 'test_run', 'passed': 0, 'pid': 1, 'run_id': 'r1', 'scope_root': str(wt), 'started_ts': '2027-01-01T01:00:03Z', 'targets': [str(tf)], 'ts': '2027-01-01T01:00:03Z', 'turn_key': 'tk-t22'}]
+		rp.write_bytes((json.dumps(recs[0]) + '\n').encode('utf-8'))
+		res1, st1 = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t22')
+		self.assertEqual((['RED_VERIFIED'], 0), ([s['state'] for s in res1['scopes'].values()], st1['parsed_delta_rows']))
+		recs.append({'conversation_id': pay['conversationId'], 'kind': 'worktree_cleanup', 'main_repo': str(root), 'merged': False, 'ok': True, 'ts': '2027-01-01T01:00:04Z', 'turn_key': 'tk-t22', 'worktree_path': str(wt)})
+		rp.write_bytes(('\n'.join((json.dumps(r) for r in recs)) + '\n').encode('utf-8'))
+		res2, st2 = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t22')
+		self.assertEqual((['RETIRED'], 0), ([s['state'] for s in res2['scopes'].values()], st2['parsed_delta_rows']))
+		rows.extend([{'step_index': 5, 'tool_calls': [{'args': {'CommandLine': 'echo hi'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'hi', 'step_index': 6, 'type': 'GENERIC'}])
+		self._write_tx(root, rows)
+		recs.append({'conversation_id': pay['conversationId'], 'exit_code': 0, 'failed': 0, 'kind': 'test_run', 'passed': 1, 'pid': 4, 'run_id': 'r-ok', 'scope_root': str(root), 'started_ts': '2027-01-01T01:00:07Z', 'targets': [str(root / 'other.py')], 'ts': '2027-01-01T01:00:07Z', 'turn_key': 'tk-t22'})
+		rp.write_bytes(('\n'.join((json.dumps(r) for r in recs)) + '\n').encode('utf-8'))
+		_, st3 = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t22')
+		self.assertEqual(len(rows) - 1, st3['parsed_delta_rows'])
+	# 2027-01-01
+	# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+	# https://github.com/dmitry-ai/harness/issues/1611
+	# @used-by :mod:`unittest`
+	def t23(self) -> None:
+		root, tdir, wt, tf, tx, pay, rows = self._seed_wt_tx('t23', 'wt-s1b', 'bbbbbbbb-1611-4111-8111-222222221611')
+		cid, rp = (pay['conversationId'], tdir / 'execution-receipts.jsonl')
+		r_late, r_mid = ({'conversation_id': cid, 'exit_code': 0, 'failed': 0, 'kind': 'test_run', 'passed': 1, 'pid': 2, 'run_id': 'r-late', 'scope_root': str(root), 'started_ts': '2027-01-01T01:00:05Z', 'targets': [str(root / 'other.py')], 'ts': '2027-01-01T01:00:05Z', 'turn_key': 'tk-t23'}, {'conversation_id': cid, 'exit_code': 1, 'failed': 1, 'kind': 'test_run', 'passed': 0, 'pid': 3, 'run_id': 'r-mid', 'scope_root': str(wt), 'started_ts': '2027-01-01T01:00:03Z', 'targets': [str(tf)], 'ts': '2027-01-01T01:00:06Z', 'turn_key': 'tk-t23'})
+		rp.write_bytes((json.dumps(r_late) + '\n').encode('utf-8'))
+		TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t23')
+		rp.write_bytes(('\n'.join((json.dumps(r) for r in (r_late, r_mid))) + '\n').encode('utf-8'))
+		res1, st1 = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t23')
+		self.assertEqual((['RED_VERIFIED'], len(rows) - 1), ([s['state'] for s in res1['scopes'].values()], st1['parsed_delta_rows']))
+	# 2027-01-01
+	# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+	# https://github.com/dmitry-ai/harness/issues/1611
+	# @used-by :mod:`unittest`
+	def t24(self) -> None:
+		root, tdir, wt, _, tx, pay, rows = self._seed_wt_tx('t24', 'wt-s1c', 'cccccccc-1611-4111-8111-333333331611')
+		(rp := tdir / 'execution-receipts.jsonl').write_bytes(b'')
+		TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t24')
+		rp.write_bytes((json.dumps({'conversation_id': pay['conversationId'], 'kind': 'worktree_cleanup', 'main_repo': str(root), 'merged': False, 'ok': True, 'ts': '2027-01-01T01:00:01Z', 'turn_key': 'tk-t24', 'worktree_path': str(wt)}) + '\n').encode('utf-8'))
+		_, st2 = TddCheckpointProjection.evaluate_pre_tool_with_stats(tx, cwd=root, payload=pay, turns_dir=tdir, turn_key='tk-t24')
+		self.assertEqual(len(rows) - 1, st2['parsed_delta_rows'])
 	# 2026-12-31
 	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
 	# https://github.com/dmitry-ai/harness/issues/1469
@@ -406,15 +453,33 @@ class T102(unittest.TestCase):
 		tdir = root / 'turns'
 		tdir.mkdir(parents=True, exist_ok=True)
 		return (root, tdir)
+	# 2027-01-01
+	# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+	# https://github.com/dmitry-ai/harness/issues/1611
+	# @used-by :meth:`T102.t22()`
+	# @used-by :meth:`T102.t23()`
+	# @used-by :meth:`T102.t24()`
+	@classmethod
+	def _seed_wt_tx(cls, name: str, wt_name: str, cid: str) -> tuple[Path, Path, Path, Path, Path, dict, list[dict]]:
+		root = cls._TMP / name
+		tdir, wt = (root / 'ꘖ/data/turns', root / f'ꘖ/data/worktrees/{wt_name}')
+		for d in (tdir, wt / '.git', wt / 'tests'):
+			d.mkdir(parents=True, exist_ok=True)
+		tf = wt / 'tests/test_x.py'
+		tf.write_text('def test_x():\n\tassert False\n', encoding='utf-8')
+		rows = [{'content': 'go', 'created_at': '2027-01-01T01:00:00Z', 'step_index': 0, 'type': 'USER_INPUT'}, {'created_at': '2027-01-01T01:00:01Z', 'step_index': 1, 'tool_calls': [{'args': {'Content': 'def test_x():\n\tassert False\n', 'Path': str(tf)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'ok', 'step_index': 2, 'type': 'GENERIC'}, {'created_at': '2027-01-01T01:00:02Z', 'step_index': 3, 'tool_calls': [{'args': {'CommandLine': f'pytest "{tf}"'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'done', 'step_index': 4, 'type': 'GENERIC'}]
+		return (root, tdir, wt, tf, cls._write_tx(root, rows), {'conversationId': cid, 'cwd': str(root), 'turn_key': f'tk-{name}'}, rows)
 	# 2026-12-31
 	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
 	# https://github.com/dmitry-ai/harness/issues/1469
 	# @used-by :meth:`T102._assert_issue_bg_pins()`
 	# @used-by :meth:`T102._assert_tdd_bg_pins()`
+	# @used-by :meth:`T102._seed_wt_tx()`
 	# @used-by :meth:`T102.t12()`
 	# @used-by :meth:`T102.t13()`
 	# @used-by :meth:`T102.t15()`
 	# @used-by :meth:`T102.t17()`
+	# @used-by :meth:`T102.t22()`
 	@staticmethod
 	def _write_tx(root: Path, rows: list[dict], *, name: str='transcript_full.jsonl') -> Path:
 		tx = root / name

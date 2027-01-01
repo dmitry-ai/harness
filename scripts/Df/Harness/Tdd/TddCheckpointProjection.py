@@ -44,15 +44,32 @@ class TddCheckpointProjection:
 		comm_res, comm_st = cls.__evaluate_events(comm_evs, base_st, cwd)
 		full_commit = eff_cur >= len(rows_slice)
 		if (None is cp) or eff_cur > start_idx or (full_commit and rec_sig != cp.get('receipts_sig')):
-			eff_sig, eff_cnt, last_ts, last_st = cls.__commit_meta(full_commit, max_step, step_ts, cp, rec_sig, new_cnt)
-			cls.__save_checkpoint(cp_path, eff_t, cwd, first_s, anchor, start_ts, abs_cur - (cur - eff_cur), new_off, comm_st, bool(has_cmd or (cp and cp.get('has_cmd'))), eff_sig, eff_cnt, last_ts, last_st, verified_hashes=verified_hashes)
+			# 2027-01-01
+			# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+			# https://github.com/dmitry-ai/harness/issues/1611
+			eff_sig, eff_rec, last_ts, last_st = cls.__commit_meta(full_commit, max_step, step_ts, cp, rec_sig, new_cnt)
+			cls.__save_checkpoint(cp_path, eff_t, cwd, first_s, anchor, start_ts, abs_cur - (cur - eff_cur), new_off, comm_st, bool(has_cmd or (cp and cp.get('has_cmd'))), eff_sig, eff_rec, last_ts, last_st, verified_hashes=verified_hashes)
 		return cls.__evaluate_events(tail_evs, comm_st, cwd)[0] if tail_evs else comm_res
 	# @used-by :meth:`TddCheckpointProjection.__commit_and_save()`
 	@staticmethod
-	def __commit_meta(full_commit: bool, max_step: int, step_ts: Mapping[int, str], cp: Mapping[str, Any] | None, rec_sig: list[Any], new_cnt: int) -> tuple[list[Any], int, str | None, int]:
+	def __commit_meta(full_commit: bool, max_step: int, step_ts: Mapping[int, str], cp: Mapping[str, Any] | None, rec_sig: list[Any], new_cnt: tuple[int, str | None]) -> tuple[list[Any], tuple[int, str | None], str | None, int]:
 		prev = cp or {}
 		comm_ts = [ts for st, ts in step_ts.items() if full_commit or st <= max_step]
-		return (rec_sig if full_commit else list(prev.get('receipts_sig') or (None, None)), new_cnt if full_commit else int(prev.get('receipts_count') or 0), max(comm_ts) if comm_ts else prev.get('last_committed_ts'), max_step if 0 <= max_step else int(prev.get('last_committed_step') or 0))
+		# 2027-01-01
+		# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+		# https://github.com/dmitry-ai/harness/issues/1611
+		prev_rec = (int(prev.get('receipts_count') or 0), prev.get('receipts_prefix_sha256'))
+		return (rec_sig if full_commit else list(prev.get('receipts_sig') or (None, None)), new_cnt if full_commit else prev_rec, max(comm_ts) if comm_ts else prev.get('last_committed_ts'), max_step if 0 <= max_step else int(prev.get('last_committed_step') or 0))
+	# 2027-01-01
+	# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+	# https://github.com/dmitry-ai/harness/issues/1611
+	# @used-by :meth:`TddCheckpointProjection.__receipts_require_replay()`
+	@staticmethod
+	def __delta_rec_needs_replay(rec: Mapping[str, Any], cut: float, delta_w: set[str], step_ts: Mapping[int, str]) -> bool:
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		rts = ExecutionReceiptRepository.parse_iso_ts(rec.get('started_ts') or rec.get('ts'))
+		wc_bad = 'write_classification' == rec.get('kind') and (((not step_ts) and int is not type(rec.get('step'))) or os.path.normcase(str(rec.get('path') or '')).replace('\\', '/') not in delta_w)
+		return None is rts or rts < cut or wc_bad
 	# @used-by :meth:`TddCheckpointProjection.__save_checkpoint()`
 	@staticmethod
 	def __encode_orders(orders: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -166,9 +183,12 @@ class TddCheckpointProjection:
 	# @used-by :meth:`TddCheckpointProjection.__run_fast_tail()`
 	# @used-by :meth:`TddCheckpointProjection.__run_segment()`
 	@classmethod
-	def __merge_delta_receipts(cls, transcript_path: Path, cwd: Path | None, payload: Mapping[str, Any] | None, turns_dir: Path | None, turn_key: str | None, start_ts: str | None, events: list[dict], step_ts: dict[int, str], has_cmd: bool, sub_steps: set[int], denied: list[tuple[int, str, str]], prev_cp: dict[str, Any] | None, rec_sig: list[Any]) -> tuple[list[dict], int, bool]:
+	def __merge_delta_receipts(cls, transcript_path: Path, cwd: Path | None, payload: Mapping[str, Any] | None, turns_dir: Path | None, turn_key: str | None, start_ts: str | None, events: list[dict], step_ts: dict[int, str], has_cmd: bool, sub_steps: set[int], denied: list[tuple[int, str, str]], prev_cp: dict[str, Any] | None, rec_sig: list[Any]) -> tuple[list[dict], tuple[int, str | None], bool]:
 		prev_cnt = int(prev_cp.get('receipts_count') or 0) if None is not prev_cp else 0
-		need_replay, merged, new_cnt = (False, events, prev_cnt)
+		# 2027-01-01
+		# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+		# https://github.com/dmitry-ai/harness/issues/1611
+		need_replay, merged, new_rec = (False, events, (prev_cnt, prev_cp.get('receipts_prefix_sha256') if None is not prev_cp else cls.__receipts_prefix_sha(())))
 		skip = None is not prev_cp and prev_cp.get('receipts_sig') == rec_sig
 		if (not skip) and (has_cmd or (None is not prev_cp and prev_cp.get('has_cmd')) or any(('file_write' == e.get('kind') for e in events))):
 			# 2026-12-28
@@ -177,14 +197,17 @@ class TddCheckpointProjection:
 			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 			sc_evs = [{'scope': sk} for sk in (prev_cp.get('scopes') or ())] if None is not prev_cp else []
 			all_recs, cid = cls.__load_receipts(transcript_path, CrossRepoReceiptLocator.collect_target_paths(cwd, [*sc_evs, *events], payload=payload), payload, turns_dir, turn_key, start_ts)
-			new_cnt = len(all_recs)
-			if None is not prev_cp and (CrossRepoReceiptLocator.signature_requires_replay(prev_cp.get('receipts_sig'), rec_sig) or cls.__receipts_require_replay(all_recs, prev_cnt, prev_cp.get('last_committed_ts'), events, step_ts)):
+			# 2027-01-01
+			# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+			# https://github.com/dmitry-ai/harness/issues/1611
+			new_rec = (len(all_recs), cls.__receipts_prefix_sha(all_recs))
+			if None is not prev_cp and (CrossRepoReceiptLocator.signature_requires_replay(prev_cp.get('receipts_sig'), rec_sig) or cls.__receipts_require_replay(all_recs, prev_cp, events, step_ts)):
 				need_replay = True
 			elif all_recs[prev_cnt:]:
 				from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 				def_st = max((int(prev_cp.get('last_committed_step') or 0) if None is not prev_cp else 0, max(step_ts, default=0)))
 				merged = ReceiptEventAdapter.merge_tdd_events(events, all_recs[prev_cnt:], step_timestamps=step_ts, has_run_command=has_cmd or bool(prev_cp and prev_cp.get('has_cmd')), default_step=def_st, self_actor_id=cid or None, subagent_steps=sub_steps, denied_writes=denied)
-		return (merged, new_cnt, need_replay)
+		return (merged, new_rec, need_replay)
 	# @used-by :meth:`TddCheckpointProjection.evaluate_pre_tool_with_stats()`
 	# @used-by tests/101–120/102.py::T102::t4
 	@classmethod
@@ -204,20 +227,32 @@ class TddCheckpointProjection:
 			except OSError:
 				pass
 		return r
+	# 2027-01-01
+	# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+	# https://github.com/dmitry-ai/harness/issues/1611
+	# @used-by :meth:`TddCheckpointProjection.__merge_delta_receipts()`
+	# @used-by :meth:`TddCheckpointProjection.__receipts_require_replay()`
+	@staticmethod
+	def __receipts_prefix_sha(recs: Sequence[Mapping[str, Any]]) -> str:
+		return hashlib.sha256(json.dumps(list(recs), ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')).hexdigest()
 	# @used-by :meth:`TddCheckpointProjection.__merge_delta_receipts()`
 	@staticmethod
-	def __receipts_require_replay(all_recs: Sequence[Mapping[str, Any]], prev_cnt: int, last_ts: str | None, delta_evs: Sequence[Mapping[str, Any]], step_ts: Mapping[int, str]) -> bool:
+	def __receipts_require_replay(all_recs: Sequence[Mapping[str, Any]], prev_cp: Mapping[str, Any], delta_evs: Sequence[Mapping[str, Any]], step_ts: Mapping[int, str]) -> bool:
+		# 2027-01-01
+		# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+		# https://github.com/dmitry-ai/harness/issues/1611
+		prev_cnt, last_ts = (int(prev_cp.get('receipts_count') or 0), prev_cp.get('last_committed_ts'))
 		delta = all_recs[prev_cnt:] if len(all_recs) >= prev_cnt else None
-		if None is delta or (not delta):
-			r = None is delta
-		elif (not step_ts) or None is last_ts or any(('worktree_cleanup' == rec.get('kind') for rec in delta)):
+		prefix_bad = None is delta or (0 < prev_cnt and prev_cp.get('receipts_prefix_sha256') != TddCheckpointProjection.__receipts_prefix_sha(all_recs[:prev_cnt]))
+		if prefix_bad or (not delta):
+			r = prefix_bad
+		elif None is last_ts or ((not step_ts) and bool(delta_evs)):
 			r = True
 		else:
 			from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 			cut = ExecutionReceiptRepository.parse_iso_ts(last_ts)
 			delta_w = {os.path.normcase(str(ev.get('path') or '')).replace('\\', '/') for ev in delta_evs if 'file_write' == ev.get('kind')}
-			wc_miss = any(('write_classification' == rec.get('kind') and os.path.normcase(str(rec.get('path') or '')).replace('\\', '/') not in delta_w for rec in delta))
-			r = None is cut or wc_miss or any((None is not (rts := ExecutionReceiptRepository.parse_iso_ts(rec.get('started_ts') or rec.get('ts'))) and rts < cut for rec in delta))
+			r = None is cut or any((TddCheckpointProjection.__delta_rec_needs_replay(rec, cut, delta_w, step_ts) for rec in delta))
 		return r
 	# @used-by :meth:`TddCheckpointProjection.__run_fast_tail()`
 	# @used-by :meth:`TddCheckpointProjection.__run_segment()`
@@ -297,10 +332,14 @@ class TddCheckpointProjection:
 		return (eff_cur, max((step_of(i) for i in range(start_idx, eff_cur)), default=-1))
 	# @used-by :meth:`TddCheckpointProjection.__commit_and_save()`
 	@classmethod
-	def __save_checkpoint(cls, cp_path: Path | None, eff_t: Path, cwd: Path | None, first_sig: list[Any] | None, anchor_sig: list[Any] | None, start_ts: str | None, safe_cur: int, safe_off: int | None, comm_st: Mapping[str, Any], has_cmd: bool, rec_sig: list[Any], rec_cnt: int, last_ts: str | None, last_step: int, *, verified_hashes: tuple[str, str, int | None] | None=None) -> None:
+	def __save_checkpoint(cls, cp_path: Path | None, eff_t: Path, cwd: Path | None, first_sig: list[Any] | None, anchor_sig: list[Any] | None, start_ts: str | None, safe_cur: int, safe_off: int | None, comm_st: Mapping[str, Any], has_cmd: bool, rec_sig: list[Any], rec_cnt: tuple[int, str | None], last_ts: str | None, last_step: int, *, verified_hashes: tuple[str, str, int | None] | None=None) -> None:
 		if None is not cp_path and (not cp_path.is_symlink()):
 			p_sha, t_sha, mtime_ns = verified_hashes if None is not verified_hashes else cls.__file_hashes(eff_t, safe_off, cwd)
-			doc = {'anchor_sig': anchor_sig, 'failfast_warnings': list(comm_st.get('failfast_warnings') or ()), 'first_sig': first_sig, 'has_cmd': has_cmd, 'last_committed_step': last_step, 'last_committed_ts': last_ts, 'orders': cls.__encode_orders(comm_st.get('orders') or {}), 'prefix_sha256': p_sha, 'receipts_count': rec_cnt, 'receipts_sig': rec_sig, 'safe_byte_offset': safe_off if None is not p_sha else None, 'safe_row_cursor': safe_cur, 'schema_version': cls.__SCHEMA_VERSION, 'scopes': comm_st.get('scopes') or {}, 'start_ts': start_ts, 'tail_sha256': t_sha, 'transcript_mtime_ns': mtime_ns, 'transcript_path': os.path.normcase(str(eff_t)), 'violations': list(comm_st.get('violations') or ())}
+			# 2027-01-01
+			# "Preserve incremental checkpoints on monotonic receipts in TddCheckpointProjection":
+			# https://github.com/dmitry-ai/harness/issues/1611
+			cnt, pref_sha = rec_cnt
+			doc = {'anchor_sig': anchor_sig, 'failfast_warnings': list(comm_st.get('failfast_warnings') or ()), 'first_sig': first_sig, 'has_cmd': has_cmd, 'last_committed_step': last_step, 'last_committed_ts': last_ts, 'orders': cls.__encode_orders(comm_st.get('orders') or {}), 'prefix_sha256': p_sha, 'receipts_count': cnt, 'receipts_prefix_sha256': pref_sha, 'receipts_sig': rec_sig, 'safe_byte_offset': safe_off if None is not p_sha else None, 'safe_row_cursor': safe_cur, 'schema_version': cls.__SCHEMA_VERSION, 'scopes': comm_st.get('scopes') or {}, 'start_ts': start_ts, 'tail_sha256': t_sha, 'transcript_mtime_ns': mtime_ns, 'transcript_path': os.path.normcase(str(eff_t)), 'violations': list(comm_st.get('violations') or ())}
 			try:
 				dfh_replace_bytes(cp_path, (json.dumps(doc, ensure_ascii=False, separators=(',', ':'), sort_keys=True) + '\n').encode('utf-8'))
 			except OSError:
@@ -344,6 +383,9 @@ class TddCheckpointProjection:
 	# @used-by tests/101–120/102.py::T102::_assert_tdd_bg_pins
 	# @used-by tests/101–120/102.py::T102::t12
 	# @used-by tests/101–120/102.py::T102::t13
+	# @used-by tests/101–120/102.py::T102::t22
+	# @used-by tests/101–120/102.py::T102::t23
+	# @used-by tests/101–120/102.py::T102::t24
 	@classmethod
 	def evaluate_pre_tool_with_stats(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turns_dir: Path | None=None, turn_key: str | None=None) -> tuple[dict, dict[str, int]]:
 		with TranscriptSpanReader.session():
