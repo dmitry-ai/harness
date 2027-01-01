@@ -16,11 +16,15 @@ def _commit_pruned_folders(folders: Path, before: bytes, value: dict, check, *, 
 	replace_bytes_fn(folders, payload)
 	if folders.read_bytes() != payload:
 		raise ValueError('Folders did not confirm cleanup; retry')
+# 2027-01-01 "Prune all empty UI folders bottom-up in cleanup_mutation_ops":
+# https://github.com/dmitry-ai/harness/issues/1661
 # @used-by :func:`dfh_prune_folders()`
-def _drop_empty_folders(by_id: dict, assignments: dict, affected: set[str]) -> list[str]:
+def _drop_empty_folders(by_id: dict, assignments: dict) -> list[str]:
 	r: list[str] = []
+	used = set(assignments.values())
 	while True:
-		empty = {ident for ident in affected if ident in by_id and ident not in assignments.values() and (not any((n.get('parentId') == ident for n in by_id.values())))}
+		parents = {n.get('parentId') for n in by_id.values() if None is not n.get('parentId')}
+		empty = [ident for ident in by_id if ident not in used and ident not in parents]
 		if not empty:
 			break
 		for ident in empty:
@@ -62,6 +66,14 @@ def _save_pending_snapshot(directory: Path, root, original: dict, current: list[
 	snapshot = pending.setdefault(dfh_path_key(root), {'projects': [{'id': p['id'], 'payload': base64.b64encode(p['sha'] if None is not p['sha'] else p['restore']).decode('ascii')} for p in current], 'folders': [node for node in original['folders'] if node['id'] in ancestry], 'assignments': {p['id']: original['projectFolderMap'][p['id']] for p in current if p['id'] in original['projectFolderMap']}})
 	replace_bytes_fn(pending_file, json_data(pending))
 	return snapshot
+# 2027-01-01 "Prune all empty UI folders bottom-up in cleanup_mutation_ops":
+# https://github.com/dmitry-ai/harness/issues/1661
+# @used-by :func:`dfh_prune_folders()`
+def _strip_dangling_assignments(assignments: dict, live_project_ids) -> None:
+	if None is not live_project_ids:
+		live = set(live_project_ids)
+		for ident in [pid for pid in assignments if pid not in live]:
+			assignments.pop(ident, None)
 # @used-by :func:`dfh_remove_antigravity()`
 def _unlink_ag_projects(directory: Path, current: list[dict], check) -> list[str]:
 	removed: list[str] = []
@@ -103,19 +115,24 @@ def dfh_finish_pending(directory: Path, root, *, replace_bytes_fn=dfh_replace_by
 			path.unlink()
 		else:
 			replace_bytes_fn(path, json_data(pending))
+# 2027-01-01 "Prune all empty UI folders bottom-up in cleanup_mutation_ops":
+# https://github.com/dmitry-ai/harness/issues/1661
 # @used-by :func:`agent_tools.cleanup.prune_folders()`
 # @used-by :func:`dfh_remove_antigravity()`
-def dfh_prune_folders(value: dict, removed_ids) -> list[str]:
+# @used-by tests/241–260/252.py::T252::t1
+# @used-by tests/241–260/252.py::T252::t2
+def dfh_prune_folders(value: dict, removed_ids, *, live_project_ids=None) -> list[str]:
 	nodes, assignments = (value['folders'], value['projectFolderMap'])
 	if not isinstance(nodes, list) or (not isinstance(assignments, dict)):
 		raise ValueError('Invalid Folders store')
 	by_id = {node['id']: node for node in nodes}
 	if len(by_id) != len(nodes):
 		raise ValueError('Duplicate Folders identities')
-	affected = dfh_collect_folder_ancestors(by_id, assignments, removed_ids, 'Broken Folders ancestry')
+	dfh_collect_folder_ancestors(by_id, assignments, removed_ids, 'Broken Folders ancestry')
 	for ident in removed_ids:
 		assignments.pop(ident, None)
-	r = _drop_empty_folders(by_id, assignments, affected)
+	_strip_dangling_assignments(assignments, live_project_ids)
+	r = _drop_empty_folders(by_id, assignments)
 	value['folders'] = [n for n in nodes if n['id'] in by_id]
 	for key in ('collapsedFolders', 'collapsedFolderIds'):
 		if key in value:
