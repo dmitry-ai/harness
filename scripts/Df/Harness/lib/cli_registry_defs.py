@@ -25,6 +25,10 @@ EMERGENCY_COMMANDS = frozenset({'emergency-disable', 'emergency-enable', 'emerge
 # "Implement FreestyleOverrideStore policy preset and CLI":
 # https://github.com/dmitry-ai/harness/issues/1283
 FREESTYLE_COMMANDS = frozenset({'freestyle-disable', 'freestyle-enable', 'freestyle-status'})
+# 2027-01-01
+# "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
+# https://github.com/dmitry-ai/harness/issues/1623
+GIT_BLAME_COMMANDS = frozenset({'git-blame-scope'})
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 # 2026-12-30
@@ -63,7 +67,10 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2026-12-31
 # "Add lazy atomicity-audit CLI via AtomicityAuditCli": https://github.com/dmitry-ai/harness/issues/1482
 # "Add unicode-literal-fix CLI via LiteralUnicodeFixer": https://github.com/dmitry-ai/harness/issues/1506
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2027-01-01
+# "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
+# https://github.com/dmitry-ai/harness/issues/1623
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('git_blame', GIT_BLAME_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -174,7 +181,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# https://github.com/dmitry-ai/harness/issues/1482
 	# "Add unicode-literal-fix CLI via LiteralUnicodeFixer":
 	# https://github.com/dmitry-ai/harness/issues/1506
-	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'waf') if None is group else (group,)
+	# 2027-01-01
+	# "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
+	# https://github.com/dmitry-ai/harness/issues/1623
+	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'git_blame', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -206,7 +216,10 @@ def _register_cli_group(g: str) -> None:
 	# https://github.com/dmitry-ai/harness/issues/1482
 	# "Add unicode-literal-fix CLI via LiteralUnicodeFixer":
 	# https://github.com/dmitry-ai/harness/issues/1506
-	elif g in ('atomicity', 'browser_interact', 'literal_unicode', 'member_order', 'waf'):
+	# 2027-01-01
+	# "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
+	# https://github.com/dmitry-ai/harness/issues/1623
+	elif g in ('atomicity', 'browser_interact', 'git_blame', 'literal_unicode', 'member_order', 'waf'):
 		# 2026-12-30
 		# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 		# https://github.com/dmitry-ai/harness/issues/1325
@@ -239,6 +252,12 @@ def _register_tool_group(g: str) -> None:
 	elif 'browser_interact' == g:
 		from Df.Harness.Text.Browser.BrowserInteractor import BrowserInteractor
 		BrowserInteractor.register_commands(dfh_register_command)
+	# 2027-01-01
+	# "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
+	# https://github.com/dmitry-ai/harness/issues/1623
+	elif 'git_blame' == g:
+		from Df.Core.Git.GitLineAttribution import GitLineAttribution
+		GitLineAttribution.register_commands(dfh_register_command)
 	# 2026-12-31
 	# "Add unicode-literal-fix CLI via LiteralUnicodeFixer":
 	# https://github.com/dmitry-ai/harness/issues/1506
@@ -386,6 +405,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/21–40/40.py::T40::t5
 # @used-by tests/241–260/243.py
 # @used-by tests/241–260/243.py::T243::t5
+# @used-by tests/241–260/249.py::T249::t4
 # @used-by tests/41–60/46.py::T46::t5
 # @used-by tests/41–60/46.py::T46::t9
 # @used-by tests/41–60/55.py::T55::t5

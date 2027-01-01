@@ -73,6 +73,7 @@ class SystemGitResolver:
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
 	# @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.list_tag_tree()`
 	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__exec_batch_bytes()`
+	# @used-by :meth:`Df.Core.Git.GitLineAttribution.GitLineAttribution.__git()`
 	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__exec_git()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewContextEnricher.ReviewContextEnricher.__git_lines()`
 	# @used-by :meth:`Df.Harness.Cli.AtomicityAuditCli.AtomicityAuditCli.__ls_tracked()`
