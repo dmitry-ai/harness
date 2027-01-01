@@ -368,6 +368,7 @@ class AspectCatalog:
 	# @used-by tests/221–240/223.py::T223::t1
 	# @used-by tests/221–240/230.py
 	# @used-by tests/221–240/231.py
+	# @used-by tests/221–240/236.py::T236::_run_begin_case
 	# @used-by tests/41–60/42.py
 	# @used-by tests/41–60/42.py::T42::t10
 	# @used-by tests/41–60/42.py::T42::t12

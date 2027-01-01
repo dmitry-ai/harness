@@ -271,6 +271,7 @@ def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__defer_unprepared_segment()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__capture_locked()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__reconcile_foreign_best_effort()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.run()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
@@ -452,6 +453,7 @@ def dfh_prepare_native_scope():
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__reconcile_foreign_best_effort()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__apply_writes()`
@@ -606,6 +608,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__read_turn_state_readonly()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__reconcile_foreign_best_effort()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`

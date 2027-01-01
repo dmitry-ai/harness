@@ -246,6 +246,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__resolve_cid_and_adapter()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__abandoned_open_reason()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__collect_unreserved_abandon_skips()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__is_dead_fast()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.is_conversation_running_live()`

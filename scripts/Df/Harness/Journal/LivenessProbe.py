@@ -44,14 +44,11 @@ class LivenessProbe:
 	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
 	# @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 	def __init__(self, r_key: str, entry: dict[str, Any], max_existing: int, committed_rids: set[str], by_key: dict[str, dict[str, Any]], max_start_by_cid: dict[str, int], *, require_empty: bool, turn_reason_fn: Any) -> None:
-		self.__r_key = r_key
-		self.__entry = entry
-		self.__max_existing = max_existing
-		self.__committed_rids = committed_rids
-		self.__by_key = by_key
-		self.__max_start_by_cid = max_start_by_cid
-		self.__require_empty = require_empty
-		self.__turn_reason_fn = turn_reason_fn
+		# 2027-01-01
+		# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+		# https://github.com/dmitry-ai/harness/issues/1615
+		self.__r_key, self.__entry, self.__max_existing, self.__committed_rids = (r_key, entry, max_existing, committed_rids)
+		self.__by_key, self.__max_start_by_cid, self.__require_empty, self.__turn_reason_fn = (by_key, max_start_by_cid, require_empty, turn_reason_fn)
 	# @used-by :meth:`LivenessProbe.run()`
 	def __classify_le_step_entry(self, cid: str, e_steps: list[int], st: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
 		err, live = (f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}', None)
@@ -162,6 +159,20 @@ class LivenessProbe:
 			if isinstance(req, Mapping) and int is type(req.get('native_step')):
 				starts.append(req['native_step'])
 		return max(starts)
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :meth:`LivenessProbe.prune_dead_open_reservations_fast()`
+	@classmethod
+	def __is_dead_fast(cls, st: Mapping[str, Any] | None, cid: str) -> bool:
+		kind = dfh_platform_adapter_name(st.get('platform')) if isinstance(st, Mapping) and 'open' == st.get('status') and cid else ''
+		if 'antigravity' == kind:
+			db_p = cls.resolve_ag_summary_db(st, cid)
+			ok, row = cls.__query_summary_row(db_p, cid) if None is not db_p and db_p.is_file() else (False, None)
+			r = bool(ok and (None is row or bool(row[2])))
+		else:
+			r = 'opencode' == kind and cls.STATE_MISSING_OR_KILLED == cls.classify_opencode_liveness(st, cid)
+		return r
 	# @used-by :meth:`LivenessProbe.__mark_turns_abandoned()`
 	@classmethod
 	def __mark_one_turn_abandoned(cls, turns_dir: Path, tk: str, spec: str | tuple[str, Mapping[str, Any] | None], read_fn: Any) -> None:
@@ -189,26 +200,29 @@ class LivenessProbe:
 				cls.__mark_one_turn_abandoned(turns_dir, tk, reason, read_fn)
 			except OSError:
 				pass
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :meth:`LivenessProbe.__query_summary_row()`
+	# @used-by :meth:`LivenessProbe.__query_tail_step()`
+	@staticmethod
+	def __query_ro_one(db_path: Path, sql: str, params: tuple[Any, ...]=()) -> tuple[bool, tuple[Any, ...] | None]:
+		try:
+			with closing(sqlite3.connect(db_path.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
+				row = conn.execute(sql, params).fetchone()
+			r: tuple[bool, tuple[Any, ...] | None] = (True, row)
+		except (OSError, sqlite3.Error):
+			r = (False, None)
+		return r
+	# @used-by :meth:`LivenessProbe.__is_dead_fast()`
 	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
 	@staticmethod
 	def __query_summary_row(db_path: Path, cid: str) -> tuple[bool, tuple[Any, ...] | None]:
-		try:
-			with closing(sqlite3.connect(db_path.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
-				row = conn.execute('SELECT status, not_fully_idle, killed FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
-			r: tuple[bool, tuple[Any, ...] | None] = (True, row)
-		except (OSError, sqlite3.Error):
-			r = (False, None)
-		return r
+		return LivenessProbe.__query_ro_one(db_path, 'SELECT status, not_fully_idle, killed FROM conversation_summaries WHERE conversation_id=?', (cid,))
 	# @used-by :meth:`LivenessProbe.__classify_idle_completion()`
 	@staticmethod
 	def __query_tail_step(conv_db: Path) -> tuple[bool, tuple[Any, ...] | None]:
-		try:
-			with closing(sqlite3.connect(conv_db.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
-				row = conn.execute('SELECT idx, step_type, status FROM steps ORDER BY idx DESC LIMIT 1').fetchone()
-			r: tuple[bool, tuple[Any, ...] | None] = (True, row)
-		except (OSError, sqlite3.Error):
-			r = (False, None)
-		return r
+		return LivenessProbe.__query_ro_one(conv_db, 'SELECT idx, step_type, status FROM steps ORDER BY idx DESC LIMIT 1')
 	# @used-by :meth:`LivenessProbe.__verify_tail_transcript()`
 	@staticmethod
 	def __read_last_jsonl_obj(tx_path: Path) -> tuple[bool, dict[str, Any] | None]:
@@ -232,18 +246,15 @@ class LivenessProbe:
 	# @used-by :meth:`LivenessProbe.__collect_stale_open_candidates()`
 	# @used-by :meth:`LivenessProbe.__collect_unreserved_abandon_skips()`
 	# @used-by :meth:`LivenessProbe.__mark_one_turn_abandoned()`
+	# @used-by :meth:`LivenessProbe.prune_dead_open_reservations_fast()`
 	@staticmethod
 	def __safe_load_turn(turns_dir: Path, turn_key: str, read_fn: Any) -> dict[str, Any] | None:
 		fp = turns_dir / f'{turn_key}.json'
-		r: dict[str, Any] | None = None
-		if fp.is_file():
-			try:
-				data = read_fn(fp)
-				if isinstance(data, dict):
-					r = data
-			except (OSError, ValueError):
-				r = None
-		return r
+		try:
+			data = read_fn(fp) if fp.is_file() else None
+		except (OSError, ValueError):
+			data = None
+		return data if isinstance(data, dict) else None
 	# @used-by :meth:`LivenessProbe.__collect_stale_open_candidates()`
 	@classmethod
 	def __stale_open_kind(cls, entry: Mapping[str, Any], st: dict[str, Any] | None, committed_rids: set[str], skip_reason: str | None) -> tuple[str | None, str | None]:
@@ -297,6 +308,7 @@ class LivenessProbe:
 		return r
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 	# @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+	# @used-by :meth:`LivenessProbe.__is_dead_fast()`
 	# @used-by :meth:`LivenessProbe.classify_platform_liveness()`
 	@classmethod
 	def classify_opencode_liveness(cls, st: Mapping[str, Any], cid: str) -> str:
@@ -326,7 +338,18 @@ class LivenessProbe:
 		rec = st.get('native_reconciliation') if isinstance(st, Mapping) else None
 		ok = isinstance(st, Mapping) and bool(cid) and 'open' == st.get('status') and (not (isinstance(rec, Mapping) and False is rec.get('valid'))) and dfh_platform_adapter_name(st.get('platform')) in cls.__LIVENESS_PLATFORMS
 		return ok and cls.STATE_RUNNING_LIVE == cls.classify_platform_liveness(st, cid)
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_current_before_begin()`
+	# @used-by tests/221–240/236.py::T236::t16
+	@classmethod
+	def prune_dead_open_reservations_fast(cls, root: Path, jdir: Path, ctx: Mapping[str, Any]) -> list[str]:
+		folder_fn, read_fn, excl = (ctx['folder_fn'], ctx['read_fn'], {str(c or '').strip().lower() for c in (ctx.get('exclude_cids') or ()) if str(c or '').strip()})
+		dead = {tk: cls.STATE_MISSING_OR_KILLED for tk, e in sorted(dfh_iter_turn_reservations(jdir).items()) if (cid := str(e.get('conversation_id') or '').strip()) and cid.lower() not in excl and cls.__is_dead_fast(cls.__safe_load_turn(Path(folder_fn(root)), tk, read_fn), cid)}
+		return cls.prune_stale_open_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn, candidate_skips=dead, exclude_cids=excl) if dead else []
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_stale_open_reservations()`
+	# @used-by :meth:`LivenessProbe.prune_dead_open_reservations_fast()`
 	# @used-by tests/221–240/236.py::T236::t1
 	# @used-by tests/221–240/236.py::T236::t12
 	# @used-by tests/221–240/236.py::T236::t14
@@ -357,14 +380,13 @@ class LivenessProbe:
 			cls.__mark_turns_abandoned(turns_dir, abandon_reasons, read_fn)
 		return r
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_resolve_ag_summary_db()`
+	# @used-by :meth:`LivenessProbe.__is_dead_fast()`
 	# @used-by :meth:`LivenessProbe.classify_antigravity_liveness()`
 	@staticmethod
 	def resolve_ag_summary_db(st: Mapping[str, Any], cid: str) -> Path | None:
 		backend_raw = str(st.get('native_backend') or '').strip()
-		r: Path | None = None
-		if backend_raw:
-			cand = Path(backend_raw) / 'conversation_summaries.db'
-			r = cand if cand.is_file() else None
+		cand = Path(backend_raw) / 'conversation_summaries.db' if backend_raw else None
+		r: Path | None = cand if None is not cand and cand.is_file() else None
 		if None is r:
 			try:
 				cand2 = Path(dfh_resolve_antigravity_paths(backend=backend_raw or None, conversation_id=cid)['conversations_db'])

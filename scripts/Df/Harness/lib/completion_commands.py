@@ -24,7 +24,10 @@ from Df.Harness.lib.completion_recovery import dfh_handoff_launcher_turn, dfh_is
 from Df.Harness.lib.completion_state import dfh_load_turn_state
 from Df.Harness.lib.journal_integrity_ops import dfh_sync_begin_turn_state
 from Df.Harness.lib.journal_reservations import dfh_reserve_turn_steps
-from Df.Harness.lib.journal_sync_ops import dfh_reconcile_before_begin
+# 2027-01-01
+# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+# https://github.com/dmitry-ai/harness/issues/1615
+from Df.Harness.lib.journal_sync_ops import dfh_reconcile_current_before_begin, dfh_reconcile_foreign_open_reservations
 from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
@@ -63,6 +66,17 @@ def _attach_begin_extras(result: dict[str, Any], root: Path, native: dict[str, A
 			result[field] = item
 	_apply_reconcile_and_title(result, root, native, value, native_rec, ops)
 	return result
+# 2027-01-01
+# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+# https://github.com/dmitry-ai/harness/issues/1615
+# @used-by :func:`_begin_live()`
+def _attach_begin_foreign(result: dict[str, Any], root: Path, native: dict[str, Any], ctx: tuple[bool, dict[str, Any], dict[str, Any]]) -> dict[str, Any]:
+	is_fb, ops, rec = ctx
+	if (not is_fb) and (not ops.get('defer_foreign_reconcile')):
+		foreign_rec = dfh_reconcile_foreign_open_reservations(root, native['conversation_id'], journal_directory=rec['journal_directory'], folder_fn=rec['folder_fn'], dir_fn=rec['dir_fn'], read_fn=rec['read_fn'], sync_fn=rec['sync_fn'])
+		if foreign_rec:
+			result['foreign_reconciliation'] = foreign_rec
+	return result
 # @used-by :func:`dfh_begin()`
 def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journal_directory: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	launcher_handoff = _try_launcher_handoff(root, native, ops)
@@ -73,7 +87,12 @@ def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journa
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 	# https://github.com/dmitry-ai/harness/issues/1109
-	native_rec, foreign_rec = (None, []) if CorruptTranscriptFallbackState.is_fallback_turn(native, turn) else dfh_reconcile_before_begin(root, native, turn, key, journal_directory, folder_fn=folder_fn, dir_fn=dir_fn, read_fn=read_fn, sync_fn=sync_fn, key_fn=key_fn)
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	is_fb = CorruptTranscriptFallbackState.is_fallback_turn(native, turn)
+	rec_ctx = {'dir_fn': dir_fn, 'folder_fn': folder_fn, 'journal_directory': journal_directory, 'key': key, 'key_fn': key_fn, 'read_fn': read_fn, 'sync_fn': sync_fn}
+	native_rec = None if is_fb else dfh_reconcile_current_before_begin(root, native, turn, rec_ctx)
 	with (ops.get('locked') or dfh_locked)(dfh_turn_lock(root, key, ops=ops)):
 		path, value = (ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=ops, **kw)))(root, native, turn, journal_directory=journal_directory, strict_journal=True)
 		policy_digest: dict[str, Any] | None = None
@@ -85,8 +104,8 @@ def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journa
 			_capture_begin_quota(native, value, ops)
 			# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 			policy_digest = _persist_begin_state(root, path, native, turn, value, launcher_handoff, folder_fn, ops)
-	result = _build_begin_result(root, path, value, turn, dry_run=False, ops=ops)
-	return _attach_begin_extras(result, root, native, value, launcher_handoff, foreign_rec, native_rec, ops, policy_digest=policy_digest)
+	result = _attach_begin_extras(_build_begin_result(root, path, value, turn, dry_run=False, ops=ops), root, native, value, launcher_handoff, [], native_rec, ops, policy_digest=policy_digest)
+	return _attach_begin_foreign(result, root, native, (is_fb, ops, rec_ctx))
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_resolve_cli_turn_context()`
 def _bind_cli_turn_receipt(repo: TurnReceiptRepository, command: str, cand: tuple[str | None, str, str], is_explicit: bool) -> tuple[str | None, str | None]:
@@ -257,12 +276,16 @@ def _validate_prepare_response(response: Any) -> None:
 # @used-by :func:`dfh_prepare_once()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
+# @used-by tests/221–240/236.py::T236::_run_begin_case
 # @used-by tests/81–100/97.py::T97::t3
 def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, journal_directory: Any=None, dry_run: bool=False, blocked_report: bool=False, ops: dict[str, Any] | None=None, **_legacy: Any) -> dict[str, Any]:
 	# 2026-12-31
 	# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
 	# https://github.com/dmitry-ai/harness/issues/1541
-	eff_ops = {**(ops or {}), **({'policy_timeout_s': _legacy['policy_timeout_s']} if None is not _legacy.get('policy_timeout_s') else {})}
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	eff_ops = {**(ops or {}), **({'policy_timeout_s': _legacy['policy_timeout_s']} if None is not _legacy.get('policy_timeout_s') else {}), **({'defer_foreign_reconcile': True} if _legacy.get('defer_foreign_reconcile') else {})}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
@@ -383,6 +406,7 @@ def dfh_reconcile_unprepared_delivery(root: Any, conversation: Any=None, *, plat
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.sync()`
 # @used-by :func:`dfh_reconcile_unprepared_delivery()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__reconcile_foreign_best_effort()`
 def dfh_sync(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, all_open: bool=False, _preloaded_native: dict | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	if all_open:

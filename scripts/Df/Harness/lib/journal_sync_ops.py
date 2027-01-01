@@ -71,22 +71,11 @@ def _is_native_idle_for_sync(st: dict[str, Any], cid: str) -> bool:
 	return LivenessProbe.classify_platform_liveness(st, cid) in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_IDLE_NO_COMPLETED) if kind in ('antigravity', 'opencode') else ('codex' == kind)
 # @used-by :func:`_collect_all_open_candidates()`
 def _iter_idle_prepared_candidates(root: Path, *, folder_fn: Any, read_fn: Any) -> dict[str, dict[str, Any]]:
-	out: dict[str, dict[str, Any]] = {}
-	turns_dir = folder_fn(root)
-	if turns_dir.is_dir():
-		for path in sorted(turns_dir.glob('*.json')):
-			if '-' not in path.stem:
-				try:
-					raw = path.read_bytes()
-				except OSError:
-					continue
-				if b'"prepared"' in raw and b'"delivery": null' in raw:
-					st = _load_turn_state_safe(path, read_fn)
-					if dfh_is_pending_prepared(st):
-						out[path.stem] = {'conversation_id': str(st['conversation_id'])}
-	return out
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	return {k: {'conversation_id': str(v['conversation_id'])} for k, v in dfh_scan_prepared_dir(folder_fn(root), read_fn=read_fn).items()}
 # @used-by :func:`_collect_all_open_candidates()`
-# @used-by :func:`_iter_idle_prepared_candidates()`
 # @used-by :func:`_try_sync_foreign_entry()`
 # @used-by :func:`dfh_scan_prepared_dir()`
 def _load_turn_state_safe(path: Path, read_fn: Any) -> dict[str, Any] | None:
@@ -128,6 +117,7 @@ def _parse_iso_epoch(raw: Any) -> float:
 			r = 0.0
 	return r
 # @used-by :func:`dfh_reconcile_before_begin()`
+# @used-by :func:`dfh_reconcile_current_before_begin()`
 def _reconcile_current_earlier(root: Path, native: dict[str, Any], turn: dict[str, Any], key: str, journal_directory: Any, *, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, key_fn: Any) -> dict[str, Any] | None:
 	earlier = any((t.get('owned') and t.get('completed') and (not t.get('aborted')) and (t.get('start_step', 0) <= turn['start_step']) and key_fn(native, t) != key for t in native.get('turns', [])))
 	r: dict[str, Any] | None = None
@@ -214,7 +204,6 @@ def dfh_candidate_recency(turns_dir: Path, turn_key: str, entry: dict[str, Any])
 		except OSError:
 			r = 0.0
 	return r
-# @used-by :func:`_iter_idle_prepared_candidates()`
 # @used-by :func:`dfh_prune_resolved_from_index()`
 # @used-by :func:`dfh_scan_prepared_dir()`
 # @used-by :func:`dfh_update_index_for_turn()`
@@ -273,13 +262,25 @@ def dfh_rebuild_pending_index(root: Path, *, folder_fn: Any, read_fn: Any) -> di
 	entries = dfh_scan_prepared_dir(turns_dir, read_fn=read_fn)
 	dfh_write_index_doc(turns_dir, entries, bootstrapped=True, create_if_empty=had_doc)
 	return entries
-# @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 def dfh_reconcile_before_begin(root: Path, native: dict[str, Any], turn: dict[str, Any], key: str, journal_directory: Any, *, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, key_fn: Any) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
 	cur_rec = _reconcile_current_earlier(root, native, turn, key, journal_directory, folder_fn=folder_fn, dir_fn=dir_fn, read_fn=read_fn, sync_fn=sync_fn, key_fn=key_fn)
 	foreign = dfh_reconcile_foreign_open_reservations(root, native['conversation_id'], journal_directory=journal_directory, folder_fn=folder_fn, dir_fn=dir_fn, read_fn=read_fn, sync_fn=sync_fn)
 	return (cur_rec, foreign)
+# 2027-01-01
+# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+# https://github.com/dmitry-ai/harness/issues/1615
+# @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
+def dfh_reconcile_current_before_begin(root: Path, native: dict[str, Any], turn: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any] | None:
+	cur_rec = _reconcile_current_earlier(root, native, turn, ctx['key'], ctx['journal_directory'], folder_fn=ctx['folder_fn'], dir_fn=ctx['dir_fn'], read_fn=ctx['read_fn'], sync_fn=ctx['sync_fn'], key_fn=ctx['key_fn'])
+	jdir = ctx['dir_fn'](root, ctx['journal_directory'])
+	dfh_prune_terminal_conflict_reservations(root, jdir, folder_fn=ctx['folder_fn'], read_fn=ctx['read_fn'])
+	cur_low = str(native.get('conversation_id') or '').strip().lower()
+	LivenessProbe.prune_dead_open_reservations_fast(root, jdir, {'exclude_cids': {cur_low} if cur_low else None, 'folder_fn': ctx['folder_fn'], 'read_fn': ctx['read_fn']})
+	return cur_rec
+# @used-by :func:`Df.Harness.lib.completion_commands._attach_begin_foreign()`
 # @used-by :func:`dfh_reconcile_before_begin()`
+# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__reconcile_foreign_best_effort()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 # @used-by tests/221–240/236.py::T236::t10
 def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None, *, journal_directory: Any=None, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int=DEFAULT_FOREIGN_MAX_ENTRIES, time_budget_s: float=DEFAULT_FOREIGN_TIME_BUDGET_S) -> list[dict[str, Any]]:
@@ -341,6 +342,7 @@ def dfh_run_all_open_sweep(root_p: Path, jdir: Path, journal_directory: Any, *, 
 		elif None is not miss:
 			skipped.append(miss)
 	return (synced, skipped)
+# @used-by :func:`_iter_idle_prepared_candidates()`
 # @used-by :func:`dfh_rebuild_pending_index()`
 # @used-by :meth:`Df.Harness.Journal.PendingIndex.PendingIndex.run()`
 def dfh_scan_prepared_dir(turns_dir: Path, *, read_fn: Any) -> dict[str, dict[str, Any]]:

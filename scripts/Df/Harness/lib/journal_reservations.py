@@ -141,12 +141,14 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_dead_open_reservations_fast()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
 # @used-by tests/141–160/155.py::T155::t1
 # @used-by tests/141–160/155.py::T155::t8
 # @used-by tests/221–240/236.py::T236::t1
+# @used-by tests/221–240/236.py::T236::t16
 # @used-by tests/221–240/236.py::T236::t2
 # @used-by tests/41–60/54.py::T54::t1
 # @used-by tests/41–60/54.py::T54::t2

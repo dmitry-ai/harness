@@ -294,6 +294,7 @@ def dfh_prune_overlapping_reservations(reservations: dict[str, dict], turn_key: 
 def dfh_prune_stale_open_reservations(root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any, candidate_skips: Any=None, exclude_cids: Any=None) -> list[str]:
 	return LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn, candidate_skips=candidate_skips, exclude_cids=exclude_cids)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
+# @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_current_before_begin()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 def dfh_prune_terminal_conflict_reservations(root: Path, jdir: Path, *, folder_fn: Any, read_fn: Any) -> list[str]:

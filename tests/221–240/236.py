@@ -2,10 +2,12 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Journal.IdleProbeCache import IdleProbeCache
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreservationPolicy
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
+from Df.Harness.lib.completion_commands import dfh_begin
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
 from Df.Harness.lib.journal_integrity_ops import dfh_acknowledged_sequence_gaps, dfh_check_project_journal_problems, dfh_sync_begin_turn_state, dfh_validate_finalize_journal
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations, dfh_reserve_turn_steps, dfh_reserve_turn_steps_with_prior
@@ -15,12 +17,17 @@ import atexit
 import importlib
 import json
 import os
+import sqlite3
 import tempfile
 import time
 import unittest
-for _mod in ('Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Git.GlobalIgnoreSyncer', 'Df.Harness.Journal.IntegrityAuditor', 'Df.Harness.Journal.JournalBaselineSpecification', 'Df.Harness.Journal.PendingIndex', 'Df.Harness.lib.journal_records', 'Df.Harness.lib.path_resolve'):
+# 2027-01-01
+# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+# https://github.com/dmitry-ai/harness/issues/1615
+for _mod in ('Df.Harness.Completion.TurnTelemetryRepository', 'Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Git.GlobalIgnoreSyncer', 'Df.Harness.Journal.IntegrityAuditor', 'Df.Harness.Journal.JournalBaselineSpecification', 'Df.Harness.Journal.PendingIndex', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.Policy.PolicyCompilerService', 'Df.Harness.Policy.PresetPolicyReconciler', 'Df.Harness.lib.completion_commands', 'Df.Harness.lib.journal_records', 'Df.Harness.lib.path_resolve', 'agent_tools.issue_lifecycle'):
 	importlib.import_module(_mod)
-importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
+_REG = importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
+importlib.import_module('Df.Harness.Aspect.AspectCatalog').AspectCatalog.build_registry()
 _TD = tempfile.TemporaryDirectory()
 atexit.register(_TD.cleanup)
 _TD_ROOT = Path(_TD.name).resolve()
@@ -283,6 +290,46 @@ class T236(unittest.TestCase):
 			self.assertEqual(['k_int'], LivenessProbe.prune_stale_open_reservations(root, jdir, folder_fn=lambda _r: tdir, read_fn=T236._read_json, candidate_skips={'k_int': LivenessProbe.STATE_MISSING_OR_KILLED}))
 		self.assertEqual({2}, dfh_acknowledged_sequence_gaps(jdir))
 		self.assertEqual([], dfh_check_project_journal_problems(pp))
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t15(self) -> None:
+		events, res = T236._run_begin_case('t15', False)
+		self.assertEqual(['title:651', 'sync:22222222-2222-4222-8222-222222222222:True:True'], events)
+		self.assertEqual(1, len(res.get('foreign_reconciliation') or ()))
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t16(self) -> None:
+		root, tdir, jdir = T236._seed_ws('t16')
+		be = root / 'be16'
+		be.mkdir(parents=True, exist_ok=True)
+		c_kl, c_ms, c_id, c_cu = ('11111111-aaaa-4111-8111-111111111111', '22222222-bbbb-4222-8222-222222222222', '33333333-cccc-4333-8333-333333333333', '44444444-dddd-4444-8444-444444444444')
+		with sqlite3.connect(be / 'conversation_summaries.db') as conn:
+			conn.execute('PRAGMA synchronous = OFF')
+			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER)')
+			conn.executemany('INSERT INTO conversation_summaries VALUES (?,?,?,?)', [(c_kl, 'CASCADE_RUN_STATUS_IDLE', 0, 1), (c_id, 'CASCADE_RUN_STATUS_IDLE', 0, 0), (c_cu, 'CASCADE_RUN_STATUS_IDLE', 0, 1)])
+		for tk, cid, st in (('k_kl', c_kl, 650), ('k_ms', c_ms, 651), ('k_id', c_id, 652), ('k_cu', c_cu, 653)):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'journal': str(jdir), 'key': tk, 'native_backend': str(be), 'platform': 'antigravity', 'requests': [{'id': f'{cid}-0'}], 'reserved_journal_steps': [st], 'status': 'open', 'updated_at': '2027-01-01T00:00:00+00:00'}), encoding='utf-8')
+		T236._write_res(jdir, {'k_cu': (c_cu, 653), 'k_id': (c_id, 652), 'k_kl': (c_kl, 650), 'k_ms': (c_ms, 651)})
+		pruned = LivenessProbe.prune_dead_open_reservations_fast(root, jdir, {'exclude_cids': {c_cu}, 'folder_fn': lambda _r: tdir, 'read_fn': T236._read_json})
+		self.assertEqual(['k_kl', 'k_ms'], pruned)
+		self.assertEqual(['k_cu', 'k_id'], sorted(dfh_iter_turn_reservations(jdir)))
+		self.assertEqual('abandoned', T236._read_json(tdir / 'k_kl.json')['status'])
+		self.assertEqual('open', T236._read_json(tdir / 'k_id.json')['status'])
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t17(self) -> None:
+		events, res = T236._run_begin_case('t17', True)
+		self.assertEqual(['title:651'], events)
+		self.assertNotIn('foreign_reconciliation', res)
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
@@ -291,6 +338,7 @@ class T236(unittest.TestCase):
 	# @used-by :meth:`T236.t11()`
 	# @used-by :meth:`T236.t12()`
 	# @used-by :meth:`T236.t14()`
+	# @used-by :meth:`T236.t16()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t5()`
 	# @used-by :meth:`T236.t6()`
@@ -299,15 +347,39 @@ class T236(unittest.TestCase):
 	@staticmethod
 	def _read_json(path: Path) -> dict:
 		return json.loads(path.read_text(encoding='utf-8'))
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :meth:`T236.t15()`
+	# @used-by :meth:`T236.t17()`
+	@staticmethod
+	def _run_begin_case(tag: str, defer: bool) -> tuple[list[str], dict]:
+		root, tdir, jdir = T236._seed_ws(tag)
+		cid_c, cid_f = ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222')
+		T236._write_turn(tdir, 'k_f15', {'cid': cid_f, 'jdir': jdir, 'steps': [650], 'updated_at': '2027-01-01T00:00:00+00:00'})
+		T236._write_res(jdir, {'k_f15': (cid_f, 650)})
+		events: list[str] = []
+		nat = {'active_turn_id': f'ag-{cid_c}-0', 'conversation_id': cid_c, 'native_backend': str(root / 'be'), 'platform': 'antigravity', 'primary': True, 'source_file': str(root / 'tx.jsonl'), 'turns': [{'aborted': False, 'completed': False, 'owned': True, 'requests': [{'id': f'{cid_c}-0', 'native_step': 0, 'text': '/df--freestyle'}], 'start_step': 0, 'turn_id': f'ag-{cid_c}-0'}]}
+		# @used-by :meth:`T236._run_begin_case()`
+		def _sync(_r, c=None, **_kw):
+			events.append(f'sync:{c}:{any(("k_f15" != p.stem and "-" not in p.stem for p in tdir.glob("*.json")))}:{(tdir / f"{cid_c}-freestyle.json").is_file()}')
+			return {'turns': [{'turn_key': 'k_f15'}], 'valid': True}
+		ok_chk = lambda *_a, **_kw: {'verified': True, 'violations': []}
+		ops = {'code_lifecycle_status': ok_chk, 'directory': lambda _r, _j=None: jdir, 'folder': lambda _r: tdir, 'issue_first_status': ok_chk, 'native': lambda _r, _c, **_kw: nat, 'policy': lambda: {}, 'policy_registry': AspectCatalog.build_registry(), 'sync': _sync, 'tdd_status': ok_chk, 'title_sync_fn': lambda _c, t, **_kw: events.append(f'title:{t}') or {'synced': True, 'title': t}}
+		with patch.object(LivenessProbe, 'resolve_ag_summary_db', return_value=None), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_HAS_COMPLETED), patch('Df.Harness.lib.completion_state.dfh_instruction_snapshot', return_value={}), patch('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', return_value=([], [])), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.capture_begin_quota'), patch('Df.Harness.lib.completion_commands.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.lib.path_resolve.dfh_load_registry', return_value=_REG):
+			res = dfh_begin(root, cid_c, platform='antigravity', journal_directory=jdir, defer_foreign_reconcile=defer, ops=ops)
+		return (events, res)
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
+	# @used-by :meth:`T236._run_begin_case()`
 	# @used-by :meth:`T236.t1()`
 	# @used-by :meth:`T236.t10()`
 	# @used-by :meth:`T236.t11()`
 	# @used-by :meth:`T236.t12()`
 	# @used-by :meth:`T236.t13()`
 	# @used-by :meth:`T236.t14()`
+	# @used-by :meth:`T236.t16()`
 	# @used-by :meth:`T236.t2()`
 	# @used-by :meth:`T236.t3()`
 	# @used-by :meth:`T236.t4()`
@@ -341,12 +413,14 @@ class T236(unittest.TestCase):
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
+	# @used-by :meth:`T236._run_begin_case()`
 	# @used-by :meth:`T236.t1()`
 	# @used-by :meth:`T236.t10()`
 	# @used-by :meth:`T236.t11()`
 	# @used-by :meth:`T236.t12()`
 	# @used-by :meth:`T236.t13()`
 	# @used-by :meth:`T236.t14()`
+	# @used-by :meth:`T236.t16()`
 	# @used-by :meth:`T236.t4()`
 	# @used-by :meth:`T236.t6()`
 	# @used-by :meth:`T236.t7()`
@@ -360,6 +434,7 @@ class T236(unittest.TestCase):
 	# 2026-12-31
 	# "Preserve turn step bindings and idle grace in LivenessProbe reservation pruning":
 	# https://github.com/dmitry-ai/harness/issues/1586
+	# @used-by :meth:`T236._run_begin_case()`
 	# @used-by :meth:`T236.t1()`
 	# @used-by :meth:`T236.t10()`
 	# @used-by :meth:`T236.t12()`

@@ -11,7 +11,7 @@ from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 # https://github.com/dmitry-ai/harness/issues/1560
 from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
-from Df.Harness.lib import completion_commands as _warm_cc, hook_addon_ops as _warm_ha, hook_opencode_ops as _warm_ho
+from Df.Harness.lib import completion_commands as _warm_cc, completion_core as _warm_co, hook_addon_ops as _warm_ha, hook_opencode_ops as _warm_ho, journal_sync_ops as _warm_js
 from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
 from Df.Harness.lib.hook_pre_invocation_ops import dfh_format_turn_begin_message
 import atexit
@@ -30,7 +30,7 @@ class T210(unittest.TestCase):
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t210_')).resolve()
 	# 2026-12-31 "Add per-item dedupe_key support in AdvisoryBus":
 	# https://github.com/dmitry-ai/harness/issues/1560
-	_WARM = (ActiveWorktreeLocator, PolicyCompilerService, WorkspaceContextFacade, _warm_cc, _warm_ha, _warm_ho, dfh_evaluate_hot_hook_transitive_budgets(Path(__file__).resolve().parents[2], ['scripts/check_pre_invocation.py']))
+	_WARM = (ActiveWorktreeLocator, PolicyCompilerService, WorkspaceContextFacade, _warm_cc, _warm_co, _warm_ha, _warm_ho, _warm_js, dfh_evaluate_hot_hook_transitive_budgets(Path(__file__).resolve().parents[2], ['scripts/check_pre_invocation.py']))
 	_WT = Path(__file__).resolve().parents[2]
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-31
@@ -292,6 +292,31 @@ class T210(unittest.TestCase):
 		with patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=bind):
 			self.assertEqual({'decision': 'allow'}, AdvisoryBus.publish_item_for_payload({'cwd': str(self._TMP)}, {'dedupe_key': 'b.py:111', 'hint': 'b v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'}))
 			self.assertIn('c v1', AdvisoryBus.publish_item_for_payload({'cwd': str(self._TMP)}, {'dedupe_key': 'c.py:111', 'hint': 'c v1', 'rule_id': 'CODE-SIZE-RATCHET-GATE'}).get('reason') or '')
+	# 2027-01-01
+	# "Isolate current-turn PreInvocation initialization before foreign reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1615
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t15(self) -> None:
+		root, events, seen_kw = (self._TMP / 't15_proj', [], [])
+		tdir = root / 'ꘖ/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		AdvisoryBus.publish_item(tdir, 'tk15', {'dedupe_key': 'd15', 'hint': 'adv15', 'rule_id': 'TEST-RULE'})
+		ag_ctx = {'backend': self._TMP / 'be15', 'brain_dir': self._TMP, 'canon_root': root, 'conversation_id': 'cid15', 'conversations_dir': self._TMP, 'platform': 'opencode', 't_path': None}
+		# @used-by :meth:`T210.t15()`
+		def _begin(_r, _c, **kw):
+			events.append('begin')
+			seen_kw.append(kw)
+			return {'conversation_id': 'cid15', 'role': 'primary', 'status': 'open', 'turn_key': 'tk15'}
+		# @used-by :meth:`T210.t15()`
+		def _foreign(_r, _cid, **_kw):
+			events.append(('foreign', (tdir / 'cid15-active-context.json').is_file(), not (tdir / 'tk15-advisories.cursor').is_file()))
+			raise RuntimeError('foreign boom')
+		with patch('Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_pre_invocation', return_value=(None, ag_ctx)), patch('Df.Harness.lib.hook_opencode_ops.dfh_oc_latest_user_turn', return_value=(1, 'hi')), patch('Df.Harness.lib.hook_pre_invocation_ops.dfh_resolve_opencode_pre_invocation_target', return_value=root), patch('Df.Harness.Git.ActiveWorktreeLocator.ActiveWorktreeLocator.list_active_worktrees', return_value=[]), patch('Df.Harness.lib.hook_addon_ops.dfh_format_pre_invocation_companion_warning', return_value=''), patch('Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations', side_effect=_foreign):
+			out = PreInvocationGate({'cwd': str(root)}, begin_fn=_begin).run()
+		self.assertTrue(seen_kw[0].get('defer_foreign_reconcile'))
+		self.assertEqual(['begin', ('foreign', True, True)], events)
+		self.assertIn('adv15', json.dumps(out))
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
