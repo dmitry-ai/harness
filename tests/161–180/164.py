@@ -35,7 +35,9 @@ import importlib
 import json
 import tempfile
 import unittest
-_WARM = (importlib.import_module('Df.Harness.Workflow.HealthAuditor'), importlib.import_module('Df.Harness.lib.request_binding'), importlib.import_module('agent_tools.links'))
+# 2027-01-01 "Warm dfh_markdown_it_parser at module level in T164":
+# https://github.com/dmitry-ai/harness/issues/1627
+_WARM = (importlib.import_module('Df.Harness.Workflow.HealthAuditor'), importlib.import_module('Df.Harness.lib.markdown').dfh_markdown_it_parser(), importlib.import_module('Df.Harness.lib.request_binding'), importlib.import_module('agent_tools.links'))
 # 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 # https://github.com/dmitry-ai/harness/issues/1317
 class T164(unittest.TestCase):
