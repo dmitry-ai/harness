@@ -9,6 +9,11 @@ import re
 class TestMeaningfulnessSpecification:
 	MAX_PATCHES_PER_TEST = 9
 	__CONFIG_FILES = frozenset({'paths.json', 'runtime.json'})
+	# 2027-01-01
+	# "Reject newly added import-time side effects in Python test modules":
+	# https://github.com/dmitry-ai/harness/issues/1634
+	__IMPORT_SIDE_EFFECT_ATTRS = frozenset({'dfh_replace_bytes', 'makedirs', 'mkdir', 'mkdtemp', 'open', 'prepare_package', 'read_bytes', 'read_text', 'remove', 'replace', 'replace_bytes', 'rmdir', 'rmtree', 'touch', 'unlink', 'write_bytes', 'write_text'})
+	__IMPORT_SIDE_EFFECT_NAMES = frozenset({'dfh_replace_bytes', 'mkdtemp', 'open', 'replace_bytes'})
 	__JS_LINT_RE = re.compile(r'(?:readdirSync\s*\(\s*__dirname\s*\)[\s\S]{0,400}\.(?:js|cjs|mjs|ts|tsx)[\'"][\s\S]{0,400}readFileSync|readFileSync\s*\(\s*path\.join\s*\(\s*__dirname\b[^)\n]*\.(?:js|cjs|mjs|ts|tsx|ps1|vbs)[\'"][\s\S]{0,200}(?:\.split\s*\(|assert\.(?:match|doesNotMatch)|\.includes\s*\())')
 	__PATCH_ROOTS = frozenset({'mock.patch', 'patch', 'unittest.mock.patch'})
 	__PATCH_SUBS = frozenset({'dict', 'multiple', 'object'})
@@ -17,6 +22,24 @@ class TestMeaningfulnessSpecification:
 	__PRIV_MANGLE_RE = re.compile(r'(?:^|\.)_[A-Z][A-Za-z0-9]*__[A-Za-z0-9_]+$')
 	__REPO_ANCHORS = frozenset({'HARNESS_CODE', 'HARNESS_META', 'PRIMARY', 'PRIMARY_AGENTS_DIR', 'REPO_ROOT', 'SCRIPTS', 'SCRIPTS_DIR', 'SCRIPT_DIR', '__file__'})
 	__TEMP_RE = re.compile(r'(?i)\b(?:tmp|temp|tmpdir|tmp_path|mkdtemp|fixture|sandbox|TemporaryDirectory)\b')
+	# 2027-01-01
+	# "Reject newly added import-time side effects in Python test modules":
+	# https://github.com/dmitry-ai/harness/issues/1634
+	# @used-by :meth:`TestMeaningfulnessSpecification.check_python_ast()`
+	@classmethod
+	def __check_import_side_effects(cls, p_name: str, tree: ast.Module, added_lines: set[int] | None) -> list[str]:
+		errs: list[str] = []
+		stack: list[ast.AST] = list(reversed(tree.body))
+		while stack:
+			cur = stack.pop()
+			if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+				continue
+			if isinstance(cur, ast.Call):
+				end = getattr(cur, 'end_lineno', cur.lineno) or cur.lineno
+				if (None is added_lines or any((cur.lineno <= ln <= end for ln in added_lines))) and None is not (lbl := cls.__import_side_effect_label(cur)):
+					errs.append(f'IMPORT_TIME_SIDE_EFFECT_IN_TEST ({p_name}:{cur.lineno}): import-time call "{lbl}" outside test/setup method; move fixture setup into setUpClass/setUp/tN')
+			stack.extend(reversed(list(ast.iter_child_nodes(cur))))
+		return errs
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
 	# https://github.com/dmitry-ai/harness/issues/1235
@@ -73,6 +96,7 @@ class TestMeaningfulnessSpecification:
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
 	# https://github.com/dmitry-ai/harness/issues/1235
+	# @used-by :meth:`TestMeaningfulnessSpecification.__import_side_effect_label()`
 	# @used-by :meth:`TestMeaningfulnessSpecification.__is_patch_call()`
 	@staticmethod
 	def __dotted_name(node: ast.AST) -> str | None:
@@ -108,6 +132,20 @@ class TestMeaningfulnessSpecification:
 			start = min((getattr(d, 'lineno', fn.lineno) for d in fn.decorator_list), default=fn.lineno)
 			end = getattr(fn, 'end_lineno', fn.lineno) or fn.lineno
 			r = any((start <= ln <= end for ln in added_lines))
+		return r
+	# 2027-01-01
+	# "Reject newly added import-time side effects in Python test modules":
+	# https://github.com/dmitry-ai/harness/issues/1634
+	# @used-by :meth:`TestMeaningfulnessSpecification.__check_import_side_effects()`
+	@classmethod
+	def __import_side_effect_label(cls, node: ast.Call) -> str | None:
+		fn = node.func
+		if isinstance(fn, ast.Name) and fn.id in cls.__IMPORT_SIDE_EFFECT_NAMES:
+			r: str | None = fn.id
+		elif isinstance(fn, ast.Attribute) and fn.attr in cls.__IMPORT_SIDE_EFFECT_ATTRS:
+			r = cls.__dotted_name(fn) or fn.attr
+		else:
+			r = None
 		return r
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
@@ -173,6 +211,7 @@ class TestMeaningfulnessSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1235
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.source_text_assertion_issues()`
 	# @used-by tests/121–140/129.py::T129::t10
+	# @used-by tests/121–140/129.py::T129::t17
 	# @used-by tests/121–140/129.py::T129::t8
 	@classmethod
 	def check_content(cls, path: str | Path, content: str, *, added_line_numbers: set[int] | None=None) -> list[str]:
@@ -211,7 +250,10 @@ class TestMeaningfulnessSpecification:
 		except SyntaxError:
 			r: list[str] = []
 		else:
-			r = []
+			# 2027-01-01
+			# "Reject newly added import-time side effects in Python test modules":
+			# https://github.com/dmitry-ai/harness/issues/1634
+			r = cls.__check_import_side_effects(p_name, tree, added_line_numbers)
 			for node in ast.walk(tree):
 				if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and cls.__func_touched(node, added_line_numbers):
 					r.extend(cls.__check_py_func(p_name, node))

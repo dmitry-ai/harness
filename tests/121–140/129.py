@@ -331,5 +331,22 @@ class T129(unittest.TestCase):
 			ga, gb = (q.get_ticket(ta.ticket_id), q.get_ticket(tb.ticket_id))
 			self.assertTrue(2 == len(rec) and None is not ga and 'landed' == ga.status and None is not gb and 'queued' == gb.status and None is gb.leader_pid)
 			self.assertEqual([tb.ticket_id, tc.ticket_id], [x.ticket_id for x in q.list_queued()])
+	# 2027-01-01
+	# "Reject newly added import-time side effects in Python test modules":
+	# https://github.com/dmitry-ai/harness/issues/1634
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		bad_mod = 'X = 1\n_TMP = tempfile.mkdtemp()\n'
+		bad_cls = "class T1:\n\t_WARM = (ReviewStore.prepare_package('a'), Path('x').write_text('y'))\n"
+		bad_io = "open('a.txt', 'w')\nos.makedirs('d')\ndfh_replace_bytes(p, b'x')\n"
+		ok_fn = "class T1:\n\tdef setUpClass(cls):\n\t\tcls._d = tempfile.mkdtemp()\n"
+		for src in (bad_mod, bad_cls, bad_io):
+			errs = TestMeaningfulnessSpecification.check_content('99.py', src)
+			self.assertTrue(any(('IMPORT_TIME_SIDE_EFFECT_IN_TEST' in e for e in errs)), src)
+		self.assertEqual(2, len(TestMeaningfulnessSpecification.check_content('99.py', bad_cls)))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('99.py', bad_mod, added_line_numbers={1}))
+		self.assertTrue(any(('IMPORT_TIME_SIDE_EFFECT_IN_TEST' in e for e in TestMeaningfulnessSpecification.check_content('99.py', bad_mod, added_line_numbers={2}))))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('99.py', ok_fn))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('99.py', '_ROOT = Path(__file__).resolve()\n'))
 if '__main__' == __name__:
 	unittest.main()
