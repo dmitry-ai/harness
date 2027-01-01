@@ -6,10 +6,22 @@ use Df\Harness\PhpStan\Mage2ProPhpDocNodeVisitor as V;
 use Df\Harness\PhpStan\Mage2ProUnionTypeNodeResolverExtension as U;
 use PhpParser\Comment;
 use PhpParser\Comment\Doc;
+use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\ConstFetch;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Name;
+use PhpParser\Node\Param;
+use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Foreach_;
 use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\Stmt\If_;
+use PhpParser\Node\Stmt\Nop;
+use PhpParser\Node\Stmt\Return_;
+use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\NodeTraverser;
 use PHPStan\Analyser\ConstantResolver;
 use PHPStan\Analyser\NameScope;
@@ -134,6 +146,175 @@ final class PhpStanBootstrap extends _P {
 	}
 
 	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @test
+	 */
+	#[Test]
+	function t04():void {
+		$ifS = new If_(new Variable('s'), [
+			'else' => new Else_([new Expression(new Assign(new Variable('r'), new ConstFetch(new Name('null'))))])
+			,'stmts' => [new Expression(new Assign(new Variable('r'), new Variable('s')))]
+		], ['comments' => [new Doc('/** @var mixed|bool|null $r */', 1, -1, -1, 1)], 'endLine' => 3, 'startLine' => 2]);
+		$f1 = new Function_('f1', ['params' => [new Param(new Variable('s'))], 'stmts' => [$ifS, new Return_(new Variable('r'))]]);
+		$ePrev = new Expression(new Assign(new Variable('prev'), new ConstFetch(new Name('true'))), [
+			'comments' => [new Doc('/** @var mixed $r */', 5, -1, -1, 5)]
+			,'endLine' => 6
+			,'startLine' => 6
+		]);
+		$tryS = new TryCatch([new Expression(new Assign(new Variable('r'), new Variable('f')))], [], null, [
+			'comments' => [new Doc('/** @var bool $prev */', 6, -1, -1, 6)]
+			,'endLine' => 8
+			,'startLine' => 7
+		]);
+		$f2 = new Function_('f2', ['params' => [new Param(new Variable('f'))], 'stmts' => [$ePrev, $tryS, new Return_(new Variable('r'))]]);
+		$ast = self::traverseAst([$f1, $f2]);
+		self::assertInstanceOf(If_::class, $f1->stmts[0]);
+		self::assertNull($f1->stmts[0]->getDocComment());
+		self::assertInstanceOf(Nop::class, $f1->stmts[1]);
+		self::assertSame('/** @var mixed|bool|null $r */', $f1->stmts[1]->getDocComment()?->getText());
+		self::assertSame('/** @var bool $prev */', $f2->stmts[0]->getDocComment()?->getText());
+		self::assertInstanceOf(TryCatch::class, $f2->stmts[1]);
+		self::assertInstanceOf(Nop::class, $f2->stmts[2]);
+		self::assertSame('/** @var mixed $r */', $f2->stmts[2]->getDocComment()?->getText());
+		self::assertCount(2, $ast);
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @test
+	 */
+	#[Test]
+	function t05():void {
+		$nested = new Expression(new Assign(new Variable('t'), new FuncCall(new Name('trim'), [new Arg(new Assign(new Variable('m'), new Variable('x')))])), ['endLine' => 2, 'startLine' => 2]);
+		$ret1 = new Return_(new Variable('m'), ['comments' => [new Doc('/** @var string $m */', 2, -1, -1, 2)], 'endLine' => 3, 'startLine' => 3]);
+		$f3 = new Function_('f3', ['params' => [new Param(new Variable('x'))], 'stmts' => [$nested, $ret1]]);
+		$ret2 = new Return_(new FuncCall(new Name('trim'), [new Arg(new Assign(new Variable('s'), new Variable('x')))]), [
+			'comments' => [new Doc('/** @var string $s */', 6, -1, -1, 6)]
+			,'endLine' => 6
+			,'startLine' => 6
+		]);
+		$f4 = new Function_('f4', ['params' => [new Param(new Variable('x'))], 'stmts' => [$ret2]]);
+		self::traverseAst([$f3, $f4]);
+		self::assertNull($f3->stmts[0]->getDocComment());
+		self::assertInstanceOf(Nop::class, $f3->stmts[1]);
+		self::assertSame('/** @var string $m */', $f3->stmts[1]->getDocComment()?->getText());
+		self::assertCount(1, $f4->stmts);
+		self::assertNull($f4->stmts[0]->getDocComment());
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @test
+	 */
+	#[Test]
+	function t06():void {
+		$fe = new Foreach_(new Variable('items'), new Variable('it'), ['stmts' => []], [
+			'comments' => [new Doc('/** @var string[] $items */', 2, -1, -1, 2)]
+			,'endLine' => 4
+			,'startLine' => 3
+		]);
+		$f5 = new Function_('f5', ['params' => [new Param(new Variable('items'))], 'stmts' => [$fe]]);
+		$dead = new Return_(new Variable('x'), ['comments' => [new Doc('/** @var int $ghost */', 7, -1, -1, 7)], 'endLine' => 8, 'startLine' => 8]);
+		$f6 = new Function_('f6', ['params' => [new Param(new Variable('x'))], 'stmts' => [$dead]]);
+		self::traverseAst([$f5, $f6]);
+		self::assertInstanceOf(Nop::class, $f5->stmts[0]);
+		self::assertSame('/** @var string[] $items */', $f5->stmts[0]->getDocComment()?->getText());
+		self::assertInstanceOf(Foreach_::class, $f5->stmts[1]);
+		self::assertNull($f5->stmts[1]->getDocComment());
+		self::assertCount(1, $f6->stmts);
+		self::assertSame('/** @var int $ghost */', $f6->stmts[0]->getDocComment()?->getText());
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @test
+	 */
+	#[Test]
+	function t07():void {
+		$ifTop = new If_(new ConstFetch(new Name('true')), [
+			'stmts' => [new Expression(new Assign(new Variable('top'), new String_('a')))]
+		], ['comments' => [new Doc('/** @var string $top */', 2, -1, -1, 2)], 'endLine' => 3, 'startLine' => 3]);
+		$ast = self::traverseAst([$ifTop, new Return_(new Variable('top'))]);
+		self::assertInstanceOf(If_::class, $ast[0]);
+		self::assertNull($ast[0]->getDocComment());
+		self::assertInstanceOf(Nop::class, $ast[1]);
+		self::assertSame('/** @var string $top */', $ast[1]->getDocComment()?->getText());
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @test
+	 */
+	#[Test]
+	function t08():void {
+		$callStmt = new Expression(new FuncCall(new Name('helper'), [new Arg(new Variable('x'))]), [
+			'comments' => [new Doc('/** @var Concrete $x */', 2, -1, -1, 2)]
+			,'endLine' => 2
+			,'startLine' => 2
+		]);
+		$fDef = new Function_('fDef', ['params' => [new Param(new Variable('x'))], 'stmts' => [$callStmt, new Return_(new Variable('x'))]]);
+		$feNested = new Foreach_(new Variable('items'), new Variable('it'), ['stmts' => []], [
+			'comments' => [new Doc('/** @var string[] $items */', 6, -1, -1, 6)]
+			,'endLine' => 7
+			,'startLine' => 6
+		]);
+		$ifOuter = new If_(new Variable('c'), ['stmts' => [$feNested]], ['endLine' => 8, 'startLine' => 5]);
+		$fNested = new Function_('fNested', ['params' => [new Param(new Variable('c'))], 'stmts' => [
+			new Expression(new Assign(new Variable('items'), new FuncCall(new Name('getItems'))), ['endLine' => 4, 'startLine' => 4])
+			,$ifOuter
+		]]);
+		self::traverseAst([$fDef, $fNested]);
+		self::assertCount(2, $fDef->stmts);
+		self::assertSame('/** @var Concrete $x */', $fDef->stmts[0]->getDocComment()?->getText());
+		self::assertInstanceOf(Nop::class, $ifOuter->stmts[0]);
+		self::assertSame('/** @var string[] $items */', $ifOuter->stmts[0]->getDocComment()?->getText());
+		self::assertInstanceOf(Foreach_::class, $ifOuter->stmts[1]);
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @test
+	 */
+	#[Test]
+	function t09():void {
+		$ifMulti = new If_(new Variable('c'), ['stmts' => [
+			new Expression(new Assign(new Variable('a'), new String_('x')), ['comments' => [new Doc('/** @var NarrowA $a */', 3, -1, -1, 3)], 'endLine' => 3, 'startLine' => 3])
+			,new Expression(new Assign(new Variable('b'), new String_('y')), ['endLine' => 4, 'startLine' => 4])
+			,new Return_(new Variable('a'), ['endLine' => 5, 'startLine' => 5])
+		]], ['comments' => [
+			new Doc('/** @var WideA $a */', 1, -1, -1, 1)
+			,new Doc('/** @var callable(int $p): void $b */', 1, -1, -1, 1)
+		], 'endLine' => 6, 'startLine' => 2]);
+		$fMulti = new Function_('fMulti', ['params' => [new Param(new Variable('c'))], 'stmts' => [$ifMulti, new Return_(new Variable('b'))]]);
+		$ifHdr = new If_(new Assign(new Variable('r'), new FuncCall(new Name('foo'))), ['stmts' => [new Return_(new Variable('r'))]], [
+			'comments' => [new Doc('/** @var string $r */', 9, -1, -1, 9)]
+			,'endLine' => 10
+			,'startLine' => 9
+		]);
+		$fHdr = new Function_('fHdr', ['stmts' => [$ifHdr, new Return_(new Variable('r'))]]);
+		self::traverseAst([$fMulti, $fHdr]);
+		self::assertInstanceOf(Nop::class, $fMulti->stmts[1]);
+		self::assertInstanceOf(Nop::class, $fMulti->stmts[2]);
+		self::assertSame('/** @var WideA $a */', $fMulti->stmts[1]->getDocComment()?->getText());
+		self::assertSame('/** @var callable(int $p): void $b */', $fMulti->stmts[2]->getDocComment()?->getText());
+		self::assertSame('/** @var NarrowA $a */', $ifMulti->stmts[0]->getDocComment()?->getText());
+		self::assertInstanceOf(Nop::class, $ifHdr->stmts[0]);
+		self::assertInstanceOf(Nop::class, $fHdr->stmts[1]);
+	}
+
+	/**
 	 * 2026-12-31
 	 * "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
 	 * https://github.com/dmitry-ai/harness/issues/1475
@@ -172,5 +353,24 @@ final class PhpStanBootstrap extends _P {
 			return $hit ? TrinaryLogic::createYes() : TrinaryLogic::createNo();
 		});
 		return $r;
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+	 * https://github.com/dmitry-ai/harness/issues/1647
+	 * @used-by self::t04()
+	 * @used-by self::t05()
+	 * @used-by self::t06()
+	 * @used-by self::t07()
+	 * @used-by self::t08()
+	 * @used-by self::t09()
+	 * @param \PhpParser\Node[] $stmts
+	 * @return \PhpParser\Node[]
+	 */
+	private static function traverseAst(array $stmts):array {
+		$tr = new NodeTraverser();
+		$tr->addVisitor(new V());
+		return $tr->traverse($stmts);
 	}
 }

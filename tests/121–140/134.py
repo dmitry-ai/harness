@@ -211,6 +211,11 @@ class T134(unittest.TestCase):
 		neon_txt = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t11', env['m_dir']).read_text(encoding='utf-8')
 		self.assertIn('Df\\Harness\\PhpStan\\Mage2ProUnionTypeNodeResolverExtension', neon_txt)
 		self.assertIn('tags: [phpstan.phpDoc.typeNodeResolverExtension]', neon_txt)
+		# 2027-01-01
+		# "Extend Mage2ProPhpDocNodeVisitor for block-opening and scoped @var tags":
+		# https://github.com/dmitry-ai/harness/issues/1647
+		self.assertIn('Df\\Harness\\PhpStan\\Mage2ProPhpDocNodeVisitor', neon_txt)
+		self.assertIn('tags: [phpstan.parser.richParserNodeVisitor]', neon_txt)
 	# 2027-01-01
 	# "Split PHPStan bootstrap and stub into one-class PascalCase files":
 	# https://github.com/dmitry-ai/harness/issues/1638
