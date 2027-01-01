@@ -198,6 +198,7 @@ class PlanDeliverableSpecification:
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_answer_policy()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__load_fast_bundle()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.active_policy()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__run_banner_gate()`

@@ -39,7 +39,8 @@ import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
-	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :func:`Df.Harness.lib.completion_commands._prepare_once_full()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__run_fast_preparer()`
 	# @used-by tests/101–120/116.py::T116::t4
 	# @used-by tests/141–160/156.py::T156::_make_preparer
 	# @used-by tests/201–220/212.py
@@ -440,7 +441,8 @@ class AnswerPreparer:
 			turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
 			self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turns_dir=turns_dir, turn=self.turn, native=self.native, turn_state=self.value)
 		return self.__policy
-	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :func:`Df.Harness.lib.completion_commands._prepare_once_full()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__run_fast_preparer()`
 	# @used-by tests/141–160/156.py::T156::t1
 	# @used-by tests/141–160/156.py::T156::t2
 	# @used-by tests/141–160/156.py::T156::t3

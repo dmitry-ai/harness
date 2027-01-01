@@ -49,6 +49,7 @@ class OutcomeParser:
 	__TRUNC_LAND_FAIL_RE = re.compile(r'(?i)(?:"valid"\s*:\s*false\b[\s\S]*"(?:landed|stage)"|"(?:landed|stage)"[\s\S]*"valid"\s*:\s*false\b)')
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.outcomes.parse_command_outcome()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__is_passing_check_output()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inspect_cmd()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__record_bg_hit()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_passing_prepare_output()`
@@ -67,6 +68,7 @@ class OutcomeParser:
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.outcomes.parse_command_outcome()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__is_passing_check_output()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inspect_cmd()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__record_bg_hit()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_passing_prepare_output()`
@@ -259,6 +261,7 @@ class OutcomeParser:
 	# 2026-12-31
 	# "Prevent orphaned or canceled background tasks from pinning PreToolUse checkpoints":
 	# https://github.com/dmitry-ai/harness/issues/1469
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__is_benign_row()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__scan_cursor_row()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__clear_finished_bg()`
 	# @used-by tests/101–120/102.py::T102::t13

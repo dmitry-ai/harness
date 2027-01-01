@@ -239,6 +239,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :func:`dfh_default_system_paths()`
 # @used-by :func:`dfh_platform_key_for_adapter()`
 # @used-by :meth:`Df.Harness.Cleanup.StoreResolver.StoreResolver.__platform_ids()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.try_fast_prepare()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__probe_saved_transcript_error()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__resolve_fallback_cid()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_platform_and_cid()`

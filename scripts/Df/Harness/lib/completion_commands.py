@@ -50,8 +50,8 @@ def _apply_reconcile_and_title(result: dict[str, Any], root: Path, native: dict[
 	if None is not title_sync:
 		result['conversation_title_sync'] = title_sync
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
+# @used-by :func:`_prepare_once_full()`
 # @used-by :func:`dfh_check_answer()`
-# @used-by :func:`dfh_prepare_once()`
 def _assert_expected_turn_key(expected_turn_key: str | None, actual_turn_key: Any) -> None:
 	if None is not expected_turn_key:
 		actual = str(actual_turn_key or '').strip().lower()
@@ -120,6 +120,7 @@ def _bind_cli_turn_receipt(repo: TurnReceiptRepository, command: str, cand: tupl
 	return r
 # @used-by :func:`_begin_live()`
 # @used-by :func:`dfh_begin()`
+# @used-by :func:`dfh_prepare_once()`
 def _build_begin_result(root: Path, path: Path, value: dict[str, Any], turn: dict[str, Any], *, dry_run: bool, ops: dict[str, Any]) -> dict[str, Any]:
 	hash_fn, json_fn = (ops.get('hash') or dfh_hash, ops.get('json') or dfh_json)
 	state_rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
@@ -229,6 +230,27 @@ def _persist_begin_state(root: Path, path: Path, native: dict[str, Any], turn: d
 	from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
 	persist_fn = ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=ops))
 	return PolicyCompilerService.finalize_begin_locked(root, path, native, turn, value, launcher_handoff=launcher_handoff, folder_fn=folder_fn, persist_fn=persist_fn, ops=ops)
+# 2027-01-01
+# "Validate benign Antigravity byte-tails in AnswerCheckReceipt before dfh_begin":
+# https://github.com/dmitry-ai/harness/issues/1612
+# @used-by :func:`dfh_prepare_once()`
+def _prepare_once_full(root: Any, response: Any, cfg: dict[str, Any], ops: dict[str, Any]) -> dict[str, Any]:
+	begin_fn = ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops, **kw))
+	with dfh_prepare_native_scope() as capture:
+		result = begin_fn(root, cfg['conversation'], platform=cfg['platform'], backend=cfg['backend'], watch=cfg['watch'], watch_dir=cfg['watch_dir'], journal_directory=cfg['journal_directory'], **({'blocked_report': True} if cfg['blocked_report'] else {}))
+		if not result['journal_required']:
+			raise ValueError('A child executor cannot prepare the primary user journal')
+		result['_begin_hygiene_fresh'] = True
+		_assert_expected_turn_key(cfg['expected_turn_key'], result.get('turn_key'))
+		root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
+		key_fn, hash_fn, json_fn = (ops.get('key') or dfh_turn_key, ops.get('hash') or dfh_hash, ops.get('json') or dfh_json)
+		with (ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, result['turn_key'], ops=ops)):
+			native = CorruptTranscriptFallbackState.resolve_prepare_native(root_p, {'backend': cfg['backend'], 'blocked_report': cfg['blocked_report'], 'conversation': cfg['conversation'], 'platform': cfg['platform']}, capture, ops)
+			turn = dfh_active_turn(native)
+			if None is turn or key_fn(native, turn) != result['turn_key'] or hash_fn(json_fn(turn['requests'])) != result['native_requests_sha256']:
+				raise ValueError('The active native turn changed during preparation; no answer was recorded')
+			r = AnswerPreparer(root_p, response, result, native, turn, blocked_report=cfg['blocked_report'], response_path=cfg['response_path'], _ops=ops).run()
+	return r
 # 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 # @used-by :func:`_collect_check_payload()`
 def _resolve_answer_policy(root_p: Path, turn_obj: dict[str, Any], native: dict | None, value_obj: dict[str, Any]) -> Any:
@@ -272,8 +294,8 @@ def _validate_prepare_response(response: Any) -> None:
 	if not isinstance(response, str) or (not response.strip()):
 		raise ValueError('An exact nonempty UTF-8 final response is required')
 # @used-by :func:`_dispatch_completion_table()`
+# @used-by :func:`_prepare_once_full()`
 # @used-by :func:`agent_tools.completion.begin()`
-# @used-by :func:`dfh_prepare_once()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_turn_begin()`
 # @used-by tests/221–240/236.py::T236::_run_begin_case
@@ -369,33 +391,19 @@ def dfh_prepare(root: Any, response: Any, conversation: Any=None, *, response_pa
 # @used-by :func:`agent_tools.completion._prepare_once()`
 # @used-by :func:`dfh_prepare()`
 # @used-by tests/221–240/239.py::T239::t5
+# @used-by tests/221–240/239.py::T239::t8
+# @used-by tests/221–240/239.py::T239::t9
 # @used-by tests/81–100/97.py::T97::t4
 # @used-by tests/81–100/97.py::T97::t7
 def dfh_prepare_once(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, watch: bool=False, watch_dir: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	_validate_prepare_response(response)
-	eff_ops, begin_fn = (ops or {}, (ops or {}).get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops or {}, **kw)))
-	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	with dfh_prepare_native_scope() as capture:
-		# 2026-12-31
-		# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
-		# https://github.com/dmitry-ai/harness/issues/1590
-		result = begin_fn(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, **({'blocked_report': True} if blocked_report else {}))
-		if not result['journal_required']:
-			raise ValueError('A child executor cannot prepare the primary user journal')
-		result['_begin_hygiene_fresh'] = True
-		_assert_expected_turn_key(expected_turn_key, result.get('turn_key'))
-		root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
-		key_fn, hash_fn, json_fn = (eff_ops.get('key') or dfh_turn_key, eff_ops.get('hash') or dfh_hash, eff_ops.get('json') or dfh_json)
-		with (eff_ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, result['turn_key'], ops=eff_ops)):
-			native = CorruptTranscriptFallbackState.resolve_prepare_native(root_p, {'backend': backend, 'blocked_report': blocked_report, 'conversation': conversation, 'platform': platform}, capture, eff_ops)
-			turn = dfh_active_turn(native)
-			if None is turn or key_fn(native, turn) != result['turn_key'] or hash_fn(json_fn(turn['requests'])) != result['native_requests_sha256']:
-				raise ValueError('The active native turn changed during preparation; no answer was recorded')
-			r = AnswerPreparer(root_p, response, result, native, turn, blocked_report=blocked_report, response_path=response_path, _ops=eff_ops).run()
-	return r
+	eff_ops = ops or {}
+	# 2027-01-01
+	# "Validate benign Antigravity byte-tails in AnswerCheckReceipt before dfh_begin":
+	# https://github.com/dmitry-ai/harness/issues/1612
+	cfg = {'backend': backend, 'blocked_report': blocked_report, 'build_result': _build_begin_result, 'conversation': conversation, 'expected_turn_key': expected_turn_key, 'journal_directory': journal_directory, 'platform': platform, 'response_path': response_path, 'watch': watch, 'watch_dir': watch_dir}
+	fast = AnswerCheckReceipt.try_fast_prepare(root, response, cfg, eff_ops)
+	return fast if None is not fast else _prepare_once_full(root, response, cfg, eff_ops)
 # @used-by :func:`_dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.reconcile_unprepared_delivery()`
 def dfh_reconcile_unprepared_delivery(root: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:

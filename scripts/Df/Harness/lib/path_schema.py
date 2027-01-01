@@ -179,9 +179,9 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :func:`Df.Harness.lib.completion_checks._collect_group_peers()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_gate_resolved()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_similar_projects_metadata()`
+# @used-by :func:`Df.Harness.lib.completion_commands._prepare_once_full()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
-# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_same_turn_artifact_path()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._allowed_similar_peers()`
@@ -206,6 +206,7 @@ def _validate_one_similar_group(grp: Any, idx: int, seen_ids: set[str], variable
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_canonical_path()`
 # @used-by :func:`agent_tools.path_registry.canonicalize_root_dir()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.try_fast_prepare()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_context()`

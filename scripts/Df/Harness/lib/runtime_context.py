@@ -76,6 +76,7 @@ def dfh_default_user_locale(config: dict | None=None, *, settings_fn: Any=None) 
 # @used-by :func:`dfh_platform_settings()`
 # @used-by :func:`dfh_using()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init_result()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.try_fast_prepare()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__matches_requested_target()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__resolve_fallback_cid()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_cid_and_adapter()`

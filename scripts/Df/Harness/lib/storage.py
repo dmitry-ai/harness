@@ -133,7 +133,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.cleanup_mutation_ops.dfh_remove_antigravity()`
 # @used-by :func:`Df.Harness.lib.cleanup_mutation_ops.dfh_restore_antigravity()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
-# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+# @used-by :func:`Df.Harness.lib.completion_commands._prepare_once_full()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._persist_similar_exemption()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`
@@ -157,6 +157,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.__run_locked()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__finalize_removal()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.run()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.try_fast_prepare()`
 # @used-by :meth:`Df.Harness.Completion.CompactionHashVerifier.CompactionHashVerifier.__persist_read_digest()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__merge_into_target()`

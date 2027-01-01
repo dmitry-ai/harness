@@ -184,7 +184,7 @@ class CorruptTranscriptFallbackState:
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by :func:`Df.Harness.lib.completion_commands._prepare_once_full()`
 	@classmethod
 	def resolve_prepare_native(cls, root_p: Path, req: dict[str, Any], capture: dict[str, Any], ops: dict[str, Any]) -> dict[str, Any]:
 		cached, saved_fp = (capture.get('native'), capture.get('fingerprint'))

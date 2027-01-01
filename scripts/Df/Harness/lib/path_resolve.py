@@ -114,9 +114,9 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_gate_resolved()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_similar_projects_metadata()`
+# @used-by :func:`Df.Harness.lib.completion_commands._prepare_once_full()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
-# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
 # @used-by :func:`Df.Harness.lib.completion_record.dfh_same_turn_artifact_path()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
@@ -153,6 +153,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__resolve_with_registry()`
 # @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.try_fast_prepare()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_context()`
@@ -352,6 +353,7 @@ def dfh_resolve_project_root(target: str | Path, *, registry: Any=None, env: dic
 # @used-by :func:`Df.Harness.lib.completion_state._verify_turn_owner_and_journal()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_same_saved_request()`
 # @used-by :func:`agent_tools.path_registry.same_project_root()`
+# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__fast_preconditions_ok()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_receipt()`
 # @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_begin_telemetry()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_part_receipts()`

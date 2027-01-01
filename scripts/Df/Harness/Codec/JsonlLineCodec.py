@@ -306,6 +306,7 @@ class JsonlLineCodec:
 	# https://github.com/dmitry-ai/harness/issues/1102
 	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.slice_ag_raw_bytes()`
 	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.slice_codex_raw_bytes()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.__tail_is_benign()`
 	# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.__apply_journal_lines()`
 	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
 	# @used-by :meth:`JsonlLineCodec.parse_step_tail_lines()`
