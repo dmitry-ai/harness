@@ -11,6 +11,10 @@ from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
 # https://github.com/dmitry-ai/harness/issues/1673
 from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
 # 2027-01-02
+# "Discover V3 active-turns pointers in ReviewerIsolationPreToolGate (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1676
+from Df.Harness.Gate.ReviewerIsolationPreToolGate import ReviewerIsolationPreToolGate
+# 2027-01-02
 # "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1674
 from Df.Harness.Gate.SelfRepairContextSpecification import SelfRepairContextSpecification
@@ -142,3 +146,18 @@ class T256(unittest.TestCase):
 			idx_p.write_text('{"convergence_ledgers":{"k":{"active_pivot_id":"p1","pivot_recorded_at":"2027-01-02T00:00:00Z","state":"PIVOT_BUILDER_REQUIRED"}},"packages":{"sha1":{"parent_id":"cid-7"}},"pivots":{"p1":{"package_sha256":"sha1"}}}', encoding='utf-8')
 			with mock.patch.object(ActivePivotIndexReader, 'harness_root', return_value=h_rt):
 				self.assertEqual('2027-01-02T00:00:00Z', ActivePivotIndexReader.find_active_pivot(other, 'cid-7'))
+	# 2027-01-02
+	# "Discover V3 active-turns pointers in ReviewerIsolationPreToolGate (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1676
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			(v3 / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			ptr = v3 / 'ꘖ/♺/active-turns/rev-8.json'
+			ptr.parent.mkdir(parents=True)
+			ptr.write_text('{"agent":"arch-auditor","conversation_id":"rev-8","role":"arch-auditor"}', encoding='utf-8')
+			hit = ReviewerIsolationPreToolGate().check('write_file', {'Path': str(v3 / 'x.py')}, {'conversationId': 'rev-8', 'cwd': str(v3)})
+			self.assertIn('REVIEWER-ISOLATION-GATE', str(hit or ''))

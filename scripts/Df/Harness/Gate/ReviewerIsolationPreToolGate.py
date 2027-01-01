@@ -25,6 +25,7 @@ class ReviewerIsolationPreToolGate:
 	# @used-by tests/161–180/164.py::T164::t5
 	# @used-by tests/181–200/190.py::T190::t2
 	# @used-by tests/181–200/190.py::T190::t4
+	# @used-by tests/241–260/256.py::T256::t8
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if isinstance(payload, Mapping):
@@ -92,9 +93,15 @@ class ReviewerIsolationPreToolGate:
 	@staticmethod
 	def __find_context_file(cwd_raw: str, cid: str) -> Path | None:
 		start = Path(cwd_raw).resolve()
-		names = tuple(dict.fromkeys((f'{cid.lower()}-active-context.json', f'{cid}-active-context.json')))
-		cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('ꘖ/data/turns', '_/ꘖ/data/turns') for nm in names)
-		return next((fp for fp in cands if fp.is_file()), None)
+		# 2027-01-02
+		# "Discover V3 active-turns pointers in ReviewerIsolationPreToolGate (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1676
+		cids = tuple(dict.fromkeys((cid.lower(), cid)))
+		names = tuple((f'{c}-active-context.json' for c in cids))
+		v3_rels = tuple((f'ꘖ/♺/active-turns/{c}.json' for c in cids)) + tuple((f'ꘖ/Ⰿ/♕/turns/{nm}' for nm in names))
+		leg_rels = tuple((f'{d}/{nm}' for d in ('ꘖ/data/turns', '_/ꘖ/data/turns') for nm in names))
+		cands = (anc / rel for anc in (start, *start.parents[:6]) for rel in (v3_rels if (anc / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file() else leg_rels))
+		return next((fp for fp in cands if fp.is_file() and (not fp.is_symlink())), None)
 	# 2026-12-30
 	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
 	# https://github.com/dmitry-ai/harness/issues/1405
