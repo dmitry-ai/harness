@@ -65,11 +65,16 @@ class StagedGateReceiptCache:
 	# @used-by :meth:`StagedGateReceiptCache.has_valid_receipt()`
 	# @used-by :meth:`StagedGateReceiptCache.record_pass()`
 	# @used-by tests/201–220/213.py::T213::t10
+	# @used-by tests/241–260/255.py::T255::t8
 	@staticmethod
 	def cache_path(repo_root: Path) -> Path:
 		root = Path(repo_root).resolve()
-		base = next((p for p in (root, *root.parents)[:5] if (p / 'ꘖ').is_dir()), root)
-		return base / 'ꘖ/data/caches/staged-gate-receipts.json'
+		# 2027-01-02
+		# "Route StagedGateReceiptCache to V3 local verify-receipts contour (Slice S2)":
+		# https://github.com/dmitry-ai/harness/issues/1668
+		base = next((p for p in (root, *root.parents) if (p / 'ꘖ').is_dir()), root)
+		v3 = (s := base / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file() and (not any((x.is_symlink() or (hasattr(x, 'is_junction') and x.is_junction()) for x in (base / 'ꘖ', base / 'ꘖ/Ⰿ', base / 'ꘖ/Ⰿ/♕', s))))
+		return base / ('ꘖ/Ⰿ/♙/verify-receipts/staged-gate-receipts.json' if v3 else 'ꘖ/data/caches/staged-gate-receipts.json')
 	# 2026-12-31
 	# "Add StagedGateReceiptCache for deterministic per-file pre-commit checks":
 	# https://github.com/dmitry-ai/harness/issues/1578
@@ -91,6 +96,7 @@ class StagedGateReceiptCache:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_per_file_cached()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_code_size_ratchet()`
 	# @used-by tests/201–220/213.py::T213::t10
+	# @used-by tests/241–260/255.py::T255::t8
 	@classmethod
 	def has_valid_receipt(cls, repo_root: Path, fingerprint: str | None) -> bool:
 		r = False
@@ -120,6 +126,7 @@ class StagedGateReceiptCache:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_per_file_cached()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_code_size_ratchet()`
 	# @used-by tests/201–220/213.py::T213::t10
+	# @used-by tests/241–260/255.py::T255::t8
 	@classmethod
 	def record_pass(cls, repo_root: Path, fingerprint: str | None) -> None:
 		if fingerprint:
@@ -132,6 +139,11 @@ class StagedGateReceiptCache:
 					keep = sorted(entries.items(), key=lambda kv: str((kv[1] or {}).get('recorded_at') or ''))[-cls.MAX_ENTRIES:]
 					store['entries'] = dict(keep)
 				try:
+					# 2027-01-02
+					# "Route StagedGateReceiptCache to V3 local verify-receipts contour (Slice S2)":
+					# https://github.com/dmitry-ai/harness/issues/1668
+					if '♙' == path.parents[1].name and (not (gi := path.parents[1] / '.gitignore').is_symlink()) and ((not gi.is_file()) or b'*\n' != gi.read_bytes()):
+						dfh_replace_bytes(gi, b'*\n')
 					dfh_replace_bytes(path, (json.dumps(store, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 				except OSError:
 					pass

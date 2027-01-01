@@ -4,6 +4,10 @@ from pathlib import Path
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 # 2027-01-02
+# "Route StagedGateReceiptCache to V3 local verify-receipts contour (Slice S2)":
+# https://github.com/dmitry-ai/harness/issues/1668
+from Df.Harness.Git.StagedGateReceiptCache import StagedGateReceiptCache
+# 2027-01-02
 # "Route CallGraphCache to V3 local xref contour without depth truncation (Slice S2)":
 # https://github.com/dmitry-ai/harness/issues/1667
 from Df.Harness.Xref.Python.CallGraphCache import CallGraphCache
@@ -169,3 +173,24 @@ class T255(unittest.TestCase):
 			deep_leg.mkdir(parents=True)
 			(leg_root / 'ꘖ/data').mkdir(parents=True)
 			self.assertEqual(leg_root / 'ꘖ/data/caches/xref-py-graph.sqlite', CallGraphCache.cache_path(deep_leg))
+	# 2027-01-02
+	# "Route StagedGateReceiptCache to V3 local verify-receipts contour (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1668
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3_root = Path(tmp).resolve() / 'v3'
+			deep_v3 = v3_root / 'a/b/c/d/e/f/g'
+			deep_v3.mkdir(parents=True)
+			(v3_root / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(v3_root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			self.assertEqual(v3_root / 'ꘖ/Ⰿ/♙/verify-receipts/staged-gate-receipts.json', StagedGateReceiptCache.cache_path(deep_v3))
+			StagedGateReceiptCache.record_pass(deep_v3, 'fp-v3-1')
+			self.assertTrue(StagedGateReceiptCache.has_valid_receipt(deep_v3, 'fp-v3-1'))
+			self.assertEqual(b'*\n', (v3_root / 'ꘖ/Ⰿ/♙/.gitignore').read_bytes())
+			leg_root = Path(tmp).resolve() / 'leg'
+			deep_leg = leg_root / 'a/b/c/d/e/f/g'
+			deep_leg.mkdir(parents=True)
+			(leg_root / 'ꘖ/data').mkdir(parents=True)
+			self.assertEqual(leg_root / 'ꘖ/data/caches/staged-gate-receipts.json', StagedGateReceiptCache.cache_path(deep_leg))
