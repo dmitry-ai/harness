@@ -17,9 +17,14 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__persist_report_bytes()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreePivotResetter.WorktreePivotResetter.__archive_and_reset()`
 	# @used-by :meth:`ReviewIndexRepository.index_path()`
+	# @used-by tests/241–260/257.py::T257::t4
 	@staticmethod
 	def arch_dir(root: Path) -> Path:
-		return project_paths(root, exact_root=True).data_dir / 'arch-reviews'
+		# 2027-01-02
+		# "Route ReviewIndexRepository arch_dir and temp_arch_dir for V3 (Slice S4)":
+		# https://github.com/dmitry-ai/harness/issues/1680
+		pp = project_paths(root, exact_root=True)
+		return (pp.tracked_dir if getattr(pp, 'is_v3', False) else pp.data_dir) / 'arch-reviews'
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__select_unlinked_index_root()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__find_indexed_entry()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
@@ -102,3 +107,11 @@ class ReviewIndexRepository:
 			if mutated:
 				replace_bytes(idx_path, json_data(index))
 		return r
+	# 2027-01-02
+	# "Route ReviewIndexRepository arch_dir and temp_arch_dir for V3 (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1680
+	# @used-by tests/241–260/257.py::T257::t4
+	@staticmethod
+	def temp_arch_dir(root: Path) -> Path:
+		pp = project_paths(root, exact_root=True)
+		return (pp.temp_dir if getattr(pp, 'is_v3', False) else pp.data_dir) / 'arch-reviews'

@@ -306,6 +306,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Analysis.Saver.Saver.__commit_locked()`
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__find_context_pointer()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.temp_arch_dir()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__load_primary_request()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.default_path()`
@@ -674,6 +675,7 @@ class ProjectPaths:
 	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 	# https://github.com/dmitry-ai/harness/issues/1664
 	# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.temp_arch_dir()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
@@ -702,6 +704,7 @@ class ProjectPaths:
 	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 	# https://github.com/dmitry-ai/harness/issues/1664
 	# @used-by :func:`Df.Harness.lib.storage.dfh_tracked_dir_for()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def tracked_dir(self) -> Path:

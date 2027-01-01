@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+# 2027-01-02
+# "Route ReviewIndexRepository arch_dir and temp_arch_dir for V3 (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1680
+from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Git.HookRunner import HookRunner
@@ -72,3 +76,18 @@ class T257(unittest.TestCase):
 				self.assertEqual(v3 / 'ꘖ/♺/test-worker-slots', WorkerSemaphore.default_slots_dir())
 			with mock.patch('Df.Harness.TestRunner.WorkerSemaphore.PRIMARY', leg):
 				self.assertEqual(leg / 'ꘖ/data/test-worker-slots', WorkerSemaphore.default_slots_dir())
+	# 2027-01-02
+	# "Route ReviewIndexRepository arch_dir and temp_arch_dir for V3 (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1680
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3, leg = (Path(tmp).resolve() / 'v3', Path(tmp).resolve() / 'leg')
+			(v3 / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(leg / 'ꘖ/data').mkdir(parents=True)
+			self.assertEqual(v3 / 'ꘖ/Ⰿ/♕/arch-reviews', ReviewIndexRepository.arch_dir(v3))
+			self.assertEqual(v3 / 'ꘖ/♺/arch-reviews', ReviewIndexRepository.temp_arch_dir(v3))
+			self.assertEqual(leg / 'ꘖ/data/arch-reviews', ReviewIndexRepository.arch_dir(leg))
+			self.assertEqual(leg / 'ꘖ/data/arch-reviews', ReviewIndexRepository.temp_arch_dir(leg))
