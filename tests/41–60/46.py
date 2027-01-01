@@ -231,6 +231,10 @@ class T46(unittest.TestCase):
 		# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
 		# https://github.com/dmitry-ai/harness/issues/1367
 		self.assertTrue(ok['valid'] and any(('/home/u/site' in s and ' -r ' not in s and '( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in s and 'php -f "$_df_php" --' in s and (m := re.search(r"printf '%s' '([A-Za-z0-9+/=]+)'", s)) and (d := base64.b64decode(m.group(1)).decode('utf-8')) and d.startswith('<?php') and 'explode' in d and '$rp !== $cur' in d and 'exit(2)' in d for s in seen)))
+		# 2027-01-01
+		# "Refactor prune_logs.php into LogPruner class": https://github.com/dmitry-ai/harness/issues/1660
+		php_dir = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php').resolve()
+		self.assertTrue((php_dir / 'LogPruner.php').is_file() and (not (php_dir / 'prune_logs.php').exists()) and any(('final class LogPruner' in base64.b64decode(m.group(1)).decode('utf-8') for s in seen if (m := re.search(r"printf '%s' '([A-Za-z0-9+/=]+)'", s)))))
 		paths = ('var/log/mage2.pro/a.log', 'var/report/b.log')
 		for bad_out in ({}, {'deleted_files': 'var/log/mage2.pro/a.log', 'missing_files': [], 'rejected_files': []}, {'deleted_files': [1], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': ['var/log/mage2.pro/a.log'], 'rejected_files': []}):
 			bad_p = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport(bad_out, b''))

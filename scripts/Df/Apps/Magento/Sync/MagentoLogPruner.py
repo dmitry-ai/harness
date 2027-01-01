@@ -16,7 +16,9 @@ class MagentoLogPruner:
 	# 2026-12-30
 	# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
 	# https://github.com/dmitry-ai/harness/issues/1367
-	__PRUNE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/prune_logs.php').resolve()
+	# 2027-01-01
+	# "Refactor prune_logs.php into LogPruner class": https://github.com/dmitry-ai/harness/issues/1660
+	__PRUNE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/LogPruner.php').resolve()
 	# 2026-12-27
 	# "Add confined remote log pruning to magento-sync":
 	# https://github.com/dmitry-ai/harness/issues/1116
