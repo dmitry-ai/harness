@@ -265,6 +265,8 @@ def dfh_instruction_snapshot(root: str | Path, native: dict[str, Any], *, stage:
 # @used-by :func:`agent_tools.completion._intermediate_or_language_issues()`
 # @used-by :meth:`Df.Harness.Completion.AnswerCheckReceipt.AnswerCheckReceipt.run_hygiene()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_response_body()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__resolve_body_and_meta()`
+# @used-by tests/241–260/243.py
 # @used-by tests/41–60/51.py::T51::t1
 def dfh_intermediate_or_language_issues(requests: Any, response: str, *, ops: dict[str, Any] | None=None) -> list[str]:
 	from agent_tools.source_grounding import verify_target_locale

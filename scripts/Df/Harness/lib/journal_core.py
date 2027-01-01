@@ -63,6 +63,7 @@ def _resolve_dual_pair_names(directory: Path) -> tuple[str, str]:
 # @used-by :func:`dfh_state_dir()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__apply_issue_state_details()`
 # @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__resolve_journal_dir()`
+# @used-by tests/241–260/243.py
 def dfh_canonicalize_journal_dir_identity(journal_path: str | Path) -> Path:
 	p = Path(journal_path).resolve()
 	r = p
@@ -103,9 +104,12 @@ def dfh_detect_journal_version(directory: Path) -> int:
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__update_turn_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_journal_group()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_target_state()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__create_new_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__write_pending_step()`
+# @used-by tests/241–260/243.py::T243::_build_frag
 def dfh_digest(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # @used-by :func:`dfh_resolve_migrated_step_file()`
@@ -199,6 +203,7 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.step_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_segment_completion()`
@@ -208,6 +213,11 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by tests/241–260/243.py::T243::_build_frag
+# @used-by tests/241–260/243.py::T243::t1
+# @used-by tests/241–260/243.py::T243::t2
+# @used-by tests/241–260/243.py::T243::t3
+# @used-by tests/241–260/243.py::T243::t6
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group
@@ -348,6 +358,9 @@ def dfh_resolve_migrated_step_file(path: str | Path) -> Path:
 # @used-by :func:`agent_tools.shadow_replay_clone._legacy_shadow_patch_ctx()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__load_sibling_plan()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_absorbed()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_absorbed_group()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by tests/41–60/54.py::T54::t1
 # @used-by tests/41–60/54.py::T54::t2
@@ -388,6 +401,8 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__load_restored_group()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.acknowledge_interior_gaps()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
@@ -395,6 +410,11 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by tests/1–20/10.py::T10::_write_group
 # @used-by tests/1–20/10.py::T10::_write_res
 # @used-by tests/221–240/236.py::T236::_write_res
+# @used-by tests/241–260/243.py
+# @used-by tests/241–260/243.py::T243::_build_frag
+# @used-by tests/241–260/243.py::T243::_seed_one
+# @used-by tests/241–260/243.py::T243::t3
+# @used-by tests/241–260/243.py::T243::t4
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group
@@ -428,6 +448,11 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__collect_snapshots()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__collect_snapshots()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__extract_absorbed_meta()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__resolve_body_and_meta()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_journal_group()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_target_state()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__sync_step()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__write_pending_step()`
@@ -437,6 +462,11 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by tests/241–260/243.py::T243::_build_frag
+# @used-by tests/241–260/243.py::T243::t1
+# @used-by tests/241–260/243.py::T243::t2
+# @used-by tests/241–260/243.py::T243::t3
+# @used-by tests/241–260/243.py::T243::t6
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group

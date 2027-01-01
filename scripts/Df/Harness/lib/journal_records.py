@@ -100,6 +100,7 @@ def _validate_answer_group_meta(directory: Path, group: dict, requests: list[str
 	return steps
 # @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_journal_steps()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by tests/241–260/243.py::T243::t2
 def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[dict]:
 	eff = Path(directory).resolve()
 	req_dir, res_dir = dfh_journal_pair_dirs(eff)
@@ -120,6 +121,7 @@ def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[d
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps_with_prior()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__all_rids_committed()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
@@ -151,6 +153,7 @@ def dfh_find_orphan_or_overwritten_steps(directory: Path, requests: list[str], r
 # @used-by :func:`_reserve_and_publish_step()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.acknowledge_interior_gaps()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 # @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_journal_steps()`
@@ -307,6 +310,7 @@ def dfh_validate_step(journal_dir: str | Path, step_num: int) -> bool:
 	return not errors
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
+# @used-by tests/241–260/243.py::T243::t6
 def dfh_verify_answer(directory: str | Path, requests: list[str], response: str, turn: str, request_ids: Any=None) -> list[int]:
 	if not re.fullmatch('[A-Za-z0-9_-]{1,100}', turn):
 		raise ValueError('Stable answer-group identity required')

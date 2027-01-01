@@ -20,12 +20,14 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__finalize_built_step()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
+	# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_plan()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
 	# @used-by tests/101–120/113.py::T113::t1
 	# @used-by tests/101–120/113.py::T113::t2
 	# @used-by tests/101–120/113.py::T113::t4
 	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/101–120/113.py::T113::t8
+	# @used-by tests/241–260/243.py::T243::_build_frag
 	# @used-by tests/61–80/64.py::T64::_hdr_text
 	def __init__(self, data: dict[str, Any]) -> None:
 		self.__data = data
@@ -33,12 +35,14 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__finalize_built_step()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
+	# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_plan()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
 	# @used-by tests/101–120/113.py::T113::t1
 	# @used-by tests/101–120/113.py::T113::t2
 	# @used-by tests/101–120/113.py::T113::t4
 	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/101–120/113.py::T113::t8
+	# @used-by tests/241–260/243.py::T243::_build_frag
 	# @used-by tests/61–80/64.py::T64::_hdr_text
 	def render(self) -> str:
 		return '```json\n' + json.dumps(self.__data, ensure_ascii=False, indent='\t') + '\n```\n\n'
@@ -55,12 +59,14 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 	# @used-by :meth:`Df.Harness.Journal.JournalCoordinateResolver.JournalCoordinateResolver.__read_file_text()`
+	# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__extract_absorbed_meta()`
 	# @used-by :meth:`HeaderRenderer.strip_leading()`
 	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/101–120/113.py::T113::t8
 	# @used-by tests/141–160/155.py::T155::t1
 	# @used-by tests/141–160/155.py::T155::t5
 	# @used-by tests/141–160/155.py::T155::t9
+	# @used-by tests/241–260/243.py::T243::t2
 	# @used-by tests/61–80/64.py::T64::t10
 	# @used-by tests/61–80/64.py::T64::t2
 	@staticmethod
@@ -109,6 +115,7 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_response_body()`
+	# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__resolve_body_and_meta()`
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__read_excerpt()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
 	# @used-by tests/101–120/113.py::T113::t7

@@ -23,6 +23,7 @@ def build_github_issue_metadata(*, issue_url: str, project_root: str | Path | No
 	return Builders(project_root, env=env, now=now, tz=tz).build_github_issue(issue_url=issue_url)
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._build_emergency_response()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_unified_header()`
 # @used-by :mod:`agent_tools.meta`
 # @used-by :mod:`agent_tools.metadata`
 def build_journal_metadata(root: str | Path, native: dict[str, Any], turn: dict[str, Any], *, journal_dir: str | Path, steps: list[int], turn_key: str, turn_state_path: str | Path | None=None, group_file: str | Path | None=None, conversation_steps: list[int] | None=None, request_at: datetime | str | None=None, response_at: datetime | str | None=None, tz=None) -> dict[str, Any]:

@@ -94,6 +94,20 @@ class JournalCli:
 	@classmethod
 	def exec_resolve(cls, args: Any) -> dict[str, Any]:
 		return cls.__run(args, read_content=False)
+	# 2027-01-01
+	# "Implement transactional journal-reunite-turn command for split turns":
+	# https://github.com/dmitry-ai/harness/issues/1613
+	# @used-by :meth:`JournalCli.register_commands()`
+	# @used-by tests/241–260/243.py::T243::t5
+	@classmethod
+	def exec_reunite(cls, args: Any) -> dict[str, Any]:
+		from Df.Harness.Journal.JournalSplitReuniter import JournalSplitReuniter
+		raw_rf, raw_step = (getattr(args, 'response_file', None), getattr(args, 'source_body_step', None))
+		if None is not raw_rf and None is not raw_step:
+			raise ValueError('--response-file and --source-body-step are mutually exclusive')
+		resp_txt = Path(raw_rf).read_bytes().decode('utf-8') if None is not raw_rf else None
+		opts = {'dry_run': bool(getattr(args, 'dry_run', False)), 'issues_closed': list(getattr(args, 'issues_closed', ()) or ()), 'issues_created': list(getattr(args, 'issues_created', ()) or ()), 'journal_directory': getattr(args, 'journal', None), 'response_text': resp_txt, 'source_body_step': raw_step, 'sync_title': bool(getattr(args, 'sync_title', False))}
+		return JournalSplitReuniter(args.project, args.target_key, list(args.absorb_key or ()), opts).run()
 	# 2026-12-30
 	# "Add lazy journal-resolve and journal-read CLI commands":
 	# https://github.com/dmitry-ai/harness/issues/1416
@@ -122,3 +136,8 @@ class JournalCli:
 		read_specs = (('coords', {'nargs': '+', 'help': 'One or more journal coordinates or {a, b} batches'}), ('--format', {'choices': ('json', 'text'), 'default': 'text', 'help': 'Output format (default: text)'}), ('--include-request', {'action': 'store_true', 'help': 'Also include paired ≻ user request when reading a ≺ response'}), ('--map', {'action': 'append', 'default': [], 'help': 'Dynamic <PROJ>=<PATH> project mapping; repeatable'}), ('--project', {'type': Path, 'default': None, 'help': 'Current project root (default: current working directory)'}), ('--raw-header', {'action': 'store_true', 'help': 'Preserve leading Harness JSON metadata header'}))
 		register_fn('journal-read', 'Read one or more ꙮ or 🕮/ꙮM journal entries, sections, or root summaries with optional --map <PROJ>=<PATH>', read_specs, cls.exec_read, exit_code_fn=exit_fn, text_fn=cls.format_result)
 		register_fn('journal-resolve', 'Resolve one or more ꙮ or 🕮/ꙮM journal coordinates or root step ranges with optional --map <PROJ>=<PATH>', res_specs, cls.exec_resolve, exit_code_fn=exit_fn, text_fn=cls.format_result)
+		# 2027-01-01
+		# "Implement transactional journal-reunite-turn command for split turns":
+		# https://github.com/dmitry-ai/harness/issues/1613
+		reunite_specs = (('project', {'type': Path, 'help': 'Project root directory'}), ('--absorb-key', {'action': 'append', 'required': True, 'help': 'Delivered split-fragment 40-hex turn key to absorb (repeatable)'}), ('--dry-run', {'action': 'store_true', 'help': 'Validate and preview reunification plan without mutating disk state'}), ('--issues-closed', {'action': 'append', 'default': [], 'help': 'Additional closed GitHub issue URL to merge into header (repeatable)'}), ('--issues-created', {'action': 'append', 'default': [], 'help': 'Additional created GitHub issue URL to merge into header (repeatable)'}), ('--journal', {'type': Path, 'default': None, 'help': 'Optional explicit journal directory override'}), ('--response-file', {'type': Path, 'default': None, 'help': 'Optional UTF-8 response body file (mutually exclusive with --source-body-step)'}), ('--source-body-step', {'type': int, 'default': None, 'help': 'Absorbed step number whose response body to reuse (mutually exclusive with --response-file)'}), ('--sync-title', {'action': 'store_true', 'help': 'Synchronize Antigravity conversation title after commit'}), ('--target-key', {'required': True, 'help': 'Target 40-hex released_conflict turn key'}))
+		register_fn('journal-reunite-turn', 'Transactionally reunite a released_conflict Antigravity turn and its delivered split-turn fragments into one atomic answer group', reunite_specs, cls.exec_reunite, exit_code_fn=exit_fn, text_fn=None)

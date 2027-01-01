@@ -141,6 +141,7 @@ def _sync_begin_reconciliation(value: dict, native_reconciliation: dict | None) 
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__collect_blocked_and_committed()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 # @used-by tests/221–240/236.py::T236::t12
 # @used-by tests/221–240/236.py::T236::t13
@@ -237,6 +238,8 @@ def dfh_is_conversation_running_live(r_key: str, entry: dict[str, Any], by_key: 
 	return LivenessProbe.is_conversation_running_live(r_key, entry, by_key)
 # @used-by :func:`dfh_validate_step_cli()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
+# @used-by tests/241–260/243.py
+# @used-by tests/241–260/243.py::T243::t2
 # @used-by tests/61–80/64.py::T64::t2
 def dfh_journal_validation_errors(jdir: Path, *, project_root: Path | None=None, strict_sequence: bool=False) -> list[str]:
 	eff = Path(jdir).resolve()

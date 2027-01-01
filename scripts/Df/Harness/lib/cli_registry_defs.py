@@ -30,7 +30,10 @@ IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 # 2026-12-30
 # "Add lazy journal-resolve and journal-read CLI commands":
 # https://github.com/dmitry-ai/harness/issues/1416
-JOURNAL_COMMANDS = frozenset({'journal-read', 'journal-resolve'})
+# 2027-01-01
+# "Implement transactional journal-reunite-turn command for split turns":
+# https://github.com/dmitry-ai/harness/issues/1613
+JOURNAL_COMMANDS = frozenset({'journal-read', 'journal-resolve', 'journal-reunite-turn'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 # 2026-12-31
 # "Add unicode-literal-fix CLI via LiteralUnicodeFixer": https://github.com/dmitry-ai/harness/issues/1506
@@ -381,6 +384,8 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/21–40/40.py::T40::t12
 # @used-by tests/21–40/40.py::T40::t16
 # @used-by tests/21–40/40.py::T40::t5
+# @used-by tests/241–260/243.py
+# @used-by tests/241–260/243.py::T243::t5
 # @used-by tests/41–60/46.py::T46::t5
 # @used-by tests/41–60/46.py::T46::t9
 # @used-by tests/41–60/55.py::T55::t5
@@ -418,6 +423,8 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/201–220/207.py::T207::t3
 # @used-by tests/201–220/215.py::T215::t1
 # @used-by tests/221–240/227.py::T227::t7
+# @used-by tests/241–260/243.py
+# @used-by tests/241–260/243.py::T243::t5
 # @used-by tests/41–60/59.py::T59::t6
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8

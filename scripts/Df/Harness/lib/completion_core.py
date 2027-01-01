@@ -173,6 +173,7 @@ def dfh_active_turn(native: dict[str, Any]) -> dict[str, Any] | None:
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_unified_header()`
 def dfh_conversation_journal_steps(root: str | Path, journal_directory: Any, conversation_id: str, *, ops: dict[str, Any] | None=None) -> list[int]:
 	eff_ops = ops or {}
 	cid = str(conversation_id or '').strip().lower()
@@ -199,6 +200,7 @@ def dfh_env_conversation_id(eff_adapter: str) -> str:
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_header()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_unified_header()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.conversation_label()`
 def dfh_format_conversation_journal_title(steps: Any) -> str:
 	ordered = sorted({st for st in (steps or ()) if int is type(st) and 1 <= st})
@@ -235,8 +237,11 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_plan()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_target_state()`
 # @used-by tests/141–160/156.py::T156::_base_ops
 # @used-by tests/221–240/239.py::T239::t5
+# @used-by tests/241–260/243.py::T243::_build_frag
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_write_group
 # @used-by tests/61–80/64.py::T64::_seed_delivered_group
@@ -276,11 +281,14 @@ def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target()`
 def dfh_journal_dir(root: str | Path, selected: Any=None) -> Path:
 	return dfh_resolve_journal_dir(root, selected)
 # @used-by :func:`agent_tools.completion._journal_lock()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__commit_locked()`
 def dfh_journal_lock(root: str | Path, *, ops: dict[str, Any] | None=None) -> Path:
 	folder_fn = (ops or {}).get('folder') or dfh_turns_folder
 	return folder_fn(root) / 'journal.lock'
@@ -298,6 +306,7 @@ def dfh_journal_lock(root: str | Path, *, ops: dict[str, Any] | None=None) -> Pa
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_target_state()`
 # @used-by tests/221–240/239.py::T239::t5
 def dfh_json(value: Any) -> bytes:
 	return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
@@ -379,6 +388,7 @@ def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str,
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_target_state()`
 # @used-by tests/141–160/153.py
 def dfh_now() -> str:
 	return datetime.now(timezone.utc).isoformat()
@@ -460,6 +470,11 @@ def dfh_prepare_native_scope():
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__read_json_safe()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__rollback_locked()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_turn_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__apply_writes()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__read_json_safe()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__rollback_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_absorbed_group()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_turn_file()`
 def dfh_read_meta(path: Path) -> dict[str, Any]:
 	value = json.loads(path.read_bytes().decode('utf-8'))
 	if not isinstance(value, dict):
@@ -480,6 +495,7 @@ def dfh_read_meta(path: Path) -> dict[str, Any]:
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_turn_state()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target()`
 def dfh_recorded(value: dict[str, Any]) -> dict[str, Any] | None:
 	return next((rec for rec in (value.get('prepared'), value.get('journal_record'), value.get('delivery')) if isinstance(rec, dict) and 'journal_steps' in rec), None)
 # @used-by :func:`Df.Harness.lib.completion_commands._apply_reconcile_and_title()`
@@ -490,6 +506,7 @@ def dfh_recorded(value: dict[str, Any]) -> dict[str, Any] | None:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.run()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.run()`
 def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, Any], journal_directory: Any=None, *, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any] | None:
 	eff_ops = ops or {}
 	settings_fn = eff_ops.get('settings')
@@ -531,6 +548,8 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
 # @used-by tests/141–160/155.py::T155::_run_capturer
 # @used-by tests/141–160/155.py::T155::t1
+# @used-by tests/241–260/243.py::T243::_seed_one
+# @used-by tests/241–260/243.py::T243::t8
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/61–80/64.py::T64::_seed_delivered_group
 # @used-by tests/61–80/64.py::T64::_seed_scenario
@@ -551,6 +570,7 @@ def dfh_turn_key(native: dict[str, Any], turn: dict[str, Any]) -> str:
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__commit_locked()`
 def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None) -> Path:
 	folder_fn = (ops or {}).get('folder') or dfh_turns_folder
 	return folder_fn(root) / f'turn-{key}.lock'
@@ -616,6 +636,10 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__commit_locked()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__rollback_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__apply_writes()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__build_plan()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__commit_locked()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__rollback_locked()`
 # @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 # @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 def dfh_turns_folder(root: str | Path) -> Path:

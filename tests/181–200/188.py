@@ -20,7 +20,10 @@ class T188(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1416
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		self.assertEqual(frozenset({'journal-read', 'journal-resolve'}), crd.JOURNAL_COMMANDS)
+		# 2027-01-01
+		# "Implement transactional journal-reunite-turn command for split turns":
+		# https://github.com/dmitry-ai/harness/issues/1613
+		self.assertEqual(frozenset({'journal-read', 'journal-resolve', 'journal-reunite-turn'}), crd.JOURNAL_COMMANDS)
 		saved_reg, saved_loaded = (dict(crd.REGISTRY), set(crd._LOADED_GROUPS))
 		try:
 			crd.REGISTRY.clear()

@@ -34,6 +34,7 @@ class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/141–160/155.py::T155::t10
 	# @used-by tests/221–240/230.py::T230::t11
+	# @used-by tests/241–260/243.py::T243::t7
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -340,6 +341,7 @@ class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/141–160/155.py::T155::t10
 	# @used-by tests/221–240/230.py::T230::t11
+	# @used-by tests/241–260/243.py::T243::t7
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5

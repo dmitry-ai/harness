@@ -129,6 +129,7 @@ def _valid_candidate_steps(directory: Path, cand_entry: dict, request_ids: list[
 # @used-by :func:`dfh_trim_turn_reservation()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__partition_reservations()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def dfh_is_released_conflict(entry: Any) -> bool:
 	return isinstance(entry, dict) and RELEASED_CONFLICT_STATUS == entry.get('status')
@@ -141,6 +142,7 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_dead_open_reservations_fast()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
@@ -150,6 +152,8 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by tests/221–240/236.py::T236::t1
 # @used-by tests/221–240/236.py::T236::t16
 # @used-by tests/221–240/236.py::T236::t2
+# @used-by tests/241–260/243.py::T243::t1
+# @used-by tests/241–260/243.py::T243::t2
 # @used-by tests/41–60/54.py::T54::t1
 # @used-by tests/41–60/54.py::T54::t2
 # @used-by tests/41–60/54.py::T54::t8
@@ -197,6 +201,7 @@ def dfh_prune_stale_reservations_batch(directory: Path, candidates: Mapping[str,
 	return sorted(pruned)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_release_turn_steps()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_journal_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prune_reservations()`
 def dfh_prune_turn_reservations_locked(directory: Path, turn_key: str | None, request_ids: set[str], committed_steps: set[int]) -> bool:
 	from Df.Harness.lib.journal_integrity_ops import dfh_prune_overlapping_reservations

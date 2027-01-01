@@ -230,6 +230,8 @@ class ConflictReconcileCompatibility:
 		return active_own | cls.__filter_released_steps(jdir, rel_cands, filter_ctx)
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__precheck_reconcile_state()`
+	# @used-by tests/241–260/243.py::T243::t2
+	# @used-by tests/241–260/243.py::T243::t6
 	@staticmethod
 	def is_restored_conflict_turn(value: Mapping[str, Any]) -> bool:
 		deliv = value.get('delivery') if isinstance(value.get('delivery'), Mapping) else {}

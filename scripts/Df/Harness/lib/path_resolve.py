@@ -164,6 +164,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Idea.ProjectContext.ProjectContext.__load_project_paths()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__init__()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__init__()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__init__()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
@@ -184,6 +185,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by tests/21–40/23.py
 # @used-by tests/221–240/230.py
 # @used-by tests/221–240/234.py
+# @used-by tests/241–260/243.py
 # @used-by tests/41–60/51.py
 # @used-by tests/41–60/53.py
 # @used-by tests/41–60/54.py
@@ -285,6 +287,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by tests/141–160/156.py
 # @used-by tests/181–200/184.py::T184::t5
 # @used-by tests/1–20/8.py
+# @used-by tests/241–260/243.py
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)
 	fast_key = (id(reg), str(path_or_root), bool(exact_root))
@@ -316,6 +319,7 @@ def dfh_relocated_roots(*, registry: Any=None) -> dict[str, str]:
 	return dict((registry or dfh_load_registry()).relocations)
 # @used-by :func:`Df.Harness.lib.storage.dfh_journal_data_dir_for()`
 # @used-by :func:`agent_tools.path_cache.resolve_journal_data_dir()`
+# @used-by tests/241–260/243.py
 def dfh_resolve_journal_data_dir(eff: Path) -> Path:
 	fast_root = None
 	if 'ꙮ' == eff.name and eff.parent.is_dir():

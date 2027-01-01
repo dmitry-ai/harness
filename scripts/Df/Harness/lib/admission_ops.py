@@ -16,8 +16,10 @@ import json
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__capture_admission()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
+# @used-by tests/241–260/243.py::T243::_build_frag
 def dfh_admission_binding(directory, requests, response: str, turn: str, request_ids) -> dict:
 	return {'journal': str(Path(directory).resolve()), 'turn': turn, 'request_ids': request_ids, 'requests_sha256': df_sha256(df_json_bytes(requests)), 'response_sha256': df_sha256(response.encode('utf-8'))}
 # @used-by :func:`dfh_verify_admission()`
@@ -36,8 +38,10 @@ def dfh_admission_same_binding(saved: dict | None, current: dict) -> bool:
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__capture_admission()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
+# @used-by tests/241–260/243.py::T243::_build_frag
 def dfh_capture_admission(paths, requests, response: str, identity: dict, *, extra_fields: dict | None=None) -> PublicationAdmission:
 	from agent_tools.text_workflow import gate_requests
 	results = gate_requests(paths, requests, response, capture=True)
@@ -58,6 +62,7 @@ def dfh_capture_admission(paths, requests, response: str, identity: dict, *, ext
 				raise ValueError('Concurrent publication admission proof differs')
 	return PublicationAdmission({'schema_version': 1, 'file': str(path), 'sha256': df_sha256(raw)}, identity, seal=SEAL)
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
+# @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__capture_admission()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_require_current_admission(capability, identity: dict) -> dict:
