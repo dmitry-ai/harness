@@ -17,8 +17,11 @@ class MagentoDeployPlanBuilder:
 	# 2026-12-30
 	# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
 	# https://github.com/dmitry-ai/harness/issues/1369
-	__COMPOSER_EXTRA_MAP_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/composer_extra_map.php').resolve()
-	__DB_FINGERPRINT_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/db_fingerprint.php').resolve()
+	# 2027-01-01
+	# "Refactor composer_extra_map.php and db_fingerprint.php into OOP probe classes":
+	# https://github.com/dmitry-ai/harness/issues/1657
+	__COMPOSER_EXTRA_MAP_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/ComposerExtraMapProbe.php').resolve()
+	__DB_FINGERPRINT_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/DbFingerprintProbe.php').resolve()
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__pre_open_gate_lines()`
 	@staticmethod

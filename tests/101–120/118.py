@@ -242,7 +242,10 @@ class T118(unittest.TestCase):
 		g = DeployGoalVector(composer=True, composer_packages=('ngp/core',), maintenance=True, upgrade=True)
 		sc = MagentoDeployPlanBuilder.build(env, g, uploads={'composer.json': b'{"require":{"ngp/core":"*"}}'}, deletes=(), overlay_bytes={}, run_id='b2', topology=topo)['script']
 		php_dir = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php').resolve()
-		self.assertTrue((php_dir / 'db_fingerprint.php').is_file() and (php_dir / 'composer_extra_map.php').is_file())
+		# 2027-01-01
+		# "Refactor composer_extra_map.php and db_fingerprint.php into OOP probe classes":
+		# https://github.com/dmitry-ai/harness/issues/1657
+		self.assertTrue((php_dir / 'DbFingerprintProbe.php').is_file() and (php_dir / 'ComposerExtraMapProbe.php').is_file() and (not (php_dir / 'db_fingerprint.php').exists()) and (not (php_dir / 'composer_extra_map.php').exists()))
 		# RATCHET-OK: Narrow T118::t12 check from substring ' -r ' (falsely matching bash read -r) to php flag regex for #1348
 		self.assertTrue('-r' not in re.findall(r'php\s+(-\w)', sc) and '$((' not in sc and 'trap _df_on_exit EXIT' in sc)
 		self.assertTrue('_df_db_pre=$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in sc and '_df_db_post=$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in sc and '_df_extra_map=$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in sc)
@@ -250,7 +253,7 @@ class T118(unittest.TestCase):
 		decs = [base64.b64decode(b).decode('utf-8') for b in b64s]
 		self.assertEqual(3, len(decs))
 		self.assertTrue(all((d.startswith('<?php') for d in decs)))
-		self.assertTrue(any(('setup_module' in d and 'patch_list' in d for d in decs)) and any(('composer.lock' in d and 'extra' in d for d in decs)))
+		self.assertTrue(any(('final class DbFingerprintProbe' in d and 'setup_module' in d and 'patch_list' in d for d in decs)) and any(('final class ComposerExtraMapProbe' in d and 'composer.lock' in d and 'extra' in d for d in decs)))
 	# 2026-12-28
 	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
 	# https://github.com/dmitry-ai/harness/issues/1182
