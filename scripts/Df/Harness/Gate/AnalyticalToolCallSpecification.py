@@ -320,7 +320,11 @@ class AnalyticalToolCallSpecification:
 		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 		norm = {**payload, **{d: v for d, srcs in (('conversationId', ('conversation_id', 'trajectory_id')), ('dbPath', ('db_path',)), ('sessionId', ('session_id',)), ('transcriptPath', ('transcript_path',))) if d not in payload and None is not (v := next((payload.get(s) for s in srcs if payload.get(s)), None))}}
 		cid, raw_r, _, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
-		canon, tdir = (found[0], found[1]) if None is not found else (HookWorkspaceLocator.unwrap_project_root(raw_r) if None is not raw_r else None, raw_r / 'ꘖ/data/turns' if None is not raw_r and (raw_r / 'ꘖ/data/turns').is_dir() else None)
+		# 2027-01-02
+		# "Recognize V3 scratch and turns paths in AnalyticalToolCallSpecification (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1673
+		t_rel = 'ꘖ/Ⰿ/♕/turns' if None is not raw_r and HookWorkspaceLocator.is_v3_root(raw_r) else 'ꘖ/data/turns'
+		canon, tdir = (found[0], found[1]) if None is not found else (HookWorkspaceLocator.unwrap_project_root(raw_r) if None is not raw_r else None, raw_r / t_rel if None is not raw_r and (raw_r / t_rel).is_dir() else None)
 		return (canon, tdir, str(cid or norm.get('conversationId') or norm.get('sessionId') or '').strip().lower())
 	# 2026-12-30
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
@@ -408,13 +412,17 @@ class AnalyticalToolCallSpecification:
 	# @used-by :meth:`AnalyticalToolCallSpecification.__allows_mutating_tool()`
 	# @used-by :meth:`AnalyticalToolCallSpecification.__allows_shell()`
 	# @used-by :meth:`AnalyticalToolCallSpecification.__target_args_mutate()`
+	# @used-by tests/241–260/256.py::T256::t5
 	@classmethod
 	def is_scratch_or_temp_path(cls, path: Path, project_root: Path | None=None) -> bool:
 		r = cls.is_system_temp_path(path, project_root)
 		if (not r) and None is not project_root:
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			try:
-				scr, res = ((project_root / 'ꘖ/data/scratch').resolve(), path.resolve())
+				# 2027-01-02
+				# "Recognize V3 scratch and turns paths in AnalyticalToolCallSpecification (Slice S3)":
+				# https://github.com/dmitry-ai/harness/issues/1673
+				scr, res = ((project_root / ('ꘖ/♺/scratch' if HookWorkspaceLocator.is_v3_root(project_root) else 'ꘖ/data/scratch')).resolve(), path.resolve())
 				depth = len(res.relative_to(scr).parts) if res != scr and res.is_relative_to(scr) else 0
 				r = 0 < depth and (not HookWorkspaceLocator.is_link(path)) and (not any((HookWorkspaceLocator.is_link(a) for a in path.parents[:depth] if a.exists())))
 			except OSError:

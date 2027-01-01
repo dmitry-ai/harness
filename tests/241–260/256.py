@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 # 2027-01-02
+# "Recognize V3 scratch and turns paths in AnalyticalToolCallSpecification (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1673
+from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+# 2027-01-02
 # "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1670
 from Df.Harness.Git.WorktreeCommandGuard import WorktreeCommandGuard
@@ -86,3 +90,19 @@ class T256(unittest.TestCase):
 				self.assertEqual((td_leg, td_v3), CrossRepoReceiptLocator.resolve_turns_dirs(td_leg, [wt_v3], env={}))
 			with mock.patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(v3)), mock.patch('Df.Harness.Receipt.CrossRepoReceiptLocator.Path.parents', new_callable=mock.PropertyMock, return_value=()):
 				self.assertIn(td_v3, CrossRepoReceiptLocator.collect_target_paths(None, [{'repo': 'dmitry-ai/harness'}]))
+	# 2027-01-02
+	# "Recognize V3 scratch and turns paths in AnalyticalToolCallSpecification (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1673
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			(v3 / 'ꘖ/Ⰿ/♕/turns').mkdir(parents=True)
+			(v3 / 'ꘖ/♺/scratch').mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			self.assertTrue(AnalyticalToolCallSpecification.is_scratch_or_temp_path(v3 / 'ꘖ/♺/scratch/a.md', v3))
+			self.assertFalse(AnalyticalToolCallSpecification.is_scratch_or_temp_path(v3 / 'ꘖ/data/scratch/a.md', v3))
+			leg = Path(tmp).resolve() / 'leg'
+			(leg / 'ꘖ/data/scratch').mkdir(parents=True)
+			self.assertTrue(AnalyticalToolCallSpecification.is_scratch_or_temp_path(leg / 'ꘖ/data/scratch/a.md', leg))

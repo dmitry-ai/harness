@@ -266,6 +266,8 @@ class HookWorkspaceLocator:
 	# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
 	# https://github.com/dmitry-ai/harness/issues/1665
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.pointer_path()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.__resolve_ws_fallback()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.is_scratch_or_temp_path()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
 	@classmethod
 	def is_v3_root(cls, cur: Path) -> bool:
