@@ -9,11 +9,19 @@ import tempfile
 # 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 class ActivePivotIndexReader:
 	__INDEX_REL = 'ꘖ/data/arch-reviews/index.json'
+	# 2027-01-02
+	# "Resolve V3 arch-reviews index path in ActivePivotIndexReader (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1675
+	__V3_INDEX_REL = 'ꘖ/Ⰿ/♕/arch-reviews/index.json'
 	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 	# @used-by :meth:`ActivePivotIndexReader.__harness_index()`
 	@classmethod
 	def __chain_unlinked(cls, root: Path, idx_p: Path) -> bool:
-		chain = (root, root / 'ꘖ', root / 'ꘖ/data', idx_p.parent, idx_p)
+		# 2027-01-02
+		# "Resolve V3 arch-reviews index path in ActivePivotIndexReader (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1675
+		v3 = '♕' == idx_p.parents[1].name
+		chain = (root, root / 'ꘖ', root / 'ꘖ/Ⰿ', root / 'ꘖ/Ⰿ/♕', root / 'ꘖ/Ⰿ/♕/.v3-layout.json', idx_p.parent, idx_p) if v3 else (root, root / 'ꘖ', root / 'ꘖ/data', idx_p.parent, idx_p)
 		return not any((cls.__is_link(p) for p in chain))
 	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 	# @used-by :meth:`ActivePivotIndexReader.find_active_pivot()`
@@ -30,7 +38,10 @@ class ActivePivotIndexReader:
 		with suppress(OSError, ValueError):
 			h_rt, tmp = (cls.harness_root(), Path(tempfile.gettempdir()).resolve())
 			if None is not h_rt and ((not turns_dir.resolve().is_relative_to(tmp)) or h_rt.resolve().is_relative_to(tmp)):
-				idx_p = h_rt / cls.__INDEX_REL
+				# 2027-01-02
+				# "Resolve V3 arch-reviews index path in ActivePivotIndexReader (Slice S3)":
+				# https://github.com/dmitry-ai/harness/issues/1675
+				idx_p = h_rt / (cls.__V3_INDEX_REL if (h_rt / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file() else cls.__INDEX_REL)
 				if idx_p.is_file() and cls.__chain_unlinked(h_rt, idx_p) and idx_p.resolve() != local_idx.resolve():
 					r = idx_p
 		return r
@@ -66,6 +77,7 @@ class ActivePivotIndexReader:
 	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
 	# @used-by :meth:`Df.Harness.Gate.QuotaCachePolicy.QuotaCachePolicy.active_pivot_recorded_at()`
 	# @used-by tests/1–20/11.py::T11::t12
+	# @used-by tests/241–260/256.py::T256::t7
 	@classmethod
 	def find_active_pivot(cls, turns_dir: Path, cid: str) -> str | None:
 		cid_low, local_idx = (str(cid or '').strip().lower(), turns_dir.parent / 'arch-reviews/index.json')
@@ -78,4 +90,7 @@ class ActivePivotIndexReader:
 	# @used-by tests/1–20/11.py::T11::t12
 	@classmethod
 	def harness_root(cls) -> Path | None:
-		return next((p for p in Path(__file__).resolve().parents if (p / cls.__INDEX_REL).is_file() and (not cls.__is_link(p))), None)
+		# 2027-01-02
+		# "Resolve V3 arch-reviews index path in ActivePivotIndexReader (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1675
+		return next((p for p in Path(__file__).resolve().parents if (not cls.__is_link(p)) and (((p / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file() and (p / cls.__V3_INDEX_REL).is_file()) or (p / cls.__INDEX_REL).is_file())), None)

@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 # 2027-01-02
+# "Resolve V3 arch-reviews index path in ActivePivotIndexReader (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1675
+from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
+# 2027-01-02
 # "Recognize V3 scratch and turns paths in AnalyticalToolCallSpecification (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1673
 from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
@@ -123,3 +127,18 @@ class T256(unittest.TestCase):
 			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
 			with mock.patch('Df.Harness.Gate.SelfRepairContextSpecification.Path.parents', new_callable=mock.PropertyMock, return_value=()), mock.patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(v3)):
 				self.assertEqual(td, SelfRepairContextSpecification.harness_turns_dir())
+	# 2027-01-02
+	# "Resolve V3 arch-reviews index path in ActivePivotIndexReader (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1675
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			h_rt, other = (Path(tmp).resolve() / 'h', Path(tmp).resolve() / 'other/ꘖ/data/turns')
+			idx_p = h_rt / 'ꘖ/Ⰿ/♕/arch-reviews/index.json'
+			idx_p.parent.mkdir(parents=True)
+			other.mkdir(parents=True)
+			(h_rt / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			idx_p.write_text('{"convergence_ledgers":{"k":{"active_pivot_id":"p1","pivot_recorded_at":"2027-01-02T00:00:00Z","state":"PIVOT_BUILDER_REQUIRED"}},"packages":{"sha1":{"parent_id":"cid-7"}},"pivots":{"p1":{"package_sha256":"sha1"}}}', encoding='utf-8')
+			with mock.patch.object(ActivePivotIndexReader, 'harness_root', return_value=h_rt):
+				self.assertEqual('2027-01-02T00:00:00Z', ActivePivotIndexReader.find_active_pivot(other, 'cid-7'))
