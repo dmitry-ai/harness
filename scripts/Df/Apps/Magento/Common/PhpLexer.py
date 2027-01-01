@@ -13,7 +13,10 @@ class PhpLexer:
 	# 2026-12-30
 	# "Extract PhpLexer tokenizer PHP blob into lexer_tokenize.php":
 	# https://github.com/dmitry-ai/harness/issues/1365
-	__LEXER_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/lexer_tokenize.php').resolve()
+	# 2027-01-01
+	# "Refactor lexer_tokenize.php into LexerTokenizer class":
+	# https://github.com/dmitry-ai/harness/issues/1648
+	__LEXER_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/LexerTokenizer.php').resolve()
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
 	# @used-by :meth:`PhpLexer.from_php_tokens()`
 	@staticmethod
