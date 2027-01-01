@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+import json
 from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 from Df.Harness.Git.RepoGate import RepoGate
 # 2026-12-27
@@ -58,6 +59,20 @@ class LandTimeoutEscalationSpecification:
 			elif hit and cls.__is_trackable_test_failure(row):
 				streak.append(row)
 		return streak
+	# 2027-01-01
+	# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
+	# https://github.com/dmitry-ai/harness/issues/1639
+	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	@classmethod
+	def __apply_policy_override(cls, main_repo: Path, res: dict[str, Any] | None, turn_key: str | None) -> dict[str, Any] | None:
+		r = res
+		if None is not res:
+			tk = str(turn_key or '').strip()
+			cid = cls.__resolve_turn_cid(main_repo, tk) if tk else None
+			if ((not tk) or cid):
+				from Df.Harness.Aspect.StageAdapter import StageAdapter
+				r = None if StageAdapter.resolve_live_policy(main_repo, conversation_id=cid, allow_fallback=False).is_unrestricted_cli() else res
+		return r
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__collect_scope()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__landed_row_paths()`
@@ -144,7 +159,7 @@ class LandTimeoutEscalationSpecification:
 	# 2026-12-30
 	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1397
-	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__sibling_wait_or_err()`
 	@classmethod
 	def __find_active_sibling_repair(cls, main_repo: Path, excluded: set[str], timed_stems: set[str], target_branch: str) -> tuple[Path, str] | None:
 		now = float(cls.CLOCK_FN()) if None is not cls.CLOCK_FN else time.time()
@@ -307,6 +322,22 @@ class LandTimeoutEscalationSpecification:
 				r = (raw_d if raw_d.is_absolute() else (wt_path / raw_d)).resolve() / 'index'
 		return r if None is not r and r.is_file() else None
 	# 2027-01-01
+	# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
+	# https://github.com/dmitry-ai/harness/issues/1639
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__apply_policy_override()`
+	@staticmethod
+	def __resolve_turn_cid(main_repo: Path, turn_key: str) -> str | None:
+		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		res = Path(main_repo).resolve()
+		tdir = StageAdapter.turns_dir_for_root(RepoOwnerResolver.resolve_repo_owner(res, allow_registry_scan=False, standalone_fallback=False) or res)
+		sf = tdir / f'{turn_key}.json' if None is not tdir else None
+		try:
+			doc = json.loads(sf.read_text(encoding='utf-8')) if None is not sf and sf.is_file() and (not sf.is_symlink()) else None
+		except (OSError, ValueError):
+			doc = None
+		return str(doc.get('actor_conversation_id') or doc.get('conversation_id') or '').strip() or None if isinstance(doc, dict) else None
+	# 2027-01-01
 	# "Require module overlap for untouched duration_ratchet landing escalation":
 	# https://github.com/dmitry-ai/harness/issues/1636
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_duration_ratchet_row()`
@@ -359,6 +390,25 @@ class LandTimeoutEscalationSpecification:
 		raw_st = proc.stdout.decode('utf-8', errors='replace').splitlines() if 0 == proc.returncode else ()
 		dirty = [ln[3:].split(' -> ')[-1].strip().strip('"').replace('\\', '/') for ln in raw_st if 3 < len(ln)]
 		return list(dict.fromkeys((*committed, *(p for p in dirty if p))))
+	# 2026-12-30
+	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1397
+	# 2027-01-01
+	# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
+	# https://github.com/dmitry-ai/harness/issues/1639
+	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	@classmethod
+	def __sibling_wait_or_err(cls, main_repo: Path, wt_path: Path, branch: str, ctx: tuple[dict[str, Any], set[str], set[str], str]) -> dict[str, Any]:
+		err, target_wts, timed_stems, target_branch = ctx
+		excluded = target_wts | {Path(main_repo).resolve().as_posix()}
+		sib = cls.__find_active_sibling_repair(main_repo, excluded, timed_stems, target_branch)
+		if None is sib:
+			r = err
+		else:
+			sib_p, sib_br = sib
+			msg = f'Active sibling repair worktree ({sib_br or sib_p.name}) already repairing failing stem(s); awaiting main advance'
+			r = {**dfh_fail_land(main_repo, wt_path, branch, cls.AWAITING_REPAIR_STAGE, msg), 'active_repair_branch': sib_br or None, 'active_repair_worktree': sib_p.as_posix()}
+		return r
 	# 2027-01-01
 	# "Require module overlap for untouched duration_ratchet landing escalation":
 	# https://github.com/dmitry-ai/harness/issues/1636
@@ -370,14 +420,15 @@ class LandTimeoutEscalationSpecification:
 		return cls.__row_failed_modules(row) - related
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.run_guarded()`
+	# @used-by tests/121–140/135.py::T135::t11
 	# @used-by tests/181–200/182.py::T182::t15
 	# @used-by tests/181–200/182.py::T182::t16
 	# @used-by tests/181–200/182.py::T182::t17
+	# @used-by tests/181–200/182.py::T182::t18
 	# @used-by tests/181–200/182.py::T182::t5
 	# @used-by tests/181–200/182.py::T182::t6
 	@classmethod
 	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any] | None:
-		_ = turn_key
 		rows = LandAttemptLedger.read_recent(main_repo, ledger_path=ledger_path, limit=LandAttemptLedger.MAX_ENTRIES)
 		target_wts = {Path(w).resolve().as_posix() for w in (wt_path, *extra_worktrees)}
 		streak = cls.__active_failure_streak(main_repo, rows, target_wts, target_branch)
@@ -391,16 +442,12 @@ class LandTimeoutEscalationSpecification:
 			timed_stems = {m for row in unrelated for m in cls.__unrelated_modules(row, related)}
 			if unrelated and (not cls.__is_repair_worktree(changed, timed_stems)):
 				r = cls.__evaluate_unrelated(main_repo, wt_path, branch, unrelated, (workers, related))
-				# 2026-12-30
-				# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
-				# https://github.com/dmitry-ai/harness/issues/1397
+				# 2027-01-01
+				# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
+				# https://github.com/dmitry-ai/harness/issues/1639
+				r = cls.__apply_policy_override(main_repo, r, turn_key)
 				if None is not r:
-					excluded = target_wts | {Path(main_repo).resolve().as_posix()}
-					sib = cls.__find_active_sibling_repair(main_repo, excluded, timed_stems, target_branch)
-					if None is not sib:
-						sib_p, sib_br = sib
-						msg = f'Active sibling repair worktree ({sib_br or sib_p.name}) already repairing failing stem(s); awaiting main advance'
-						r = {**dfh_fail_land(main_repo, wt_path, branch, cls.AWAITING_REPAIR_STAGE, msg), 'active_repair_branch': sib_br or None, 'active_repair_worktree': sib_p.as_posix()}
+					r = cls.__sibling_wait_or_err(main_repo, wt_path, branch, (r, target_wts, timed_stems, target_branch))
 		return r
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`

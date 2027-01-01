@@ -344,5 +344,28 @@ class T182(unittest.TestCase):
 				LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: mk_t('78'), ledger_path=lp2, turn_key='tk')
 				pre_mix = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp2)
 		self.assertEqual((['20'], 'duration_ratchet', None), (ent['failed_modules'], r_touch['stage'], pre_mix))
+	# 2027-01-01
+	# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
+	# https://github.com/dmitry-ai/harness/issues/1639
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+		with tempfile.TemporaryDirectory() as td:
+			root, wt, lp, lp_ok = (Path(td).resolve(), Path(td).resolve() / 'wt', Path(td).resolve() / 'la.jsonl', Path(td).resolve() / 'ok.jsonl')
+			wt.mkdir()
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')):
+				for _ in range(2):
+					LandAttemptLedger.record(root, worktree=wt, candidate_tree_sha='c', main_head_sha='m', workers=2, res={'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '46', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk')
+				with patch.object(StageAdapter, 'resolve_live_policy', side_effect=AssertionError('must not resolve when clean')):
+					self.assertIsNone(LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp_ok))
+				outs, scans = ([], [])
+				for pol in (TurnAspectPolicy.empty(), TurnAspectPolicy.empty().with_freestyle(True, intrinsic=True), TurnAspectPolicy.empty().with_emergency(True), TurnAspectPolicy.empty().with_freestyle(True)):
+					seen: list[bool] = []
+					with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol), patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: (seen.append('worktree' == a[0]) or SimpleNamespace(returncode=0, stdout=b''))):
+						res = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+						outs.append(res['stage'] if None is not res else None)
+						scans.append(any(seen))
+		self.assertEqual(([LandTimeoutEscalationSpecification.ESCALATION_STAGE, LandTimeoutEscalationSpecification.ESCALATION_STAGE, None, None], [True, True, False, False]), (outs, scans))
 if '__main__' == __name__:
 	unittest.main()

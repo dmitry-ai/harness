@@ -446,6 +446,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__resolve_staged_policy()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__live_policy()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__apply_policy_override()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__resolve_agent_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
@@ -582,6 +583,7 @@ class StageAdapter:
 	# 2026-12-31
 	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 	# https://github.com/dmitry-ai/harness/issues/1487
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__resolve_turn_cid()`
 	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__watch_paths()`
 	# @used-by :meth:`StageAdapter.__follow_pointer_handoff()`
 	# @used-by :meth:`StageAdapter.__resolve_turns_and_cid()`

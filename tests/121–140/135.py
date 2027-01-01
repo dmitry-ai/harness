@@ -236,6 +236,30 @@ class T135(unittest.TestCase):
 					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/w', target_branch='main', workers=2, run_fn=lambda: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '4', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk10')
 				esc = LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/w', target_branch='main', workers=2, run_fn=lambda: {'landed': True, 'valid': True}, ledger_path=lp, turn_key='tk10')
 			self.assertEqual(LandTimeoutEscalationSpecification.ESCALATION_STAGE, esc['stage'])
+	# 2027-01-01
+	# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
+	# https://github.com/dmitry-ai/harness/issues/1639
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			host_p, iso_p, wt, lp = (base / 'host', base / 'iso', base / 'iso/wt', base / 'iso/la.jsonl')
+			tdir = host_p / 'ꘖ/data/turns'
+			tdir.mkdir(parents=True)
+			wt.mkdir(parents=True)
+			cid_em, cid_st = ('11111111-1639-4111-8111-111111111111', '22222222-1639-4222-8222-222222222222')
+			for tk, cid in (('tk-em', cid_em), ('tk-st', cid_st)):
+				(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
+			EmergencyOverrideStore.enable(tdir, cid_em, reason='outage', options={'trigger_source': 'slash_command'})
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')):
+				for _ in range(2):
+					LandAttemptLedger.record(iso_p, worktree=wt, candidate_tree_sha='c', main_head_sha='m', workers=2, res={'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '46', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk-st')
+				with patch.dict(os.environ, {'ANTIGRAVITY_CONVERSATION_ID': cid_em, 'DF_HARNESS_POLICY_ROOT': str(host_p)}, clear=False):
+					iso_r, st_r = (LandTimeoutEscalationSpecification.check_preflight(iso_p, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp), LandTimeoutEscalationSpecification.check_preflight(host_p, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp, turn_key='tk-st'))
+				with patch.dict(os.environ, {'ANTIGRAVITY_CONVERSATION_ID': cid_st, 'DF_HARNESS_POLICY_ROOT': str(host_p)}, clear=False):
+					em_r = LandTimeoutEscalationSpecification.check_preflight(host_p, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp, turn_key='tk-em')
+		self.assertEqual((LandTimeoutEscalationSpecification.ESCALATION_STAGE, LandTimeoutEscalationSpecification.ESCALATION_STAGE, None), (iso_r['stage'], st_r['stage'], em_r))
 	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
