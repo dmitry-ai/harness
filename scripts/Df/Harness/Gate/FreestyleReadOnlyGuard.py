@@ -17,6 +17,10 @@ class FreestyleReadOnlyGuard:
 	FAST_PATH_MODES = frozenset({'analytical', 'emergency', 'intrinsic_freestyle', 'releasing_reviewer', 'user_freestyle'})
 	MUTATING_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	PATH_KEYS = ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'filePath', 'file_path', 'path', 'workdir')
+	# 2027-01-01
+	# "Record PRETOOL-MUTATION-BYPASS only on mutating Emergency tool calls in FreestyleReadOnlyGuard":
+	# https://github.com/dmitry-ai/harness/issues/1642
+	PRETOOL_MUTATION_GATE = 'PRETOOL-MUTATION-BYPASS'
 	READ_TOOLS = frozenset({'find_by_name', 'glob', 'grep', 'grep_search', 'list_dir', 'read', 'read_file', 'view_file'})
 	REVIEWER_ISOLATION_TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec', 'exec_command', 'multi_replace_file_content', 'patch', 'read', 'read_file', 'replace_file_content', 'run_command', 'shell', 'view_file', 'write', 'write_file', 'write_to_file'})
 	SHELL_TOOLS = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell'})
@@ -184,6 +188,20 @@ class FreestyleReadOnlyGuard:
 		args = list(map(str, getattr(inv, 'args', ()) or ())) if 'git' == str(getattr(inv, 'executable', '') or '').strip().lower() else []
 		sub_i = next((i for i, a in enumerate(args) if (not a.startswith('-')) and (0 == i or args[i - 1] not in ('--git-dir', '--work-tree', '-C'))), len(args))
 		return bool(args) if (not args) or any((a in ('--config-env', '--output', '-c') or a.startswith(('--config-env=', '--output=')) or (i < sub_i and a.startswith('-c')) for i, a in enumerate(args))) else ((args[sub_i].lower() not in ('blame', 'cat-file', 'check-ignore', 'describe', 'diff', 'diff-files', 'diff-index', 'diff-tree', 'for-each-ref', 'grep', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'merge-base', 'name-rev', 'rev-list', 'rev-parse', 'shortlog', 'show', 'show-ref', 'status', 'version')) if sub_i < len(args) else (not any((a in ('--help', '--version', '-h', '-v') for a in args))))
+	# 2027-01-01
+	# "Record PRETOOL-MUTATION-BYPASS only on mutating Emergency tool calls in FreestyleReadOnlyGuard":
+	# https://github.com/dmitry-ai/harness/issues/1642
+	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
+	@classmethod
+	def __is_mutating_emergency_call(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None) -> bool:
+		if name in cls.READ_TOOLS:
+			r = False
+		elif name in cls.MUTATING_TOOLS:
+			r = True
+		else:
+			from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+			r = not AnalyticalToolCallSpecification.allows_call(name, args or {}, payload)
+		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -415,8 +433,11 @@ class FreestyleReadOnlyGuard:
 				err = None if unres or 'analytical' == mode else cls.__check_readonly(name, args, payload, releasing=rel)
 				mods = cls.__preserved_mods_for_mode(mode, kept)
 				r = None if 'analytical' == mode and (not AnalyticalToolCallSpecification.allows_call(name, args, payload)) else ({'decision': 'deny', 'reason': f"REJECTED ({('FREESTYLE-READONLY-GATE', 'REVIEWER-ISOLATION-GATE')[rel]}): {err}"} if None is not err else cls.__run_preserved_modules(mods, (name, args, payload), loader, mode=mode))
-				if 'emergency' == mode and isinstance(r, dict) and 'allow' == r.get('decision') and 'EMERGENCY-FAST-PATH' not in ((em_rec or {}).get('bypassed_gates') or ()):
-					EmergencyOverrideStore.record_bypassed_for_payload(payload, 'EMERGENCY-FAST-PATH')
+				# 2027-01-01
+				# "Record PRETOOL-MUTATION-BYPASS only on mutating Emergency tool calls in FreestyleReadOnlyGuard":
+				# https://github.com/dmitry-ai/harness/issues/1642
+				if 'emergency' == mode and isinstance(r, dict) and 'allow' == r.get('decision') and cls.PRETOOL_MUTATION_GATE not in ((em_rec or {}).get('bypassed_gates') or ()) and cls.__is_mutating_emergency_call(name, args, payload):
+					EmergencyOverrideStore.record_bypassed_for_payload(payload, cls.PRETOOL_MUTATION_GATE)
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":

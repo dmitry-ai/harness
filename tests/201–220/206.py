@@ -52,10 +52,16 @@ class T206(unittest.TestCase):
 		with patch.object(PreToolRegistry, 'discover', side_effect=AssertionError('discover must be skipped')):
 			self.assertEqual('allow', PreToolRegistry().run('run_command', {'CommandLine': 'git status'}, pay, record_stall=False)['decision'])
 			self.assertEqual('deny', PreToolRegistry().run('run_command', {'CommandLine': 'curl http://127.0.0.1:9222/json/list'}, pay, record_stall=False)['decision'])
+			# 2027-01-01
+			# "Record PRETOOL-MUTATION-BYPASS only on mutating Emergency tool calls in FreestyleReadOnlyGuard":
+			# https://github.com/dmitry-ai/harness/issues/1642
+			# RATCHET-OK: Issue #1642 replaces blanket EMERGENCY-FAST-PATH on read-only calls with PRETOOL-MUTATION-BYPASS strictly on mutating calls
+			self.assertEqual([], (EmergencyOverrideStore.load_active(tdir, cid) or {}).get('bypassed_gates'))
+			self.assertEqual('allow', PreToolRegistry().run('write_file', {'Content': 'x=1\n', 'Path': str(base / 'a.py')}, pay, record_stall=False)['decision'])
 		gates = (EmergencyOverrideStore.load_active(tdir, cid) or {}).get('bypassed_gates') or ()
-		self.assertIn('EMERGENCY-FAST-PATH', gates)
+		self.assertEqual(['PRETOOL-MUTATION-BYPASS'], list(gates))
 		with patch.object(EmergencyOverrideStore, 'record_bypassed_for_payload', side_effect=AssertionError('must not re-record')):
-			self.assertEqual('allow', PreToolRegistry().run('run_command', {'CommandLine': 'git status'}, pay, record_stall=False)['decision'])
+			self.assertEqual('allow', PreToolRegistry().run('run_command', {'CommandLine': 'git commit -m ok'}, pay, record_stall=False)['decision'])
 		res_c = '22222222-2050-4222-8222-222222222288'
 		ActiveTurnPointer.write(tdir, res_c, {'agent': 'research', 'canon_root': str(base), 'conversation_id': res_c, 'parent_cid': cid, 'role': 'child', 'turns_dir': str(tdir)})
 		self.assertEqual('strict', FreestyleReadOnlyGuard.classify_payload({'conversationId': res_c, 'cwd': str(base)}))

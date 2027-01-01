@@ -345,6 +345,7 @@ class AnalyticalToolCallSpecification:
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`AnalyticalToolCallSpecification.allows_payload()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__is_mutating_emergency_call()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.fast_path_decision()`
 	# @used-by tests/161–180/175.py::T175::t10
 	# @used-by tests/161–180/175.py::T175::t3
