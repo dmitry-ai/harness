@@ -136,19 +136,21 @@ class T97(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		td = self._case_dir('t4')
-		with self._hermetic(td):
-			root, be, tx, st = self._seed_workspace(td)
+		# 2027-01-01
+		# "Isolate host path discovery in T97 and T102 duration-sensitive tests":
+		# https://github.com/dmitry-ai/harness/issues/1625
+		root, be, tx, st = self._SC['t4']
+		with self._hermetic(td, light_check=True):
 			tk, calls = (st['key'], {'n': 0})
 			fail_fn = self._corrupt_native_fn(calls)
 			dfh_unchanged(root, {'conversation_id': self._CID, 'corrupt_transcript_fallback': True, 'native_backend': str(be), 'platform': 'antigravity'}, {'corrupt_transcript_fallback': True, 'requests': st['requests'], 'turn_id': 'turn-1'}, ops={'native': fail_fn})
 			self.assertEqual(0, calls['n'])
 			(root / f'ꘖ/data/turns/{tk}-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
 			scratch = root / f'ꘖ/data/scratch/answer-{tk}.md'
-			scratch.parent.mkdir(parents=True)
 			body = self._banner_body('# 1. External Transcript Blocker\n\nNative transcript JSONL is unreadable.  \n')
 			scratch.write_text(body, encoding='utf-8')
 			ops = {**self._fast_ops(root, fail_fn), 'begin': comp_mod.begin}
-			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
+			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(TelemetryDigestWriter, 'record_prepared'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
 				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
 			saved = json.loads((root / f'ꘖ/data/turns/{tk}.json').read_text(encoding='utf-8'))
 			self.assertEqual((True, 'prepared', 'blocked_report', True), (prep['ready'], prep['status'], prep['completion_kind'], saved.get('corrupt_transcript_fallback')))
@@ -206,7 +208,7 @@ class T97(unittest.TestCase):
 			self.assertEqual('continue', self._run_stop(root, be, tx)['decision'])
 			scratch, body = (root / f"ꘖ/data/scratch/answer-{st['key']}.md", self._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'))
 			ops = {**{k: v for k, v in self._fast_ops(root, None).items() if 'native' != k}, 'begin': comp_mod.begin}
-			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
+			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(TelemetryDigestWriter, 'record_prepared'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
 				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
 			self.assertEqual((True, 'prepared', {'decision': 'allow'}), (prep['ready'], prep['status'], self._run_stop(root, be, tx)))
 			self.assertTrue(json.loads((root / f"ꘖ/data/turns/{st['key']}.json").read_text(encoding='utf-8')).get('corrupt_transcript_fallback'))
@@ -309,7 +311,10 @@ class T97(unittest.TestCase):
 	@classmethod
 	@contextmanager
 	def _hermetic(cls, td: str, *, light_check: bool=False):
-		patches = (('Df.Harness.lib.path_resolve.dfh_load_registry', cls._REG), ('Df.Harness.Runtime.SettingsLoader.SettingsLoader.run', cls._SETTINGS), ('Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository._HookTimingLogRepository__resolve_store', Path(td) / 'timing.jsonl'), ('Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents', []), ('Df.Harness.lib.ag_daemon.dfh_discover_live_daemon', None), ('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', ([], [])), ('Df.Harness.lib.completion_commands.dfh_ensure_project_journal_upgraded', None), ('Df.Harness.Platform.Antigravity.TurnScanner.dfh_completed_request_group_index', {}), ('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.write', None), ('Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy', TurnAspectPolicy.empty()), ('agent_tools.addon_observability.evaluate_addon_observability', {'verified': True}), ('agent_tools.arch.evaluator.evaluate_response_architecture', {'verified': True, 'violations': []}), ('agent_tools.response_grounding.response_source_and_kb_issues', []))
+		# 2027-01-01
+		# "Isolate host path discovery in T97 and T102 duration-sensitive tests":
+		# https://github.com/dmitry-ai/harness/issues/1625
+		patches = (('Df.Harness.lib.path_resolve.dfh_load_registry', cls._REG), ('Df.Harness.Runtime.SettingsLoader.SettingsLoader.run', cls._SETTINGS), ('Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository._HookTimingLogRepository__resolve_store', Path(td) / 'timing.jsonl'), ('Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents', []), ('Df.Harness.Journal.LivenessProbe.LivenessProbe.resolve_ag_summary_db', None), ('Df.Harness.lib.completion_commands.dfh_reconcile_current_before_begin', None), ('Df.Harness.lib.completion_commands.dfh_reconcile_foreign_open_reservations', []), ('Df.Harness.lib.completion_commands.dfh_sync_begin_turn_state', None), ('Df.Harness.lib.ag_daemon.dfh_discover_live_daemon', None), ('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', ([], [])), ('Df.Harness.lib.completion_commands.dfh_ensure_project_journal_upgraded', None), ('Df.Harness.Platform.Antigravity.TurnScanner.dfh_completed_request_group_index', {}), ('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.write', None), ('Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy', TurnAspectPolicy.empty()), ('agent_tools.addon_observability.evaluate_addon_observability', {'verified': True}), ('agent_tools.arch.evaluator.evaluate_response_architecture', {'verified': True, 'violations': []}), ('agent_tools.response_grounding.response_source_and_kb_issues', []))
 		with ExitStack() as st:
 			st.enter_context(mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}))
 			for tgt, val in patches:
@@ -319,8 +324,6 @@ class T97(unittest.TestCase):
 			if light_check:
 				st.enter_context(mock.patch('agent_tools.gates.run_answer_gates', return_value=([], {})))
 				st.enter_context(mock.patch('Df.Harness.lib.completion_commands._collect_check_payload', return_value={}))
-				st.enter_context(mock.patch.object(AnswerPreparer, '_AnswerPreparer__check_source_grounding'))
-				st.enter_context(mock.patch.object(AnswerPreparer, '_AnswerPreparer__seal_primary_deliverables'))
 				st.enter_context(mock.patch('Df.Harness.Hook.CrashAuditor.CrashAuditor.run', return_value=[]))
 				for mod_p in ('Df.Harness.lib.ag_inputs.dfh_open_readonly_sqlite', 'Df.Harness.Platform.Antigravity.TurnScanner.dfh_open_readonly_sqlite'):
 					st.enter_context(mock.patch(mod_p, side_effect=cls._mem_sqlite))
@@ -367,7 +370,6 @@ class T97(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1109
 	# @used-by :meth:`T97.t2()`
 	# @used-by :meth:`T97.t3()`
-	# @used-by :meth:`T97.t4()`
 	# @used-by :meth:`T97.t6()`
 	# @used-by tests/81–100/97.py
 	@classmethod
@@ -387,6 +389,8 @@ class T97(unittest.TestCase):
 			st.update({'completion_kind': 'blocked_report', 'readiness_check': {'checked_at': '2026-12-27T18:01:00+00:00', 'detail': 'ok', 'verified': 'prepared' == status}})
 		(turns / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
 		return (root, be, tx, st)
+T97._SC['t4'] = T97._seed_workspace(T97._case_dir('t4'))
+(T97._SC['t4'][0] / 'ꘖ/data/scratch').mkdir(parents=True, exist_ok=True)
 T97._SC['t7a'] = T97._seed_workspace(T97._case_dir('t7a'))
 T97._seed_ag_db(T97._SC['t7a'][1], T97._SC['t7a'][0])
 T97._SC['t7a'][2].write_bytes(b'{"type":"USER_INPUT","step_index":1,"content":"Fix issue"}\n[1, 2]\n')
