@@ -57,7 +57,10 @@ class T176(unittest.TestCase):
 			return SimpleNamespace(returncode=0, stderr=b'', stdout=toks)
 		with patch('Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.subprocess.run', side_effect=_run):
 			ok = MagentoCommentDiffSpecification.is_comment_only('a.php', '<?php\n$x', '<?php\n// ok\n$x')
-		expected = (self._PHP_DIR / 'comment_diff_tokenize.php').resolve()
+		# 2027-01-01
+		# "Refactor PHP lexer helper scripts into one-class PascalCase commands":
+		# https://github.com/dmitry-ai/harness/issues/1644
+		expected = (self._PHP_DIR / 'CommentDiffTokenizer.php').resolve()
 		self.assertTrue(ok and expected.is_file())
 		self.assertEqual(['php', '-d', 'short_open_tag=0', str(expected)], seen[0])
 		self.assertNotIn('-r', seen[0])

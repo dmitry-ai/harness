@@ -18,7 +18,10 @@ class MagentoCommentDiffSpecification:
 	# 2026-12-30
 	# "Extract MagentoCommentDiffSpecification tokenizer PHP blob into comment_diff_tokenize.php":
 	# https://github.com/dmitry-ai/harness/issues/1358
-	__PHP_TOKENIZE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/comment_diff_tokenize.php').resolve()
+	# 2027-01-01
+	# "Refactor PHP lexer helper scripts into one-class PascalCase commands":
+	# https://github.com/dmitry-ai/harness/issues/1644
+	__PHP_TOKENIZE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/CommentDiffTokenizer.php').resolve()
 	__RAWTEXT_TAGS = frozenset({'iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'textarea', 'title', 'xmp'})
 	__VOID_TAGS = frozenset({'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'})
 	__NO_SELF_END = __RAWTEXT_TAGS | __VOID_TAGS | {'pre'}
