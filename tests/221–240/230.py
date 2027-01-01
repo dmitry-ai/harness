@@ -1,9 +1,11 @@
 # 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Completion.JournalReconciler import JournalReconciler
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
 from Df.Harness.Gate.SyntheticSystemMessageSpecification import SyntheticSystemMessageSpecification
@@ -11,11 +13,19 @@ from Df.Harness.Gate.WaitYieldStatusSpecification import WaitYieldStatusSpecific
 from Df.Harness.Hook.ActiveWaitStopGuard import ActiveWaitStopGuard
 from Df.Harness.Hook.AdvisoryBus import AdvisoryBus
 from Df.Harness.Hook.LiveTurnTelemetryBuilder import LiveTurnTelemetryBuilder
+from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
 from Df.Harness.Hook.StopGate import StopGate
 from Df.Harness.Hook.SubagentChecker import SubagentChecker
-from Df.Harness.lib import hook_opencode_ops, journal as dfh_journal
+from Df.Harness.Meta.Blocks import Blocks
+from Df.Harness.Meta.TimestampFormatter import TimestampFormatter as _warm_tf
+from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter as _warm_taa
+from Df.Harness.Platform.Antigravity.TurnScanner import TurnScanner
+from Df.Harness.lib import clarifications_ops as _warm_co, hook_opencode_ops, journal as dfh_journal, path_resolve as _warm_pr
+from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
 from Df.Harness.lib.hook_stop_ops import dfh_is_journal_opt_out
+from agent_tools import issue_first_bg as _warm_ifb, tdd_gate as _warm_tg
 import atexit
+import contextlib
 import json
 import shutil
 import sqlite3
@@ -25,8 +35,9 @@ import unittest
 # "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 # https://github.com/dmitry-ai/harness/issues/1550
 class T230(unittest.TestCase):
+	_AG_E2E: tuple[Path, Path, str, str] | None = None
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t226_')).resolve()
-	_WARM = (AdvisoryBus, AspectCatalog.build_registry(), StageAdapter.resolve_policy(turns_dir=_TMP), EmergencyOverrideStore.load_active(_TMP, '00000000-0000-4000-8000-000000000000'), SyntheticSystemMessageSpecification, hook_opencode_ops, LiveTurnTelemetryBuilder.build(_TMP), dfh_is_journal_opt_out({}, [], 0, {'key': 'warm'}), dfh_journal.dfh_turns_dir(_TMP))
+	_WARM = (AdvisoryBus, AspectCatalog.build_registry(), Blocks, JournalReconciler, SegmentDeferralSpecification, StageAdapter.resolve_policy(turns_dir=_TMP), EmergencyOverrideStore.load_active(_TMP, '00000000-0000-4000-8000-000000000000'), SyntheticSystemMessageSpecification, TurnScanner, _warm_co, _warm_ifb, _warm_pr.dfh_load_registry(), _warm_taa, _warm_tf, _warm_tg, hook_opencode_ops, LiveTurnTelemetryBuilder.build(_TMP), dfh_is_journal_opt_out({}, [], 0, {'key': 'warm'}), dfh_journal.dfh_turns_dir(_TMP))
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
@@ -50,6 +61,45 @@ class T230(unittest.TestCase):
 		self.assertNotIn('Ожидаю', canon)
 		self.assertNotIn('task-42', canon)
 		self.assertEqual([], WaitYieldStatusSpecification.violations(canon, bad_snap))
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		proj, back, cid, tk = self._ensure_ag_e2e()
+		for fail_state in ({'prepared': None, 'readiness_check': {'verified': False}, 'status': 'open'}, {'admission_failure': {'detail': 'DOC-4'}, 'prepared': None, 'status': 'open'}):
+			(proj / 'ꘖ/data/turns' / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'native_start_step': 0, **fail_state}), encoding='utf-8')
+			res = TurnScanner(proj, cid, backend=back, _ops={'settings': lambda: {}}).scan()
+			self.assertEqual(1, len(res['turns']))
+			t0 = res['turns'][0]
+			self.assertEqual((0, 4, 'Final report'), (t0['start_step'], len(t0['requests']), t0['response']))
+			t_blk = Blocks.build_time(datetime.fromisoformat(t0['request_timestamp']), datetime.fromisoformat(t0['response_timestamp']), timezone.utc)
+			self.assertEqual('05:00:21', t_blk['Duration'])
+		self.assertIsNone(SegmentDeferralSpecification.filter_turn_state_for_start({'native_start_step': 0}, 10, None))
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		cid, proj = ('77777777-7777-4777-8777-777777777777', self._TMP / 't11')
+		(proj / 'ꙮ').mkdir(parents=True, exist_ok=True)
+		tx_bg, tx_idle = (proj / 'tx_bg.jsonl', proj / 'tx_idle.jsonl')
+		self._write_log(tx_bg, [{'content': 'Go', 'step': 0, 'type': 'USER_INPUT'}, {'step': 1, 'tool_calls': [{'args': {'CommandLine': 'pytest'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'Tool is running as a background task with task id: {cid}/task-9', 'step': 2, 'type': 'GENERIC'}, {'content': 'pytest #1605', 'step': 3, 'type': 'PLANNER_RESPONSE'}, {'content': 'Next', 'step': 4, 'type': 'USER_INPUT'}])
+		self._write_log(tx_idle, [{'content': 'Go', 'step': 0, 'type': 'USER_INPUT'}, {'content': 'Done', 'step': 3, 'type': 'PLANNER_RESPONSE'}, {'content': 'Next', 'step': 4, 'type': 'USER_INPUT'}])
+		t0, t1 = ({'aborted': False, 'completed': True, 'completion_step': 3, 'final_step': 3, 'owned': True, 'requests': [{'id': f'{cid}-0', 'text': 'Go'}], 'response': 'pytest #1605', 'start_step': 0, 'turn_id': f'ag-{cid}-0'}, {'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'owned': True, 'requests': [{'id': f'{cid}-4', 'text': 'Next'}], 'response': None, 'start_step': 4, 'turn_id': f'ag-{cid}-4'})
+		calls: list[str] = []
+		for fail_k in ({'readiness_check': {'verified': False}}, {'admission_failure': {'detail': 'DOC-4'}}):
+			val = {'exec5_check': {'verified': True}, 'journal': str(proj / 'ꙮ'), 'journal_required': True, 'key': 'k-11', 'prepared': None, 'status': 'open', **fail_k}
+			ops = {'conflict': lambda *a, **k: (calls.append('c'), {'status': 'conflict', 'turn_key': 'k-11'})[1], 'record': lambda *a, **k: (calls.append('r'), {'journal_steps': [1]})[1], 'state': lambda *a, **k: (proj / 'k-11.json', dict(val))}
+			nat = {'active_turn_id': t1['turn_id'], 'conversation_id': cid, 'native_backend': str(proj), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx_bg), 'turns': [t0, t1]}
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=proj), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
+				res_bg = JournalReconciler(proj, cid, preloaded_native=nat, _ops=ops).run()
+				res_ab = JournalReconciler(proj, cid, preloaded_native={**nat, 'source_file': str(tx_idle)}, _ops=ops).run()
+			self.assertEqual((True, [], [t0['turn_id']], False), (res_bg['valid'], res_bg['turns'], res_bg['deferred_unprepared_turns'], res_ab['valid']))
+		self.assertEqual(['c', 'c'], calls)
+		k_ops = {'conflict': lambda *a, **k: {'status': 'conflict', 'turn_key': 'k-11'}, 'state': lambda *a, **k: (proj / 'k-11.json', dict(val))}
+		with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=proj), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='conversation_missing_or_killed'):
+			self.assertFalse(JournalReconciler(proj, cid, preloaded_native=nat, _ops=k_ops).run()['valid'])
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
@@ -225,6 +275,31 @@ class T230(unittest.TestCase):
 		self.assertTrue(bool(WaitYieldStatusSpecification.structural_violations('Ожидаю task-2011', snap)))
 		seg = [{'step': 1, 'tool_calls': [{'args': {'CommandLine': 'python scripts/harness.py worktree-land wt'}, 'name': 'run_command'}, {'args': {'CommandLine': 'python scripts/df_github_issue.py create --repo dmitry-ai/harness'}, 'name': 'run_command'}, {'args': {'CommandLine': 'python scripts/df_github_issue.py close --repo dmitry-ai/harness --issue 1583'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'Tool is running as a background task with task id: {tid}', 'step': 2, 'type': 'GENERIC'}, {'content': 'Tool is running as a background task with task id: cid/task-2012', 'step': 3, 'type': 'GENERIC'}, {'content': 'Tool is running as a background task with task id: cid/task-2013', 'step': 4, 'type': 'GENERIC'}]
 		self.assertEqual(('worktree-land', 'df_github_issue create https://github.com/dmitry-ai/harness/issues', url), ActiveWaitStopGuard.extract_active_bg_labels(seg, {tid, 'cid/task-2012', 'cid/task-2013'}))
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :meth:`T230.t10()`
+	# @used-by tests/221–240/230.py
+	@classmethod
+	def _ensure_ag_e2e(cls) -> tuple[Path, Path, str, str]:
+		if None is cls._AG_E2E:
+			cid, sub = ('55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666')
+			rows = [{'content': 'Start', 'created_at': '2026-12-31T15:22:10Z', 'step_index': 0, 'type': 'USER_INPUT'}, {'step_index': 1, 'tool_calls': [{'args': {'CommandLine': 'pytest'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'Tool is running as a background task with task id: {cid}/task-1189', 'step_index': 2, 'type': 'GENERIC'}, {'content': 'worktree-land #1605', 'step_index': 3, 'type': 'PLANNER_RESPONSE'}, {'content': 'Follow1', 'step_index': 4, 'type': 'USER_INPUT'}, {'step_index': 5, 'tool_calls': [{'args': {'TypeName': 'arch-auditor'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': json.dumps({'conversationId': sub}), 'step_index': 6, 'type': 'GENERIC'}, {'content': 'arch-auditor #1605', 'step_index': 7, 'type': 'PLANNER_RESPONSE'}, {'content': 'Follow2', 'step_index': 8, 'type': 'USER_INPUT'}, {'content': 'arch-auditor #1605', 'step_index': 9, 'type': 'PLANNER_RESPONSE'}, {'content': 'Follow3', 'step_index': 10, 'type': 'USER_INPUT'}, {'content': f'Task id "{cid}/task-1189" finished\n[Message] timestamp=t sender=system content=Subagent {sub} has gone idle.', 'step_index': 11, 'type': 'SYSTEM_MESSAGE'}, {'content': 'Final report', 'created_at': '2026-12-31T20:22:31Z', 'step_index': 12, 'type': 'PLANNER_RESPONSE'}]
+			proj, back = (cls._TMP / 't10/proj', cls._TMP / 't10/ag')
+			log_f = back / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+			for d in (proj / 'ꘖ/data/turns', proj / 'ꙮ', back / 'conversations', log_f.parent):
+				d.mkdir(parents=True, exist_ok=True)
+			cls._write_log(log_f, rows)
+			with contextlib.closing(sqlite3.connect(back / 'conversation_summaries.db')) as c1:
+				c1.executescript('PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY; CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, last_user_input_step_index INTEGER, agent_name TEXT, last_modified_time TEXT, workspace_uris TEXT);')
+				c1.execute('INSERT INTO conversation_summaries VALUES (?,NULL,?,0,0,10,NULL,?,?)', (cid, 'CASCADE_RUN_STATUS_IDLE', '2026-12-31T20:22:31Z', json.dumps([proj.as_uri()])))
+				c1.commit()
+			with contextlib.closing(sqlite3.connect(back / 'conversations' / f'{cid}.db')) as c2:
+				c2.executescript('PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY; CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_format INTEGER, step_payload BLOB);')
+				c2.executemany('INSERT INTO steps VALUES (?,?,?,?,?)', [(r['step_index'], 14 if 'USER_INPUT' == r['type'] else 15, 5 if 'USER_INPUT' == r['type'] else 3, 0, b'') for r in rows if r['type'] in ('PLANNER_RESPONSE', 'USER_INPUT')])
+				c2.commit()
+			cls._AG_E2E = (proj, back, cid, dfh_expected_turn_key(back, cid, 0))
+		return cls._AG_E2E
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
@@ -259,6 +334,8 @@ class T230(unittest.TestCase):
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
+	# @used-by :meth:`T230._ensure_ag_e2e()`
+	# @used-by :meth:`T230.t11()`
 	# @used-by :meth:`T230.t4()`
 	# @used-by :meth:`T230.t5()`
 	# @used-by :meth:`T230.t6()`
@@ -266,5 +343,9 @@ class T230(unittest.TestCase):
 	def _write_log(log_f: Path, rows: list[dict]) -> None:
 		norm = [{**r, 'step_index': r['step']} if 'step' in r and 'step_index' not in r else r for r in rows]
 		log_f.write_text('\n'.join((json.dumps(r, ensure_ascii=False) for r in norm)) + '\n', encoding='utf-8')
+# 2027-01-01
+# "Preserve active-wait turn boundaries on retryable preparation failures":
+# https://github.com/dmitry-ai/harness/issues/1605
+T230._ensure_ag_e2e()
 if '__main__' == __name__:
 	unittest.main()

@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+# 2027-01-01
+# "Preserve active-wait turn boundaries on retryable preparation failures":
+# https://github.com/dmitry-ai/harness/issues/1605
+from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
 # 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 from Df.Harness.Hook.SubagentChecker import SubagentChecker
 from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter
@@ -29,6 +33,7 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`
+	# @used-by tests/221–240/230.py::T230::t10
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -176,7 +181,10 @@ class TurnScanner:
 		cands = (start,) if None is pending_s or pending_s == start else (start, pending_s)
 		r = next((st_d for st in (cands if None is not backend else ()) if None is not (st_d := SubagentChecker.load_turn_state_json(t_dir / f'{dfh_expected_turn_key(backend, self.__conversation_id, st)}.json'))), None)
 		if None is r and t_dir.is_dir():
-			r = dfh_resolve_active_turn_state(t_dir, self.__conversation_id, start)
+			# 2027-01-01
+			# "Preserve active-wait turn boundaries on retryable preparation failures":
+			# https://github.com/dmitry-ai/harness/issues/1605
+			r = SegmentDeferralSpecification.filter_turn_state_for_start(dfh_resolve_active_turn_state(t_dir, self.__conversation_id, start), start, pending_s)
 		return r
 	# @used-by :meth:`TurnScanner.__load_context()`
 	def __load_statuses_and_journal(self) -> None:
@@ -339,8 +347,12 @@ class TurnScanner:
 		req_id = f'{self.__conversation_id}-{start}'
 		j_entry = self.__journal_groups.get(req_id)
 		turn_state = self.__load_segment_turn_state(start) if None is j_entry else None
-		ctx = {'conversations_db': self.__paths['conversations_db'], 'has_next_user': None is not end, 'journal_entry': j_entry, 'req_id': req_id, 'session_id': self.__conversation_id, 'turn_state': turn_state}
-		return SubagentChecker.is_segment_deferred(segment, ctx)
+		# 2027-01-01
+		# "Preserve active-wait turn boundaries on retryable preparation failures":
+		# https://github.com/dmitry-ai/harness/issues/1605
+		eff_seg = SegmentDeferralSpecification.open_turn_window(getattr(self, '_TurnScanner__rows', None), segment, getattr(self, '_TurnScanner__pending_start', None), (start, end))
+		ctx = {'conversations_db': self.__paths['conversations_db'], 'has_next_user': None is not end, 'journal_entry': j_entry, 'next_user_step': end, 'req_id': req_id, 'session_id': self.__conversation_id, 'turn_state': turn_state}
+		return SubagentChecker.is_segment_deferred(eff_seg, ctx)
 	# @used-by :meth:`TurnScanner.__record_subagent_calls()`
 	def __visit_subagent_row(self, child_cid: str, c_rows: list, c_pos: int, c_ev: dict, anchor_step: int, seg: dict, sub_bg: dict[str, dict], sub_ord: list[int] | None=None) -> None:
 		# 2026-12-31
@@ -354,6 +366,7 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers()`
+	# @used-by tests/221–240/230.py::T230::t10
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		grouped = self.__group_segments()

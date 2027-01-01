@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import Any
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
+# 2027-01-01
+# "Preserve active-wait turn boundaries on retryable preparation failures":
+# https://github.com/dmitry-ai/harness/issues/1605
+from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
 # 2026-12-27
 # "Guard unprepared intermediate segments from conflict release in JournalReconciler":
 # https://github.com/dmitry-ai/harness/issues/1073
@@ -29,6 +33,7 @@ import json
 class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/141–160/155.py::T155::t10
+	# @used-by tests/221–240/230.py::T230::t11
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -105,13 +110,11 @@ class JournalReconciler:
 	# https://github.com/dmitry-ai/harness/issues/1073
 	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
 	def __defer_unprepared_segment(self, value: dict, turn: dict) -> bool:
-		cur_s, active_tid = (turn.get('start_step'), self.native.get('active_turn_id'))
-		max_s = max((o['start_step'] for o in (self.native.get('turns') or ()) if isinstance(o, dict) and int is type(o.get('start_step'))), default=-1)
-		r = False
-		if 'antigravity' == self.native.get('platform') and (not self.adopt_conflict) and (not (active_tid and active_tid != turn.get('turn_id'))) and (not (int is type(cur_s) and cur_s < max_s)) and (not value.get('recovered_after_delivery')) and SubagentChecker.is_open_unprepared_turn_state(value) and None is dfh_matching_group_response((self.__ops.get('directory') or dfh_journal_dir)(self.root, value['journal']), [req['id'] for req in turn['requests']], turn['response']) and self.__has_intra_turn_steps_after(turn):
-			from Df.Harness.Journal.LivenessProbe import LivenessProbe
-			r = LivenessProbe.classify_antigravity_liveness(value, str(self.native.get('conversation_id') or '')) not in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED)
-		return r
+		# 2027-01-01
+		# "Preserve active-wait turn boundaries on retryable preparation failures":
+		# https://github.com/dmitry-ai/harness/issues/1605
+		eligible = 'antigravity' == self.native.get('platform') and (not self.adopt_conflict) and (not value.get('recovered_after_delivery')) and SubagentChecker.is_open_unprepared_turn_state(value) and None is dfh_matching_group_response((self.__ops.get('directory') or dfh_journal_dir)(self.root, value['journal']), [req['id'] for req in turn['requests']], turn['response'])
+		return eligible and ConflictReconcileCompatibility.should_defer_unprepared_segment(self.native, value, turn, lambda: self.__has_intra_turn_steps_after(turn))
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
 	def __existing_terminal_conflict(self, value: dict, turn: dict, sha: str) -> dict[str, Any] | None:
@@ -175,8 +178,6 @@ class JournalReconciler:
 			r = self.__verify_restored_conflict(path, value, turn, response)
 		elif None is not (existing := self.__existing_terminal_conflict(value, turn, sha)):
 			r = existing
-		elif not dfh_recorded(value) and (value.get('admission_failure') or False is value.get('readiness_check', {}).get('verified')) and (not self.adopt_conflict):
-			r = self.__record_conflict(path, value, turn, response, 'A prior preparation/admission gate failed; recovery cannot grant publication approval')
 		else:
 			r = None
 		return r
@@ -212,7 +213,13 @@ class JournalReconciler:
 		# 2026-12-27
 		# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
 		# https://github.com/dmitry-ai/harness/issues/1073
-		return pre if None is not pre else (self.__record_conflict(path, value, turn, response, suffix_conflict) if None is not suffix_conflict else (None if self.__defer_unprepared_segment(value, turn) else self.__try_record_turn(path, value, turn, response, sha)))
+		# 2027-01-01
+		# "Preserve active-wait turn boundaries on retryable preparation failures":
+		# https://github.com/dmitry-ai/harness/issues/1605
+		r = pre if None is not pre else (self.__record_conflict(path, value, turn, response, suffix_conflict) if None is not suffix_conflict else None)
+		if None is r and (not self.__defer_unprepared_segment(value, turn)):
+			r = self.__record_conflict(path, value, turn, response, 'A prior preparation/admission gate failed; recovery cannot grant publication approval') if SegmentDeferralSpecification.is_retryable_prepare_conflict(value, bool(dfh_recorded(value)), self.adopt_conflict) else self.__try_record_turn(path, value, turn, response, sha)
+		return r
 	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
 	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
@@ -332,6 +339,7 @@ class JournalReconciler:
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/141–160/155.py::T155::t10
+	# @used-by tests/221–240/230.py::T230::t11
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5

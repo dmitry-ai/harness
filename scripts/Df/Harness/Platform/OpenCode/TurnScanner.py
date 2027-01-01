@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+# 2027-01-01
+# "Preserve active-wait turn boundaries on retryable preparation failures":
+# https://github.com/dmitry-ai/harness/issues/1605
+from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
 # 2026-12-29
 # "Extract OpenCode SessionLivenessHelper for single-turn completion":
 # https://github.com/dmitry-ai/harness/issues/1220
@@ -25,6 +29,7 @@ class TurnScanner:
 	# @used-by tests/121–140/124.py::T124::t1
 	# @used-by tests/121–140/124.py::T124::t10
 	# @used-by tests/121–140/124.py::T124::t11
+	# @used-by tests/121–140/124.py::T124::t12
 	# @used-by tests/121–140/124.py::T124::t2
 	# @used-by tests/121–140/124.py::T124::t3
 	# @used-by tests/121–140/124.py::T124::t4
@@ -41,6 +46,12 @@ class TurnScanner:
 		acc['all_request_steps'].append(seq)
 		if seq in self.__requests:
 			cur['requests'].append(self.__requests[seq])
+		# 2027-01-01
+		# "Preserve active-wait turn boundaries on retryable preparation failures":
+		# https://github.com/dmitry-ai/harness/issues/1605
+		self.__reopen_if_resumed(cur)
+		if cur['response']:
+			cur['response'], cur['final_step'], cur['response_timestamp'] = (None, None, None)
 	# @used-by :meth:`TurnScanner.__scan_assistant_msg()`
 	def __collect_assistant_parts(self, seq: int, msg_id: str, cur: dict[str, Any], acc: dict[str, Any]) -> tuple[str, bool]:
 		text_chunks: list[str] = []
@@ -242,13 +253,16 @@ class TurnScanner:
 		for msg in self.__messages:
 			mtype, seq, ts = (str(msg.get('type') or ''), int(msg.get('seq') or 0), dfh_ms_to_iso(msg.get('time_created')))
 			if 'user' == mtype:
-				steered = None is not cur and None is not acc and None is cur['completion_step'] and (not cur['response']) and (seq in self.__requests) == bool(cur['requests'])
-				if steered:
+				# 2027-01-01
+				# "Preserve active-wait turn boundaries on retryable preparation failures":
+				# https://github.com/dmitry-ai/harness/issues/1605
+				if SegmentDeferralSpecification.opencode_is_steered_user(cur, acc, msg.get('time_created'), (seq in self.__requests, self.__db_children)):
 					self.__append_steered_user(seq, cur, acc)
 				else:
 					if None is not cur and None is cur['completion_step'] and cur['response'] and None is not cur['final_step']:
 						self.__complete_turn(int(cur['final_step']), 'succeeded', cur['response_timestamp'], cur)
 					cur, acc = self.__start_turn(seq, ts)
+					acc['start_ms'] = msg.get('time_created')
 			elif None is not cur and None is not acc:
 				self.__scan_active_msg(mtype, seq, msg, ts, cur, acc)
 		# 2026-12-29
@@ -300,6 +314,7 @@ class TurnScanner:
 	# @used-by tests/121–140/124.py::T124::t1
 	# @used-by tests/121–140/124.py::T124::t10
 	# @used-by tests/121–140/124.py::T124::t11
+	# @used-by tests/121–140/124.py::T124::t12
 	# @used-by tests/121–140/124.py::T124::t2
 	# @used-by tests/121–140/124.py::T124::t3
 	# @used-by tests/121–140/124.py::T124::t4
@@ -356,6 +371,7 @@ class TurnScanner:
 	def __part_ordinal(part: dict[str, Any]) -> int | None:
 		raw = part.get('ordinal')
 		return raw if isinstance(raw, int) and (not isinstance(raw, bool)) else None
+	# @used-by :meth:`TurnScanner.__append_steered_user()`
 	# @used-by :meth:`TurnScanner.__scan_active_msg()`
 	@staticmethod
 	def __reopen_if_resumed(cur: dict[str, Any]) -> None:

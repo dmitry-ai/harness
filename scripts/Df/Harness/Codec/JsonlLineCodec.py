@@ -72,6 +72,7 @@ class JsonlLineCodec:
 	# https://github.com/dmitry-ai/harness/issues/1143
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__jsonl_compacted()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.detect_proof_compaction()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__read_segment_window()`
 	# @used-by tests/101–120/102.py::T102::t5
 	# @used-by tests/181–200/197.py::T197::t4
 	@classmethod

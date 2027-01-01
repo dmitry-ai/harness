@@ -76,6 +76,22 @@ class T124(unittest.TestCase):
 		ws_bg2, db_bg2 = self._seed_db('t4_bg_done', sp_bg)
 		self.assertEqual('idle_has_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_bg2)}, 'ses_wt5a_bg2', 1))
 		self.assertTrue(TurnScanner(ws_bg2, 'ses_wt5a_bg2', backend=db_bg2).scan()['turns'][0]['completed'])
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		sp_bg = {'messages': [('m1', 'ses_w12b', 'user', 1, 1000, 1000, {'text': 'go'}), ('m2', 'ses_w12b', 'assistant', 2, 1100, 1200, {'finish': 'stop', 'time': {'completed': 1200, 'created': 1100}}), ('m3', 'ses_w12b', 'user', 3, 3000, 3000, {'text': 'steer'}), ('m4', 'ses_w12b', 'synthetic', 4, 4000, 4000, {'metadata': {'shellID': 'sh9', 'source': 'shell'}, 'text': 'ok'}), ('m5', 'ses_w12b', 'assistant', 5, 5000, 6000, {'finish': 'stop', 'time': {'completed': 6000, 'created': 5000}})], 'parts': [('m2', 'ses_w12b', 0, 'tool', 'c1', 1100, 1150, {'name': 'shell', 'state': {'input': {'command': 'pytest'}, 'metadata': {'shellID': 'sh9'}, 'status': 'completed'}}), ('m2', 'ses_w12b', 1, 'text', None, 1150, 1200, {'text': 'pytest #1605'}), ('m5', 'ses_w12b', 0, 'text', None, 5000, 6000, {'text': 'Final bg'})], 'sessions': [('ses_w12b', None, 'build', self._MODEL, 1000, 1000, 7000, 'succeeded')]}
+		ws_b, db_b = self._seed_db('t12_bg', sp_bg)
+		res_b = TurnScanner(ws_b, 'ses_w12b', backend=db_b).scan()['turns']
+		self.assertEqual((1, 2, 'Final bg'), (len(res_b), len(res_b[0]['requests']), res_b[0]['response']))
+		sp_sub = {'messages': [('m1', 'ses_w12s', 'user', 1, 1000, 1000, {'text': 'go'}), ('m2', 'ses_w12s', 'assistant', 2, 1100, 1200, {'finish': 'stop', 'time': {'completed': 1200, 'created': 1100}}), ('m2i', 'ses_w12s', 'idle', 3, 1300, 1300, {'outcome': 'succeeded'}), ('m3', 'ses_w12s', 'user', 4, 3000, 3000, {'text': 'steer'}), ('m4', 'ses_w12s', 'assistant', 5, 5500, 6000, {'finish': 'stop', 'time': {'completed': 6000, 'created': 5500}})], 'parts': [('m2', 'ses_w12s', 0, 'tool', 'c2', 1100, 1150, {'name': 'subagent', 'state': {'input': {'agent': 'arch-auditor'}, 'metadata': {'sessionID': 'ses_w12c'}, 'status': 'completed'}}), ('m2', 'ses_w12s', 1, 'text', None, 1150, 1200, {'text': 'arch-auditor #1605'}), ('m4', 'ses_w12s', 0, 'text', None, 5500, 6000, {'text': 'Final sub'})], 'sessions': [('ses_w12s', None, 'build', self._MODEL, 1000, 1000, 7000, 'succeeded'), ('ses_w12c', 'ses_w12s', 'arch-auditor', self._MODEL, 1100, 2500, 2000, 'succeeded')]}
+		ws_s, db_s = self._seed_db('t12_sub', sp_sub)
+		res_s = TurnScanner(ws_s, 'ses_w12s', backend=db_s).scan()['turns']
+		self.assertEqual((1, 2, 'Final sub'), (len(res_s), len(res_s[0]['requests']), res_s[0]['response']))
+		sp_done = {**sp_sub, 'sessions': [('ses_w12s', None, 'build', self._MODEL, 1000, 1000, 7000, 'succeeded'), ('ses_w12c', 'ses_w12s', 'arch-auditor', self._MODEL, 1100, 1100, 2000, 'succeeded')]}
+		ws_d, db_d = self._seed_db('t12_done', sp_done)
+		self.assertEqual(2, len(TurnScanner(ws_d, 'ses_w12s', backend=db_d).scan()['turns']))
 	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
@@ -261,6 +277,7 @@ class T124(unittest.TestCase):
 	# @used-by :meth:`T124.t1()`
 	# @used-by :meth:`T124.t10()`
 	# @used-by :meth:`T124.t11()`
+	# @used-by :meth:`T124.t12()`
 	# @used-by :meth:`T124.t2()`
 	# @used-by :meth:`T124.t3()`
 	# @used-by :meth:`T124.t4()`

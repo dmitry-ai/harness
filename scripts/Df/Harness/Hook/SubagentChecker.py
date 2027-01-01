@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2027-01-01
+# "Preserve active-wait turn boundaries on retryable preparation failures":
+# https://github.com/dmitry-ai/harness/issues/1605
+from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
 from Df.Harness.lib.hook_subagent_ops import dfh_collect_generic_outputs, dfh_extract_segment_subagent_state, dfh_filter_turn_db_rows, dfh_is_row_running, dfh_parse_tool_call_args, dfh_query_summary_children, dfh_tail_planner_text
 import json
 import re
@@ -16,6 +20,7 @@ class SubagentChecker:
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops.dfh_evaluate_schedule_subagent_block()`
 	# @used-by :func:`agent_tools.stop_subagent_check.has_running_subagents()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__has_segment_active_wait()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	# @used-by tests/41–60/51.py::T51::t14
 	# @used-by tests/41–60/51.py::T51::t3
@@ -27,6 +32,7 @@ class SubagentChecker:
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops.dfh_evaluate_schedule_subagent_block()`
 	# @used-by :func:`agent_tools.stop_subagent_check.has_running_subagents()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__has_segment_active_wait()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	# @used-by tests/41–60/51.py::T51::t14
 	# @used-by tests/41–60/51.py::T51::t3
@@ -127,7 +133,10 @@ class SubagentChecker:
 				r = True
 			else:
 				sub_state = dfh_extract_segment_subagent_state(seg_rows)
-				r = (cls.has_pending_in_segment(sub_state) or cls.is_open_unprepared_turn_state(turn_state)) if closed else cls(sub_state, str(info.get('session_id') or ''), info.get('conversations_db')).run()
+				# 2027-01-01
+				# "Preserve active-wait turn boundaries on retryable preparation failures":
+				# https://github.com/dmitry-ai/harness/issues/1605
+				r = (cls.has_pending_in_segment(sub_state) or SegmentDeferralSpecification.allows_open_turn_deferral(cls.is_open_unprepared_turn_state(turn_state), turn_state, info.get('next_user_step'))) if closed else cls(sub_state, str(info.get('session_id') or ''), info.get('conversations_db')).run()
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`SubagentChecker.__resolve_turn_state_from_segment()`
@@ -258,6 +267,7 @@ class SubagentChecker:
 				r = cls.load_turn_state_json(dfh_journal.dfh_turns_dir(Path(root_arg).resolve()) / f'{tk}.json')
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__has_segment_active_wait()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	@classmethod
 	def extract_active_bg_tasks(cls, seg_rows: Sequence[Mapping[str, Any]]) -> set[str]:
@@ -310,6 +320,7 @@ class SubagentChecker:
 		last = seg_rows[-1] if seg_rows else {}
 		return isinstance(last, Mapping) and 'PLANNER_RESPONSE' == last.get('type') and (not last.get('tool_calls')) and bool(str(last.get('content') or '').strip())
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__has_segment_active_wait()`
 	# @used-by :meth:`SubagentChecker.__has_unmatched_pending()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	@staticmethod
@@ -367,15 +378,10 @@ class SubagentChecker:
 	# @used-by :meth:`SubagentChecker.is_open_unprepared_turn_state()`
 	@classmethod
 	def is_turn_state_opt_out_or_terminal(cls, turn_state: Mapping[str, Any] | None) -> bool:
-		if not isinstance(turn_state, Mapping):
-			r = False
-		elif False is turn_state.get('journal_required') or turn_state.get('status') in cls.__TERMINAL_STATUSES or cls.__is_turn_recorded(turn_state):
-			r = True
-		elif bool(turn_state.get('admission_failure')) or False is (turn_state.get('readiness_check') or {}).get('verified'):
-			r = True
-		else:
-			r = cls.__has_journal_policy_opt_out(turn_state)
-		return r
+		# 2027-01-01
+		# "Preserve active-wait turn boundaries on retryable preparation failures":
+		# https://github.com/dmitry-ai/harness/issues/1605
+		return isinstance(turn_state, Mapping) and (False is turn_state.get('journal_required') or turn_state.get('status') in cls.__TERMINAL_STATUSES or cls.__is_turn_recorded(turn_state) or cls.__has_journal_policy_opt_out(turn_state))
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_segment_turn_state()`
 	# @used-by :meth:`SubagentChecker.__resolve_turn_state_from_segment()`

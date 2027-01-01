@@ -149,8 +149,17 @@ class T51(unittest.TestCase):
 			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 			self._write_turn_state(root, 0, {'admission_failure': {'detail': 'gate'}, 'prepared': None, 'status': 'open'})
 			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
+			# 2027-01-01
+			# "Preserve active-wait turn boundaries on retryable preparation failures":
+			# https://github.com/dmitry-ai/harness/issues/1605
+			self._write_turn_state(root, 0, {'admission_failure': {'detail': 'gate'}, 'prepared': None, 'requests': [{'native_step': 0}, {'native_step': 521}], 'status': 'open'})
+			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 			seg_sub = [{'step_index': 518, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {}}]}, {'step_index': 519, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}, {'step_index': 520, 'type': 'PLANNER_RESPONSE', 'content': 'Dispatched while waiting.'}]
 			self._write_turn_state(root, 0, {'journal_required': True, 'prepared': None, 'status': 'open'})
+			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_sub))
+			self._write_turn_state(root, 0, {'prepared': None, 'readiness_check': {'verified': False}, 'status': 'open'})
+			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_sub))
+			self._write_turn_state(root, 0, {'admission_failure': {'detail': 'gate'}, 'prepared': None, 'status': 'open'})
 			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_sub))
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
@@ -185,6 +194,11 @@ class T51(unittest.TestCase):
 		self.assertTrue(SubagentChecker.is_segment_deferred(no_final, {'has_next_user': True, 'turn_state': opt_ts}))
 		self.assertTrue(SubagentChecker.is_segment_deferred(no_final, {'has_next_user': True, 'turn_state': rc_ts}))
 		self.assertFalse(SubagentChecker.is_segment_deferred(proxies, {'has_next_user': True, 'turn_state': opt_ts}))
+		# 2027-01-01
+		# "Preserve active-wait turn boundaries on retryable preparation failures":
+		# https://github.com/dmitry-ai/harness/issues/1605
+		self.assertTrue(SubagentChecker.is_segment_deferred(proxies, {'has_next_user': True, 'turn_state': rc_ts}))
+		self.assertTrue(SubagentChecker.is_segment_deferred(proxies, {'has_next_user': True, 'turn_state': {'admission_failure': {'detail': 'doc4'}, 'prepared': None, 'status': 'open'}}))
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:

@@ -247,6 +247,7 @@ class Blocks:
 		return r
 	# @used-by :func:`agent_tools.meta.blocks._build_time_block()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by tests/221–240/230.py::T230::t10
 	@staticmethod
 	def build_time(eff_req_dt: datetime | None, eff_res_dt: datetime, tz: Any) -> dict[str, Any]:
 		r: dict[str, Any] = {}

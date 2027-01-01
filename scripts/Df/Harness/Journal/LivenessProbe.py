@@ -274,7 +274,7 @@ class LivenessProbe:
 		return r
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_classify_ag_liveness()`
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._antigravity_summary_is_idle()`
-	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__defer_unprepared_segment()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.should_defer_unprepared_segment()`
 	# @used-by :meth:`LivenessProbe.classify_platform_liveness()`
 	# @used-by :meth:`LivenessProbe.is_ag_turn_abandoned()`
 	@classmethod

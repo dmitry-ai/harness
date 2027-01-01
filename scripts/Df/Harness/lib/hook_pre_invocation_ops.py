@@ -197,6 +197,7 @@ def dfh_binding_violation_message(exc: ValueError, canon_root: Path, conversatio
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__derive_turn_key()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_segment_turn_state()`
+# @used-by tests/221–240/230.py::T230::_ensure_ag_e2e
 # @used-by tests/41–60/51.py::T51::_write_turn_state
 def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, *, platform: str='antigravity') -> str:
 	eff_plat = 'opencode' if 'opencode' == platform else 'antigravity'

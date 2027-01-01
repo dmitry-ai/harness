@@ -238,6 +238,7 @@ def dfh_evaluate_schedule_subagent_block(transcript_path: str, args: dict, paylo
 # @used-by :func:`dfh_evaluate_schedule_subagent_block()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_unrecorded_deferred()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__has_segment_active_wait()`
 # @used-by :mod:`agent_tools.stop_subagent_check`
 # @used-by tests/41–60/51.py::T51::t14
 # @used-by tests/41–60/51.py::T51::t3

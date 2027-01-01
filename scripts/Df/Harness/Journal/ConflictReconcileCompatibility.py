@@ -51,6 +51,25 @@ class ConflictReconcileCompatibility:
 	@classmethod
 	def __has_committed_turn_steps(cls, st_obj: Mapping[str, Any]) -> bool:
 		return any((isinstance((rec := st_obj.get(slot)), Mapping) and bool(cls.__positive_steps(rec.get('journal_steps'))) for slot in ('prepared', 'journal_record', 'delivery')))
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :meth:`ConflictReconcileCompatibility.should_defer_unprepared_segment()`
+	@classmethod
+	def __has_segment_active_wait(cls, native: Mapping[str, Any], turn: Mapping[str, Any], has_later: bool) -> bool:
+		from Df.Harness.Hook.SubagentChecker import SubagentChecker
+		from Df.Harness.lib.hook_subagent_ops import dfh_extract_segment_subagent_state
+		rows = cls.__read_segment_window(native.get('source_file'), (turn.get('start_step'), turn.get('final_step')))
+		if not rows:
+			r = False
+		elif SubagentChecker.extract_active_bg_tasks(rows):
+			r = True
+		else:
+			sub_state = dfh_extract_segment_subagent_state(rows)
+			conv_db = Path(b) / 'conversation_summaries.db' if (b := str(native.get('native_backend') or '').strip()) else None
+			eff_db = conv_db if None is not conv_db and conv_db.is_file() else None
+			r = SubagentChecker.has_pending_in_segment(sub_state) if has_later else SubagentChecker(sub_state, str(native.get('conversation_id') or ''), eff_db).run()
+		return r
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`ConflictReconcileCompatibility.__partition_reservations()`
 	@classmethod
@@ -142,6 +161,27 @@ class ConflictReconcileCompatibility:
 	@staticmethod
 	def __positive_steps(raw: Any) -> set[int]:
 		return {s for s in (raw or ()) if int is type(s) and 1 <= s}
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :meth:`ConflictReconcileCompatibility.__has_segment_active_wait()`
+	@staticmethod
+	def __read_segment_window(src_raw: Any, bounds: tuple[Any, Any]) -> list[dict[str, Any]]:
+		start_s, final_s = bounds
+		src = Path(s) if (s := str(src_raw or '').strip()) else None
+		rows: list[dict[str, Any]] = []
+		if None is not src and '.jsonl' == src.suffix.lower() and int is type(start_s) and int is type(final_s) and src.is_file():
+			from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
+			try:
+				for obj in JsonlLineCodec.iter_file_dicts(src):
+					step_i = obj.get('step_index')
+					if int is type(step_i) and step_i > final_s:
+						break
+					if int is type(step_i) and step_i > start_s:
+						rows.append(obj)
+			except OSError:
+				rows = []
+		return rows
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`ConflictReconcileCompatibility.__match_delivered_group()`
 	@staticmethod
@@ -214,6 +254,22 @@ class ConflictReconcileCompatibility:
 						best = hit
 				if None is not best:
 					r = (best[1] if None is not best[1] else turn, best[2])
+		return r
+	# 2027-01-01
+	# "Preserve active-wait turn boundaries on retryable preparation failures":
+	# https://github.com/dmitry-ai/harness/issues/1605
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__defer_unprepared_segment()`
+	@classmethod
+	def should_defer_unprepared_segment(cls, native: Mapping[str, Any], value: Mapping[str, Any], turn: Mapping[str, Any], has_intra_steps_fn: Any) -> bool:
+		from Df.Harness.Hook.SegmentDeferralSpecification import SegmentDeferralSpecification
+		from Df.Harness.Journal.LivenessProbe import LivenessProbe
+		liveness = LivenessProbe.classify_antigravity_liveness(value, str(native.get('conversation_id') or ''))
+		if liveness in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED):
+			r = False
+		else:
+			has_later = None is not SegmentDeferralSpecification.next_turn_start_step(native, turn)
+			active_wait = cls.__has_segment_active_wait(native, turn, has_later)
+			r = SegmentDeferralSpecification.should_defer_reconcile_turn(native, value, turn, active_wait=active_wait) or (SegmentDeferralSpecification.is_latest_antigravity_turn(native, turn) and bool(has_intra_steps_fn()))
 		return r
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__verify_restored_conflict()`
