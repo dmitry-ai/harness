@@ -15,6 +15,8 @@ Core preventive invariants remain in [08-execution-and-tools.md](../../rules/08-
 <!-- 2026-12-28 "Document RFC 8259 JSONL framing and cross-repo self-repair invariants": https://github.com/dmitry-ai/harness/issues/1155 -->  
 1. Parse every Harness JSONL transcript, rollout, receipt, and ledger stream strictly through RFC 8259 LF-only `JsonlLineCodec` (never `.splitlines()`, text-mode `open('r')`, or `Path.read_text()`, enforced by `JsonlSplitlinesBanSpecification` in PreToolUse and Git pre-commit hooks), and serialize CLI JSON stdout through `JsonControlCharEscaper` so U+0085, U+2028, U+2029, and C1 control characters are emitted as `\uXXXX` escapes.  
 1. During cross-repository Harness self-repair from a client workspace, `SelfRepairContextSpecification` exempts active `dmitry-ai/harness` blocker repair from subagent concurrency pacing while `CrossRepoReceiptLocator` and `ExecutionReceiptRepository` aggregate primary and foreign `execution-receipts.jsonl` streams across PreToolUse, checkpoints, worktree-land parity, and completion checks.  
+<!-- 2027-01-01 "Document git-blame-scope line-level attribution in rules and CLI docs": https://github.com/dmitry-ai/harness/issues/1652 -->  
+1. When auditing or refactoring agent-authored code since a baseline tag or commit (`<baseline>`), scope changes at line granularity via `harness.py git-blame-scope <repo> --baseline <ref> [--until <ref>] [--format json|text]` (`GitLineAttribution`, intersecting `git diff -U0` hunks with `git blame --line-porcelain`) rather than file-level `git log --name-only`, keeping untouched legacy author lines out of remediation scope.  
 
 ## EXEC-2
 
