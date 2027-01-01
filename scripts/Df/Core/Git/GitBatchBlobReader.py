@@ -208,6 +208,7 @@ class GitBatchBlobReader:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__default_git_blob()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.__read_head_or_disk()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__read_binary_pair_map()`
+	# @used-by :meth:`Df.Harness.Gate.V3ContourStagedSpecification.V3ContourStagedSpecification.__read_blobs()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeAtomicityVerifier.WorktreeAtomicityVerifier.__eval_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_git_range()`
 	# @used-by :meth:`GitBatchBlobReader.read_batch_text()`

@@ -262,6 +262,7 @@ class TurnAspectPolicy:
 	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 	# https://github.com/dmitry-ai/harness/issues/1487
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_commit()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
@@ -317,6 +318,7 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/241–260/251.py::T251::t5
+	# @used-by tests/241–260/257.py::T257::t6
 	def with_freestyle(self, active: bool, *, intrinsic: bool=False) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		if not active:
@@ -458,6 +460,7 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/232.py::T232::t4
 	# @used-by tests/241–260/251.py::T251::t5
 	# @used-by tests/241–260/257.py::T257::t1
+	# @used-by tests/241–260/257.py::T257::t6
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/61–80/63.py::T63::t14

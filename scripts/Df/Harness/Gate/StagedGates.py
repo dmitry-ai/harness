@@ -33,6 +33,10 @@ from Df.Harness.Gate.RulesAuditor import RulesAuditor
 from Df.Harness.Gate.SingleCodecAstVisitor import SingleCodecAstVisitor
 from Df.Harness.Gate.SubprocessHygieneChecker import SubprocessHygieneChecker
 from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecification
+# 2027-01-02
+# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1682
+from Df.Harness.Gate.V3ContourStagedSpecification import V3ContourStagedSpecification
 from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
 # 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecification
@@ -78,6 +82,7 @@ class StagedGates:
 	# @used-by tests/21–40/23.py::T23::t7
 	# @used-by tests/21–40/37.py::T37::t1
 	# @used-by tests/21–40/37.py::T37::t12
+	# @used-by tests/241–260/257.py::T257::t6
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
@@ -239,6 +244,7 @@ class StagedGates:
 	# @used-by tests/21–40/22.py::T22::t8
 	# @used-by tests/21–40/23.py::T23::t7
 	# @used-by tests/21–40/37.py::T37::t1
+	# @used-by tests/241–260/257.py::T257::t6
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/61–80/79.py::T79::t4
@@ -264,6 +270,11 @@ class StagedGates:
 		# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 		if not GateEnforcementPolicy.allows_staged_gate('diff_plane_purity', pol):
 			violations.extend(DiffPlanePuritySpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		# 2027-01-02
+		# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+		# https://github.com/dmitry-ai/harness/issues/1682
+		if not pol.is_unrestricted_cli():
+			violations.extend(V3ContourStagedSpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`Df.Harness.Arch.MicroBugfixTier0Specification.MicroBugfixTier0Specification.is_satisfied()`

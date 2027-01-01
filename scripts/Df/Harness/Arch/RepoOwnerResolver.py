@@ -198,6 +198,7 @@ class RepoOwnerResolver:
 		# https://github.com/dmitry-ai/harness/issues/1669
 		rel = 'ꘖ/Ⰿ/♕/arch-reviews' if cls.__is_v3_root(res) else ('_/ꘖ/data/arch-reviews' if cls.is_dual_repo_root(res) else 'ꘖ/data/arch-reviews')
 		return res / rel
+	# @used-by :meth:`Df.Harness.Gate.V3ContourStagedSpecification.V3ContourStagedSpecification.__is_nested_code_repo()`
 	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
 	@classmethod
 	def gitdir_main_repo(cls, repo: Path | str | None) -> Path | None:
@@ -256,6 +257,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_temp_compatible()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
+	# @used-by :meth:`Df.Harness.Gate.V3ContourStagedSpecification.V3ContourStagedSpecification.__matches_ancestor_code_repo()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_governed_workspace()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__select_unlinked_store()`

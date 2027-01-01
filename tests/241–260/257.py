@@ -4,6 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 # 2027-01-02
+# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1682
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2027-01-02
 # "Route ReviewIndexRepository arch_dir and temp_arch_dir for V3 (Slice S4)":
 # https://github.com/dmitry-ai/harness/issues/1680
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
@@ -14,12 +18,21 @@ from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 # https://github.com/dmitry-ai/harness/issues/1681
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+# 2027-01-02
+# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1682
+from Df.Harness.Gate.StagedGates import StagedGates
+from Df.Harness.Gate.V3ContourStagedSpecification import V3ContourStagedSpecification
 from Df.Harness.Git.HookRunner import HookRunner
 # 2027-01-02
 # "Route LandingLease and LandingQueue to V3 temp leases dir (Slice S4)":
 # https://github.com/dmitry-ai/harness/issues/1678
 from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.LandingQueue import LandingQueue
+# 2027-01-02
+# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+# https://github.com/dmitry-ai/harness/issues/1682
+from Df.Harness.Git.RepoGate import RepoGate
 # 2027-01-02
 # "Route WorkerSemaphore default slots dir to V3 temp dir (Slice S4)":
 # https://github.com/dmitry-ai/harness/issues/1679
@@ -115,3 +128,84 @@ class T257(unittest.TestCase):
 				EmergencyOverrideStore.record_bypassed_for_payload({'conversationId': cid, 'cwd': str(src)}, 'GATE-V3')
 			self.assertEqual(['GATE-V3'], EmergencyOverrideStore.load(src / 'ꘖ/Ⰿ/♕/turns', cid)['bypassed_gates'])
 			self.assertEqual(['GATE-V3'], EmergencyOverrideStore.load(dst / 'ꘖ/Ⰿ/♕/turns', cid)['bypassed_gates'])
+	# 2027-01-02
+	# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1682
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			meta = Path(tmp).resolve() / 'meta'
+			for rel in ('ꘖ/Ⰿ/♙/cache.bin', 'ꘖ/ⰿ/♙/x.json', 'ꘖ/♺/tmp.txt', 'ꘖ/Ⰿ/♕/KB/note.md'):
+				fp = meta / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text('ok\n', encoding='utf-8')
+			staged = ['ꘖ/Ⰿ/♙/cache.bin', 'ꘖ/ⰿ/♙/x.json', 'ꘖ/♺/tmp.txt', 'ꘖ/Ⰿ/♕/KB/note.md']
+			strict_errs = StagedGates(meta, staged, use_index=False, policy=TurnAspectPolicy.empty()).verify()
+			self.assertEqual(3, len(strict_errs))
+			self.assertTrue(all(('V3-CONTOUR-GATE' in e for e in strict_errs)))
+			fs_pol = TurnAspectPolicy.empty().with_freestyle(True)
+			self.assertEqual([], StagedGates(meta, staged, use_index=False, policy=fs_pol).verify())
+	# 2027-01-02
+	# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1682
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			base = Path(tmp).resolve()
+			code = base / 'meta/Ⰿ/≻/♕/⛯'
+			(base / 'meta/ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(code / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(code / 'ꘖ/Ⰿ/♕/leak.md').write_text('x\n', encoding='utf-8')
+			errs = V3ContourStagedSpecification.verify_staged(code, ['ꘖ/Ⰿ/♕/leak.md'], use_index=False)
+			self.assertEqual(1, len(errs))
+			self.assertIn('nested code_repo', errs[0])
+			child = base / 'meta/child'
+			(child / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(child / 'ꘖ/Ⰿ/♕/ok.md').write_text('ok\n', encoding='utf-8')
+			self.assertEqual([], V3ContourStagedSpecification.verify_staged(child, ['ꘖ/Ⰿ/♕/ok.md'], use_index=False))
+	# 2027-01-02
+	# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1682
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			meta = Path(tmp).resolve() / 'meta'
+			for rel, raw in (('ꘖ/Ⰿ/♕/turns/bad.bin', b'a\x00b'), ('ꘖ/Ⰿ/♕/KB/Evidence/shot.png', b'\x89PNG\x00'), ('ꘖ/Ⰿ/♕/turns/ok.json', b'{}\n')):
+				fp = meta / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_bytes(raw)
+			paths = ['ꘖ/Ⰿ/♕/turns/bad.bin', 'ꘖ/Ⰿ/♕/KB/Evidence/shot.png', 'ꘖ/Ⰿ/♕/turns/ok.json']
+			errs = V3ContourStagedSpecification.verify_staged(meta, paths, use_index=False)
+			self.assertEqual(1, len(errs))
+			self.assertIn('bad.bin', errs[0])
+			with mock.patch.object(GitBatchBlobReader, 'read_batch_bytes', return_value={':ꘖ/Ⰿ/♕/turns/bad.bin': b'\x00', ':ꘖ/Ⰿ/♕/turns/ok.json': b'{}'}):
+				idx_errs = V3ContourStagedSpecification.verify_staged(meta, paths, use_index=True)
+				self.assertEqual(1, len(idx_errs))
+				self.assertIn('bad.bin', idx_errs[0])
+	# 2027-01-02
+	# "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
+	# https://github.com/dmitry-ai/harness/issues/1682
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			base = Path(tmp).resolve()
+			repo = base / 'dual'
+			(repo / '.git').mkdir(parents=True)
+			(repo / '_/ꘖ/Ⰿ/♕/turns').mkdir(parents=True)
+			(repo / '_/ꘖ/Ⰿ/♕/turns/bad.bin').write_bytes(b'x\x00y')
+			self.assertEqual([], V3ContourStagedSpecification.verify_staged(repo, ['ꘖ/Ⰿ/♙/deleted.bin', '_/ꘖ/♺/gone.tmp'], use_index=False))
+			with mock.patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')):
+				self.assertEqual([], V3ContourStagedSpecification.verify_staged(repo, ['ꘖ/Ⰿ/♙/deleted.bin'], use_index=True))
+			dual_errs = V3ContourStagedSpecification.verify_staged(repo, ['_/ꘖ/Ⰿ/♕/turns/bad.bin'], use_index=False)
+			self.assertEqual(1, len(dual_errs))
+			self.assertIn('_/ꘖ/Ⰿ/♕/turns/bad.bin', dual_errs[0])
+			ov_anc, custom = (base / 'ov', base / 'ov/store')
+			(ov_anc / '.agents').mkdir(parents=True)
+			(ov_anc / '.agents/paths.json').write_text('{"code_repos":["store"]}\n', encoding='utf-8')
+			(custom / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(custom / 'ꘖ/Ⰿ/♕/leak.md').write_text('x\n', encoding='utf-8')
+			self.assertEqual(1, len(V3ContourStagedSpecification.verify_staged(custom, ['ꘖ/Ⰿ/♕/leak.md'], use_index=False)))
