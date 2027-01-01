@@ -27,6 +27,11 @@ class ActiveTurnPointer:
 			# https://github.com/dmitry-ai/harness/issues/1439
 			from Df.Harness.Config.AtomicWriter import AtomicWriter
 			with suppress(OSError):
+				# 2027-01-02
+				# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+				# https://github.com/dmitry-ai/harness/issues/1665
+				if 'active-turns' == path.parent.name and '♺' == path.parents[1].name and (not HookWorkspaceLocator.is_link(path.parents[1])) and (not HookWorkspaceLocator.is_link(path.parent)) and (not HookWorkspaceLocator.is_link(gi := path.parents[1] / '.gitignore')) and ((not gi.is_file()) or b'*\n' != gi.read_bytes()):
+					AtomicWriter(gi, b'*\n').run()
 				AtomicWriter(path, (json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8')).run()
 				r = path
 		return r
@@ -281,13 +286,19 @@ class ActiveTurnPointer:
 		ptr, r = (cls.read(turns_dir, conversation_id), None)
 		if isinstance(ptr, dict) and turn_key == str(ptr.get('turn_key') or '').strip():
 			with suppress(OSError, ValueError):
-				cls.pointer_path(turns_dir, conversation_id).unlink(missing_ok=True)
+				# 2027-01-02
+				# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+				# https://github.com/dmitry-ai/harness/issues/1665
+				p = cls.pointer_path(turns_dir, conversation_id)
+				for fp in ((p, Path(turns_dir) / f'{p.stem}{cls.SUFFIX}') if p.parent != Path(turns_dir) else (p,)):
+					fp.unlink(missing_ok=True)
 				r = ptr
 		return r
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.on_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 	# @used-by tests/141–160/156.py::T156::t3
+	# @used-by tests/241–260/255.py::T255::t1
 	@classmethod
 	def clear_if_turn_key(cls, turns_dir: Path | str, conversation_id: str, turn_key: str) -> bool:
 		tk = str(turn_key or '').strip()
@@ -300,12 +311,18 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.read()`
 	# @used-by :meth:`ActiveTurnPointer.write()`
 	# @used-by tests/201–220/203.py::T203::t8
+	# @used-by tests/241–260/255.py::T255::t1
+	# @used-by tests/241–260/255.py::T255::t3
 	@classmethod
 	def pointer_path(cls, turns_dir: Path | str, conversation_id: str) -> Path:
 		safe = _SAFE_ID_RE.sub('_', str(conversation_id or '').strip().lower()).strip('_')
 		if not safe or safe in ('.', '..'):
 			raise ValueError('ActiveTurnPointer requires a non-empty conversation_id')
-		return Path(turns_dir) / f'{safe}{cls.SUFFIX}'
+		# 2027-01-02
+		# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+		# https://github.com/dmitry-ai/harness/issues/1665
+		td = Path(turns_dir)
+		return (td.parents[2] / '♺/active-turns' / f'{safe}.json') if 4 <= len(td.parents) and ('ꘖ', 'Ⰿ'.casefold(), '♕', 'turns') == tuple((p.casefold() for p in td.parts[-4:])) and HookWorkspaceLocator.is_v3_root(td.parents[3]) else (td / f'{safe}{cls.SUFFIX}')
 	# @used-by :meth:`ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`ActiveTurnPointer.__unlink_if_match()`
@@ -352,6 +369,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/141–160/155.py::T155::t1
+	# @used-by tests/241–260/255.py::T255::t1
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
@@ -361,7 +379,11 @@ class ActiveTurnPointer:
 	def read(cls, turns_dir: Path | str, conversation_id: str) -> dict[str, Any] | None:
 		data, norm_cid = (None, str(conversation_id or '').strip().lower())
 		with suppress(OSError, ValueError):
-			data = json.loads(p.read_text(encoding='utf-8')) if (p := cls.pointer_path(turns_dir, norm_cid)).is_file() and (not HookWorkspaceLocator.is_link(p)) else None
+			# 2027-01-02
+			# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+			# https://github.com/dmitry-ai/harness/issues/1665
+			cand = p if (p := cls.pointer_path(turns_dir, norm_cid)).is_file() or p.parent == Path(turns_dir) else (Path(turns_dir) / f'{p.stem}{cls.SUFFIX}')
+			data = json.loads(cand.read_text(encoding='utf-8')) if cand.is_file() and (not HookWorkspaceLocator.is_link(cand)) else None
 		return data if isinstance(data, dict) and norm_cid == str(data.get('conversation_id') or '').strip().lower() else None
 	# @used-by :meth:`Df.Harness.Gate.AsyncPollingPreToolGate.AsyncPollingPreToolGate.__resolve_scope()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
@@ -477,6 +499,8 @@ class ActiveTurnPointer:
 	# @used-by tests/201–220/206.py::T206::_seed
 	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/21–40/36.py::T36::t10
+	# @used-by tests/241–260/255.py::T255::t1
+	# @used-by tests/241–260/255.py::T255::t3
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t5

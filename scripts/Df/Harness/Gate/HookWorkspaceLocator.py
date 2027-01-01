@@ -12,15 +12,36 @@ import os
 import re
 import sqlite3
 _OVERLAY_CANDIDATES = ('.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json')
-_REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'turns_dir'})
-_REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'TURNS_DIR'})
+# 2027-01-02
+# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+# https://github.com/dmitry-ai/harness/issues/1665
+_REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'temp_dir', 'tracked_dir', 'turns_dir'})
+_REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'ARTIFACTS_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'DELIVERABLES_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'RECYCLABLE_DIR_NAME', 'TEMP_DIR', 'TRACKED_DIR', 'TURNS_DIR'})
 _SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork'})
 _SAFE_DUAL_PROFILES = frozenset({'dual_repo'})
 # 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 _OPENCODE_SID_RE = re.compile(r'^ses_[A-Za-z0-9_-]+$')
 _TRANSCRIPT_UUID_RE = re.compile(r'(?:^|[/\\])brain[/\\]([a-f0-9-]{36})(?:[/\\]|$)', re.IGNORECASE)
 _UUID_RE = re.compile(r'[a-f0-9-]{36}')
+# 2027-01-02
+# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+# https://github.com/dmitry-ai/harness/issues/1665
+_V3_OVERLAY_REL = 'ꘖ/Ⰿ/♕/paths.json'
+_V3_SENTINEL_REL = 'ꘖ/Ⰿ/♕/.v3-layout.json'
+_V3_TURNS_REL = 'ꘖ/Ⰿ/♕/turns'
 class HookWorkspaceLocator:
+	# 2027-01-02
+	# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1665
+	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
+	@classmethod
+	def __discover_overlays(cls, cur: Path, is_v3: bool) -> list[Path]:
+		v3_ov = cur / _V3_OVERLAY_REL
+		if is_v3 and (v3_ov.exists() or cls.is_link(v3_ov)):
+			r = [v3_ov]
+		else:
+			r = [cur / rel for rel in _OVERLAY_CANDIDATES if (cur / rel).exists() or cls.is_link(cur / rel)]
+		return r
 	# @used-by :meth:`HookWorkspaceLocator.expected_open_state()`
 	@classmethod
 	def __has_competing_cid_state(cls, turns_dir: Path, exp_key: str, cid: str, live: int) -> bool:
@@ -187,14 +208,24 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.resolve_handoff_turns_dir()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__turns_dir_for_root()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
+	# @used-by tests/241–260/255.py::T255::t2
+	# @used-by tests/241–260/255.py::T255::t3
 	@classmethod
 	def fast_turns_dir(cls, start_root: Path) -> tuple[Path, Path] | None:
 		cur = cls.unwrap_project_root(start_root)
+		# 2027-01-02
+		# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+		# https://github.com/dmitry-ai/harness/issues/1665
+		sent = cur / _V3_SENTINEL_REL
+		is_v3, sent_any = (cls.is_v3_root(cur), sent.exists() or cls.is_link(sent))
 		dual_dir, def_dir = (cur / '_/ꘖ/data/turns', cur / 'ꘖ/data/turns')
-		is_dual = dual_dir.is_dir() or (cur / '_/ꘖ').exists() or (cur / '_/ꙮ').exists() or ((cur / '_').is_dir() and (cur / 'code').is_dir())
-		ovs = [cur / rel for rel in _OVERLAY_CANDIDATES if (cur / rel).exists() or cls.is_link(cur / rel)]
-		if os.environ.get('HARNESS_PATHS_FILE', '').strip() or (ovs and (1 != len(ovs) or (not cls.__overlay_allows(ovs[0], is_dual=is_dual)))):
+		is_dual = (not is_v3) and (dual_dir.is_dir() or (cur / '_/ꘖ').exists() or (cur / '_/ꙮ').exists() or ((cur / '_').is_dir() and (cur / 'code').is_dir()))
+		ovs = cls.__discover_overlays(cur, is_v3)
+		if (sent_any and (not is_v3)) or os.environ.get('HARNESS_PATHS_FILE', '').strip() or (ovs and (1 != len(ovs) or (not cls.__overlay_allows(ovs[0], is_dual=is_dual)))):
 			r: tuple[Path, Path] | None = None
+		elif is_v3:
+			v3_dir = cur / _V3_TURNS_REL
+			r = (cur, v3_dir) if v3_dir.is_dir() and (not cls.is_link(v3_dir)) else None
 		elif is_dual:
 			r = (cur, dual_dir) if dual_dir.is_dir() and (not any((cls.is_link(s) for s in (cur / '_', cur / '_/ꘖ', cur / '_/ꘖ/data', dual_dir)))) else None
 		else:
@@ -222,13 +253,24 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__resolve_existing_file()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.__load_state_readonly()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.__load_state_strict()`
+	# @used-by :meth:`HookWorkspaceLocator.__discover_overlays()`
 	# @used-by :meth:`HookWorkspaceLocator.__has_competing_cid_state()`
 	# @used-by :meth:`HookWorkspaceLocator.__overlay_allows()`
 	# @used-by :meth:`HookWorkspaceLocator.expected_open_state()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
+	# @used-by :meth:`HookWorkspaceLocator.is_v3_root()`
 	@staticmethod
 	def is_link(path: Path) -> bool:
 		return path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction())
+	# 2027-01-02
+	# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1665
+	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.pointer_path()`
+	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
+	@classmethod
+	def is_v3_root(cls, cur: Path) -> bool:
+		sent = cur / _V3_SENTINEL_REL
+		return sent.is_file() and (not any((cls.is_link(s) for s in (cur / 'ꘖ', cur / 'ꘖ/Ⰿ', cur / 'ꘖ/Ⰿ/♕', sent))))
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_opencode_binding()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__is_fresh_primary()`
@@ -300,16 +342,20 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__resolve_context()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__resolve_project_root()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
+	# @used-by tests/241–260/255.py::T255::t2
 	@classmethod
 	def unwrap_project_root(cls, path: Path) -> Path:
 		res = path.resolve()
 		r, parts = (res, res.parts)
 		for idx in range(len(parts) - 2):
-			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+			# 2027-01-02
+			# "Route fast-path runtime locators and local caches to V3 contours (Slice S2)":
+			# https://github.com/dmitry-ai/harness/issues/1665
+			if (parts[idx], parts[idx + 1].casefold(), parts[idx + 2].casefold()) in (('ꘖ', 'data', 'worktrees'), ('ꘖ', '♺', 'worktrees')):
 				base_idx = idx - 1 if 0 < idx and '_' == parts[idx - 1] else idx
 				r = Path(*parts[:base_idx]).resolve() if 0 < base_idx else r
 				break
-			if idx + 3 < len(parts) and parts[idx:idx + 4] in (('Ⰿ', '≻', '♕', '⛯'), ('Artifacts', '≻', 'Deliverables', '⛯')):
+			if idx + 3 < len(parts) and tuple((p.casefold() for p in parts[idx:idx + 4])) in (('Ⰿ'.casefold(), '≻', '♕', '⛯'), ('artifacts', '≻', 'deliverables', '⛯')):
 				r = Path(*parts[:idx]).resolve() if 0 < idx else r
 				break
 		return cls.__unwrap_dual_subdir(r) if r == res else r
