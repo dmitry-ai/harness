@@ -21,6 +21,10 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib import code_size_ops, hook_budget_ops
 from agent_tools.code_size_gate import check_python_size_violations, verify_staged_code_size_ratchet
 from agent_tools.python_integrity import verify_touched_python_files, verify_worktree_python_changes
+# 2027-01-01
+# "Pre-warm lazy GIT_STAGED_ASPECT_IDS modules in PrePrepareStaticGate tests":
+# https://github.com/dmitry-ai/harness/issues/1624
+import importlib
 import tempfile
 import unittest
 # 2026-12-27
@@ -30,7 +34,10 @@ class T89(unittest.TestCase):
 	_BIG_FN = 'def big(x):\n' + ''.join((f'\tx = x + {i}\n' for i in range(22))) + '\treturn x\n'
 	_P6_FN = 'def six(a, b, c, d, e, f):\n\treturn a\n'
 	_WT = Path(__file__).resolve().parents[2]
-	_WARM = (AspectCatalog.build_registry(), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]))
+	# 2027-01-01
+	# "Pre-warm lazy GIT_STAGED_ASPECT_IDS modules in PrePrepareStaticGate tests":
+	# https://github.com/dmitry-ai/harness/issues/1624
+	_WARM = (AspectCatalog.build_registry(), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), *(importlib.import_module(s.module_path) for s in AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS).all_specs() if s.module_path))
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074

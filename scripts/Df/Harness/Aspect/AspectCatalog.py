@@ -486,6 +486,7 @@ class AspectCatalog:
 	# @used-by tests/81–100/83.py
 	# @used-by tests/81–100/83.py::T83::t3
 	# @used-by tests/81–100/83.py::T83::t4
+	# @used-by tests/81–100/89.py
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
 		key = frozenset(aspect_ids)

@@ -38,8 +38,10 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/121–140/130.py
 	# @used-by tests/201–220/204.py
+	# @used-by tests/21–40/31.py
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/81–100/83.py
+	# @used-by tests/81–100/89.py
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
