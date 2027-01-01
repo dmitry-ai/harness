@@ -11,7 +11,12 @@ from Df.Core.lib.state import df_is_windows
 from Df.Harness.Config.AtomicWriter import AtomicWriter
 import hashlib
 import json
+import os
 import time
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+_V3_TRACKED_SEGMENTS = ('ꘖ'.casefold(), 'Ⰿ'.casefold(), '♕'.casefold())
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-24 "Use exponential backoff in _acquire_stream_lock to eliminate contention sleep": https://github.com/dmitry-ai/harness/issues/891
 # @used-by :func:`dfh_locked()`
@@ -34,6 +39,17 @@ def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 				raise TimeoutError(f'Lock busy: {path}')
 			time.sleep(delay)
 			delay = min(0.05, delay * 2.0)
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`_resolve_lock_path()`
+# @used-by :func:`dfh_local_dir_for()`
+# @used-by :func:`dfh_temp_dir_for()`
+def _ensure_v3_gitignore(contour_dir: Path) -> None:
+	contour_dir.mkdir(parents=True, exist_ok=True)
+	gi = contour_dir / '.gitignore'
+	if (not gi.is_file()) or b'*\n' != gi.read_bytes():
+		dfh_replace_bytes(gi, b'*\n')
 # @used-by :func:`dfh_iter_embedded_json_objects()`
 def _iter_str_json_objects(value: str, *, parse_root: bool, recursive: bool):
 	parsed, loaded = (None, False)
@@ -64,6 +80,28 @@ def _release_stream_lock(stream) -> None:
 	else:
 		import fcntl
 		fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`dfh_locked()`
+def _resolve_lock_path(path: Path) -> Path:
+	proj = _v3_tracked_project_root(path)
+	if None is proj:
+		r = path
+	else:
+		temp_root = proj / 'ꘖ' / '♺'
+		_ensure_v3_gitignore(temp_root)
+		digest = hashlib.sha256(os.path.abspath(path).casefold().encode('utf-8')).hexdigest()[:16]
+		r = temp_root / 'locks' / f'{digest}-{path.name}'
+	return r
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`_resolve_lock_path()`
+def _v3_tracked_project_root(path: Path) -> Path | None:
+	parts = Path(os.path.abspath(path)).parts
+	folded = tuple((p.casefold() for p in parts))
+	return next((Path(*parts[:idx]) for idx in range(len(folded) - 2) if _V3_TRACKED_SEGMENTS == folded[idx:idx + 3]), None)
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_capture_admission()`
 # @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_create_unique_log_file()`
 # @used-by :func:`Df.Harness.lib.cleanup_mutation_ops.dfh_restore_antigravity()`
@@ -130,6 +168,16 @@ def dfh_iter_embedded_json_objects(value: Any, *, parse_root: bool=True, recursi
 def dfh_journal_data_dir_for(eff: Path) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_resolve_journal_data_dir
 	return dfh_resolve_journal_data_dir(Path(eff))
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by tests/241–260/254.py::T254::t2
+def dfh_local_dir_for(path: Path, *, exact_root: bool=False) -> Path:
+	from Df.Harness.lib.path_resolve import dfh_project_paths
+	pp = dfh_project_paths(Path(path), exact_root=exact_root)
+	if pp.is_v3:
+		_ensure_v3_gitignore(pp.local_dir)
+	return pp.local_dir
 # @used-by :func:`Df.Harness.lib.cleanup_mutation_ops.dfh_remove_antigravity()`
 # @used-by :func:`Df.Harness.lib.cleanup_mutation_ops.dfh_restore_antigravity()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
@@ -210,13 +258,18 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by tests/121–140/139.py
 # @used-by tests/141–160/153.py
 # @used-by tests/201–220/217.py::T217::t4
+# @used-by tests/241–260/254.py::T254::t3
 # @used-by tests/41–60/55.py::T55::t8
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	eff = _resolve_lock_path(Path(path))
 	if create:
-		path.parent.mkdir(parents=True, exist_ok=True)
-	with path.open('a+b' if create else 'r+b') as stream:
-		_acquire_stream_lock(stream, path, timeout)
+		eff.parent.mkdir(parents=True, exist_ok=True)
+	with eff.open('a+b' if create else 'r+b') as stream:
+		_acquire_stream_lock(stream, eff, timeout)
 		try:
 			yield
 		finally:
@@ -255,6 +308,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.rule_splitter._write_updated_project_map()`
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
+# @used-by :func:`_ensure_v3_gitignore()`
 # @used-by :func:`agent_tools.storage.replace_bytes()`
 # @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.__load_tree_index()`
 # @used-by :meth:`Df.Apps.Magento.Common.AuthorExemplarCatalog.AuthorExemplarCatalog.record_prime()`
@@ -347,6 +401,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by tests/121–140/139.py
 # @used-by tests/201–220/202.py::T202::t3
 # @used-by tests/201–220/202.py::T202::t9
+# @used-by tests/241–260/254.py::T254::t3
 # @used-by tests/41–60/59.py::T59::t11
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
@@ -359,6 +414,23 @@ def dfh_replace_bytes(path: Path, data: bytes) -> None:
 # @used-by tests/201–220/202.py::T202::t3
 def dfh_replace_stream(path: Path, src: Any, *, on_chunk: Callable[[bytes], Any] | None=None, chunk_size: int=65536) -> None:
 	AtomicWriter.replace_stream(path, src, on_chunk=on_chunk, chunk_size=chunk_size)
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by tests/241–260/254.py::T254::t2
+def dfh_temp_dir_for(path: Path, *, exact_root: bool=False) -> Path:
+	from Df.Harness.lib.path_resolve import dfh_project_paths
+	pp = dfh_project_paths(Path(path), exact_root=exact_root)
+	if pp.is_v3:
+		_ensure_v3_gitignore(pp.temp_dir)
+	return pp.temp_dir
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by tests/241–260/254.py::T254::t2
+def dfh_tracked_dir_for(path: Path, *, exact_root: bool=False) -> Path:
+	from Df.Harness.lib.path_resolve import dfh_project_paths
+	return dfh_project_paths(Path(path), exact_root=exact_root).tracked_dir
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
 # @used-by :func:`agent_tools.storage.write_immutable_bytes()`

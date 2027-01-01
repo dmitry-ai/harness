@@ -16,8 +16,13 @@ class AtomicWriter:
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460
 	__TMP_ROOT_CACHE: tuple[str, Path] | None = None
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	__V3_TRACKED_SEGMENTS = ('ꘖ'.casefold(), 'Ⰿ'.casefold(), '♕'.casefold())
 	# @used-by :func:`Df.Harness.lib.storage.dfh_create_bytes()`
 	# @used-by :func:`Df.Harness.lib.storage.dfh_replace_bytes()`
+	# @used-by :meth:`AtomicWriter.__ensure_contour_gitignore()`
 	# @used-by :meth:`AtomicWriter.replace_stream()`
 	# @used-by :meth:`Df.Harness.Config.LkgConfigHealer.LkgConfigHealer.__repair_one_tracked()`
 	# @used-by :meth:`Df.Harness.Config.LkgConfigHealer.LkgConfigHealer.load_json_with_heal()`
@@ -57,7 +62,10 @@ class AtomicWriter:
 	# @used-by :meth:`AtomicWriter.replace_stream()`
 	def __run_stream(self, src: Any, *, on_chunk: Callable[[bytes], Any] | None=None, chunk_size: int=65536) -> None:
 		self.__path.parent.mkdir(parents=True, exist_ok=True)
-		fd, name = tempfile.mkstemp(prefix=f'.{self.__path.name}.', dir=self.__path.parent)
+		# 2027-01-02
+		# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+		# https://github.com/dmitry-ai/harness/issues/1664
+		fd, name = tempfile.mkstemp(prefix=f'.{self.__path.name}.', dir=self.__temp_dir())
 		temp = Path(name)
 		try:
 			with os.fdopen(fd, 'wb') as stream:
@@ -84,8 +92,17 @@ class AtomicWriter:
 			except (OSError, ValueError):
 				r = False
 		return r
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :meth:`AtomicWriter.__run_stream()`
+	# @used-by :meth:`AtomicWriter.run()`
+	def __temp_dir(self) -> Path:
+		routed = self.__v3_atomic_tmp_dir(self.__path)
+		return routed if None is not routed else self.__path.parent
 	# @used-by :func:`Df.Harness.lib.storage.dfh_create_bytes()`
 	# @used-by :func:`Df.Harness.lib.storage.dfh_replace_bytes()`
+	# @used-by :meth:`AtomicWriter.__ensure_contour_gitignore()`
 	# @used-by :meth:`Df.Harness.Config.LkgConfigHealer.LkgConfigHealer.__repair_one_tracked()`
 	# @used-by :meth:`Df.Harness.Config.LkgConfigHealer.LkgConfigHealer.load_json_with_heal()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
@@ -93,7 +110,10 @@ class AtomicWriter:
 	def run(self) -> None:
 		self.__path.parent.mkdir(parents=True, exist_ok=True)
 		if 'create' == self.__mode or (not self.__path.is_file()) or self.__path.read_bytes() != self.__data:
-			fd, name = tempfile.mkstemp(prefix=f'.{self.__path.name}.', dir=self.__path.parent)
+			# 2027-01-02
+			# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+			# https://github.com/dmitry-ai/harness/issues/1664
+			fd, name = tempfile.mkstemp(prefix=f'.{self.__path.name}.', dir=self.__temp_dir())
 			temp = Path(name)
 			try:
 				with os.fdopen(fd, 'wb') as stream:
@@ -104,6 +124,15 @@ class AtomicWriter:
 				self.__commit(temp, self.__path)
 			finally:
 				temp.unlink(missing_ok=True)
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :meth:`AtomicWriter.__v3_atomic_tmp_dir()`
+	@classmethod
+	def __ensure_contour_gitignore(cls, contour_dir: Path) -> None:
+		gi = contour_dir / '.gitignore'
+		if (not gi.is_file()) or b'*\n' != gi.read_bytes():
+			cls(gi, b'*\n', mode='replace').run()
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460
@@ -116,6 +145,23 @@ class AtomicWriter:
 			cached = (raw, Path(raw).resolve())
 			cls.__TMP_ROOT_CACHE = cached
 		return cached[1]
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :meth:`AtomicWriter.__temp_dir()`
+	@classmethod
+	def __v3_atomic_tmp_dir(cls, target: Path) -> Path | None:
+		parts = Path(os.path.abspath(target)).parts
+		folded = tuple((p.casefold() for p in parts))
+		r: Path | None = None
+		for idx in range(len(folded) - 2):
+			if cls.__V3_TRACKED_SEGMENTS == folded[idx:idx + 3]:
+				temp_root = Path(*parts[:idx]) / 'ꘖ' / '♺'
+				cls.__ensure_contour_gitignore(temp_root)
+				r = temp_root / 'atomic-tmp'
+				r.mkdir(parents=True, exist_ok=True)
+				break
+		return r
 	# 2026-12-31
 	# "Route Magento sync store writes through atomic fsync streams":
 	# https://github.com/dmitry-ai/harness/issues/1460

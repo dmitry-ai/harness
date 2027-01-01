@@ -7,7 +7,7 @@ from Df.Harness.Path.ProjectPaths import ProjectPaths
 from Df.Harness.Path.Registry import Registry
 from Df.Harness.Path.TrackedWorkspaceSpecification import TrackedWorkspaceSpecification
 from Df.Harness.lib.path_discovery import dfh_find_local_marker_root, dfh_refresh_known_overlay_links
-from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_discover_overlay_file, dfh_infer_default_profile, dfh_journal_cache_sig
+from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_discover_overlay_file, dfh_infer_default_profile, dfh_journal_cache_sig, dfh_v3_sentinel_sig
 from Df.Harness.lib.path_state import DEFAULT_REGISTRY_FILE, DISCOVERY_STATE, OVERLAY_REVERSE_MAP, PROJECT_PATHS_CACHE, REGISTRY_CACHE, SHADOW_LOAD_HOOK, dfh_clear_registry_cache, dfh_lookup_fast_project_paths, dfh_lru_get, dfh_lru_put, dfh_resolve_reverse_map, dfh_store_fast_project_paths
 from Df.Harness.lib.path_template import dfh_env_fingerprint, dfh_is_linked, dfh_path_key
 import os
@@ -18,7 +18,10 @@ def _build_or_fetch_project_paths(path_or_root: str | Path, reg: Any, env: dict[
 	root = dfh_canonicalize_root_dir(path_or_root, reg) if exact_root else dfh_resolve_project_root(path_or_root, registry=reg, env=env)
 	ov_file = dfh_discover_overlay_file(root, reg, _resolved_root=True)
 	ov_sig = (ov_file.as_posix(), (st := ov_file.stat()).st_mtime_ns, st.st_size, hash(ov_file.read_bytes())) if None is not ov_file else None
-	cache_key = (id(reg), root.as_posix(), ov_sig, dfh_infer_default_profile(root, ov_file, reg), (journal_sig_fn or dfh_journal_cache_sig)(root, reg))
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	cache_key = (id(reg), root.as_posix(), ov_sig, dfh_infer_default_profile(root, ov_file, reg), dfh_v3_sentinel_sig(root, reg), (journal_sig_fn or dfh_journal_cache_sig)(root, reg))
 	pp = dfh_lru_get(PROJECT_PATHS_CACHE, cache_key)
 	if None is pp:
 		pp = ProjectPaths(root, registry=reg, env=env)
@@ -191,6 +194,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by tests/241–260/244.py
 # @used-by tests/241–260/245.py
 # @used-by tests/241–260/247.py
+# @used-by tests/241–260/254.py::T254::t2
 # @used-by tests/41–60/51.py
 # @used-by tests/41–60/53.py
 # @used-by tests/41–60/54.py
@@ -251,6 +255,9 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`Df.Harness.lib.shadow_command._stage_ag_from_receipt()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
 # @used-by :func:`Df.Harness.lib.storage.dfh_data_dir_for()`
+# @used-by :func:`Df.Harness.lib.storage.dfh_local_dir_for()`
+# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
+# @used-by :func:`Df.Harness.lib.storage.dfh_tracked_dir_for()`
 # @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
 # @used-by :func:`agent_tools.path_registry.project_paths()`
@@ -293,10 +300,17 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by tests/181–200/184.py::T184::t5
 # @used-by tests/1–20/8.py
 # @used-by tests/241–260/243.py
+# @used-by tests/241–260/254.py::T254::t1
+# @used-by tests/241–260/254.py::T254::t5
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)
 	fast_key = (id(reg), str(path_or_root), bool(exact_root))
 	fast_hit = dfh_lookup_fast_project_paths(fast_key, reg, len(OVERLAY_REVERSE_MAP))
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	if None is not fast_hit and getattr(fast_hit, 'v3_sentinel_sig', None) != dfh_v3_sentinel_sig(fast_hit.root, reg):
+		fast_hit = None
 	if None is not fast_hit:
 		if fast_hit.has_overlay or fast_hit.direct_similar_projects:
 			fast_hit.register_reverse_links()

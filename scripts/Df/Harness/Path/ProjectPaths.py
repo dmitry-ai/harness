@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Path.SlotResolver import SlotResolver
 from Df.Harness.lib.path_discovery import dfh_refresh_known_overlay_links
-from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_discover_overlay_file, dfh_infer_default_profile, dfh_inspect_journal_dir_on_disk, dfh_validate_overlay
+from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_discover_overlay_file, dfh_infer_default_profile, dfh_inspect_journal_dir_on_disk, dfh_v3_contour_paths, dfh_v3_sentinel_sig, dfh_validate_overlay
 from Df.Harness.lib.path_state import DISCOVERY_STATE, OVERLAY_REVERSE_MAP, SIMILAR_REVERSE_MAP
 from Df.Harness.lib.path_template import URI_SCHEME_RE, dfh_escape_template_literal, dfh_expand_structure, dfh_expand_template, dfh_normalize_path_str, dfh_path_key
 import glob
@@ -60,6 +60,8 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 	# @used-by :func:`Df.Harness.lib.path_discovery._scan_overlay_links()`
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_tool_value()`
+	# @used-by :func:`Df.Harness.lib.storage.dfh_local_dir_for()`
+	# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
 	# @used-by :func:`agent_tools.repo_wait._workspace_code_repos()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
 	# @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.__collect_project_repos()`
@@ -100,6 +102,8 @@ class ProjectPaths:
 	# @used-by :meth:`ProjectPaths.register_reverse_links()`
 	# @used-by :meth:`ProjectPaths.similar_projects()`
 	# @used-by :meth:`ProjectPaths.to_dict()`
+	# @used-by tests/241–260/254.py::T254::t1
+	# @used-by tests/241–260/254.py::T254::t5
 	def __getattr__(self, name: str) -> Any:
 		if '_direct_similar_projects' == name:
 			return self.direct_similar_projects
@@ -127,12 +131,22 @@ class ProjectPaths:
 		if self.profile not in self.registry.resolved_profiles:
 			raise ValueError(f'Unknown project path profile: {self.profile!r}')
 		prof_spec = self.registry.resolved_profiles[self.profile]
-		self.fs_version = ov_fs_ver if None is not ov_fs_ver else prof_spec['fs_version']
+		# 2027-01-02
+		# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+		# https://github.com/dmitry-ai/harness/issues/1664
+		self.v3_sentinel_sig = dfh_v3_sentinel_sig(self.root, self.registry)
+		self.is_v3 = bool(self.v3_sentinel_sig[0])
+		self.fs_version = 3 if self.is_v3 else (ov_fs_ver if None is not ov_fs_ver and 3 != ov_fs_ver else prof_spec['fs_version'])
 		return prof_spec
 	# @used-by :meth:`ProjectPaths.__init__()`
 	def __init_raw_paths_and_vars(self, prof_spec: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
 		ws_ovr = self.registry.workspace_overrides.get(dfh_path_key(self.root))
 		raw_paths = dict(prof_spec['paths'])
+		# 2027-01-02
+		# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+		# https://github.com/dmitry-ai/harness/issues/1664
+		if self.is_v3:
+			raw_paths.update(dfh_v3_contour_paths(self.registry))
 		if ws_ovr:
 			for k in ('data_dir', 'cleanup_log_dir', 'browser_locks_dir'):
 				if k in ws_ovr and isinstance(ws_ovr[k], str):
@@ -319,6 +333,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.__check_one_off_scripts()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_formatting_only_history()`
 	# @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
+	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def data_dir(self) -> Path:
 		return Path(self.paths_str['data_dir'])
@@ -491,9 +506,18 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__check_prereqs()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
 	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
+	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def kb_dir(self) -> Path:
 		return Path(self.paths_str['kb_dir'])
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :func:`Df.Harness.lib.storage.dfh_local_dir_for()`
+	# @used-by tests/241–260/254.py::T254::t1
+	@property
+	def local_dir(self) -> Path:
+		return Path(self.paths_str['local_dir'])
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.candidate_files()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.KbPopulator.KbPopulator.__write_kb_pages()`
@@ -643,6 +667,14 @@ class ProjectPaths:
 	@property
 	def source_dir(self) -> Path:
 		return Path(self.paths_str['source_dir'])
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
+	# @used-by tests/241–260/254.py::T254::t1
+	@property
+	def temp_dir(self) -> Path:
+		return Path(self.paths_str['temp_dir'])
 	# @used-by :func:`Df.Harness.lib.request_binding._validate_text_project_marker()`
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_completion_project_id()`
 	# @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_fields()`
@@ -660,6 +692,14 @@ class ProjectPaths:
 		if check_exists:
 			out.update({'code_repos_exist': {p.as_posix(): p.is_dir() for p in self.code_repos}, 'linked_roots_exist': {p.as_posix(): p.exists() for p in self.linked_roots}, 'paths_exist': {k: self.__path_exists(v) for k, v in paths_view.items()}, 'similar_projects_exist': {p.as_posix(): p.is_dir() for p in sim}})
 		return out
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :func:`Df.Harness.lib.storage.dfh_tracked_dir_for()`
+	# @used-by tests/241–260/254.py::T254::t1
+	@property
+	def tracked_dir(self) -> Path:
+		return Path(self.paths_str['tracked_dir'])
 	# @used-by :func:`Df.Harness.lib.completion_core.dfh_turns_folder()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops._load_turn_state_optional()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_violation_receipt()`
@@ -729,6 +769,7 @@ class ProjectPaths:
 	def workflow_json(self) -> Path:
 		return Path(self.paths_str['workflow_json'])
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
+	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def worktrees_dir(self) -> Path:
 		return Path(self.paths_str['worktrees_dir'])

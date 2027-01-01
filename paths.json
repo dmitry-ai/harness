@@ -36,6 +36,7 @@
     "ARTIFACTS_IN_DIR_NAME": "≺",
     "DELIVERABLES_DIR_NAME": "♕",
     "INTERMEDIARY_DIR_NAME": "♙",
+    "RECYCLABLE_DIR_NAME": "♺",
     "SOFTWARE_DIR_NAME": "⛯",
     "SERVER_DIR_NAME": "𝐒",
     "WEBSITE_DIR_NAME": "𝐖",
@@ -282,6 +283,7 @@
   },
   "project_overlays": {
     "candidates": [
+      "${AGENT_DIR_NAME}/${ARTIFACTS_DIR_NAME}/${DELIVERABLES_DIR_NAME}/paths.json",
       ".agents/paths.json",
       "${META_DIR_NAME}/${AGENT_DIR_NAME}/paths.json",
       "${AGENT_DIR_NAME}/paths.json"
@@ -342,6 +344,9 @@
         "codex_config_toml": "${PROJECT_ROOT}/.codex/config.toml",
         "agent_dir": "${PROJECT_ROOT}/${AGENT_DIR_NAME}",
         "data_dir": "${AGENT_DIR}/data",
+        "tracked_dir": "${DATA_DIR}",
+        "local_dir": "${DATA_DIR}",
+        "temp_dir": "${DATA_DIR}",
         "kb_dir": "${AGENT_DIR}/KB",
         "manual_kb_dir": "${PROJECT_ROOT}/KB",
         "source_dir": "${PROJECT_ROOT}/source",
@@ -430,6 +435,9 @@
         "idea_dir": "${PROJECT_ROOT}/${IDEA_DIR_NAME}",
         "agent_dir": "${PROJECT_ROOT}/${AGENT_DIR_NAME}",
         "data_dir": "${AGENT_DIR}/data",
+        "tracked_dir": "${DATA_DIR}",
+        "local_dir": "${DATA_DIR}",
+        "temp_dir": "${DATA_DIR}",
         "kb_dir": "${AGENT_DIR}/KB",
         "manual_kb_dir": "${PROJECT_ROOT}/${BOOK_DIR_NAME}",
         "source_dir": "${PROJECT_ROOT}/source",

@@ -6,6 +6,11 @@ from typing import Any
 from Df.Harness.lib.path_template import JOURNAL_BUCKET_DIR_RE, SIMILAR_GROUP_ID_RE, dfh_canonical_journal_bucket, dfh_expand_template, dfh_is_linked, dfh_path_key, dfh_validate_string_list, dfh_validate_string_map, dfh_validate_variables_map
 import json
 import os
+import stat
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+V3_SENTINEL_NAME = '.v3-layout.json'
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`dfh_canonicalize_root_dir()`
 def _apply_relocations(path: Path, relocations: dict[str, str]) -> Path:
@@ -48,6 +53,7 @@ def _collect_member_affiliates(raw_aff: list[str], variables: dict[str, str], en
 			aff_owners.append((aff_p, m_key))
 			out.append(aff_p.as_posix())
 	return tuple(out)
+# @used-by :func:`_discover_legacy_overlay()`
 # @used-by :func:`dfh_discover_overlay_file()`
 def _collect_overlay_files(root_p: Path, candidates: list[str] | tuple[str, ...]) -> list[Path]:
 	found: list[Path] = []
@@ -59,6 +65,15 @@ def _collect_overlay_files(root_p: Path, candidates: list[str] | tuple[str, ...]
 			if cand.is_file():
 				found.append(cand.resolve())
 	return found
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`dfh_discover_overlay_file()`
+def _discover_legacy_overlay(root_p: Path, candidates: list[str]) -> Path | None:
+	found = _collect_overlay_files(root_p, candidates)
+	if 1 < len(found) and 1 < len({p.read_bytes() for p in found}):
+		raise ValueError(f"Conflicting project paths.json overlays in {root_p}: {', '.join((str(p) for p in found))}")
+	return found[0] if found else None
 # @used-by :func:`dfh_inspect_journal_dir_on_disk()`
 def _inspect_v2_journal_side(side_p: Path, b_size: int) -> bool:
 	is_v2_flat = False
@@ -121,7 +136,10 @@ def _parse_similar_member(item: Any, gid: str, m_idx: int) -> tuple[str, list[st
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`dfh_infer_default_profile()`
 def _project_json_fs_profile(root: Path, agent_name: str, reg: Any, explicit_fs_version: int | None) -> str | None:
-	pjson = root / agent_name / 'project.json'
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	pjson = _project_json_path(root, agent_name, reg)
 	r: str | None = None
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	if pjson.is_file() and (not dfh_is_app_only_project_json(pjson)):
@@ -129,11 +147,19 @@ def _project_json_fs_profile(root: Path, agent_name: str, reg: Any, explicit_fs_
 		if 1 != explicit_fs_version and ('v2_upwork' in reg.project_profiles or 'v2' in reg.project_profiles):
 			try:
 				pdata = json.loads(pjson.read_text(encoding='utf-8-sig'))
-				if isinstance(pdata, dict) and 2 == pdata.get('fs_version'):
+				if isinstance(pdata, dict) and pdata.get('fs_version') in (2, 3):
 					r = 'v2_upwork' if 'v2_upwork' in reg.project_profiles else 'v2'
 			except (OSError, ValueError):
 				pass
 	return r
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`_project_json_fs_profile()`
+# @used-by :func:`_v2_default_profile()`
+def _project_json_path(root: Path, agent_name: str, reg: Any) -> Path:
+	v3_pj = dfh_v3_sentinel_path(root, reg).parent / 'project.json'
+	return v3_pj if dfh_has_v3_sentinel(root, reg) and v3_pj.is_file() else (root / agent_name / 'project.json')
 # @used-by :func:`dfh_canonicalize_root_dir()`
 def _unwrap_v2_nested_node(path: Path, reg: Any, names: dict[str, str]) -> Path:
 	r = path
@@ -149,7 +175,10 @@ def _unwrap_v2_nested_node(path: Path, reg: Any, names: dict[str, str]) -> Path:
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`dfh_infer_default_profile()`
 def _v2_default_profile(root: Path, agent: str, reg: Any, has_v2_sw: bool, fallback: str) -> str:
-	pjson = root / agent / 'project.json'
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	pjson = _project_json_path(root, agent, reg)
 	if has_v2_sw:
 		r = 'v2_software'
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
@@ -158,10 +187,20 @@ def _v2_default_profile(root: Path, agent: str, reg: Any, has_v2_sw: bool, fallb
 	else:
 		r = 'v2' if 'v2' in reg.project_profiles else fallback
 	return r
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`dfh_discover_overlay_file()`
+def _v3_overlay_rel(reg: Any) -> str:
+	rv = reg.resolved_variables if None is not reg else {}
+	return f"{rv.get('AGENT_DIR_NAME', 'ꘖ')}/{rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ')}/{rv.get('DELIVERABLES_DIR_NAME', '♕')}/paths.json".casefold()
 # @used-by :func:`dfh_validate_overlay()`
 def _validate_overlay_scalars(fs_ver: Any, j_ver: Any, tracked: Any, profile: Any, overlay_path: Path, reg: Any) -> None:
-	if None is not fs_ver and (int is not type(fs_ver) or fs_ver not in (1, 2)):
-		raise ValueError(f'{overlay_path} fs_version must be 1 or 2')
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	if None is not fs_ver and (int is not type(fs_ver) or fs_ver not in (1, 2, 3)):
+		raise ValueError(f'{overlay_path} fs_version must be 1, 2, or 3')
 	if None is not j_ver and (int is not type(j_ver) or j_ver not in (1, 2, 3)):
 		raise ValueError(f'{overlay_path} journal_version must be 1, 2, or 3')
 	if None is not tracked and bool is not type(tracked):
@@ -251,10 +290,13 @@ def dfh_discover_overlay_file(root: str | Path, reg: Any, *, _resolved_root: boo
 	root_p = Path(root) if _resolved_root else Path(root).resolve()
 	r: Path | None = None
 	if root_p.is_dir():
-		found = _collect_overlay_files(root_p, reg.overlay_candidates)
-		if 1 < len(found) and 1 < len({p.read_bytes() for p in found}):
-			raise ValueError(f"Conflicting project paths.json overlays in {root_p}: {', '.join((str(p) for p in found))}")
-		r = found[0] if found else None
+		# 2027-01-02
+		# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+		# https://github.com/dmitry-ai/harness/issues/1664
+		v3_rel = _v3_overlay_rel(reg)
+		v3_cands = [c for c in reg.overlay_candidates if c.replace('\\', '/').casefold() == v3_rel]
+		v3_found = _collect_overlay_files(root_p, v3_cands) if dfh_has_v3_sentinel(root_p, reg) else []
+		r = v3_found[0] if v3_found else _discover_legacy_overlay(root_p, [c for c in reg.overlay_candidates if c.replace('\\', '/').casefold() != v3_rel])
 	return r
 # @used-by :func:`_unwrap_v2_nested_node()`
 # @used-by :func:`dfh_canonicalize_root_dir()`
@@ -263,6 +305,14 @@ def dfh_has_v2_markers(root: Path, reg: Any) -> bool:
 	rv = reg.resolved_variables
 	book, art, art_out, art_in = (rv.get('BOOK_DIR_NAME', '🕮'), rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ'), rv.get('ARTIFACTS_OUT_DIR_NAME', '≻'), rv.get('ARTIFACTS_IN_DIR_NAME', '≺'))
 	return (root / book).is_dir() or (root / art / art_out).is_dir() or (root / art / art_in).is_dir() or (root / 'Artifacts' / art_out).is_dir() or (root / 'Artifacts' / art_in).is_dir()
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`_project_json_path()`
+# @used-by :func:`dfh_discover_overlay_file()`
+# @used-by tests/241–260/254.py::T254::t1
+def dfh_has_v3_sentinel(root: Path, reg: Any=None) -> bool:
+	return dfh_v3_sentinel_path(root, reg).is_file()
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_overlay_and_profile()`
@@ -271,7 +321,10 @@ def dfh_infer_default_profile(root: Path, overlay_file: Path | None, reg: Any, *
 	rv = reg.resolved_variables
 	meta, agent, j_name = (rv.get('META_DIR_NAME', '_'), rv.get('AGENT_DIR_NAME', 'ꘖ'), rv.get('JOURNAL_DIR_NAME', 'ꙮ'))
 	has_v2_sw = (dfh_v2_software_deliverable_dir(root, reg) / '.git').exists() and 'v2_software' in reg.project_profiles
-	if 2 == explicit_fs_version:
+	# 2027-01-02
+	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+	# https://github.com/dmitry-ai/harness/issues/1664
+	if explicit_fs_version in (2, 3):
 		r = _v2_default_profile(root, agent, reg, has_v2_sw, 'default')
 	elif (None is not overlay_file and overlay_file.parent.name == agent and overlay_file.parent.parent.name == meta) or ((root / meta).is_dir() and ((root / 'code').is_dir() or (root / meta / j_name).is_dir() or (root / meta / agent).is_dir())):
 		r = 'dual_repo'
@@ -337,7 +390,41 @@ def dfh_v2_software_deliverable_dir(root: Path, reg: Any) -> Path:
 	cand = root / art / art_out / deliv / sw
 	alt = root / 'Artifacts' / art_out / 'Deliverables' / sw
 	return alt if (not cand.exists()) and alt.exists() else cand
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_raw_paths_and_vars()`
+def dfh_v3_contour_paths(reg: Any=None) -> dict[str, str]:
+	return {'continuation_md': '${TRACKED_DIR}/continuation.md', 'data_dir': '${TRACKED_DIR}', 'evidence_dir': '${KB_DIR}/Evidence', 'executors_json': '${TRACKED_DIR}/executors.json', 'facts_json': '${TRACKED_DIR}/facts.json', 'grounding_cache_json': '${LOCAL_DIR}/grounding-cache.json', 'http_index_json': '${LOCAL_DIR}/http-index.json', 'kb_dir': '${TRACKED_DIR}/KB', 'local_dir': '${AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${INTERMEDIARY_DIR_NAME}', 'metrics_json': '${TRACKED_DIR}/research-metrics.json', 'project_json': '${TRACKED_DIR}/project.json', 'registrations_json': '${TRACKED_DIR}/registrations.json', 'rendered_json': '${TRACKED_DIR}/rendered.json', 'scratch_dir': '${TEMP_DIR}/scratch', 'temp_dir': '${AGENT_DIR}/${RECYCLABLE_DIR_NAME}', 'text_project_json': '${TRACKED_DIR}/text-project.json', 'tracked_dir': '${AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${DELIVERABLES_DIR_NAME}', 'turns_dir': '${TRACKED_DIR}/turns', 'verified_claims_json': '${TRACKED_DIR}/verified-claims.json', 'workflow_json': '${TRACKED_DIR}/workflow.json', 'worktrees_dir': '${TEMP_DIR}/worktrees'}
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`_project_json_path()`
+# @used-by :func:`dfh_has_v3_sentinel()`
+# @used-by :func:`dfh_v3_sentinel_sig()`
+# @used-by tests/241–260/254.py::T254::t1
+# @used-by tests/241–260/254.py::T254::t2
+# @used-by tests/241–260/254.py::T254::t5
+def dfh_v3_sentinel_path(root: Path, reg: Any=None) -> Path:
+	rv = reg.resolved_variables if None is not reg else {}
+	return Path(root) / rv.get('AGENT_DIR_NAME', 'ꘖ') / rv.get('ARTIFACTS_DIR_NAME', 'Ⰿ') / rv.get('DELIVERABLES_DIR_NAME', '♕') / V3_SENTINEL_NAME
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
+# @used-by :func:`Df.Harness.lib.path_resolve.dfh_project_paths()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_overlay_and_profile()`
+# @used-by tests/241–260/254.py::T254::t5
+def dfh_v3_sentinel_sig(root: Path, reg: Any=None) -> tuple[bool, int, int]:
+	sentinel = dfh_v3_sentinel_path(root, reg)
+	try:
+		st = os.stat(sentinel)
+		r = (True, st.st_mtime_ns, st.st_size) if stat.S_ISREG(st.st_mode) else (False, 0, 0)
+	except OSError:
+		r = (False, 0, 0)
+	return r
+# @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_overlay_and_profile()`
+# @used-by tests/241–260/254.py::T254::t2
 def dfh_validate_overlay(raw: Any, overlay_path: Path, reg: Any) -> dict[str, Any]:
 	if not isinstance(raw, dict):
 		raise ValueError(f'Project overlay {overlay_path} must be a JSON object')

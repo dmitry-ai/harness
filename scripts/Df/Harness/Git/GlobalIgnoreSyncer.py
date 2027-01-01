@@ -17,7 +17,10 @@ GIT_IGNORE_START = '# >>> harness:ephemeral-ignore:start >>>'
 # 2026-12-29
 # "Replace legacy deploy staging ignore pattern in GlobalIgnoreSyncer":
 # https://github.com/dmitry-ai/harness/issues/1298
-HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', 'ꘖ/data/.test-impact-staged-*.json', 'ꘖ/data/arch-reviews/backups/', 'ꘖ/data/arch-reviews/blobs/', 'ꘖ/data/arch-reviews/packages/', 'ꘖ/data/arch-reviews/worktree-edits/', 'ꘖ/data/browser-locks/', 'ꘖ/data/deploy/dry-run-stage/', 'ꘖ/data/deploy/rollback-blobs/', 'ꘖ/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/', 'ꘖ/data/land-attempts/', 'ꘖ/data/land-cache/', 'ꘖ/data/repo-leases/', 'ꘖ/data/runtime-snapshots/', 'ꘖ/data/scratch/', 'ꘖ/data/test-impact/', 'ꘖ/data/test-impact-index.json', 'ꘖ/data/test-worker-slots/', 'ꘖ/data/turns/*-recovery/', 'ꘖ/data/turns/*-trace-index.journal.jsonl', 'ꘖ/data/turns/*-trace-index.json', 'ꘖ/data/turns/*.tmp', 'ꘖ/data/turns/.*', 'ꘖ/data/turns/subagent-concurrency/', 'ꘖ/data/worktrees/')
+# 2027-01-02
+# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
+# https://github.com/dmitry-ai/harness/issues/1664
+HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', 'ꘖ/data/.test-impact-staged-*.json', 'ꘖ/data/arch-reviews/backups/', 'ꘖ/data/arch-reviews/blobs/', 'ꘖ/data/arch-reviews/packages/', 'ꘖ/data/arch-reviews/worktree-edits/', 'ꘖ/data/browser-locks/', 'ꘖ/data/deploy/dry-run-stage/', 'ꘖ/data/deploy/rollback-blobs/', 'ꘖ/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/', 'ꘖ/data/land-attempts/', 'ꘖ/data/land-cache/', 'ꘖ/data/repo-leases/', 'ꘖ/data/runtime-snapshots/', 'ꘖ/data/scratch/', 'ꘖ/data/test-impact/', 'ꘖ/data/test-impact-index.json', 'ꘖ/data/test-worker-slots/', 'ꘖ/data/turns/*-recovery/', 'ꘖ/data/turns/*-trace-index.journal.jsonl', 'ꘖ/data/turns/*-trace-index.json', 'ꘖ/data/turns/*.tmp', 'ꘖ/data/turns/.*', 'ꘖ/data/turns/subagent-concurrency/', 'ꘖ/data/worktrees/', 'ꘖ/♺/', 'ꘖ/Ⰿ/♙/')
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
@@ -246,6 +249,7 @@ class GlobalIgnoreSyncer:
 	# @used-by tests/1–20/8.py::T8::t2
 	# @used-by tests/1–20/8.py::T8::t6
 	# @used-by tests/1–20/8.py::T8::t9
+	# @used-by tests/241–260/254.py::T254::t4
 	@classmethod
 	def sync_project_gitignore(cls, project_root: Path | str, *, check: bool=False, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> dict:
 		found = cls.__resolve_project_git_root(Path(project_root).resolve())
