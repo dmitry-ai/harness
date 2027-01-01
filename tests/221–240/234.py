@@ -11,6 +11,11 @@ from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
 from Df.Harness.Arch.VerdictDecoder import VerdictDecoder
 from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
+# 2027-01-01
+# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+# https://github.com/dmitry-ai/harness/issues/1609
+from Df.Harness.Platform.Antigravity.ParentBindingSpecification import ParentBindingSpecification
+from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.path_resolve import dfh_load_registry
 from agent_tools import metrics as _ag_metrics
 import atexit
@@ -31,7 +36,10 @@ class T234(unittest.TestCase):
 	_REV2 = '33333333-3333-4333-8333-333333333333'
 	_SPEC = '# Problem\n1. Pending check.\n\n## Architecture (Software Design Patterns)\n\n### Pattern 1: Facade\n- **Pattern:** Facade\n- **Category:** Structural\n- **Intent:** Encapsulate dispatch abort.\n- **Participants:** `scripts/Df/Harness/Arch/ReviewStore.py`\n- **Collaboration:** `ReviewStore` delegates to `DeadDispatchReaper`.\n- **Consequences:** Single transaction boundary.\n'
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t234_')).resolve()
-	_WARM = (dfh_load_registry(), _ag_metrics, ReviewStore.prepare_package(_TMP / 'warm', _PAR, kind='design', spec_text=_SPEC, issue_url=_ISS), ReviewValidator(), VerdictDecoder)
+	# 2027-01-01
+	# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+	# https://github.com/dmitry-ai/harness/issues/1609
+	_WARM = (ParentBindingSpecification, SettingsLoader().run(), dfh_load_registry(), _ag_metrics, ReviewStore.prepare_package(_TMP / 'warm', _PAR, kind='design', spec_text=_SPEC, issue_url=_ISS), ReviewValidator(), VerdictDecoder)
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-31
 	# "Enforce pending dispatched review checks with dead-reviewer auto-abort":
@@ -82,7 +90,10 @@ class T234(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		r_dead, _, sha_dead, p_dead = self._FX['prepare_dead']
-		with patch('os.fsync'), patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', r_dead / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=p_dead), patch('agent_tools.metrics.native_review_proof', side_effect=self.__fail_proof):
+		# 2027-01-01
+		# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+		# https://github.com/dmitry-ai/harness/issues/1609
+		with patch('os.fsync'), patch.object(MetricsSummarizer, 'resolve_target', return_value=('antigravity', r_dead / 'ag', 'A7')), patch('Df.Harness.lib.ag_inputs.dfh_antigravity_paths', return_value=p_dead), patch('Df.Harness.Platform.Antigravity.ParentBindingSpecification.dfh_antigravity_paths', return_value=p_dead), patch('agent_tools.metrics.native_review_proof', side_effect=self.__fail_proof):
 			res = ReviewStore.prepare_package(r_dead, self._PAR, kind='design', spec_text=self._SPEC, issue_url=self._ISS, platform='antigravity', instance='A7')
 		self.assertTrue(res['valid'])
 		self.assertEqual(ReviewPackageState.ABORTED, ReviewIndexRepository.load(r_dead)['packages'][sha_dead]['state'])

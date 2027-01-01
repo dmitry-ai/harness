@@ -46,6 +46,7 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 	# @used-by tests/121–140/124.py
 	# @used-by tests/141–160/144.py::T144::t5
+	# @used-by tests/221–240/234.py
 	def __init__(self, path: str | Path | None=None, *, default_file_fn: Any=None, primary: Path | None=None, code_anchor: Path | None=None, registry_file: Path | None=None) -> None:
 		self.__path = path
 		self.__default_file_fn = default_file_fn
@@ -99,5 +100,6 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 	# @used-by tests/121–140/124.py
 	# @used-by tests/141–160/144.py::T144::t5
+	# @used-by tests/221–240/234.py
 	def run(self) -> dict:
 		return dfh_load_cached_settings(self.__resolve_file(), dfh_validate_runtime)

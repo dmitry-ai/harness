@@ -13,7 +13,10 @@ import importlib
 import json
 import tempfile
 import unittest
-for _mod in ('Df.Harness.Aspect.AnswerPrepareReceipt', 'Df.Harness.Aspect.AspectCatalog', 'Df.Harness.Gate.PlanDeliverableSpecification', 'Df.Harness.Gate.RefusalBannerSpecification', 'Df.Harness.Grounding.HeadingNumberingEvaluator', 'Df.Harness.Grounding.ScatterBannerAuditor', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.lib.blocked_report_ops', 'Df.Harness.lib.hook_addon_ops', 'Df.Harness.lib.hook_crash_ops', 'Df.Harness.lib.hook_verif_ops', 'Df.Harness.lib.path_resolve', 'agent_tools.causal_checks', 'agent_tools.gates', 'agent_tools.response_grounding', 'agent_tools.scope_deferral', 'agent_tools.source_grounding'):
+# 2027-01-01
+# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+# https://github.com/dmitry-ai/harness/issues/1609
+for _mod in ('Df.Harness.Aspect.AnswerPrepareReceipt', 'Df.Harness.Aspect.AspectCatalog', 'Df.Harness.Gate.PlanDeliverableSpecification', 'Df.Harness.Gate.RefusalBannerSpecification', 'Df.Harness.Grounding.HeadingNumberingEvaluator', 'Df.Harness.Grounding.ProblemReportEvaluator', 'Df.Harness.Grounding.ScatterBannerAuditor', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.lib.blocked_report_ops', 'Df.Harness.lib.hook_addon_ops', 'Df.Harness.lib.hook_crash_ops', 'Df.Harness.lib.hook_verif_ops', 'Df.Harness.lib.path_resolve', 'agent_tools.arch.evaluator', 'agent_tools.causal_checks', 'agent_tools.gates', 'agent_tools.response_grounding', 'agent_tools.scope_deferral', 'agent_tools.source_grounding'):
 	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 importlib.import_module('Df.Harness.Gate.PlanDeliverableSpecification').PlanDeliverableSpecification.evaluate_answer_aspects('# 1. W\n\nOk.', importlib.import_module('Df.Harness.Aspect.AspectCatalog').AspectCatalog.ANSWER_DOC4_ASPECT_IDS)
@@ -26,12 +29,26 @@ _TD_ROOT = Path(_TD.name).resolve()
 # https://github.com/dmitry-ai/harness/issues/1590
 # @used-by pytest
 class T239(unittest.TestCase):
+	# 2027-01-01
+	# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+	# https://github.com/dmitry-ai/harness/issues/1609
+	# @used-by :meth:`T239.t1()`
+	# @used-by :meth:`T239.t2()`
+	# @used-by :meth:`T239.t4()`
+	def _patch_fsync(self) -> None:
+		p = patch('os.fsync')
+		p.start()
+		self.addCleanup(p.stop)
 	# 2026-12-31
 	# "Add AnswerCheckReceipt for single-pass answer-prepare verification":
 	# https://github.com/dmitry-ai/harness/issues/1590
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t1(self) -> None:
+		# 2027-01-01
+		# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+		# https://github.com/dmitry-ai/harness/issues/1609
+		self._patch_fsync()
 		root, ctx, resp = T239._seed('t1')
 		rec = AnswerCheckReceipt.build(root, 'k1', resp, ctx)
 		self.assertEqual(AnswerCheckReceipt.SCHEMA_VERSION, rec['schema_version'])
@@ -51,6 +68,10 @@ class T239(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t2(self) -> None:
+		# 2027-01-01
+		# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+		# https://github.com/dmitry-ai/harness/issues/1609
+		self._patch_fsync()
 		root, ctx, resp = T239._seed('t2')
 		AnswerCheckReceipt.persist(root, 'k2', AnswerCheckReceipt.build(root, 'k2', resp, ctx))
 		self.assertTrue(AnswerCheckReceipt.verify(root, 'k2', resp, ctx)['valid'])
@@ -90,6 +111,10 @@ class T239(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t4(self) -> None:
+		# 2027-01-01
+		# "Pre-warm lazy imports and fsync proxy in T234 and T239 tests":
+		# https://github.com/dmitry-ai/harness/issues/1609
+		self._patch_fsync()
 		root, ctx, resp = T239._seed('t4')
 		AnswerCheckReceipt.persist(root, 'k4', AnswerCheckReceipt.build(root, 'k4', resp, ctx))
 		calls = {'if': 0, 'lc': 0, 'src': 0, 'tdd': 0}
