@@ -12,7 +12,10 @@ _PHP_USE_RE = re.compile(r'(?m)^\s*use\s+[A-Za-z_\\]')
 # "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
 # https://github.com/dmitry-ai/harness/issues/1421
 class PhpUnitWorktreeBootstrap:
-	__BOOTSTRAP_PHP = Path(__file__).resolve().parents[1] / 'Php/phpunit_worktree_bootstrap.php'
+	# 2027-01-01
+	# "Refactor phpunit_worktree_bootstrap.php into PhpUnitWorktreeBootstrap class":
+	# https://github.com/dmitry-ai/harness/issues/1654
+	__BOOTSTRAP_PHP = Path(__file__).resolve().parents[1] / 'Php/PhpUnitWorktreeBootstrap.php'
 	# 2026-12-30
 	# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
 	# https://github.com/dmitry-ai/harness/issues/1421

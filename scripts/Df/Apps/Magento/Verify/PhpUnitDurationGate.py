@@ -95,7 +95,10 @@ class PhpUnitDurationGate:
 			r: tuple[list[str], dict[str, str], list[str]] = ([], {}, [f'PHPUnit binary not found for target {target.as_posix()}'])
 		else:
 			boot_p, env_extra = PhpUnitWorktreeBootstrap.resolve_bootstrap(target, root, opts)
-			cmd = [php_bin, str(boot_p), str(phpunit)] if None is not boot_p and 'phpunit_worktree_bootstrap.php' == boot_p.name else [php_bin, str(phpunit)]
+			# 2027-01-01
+			# "Refactor phpunit_worktree_bootstrap.php into PhpUnitWorktreeBootstrap class":
+			# https://github.com/dmitry-ai/harness/issues/1654
+			cmd = [php_bin, str(boot_p), str(phpunit)] if None is not boot_p and 'PhpUnitWorktreeBootstrap.php' == boot_p.name else [php_bin, str(phpunit)]
 			cmd.extend(['--do-not-cache-result', '--log-junit', str(junit_out)])
 			cfg = opts.get('config_xml')
 			cmd.extend(['-c', str(Path(cfg).resolve())] if None is not cfg else ['--no-configuration'])

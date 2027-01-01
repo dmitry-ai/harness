@@ -6,6 +6,10 @@ namespace Df\Harness\PhpUnit\Test;
 # https://github.com/dmitry-ai/harness/issues/1478
 use Acme\RootDemo\Helper as RootDemoHelper;
 use Composer\Autoload\ClassLoader;
+# 2027-01-01
+# "Refactor phpunit_worktree_bootstrap.php into PhpUnitWorktreeBootstrap class":
+# https://github.com/dmitry-ai/harness/issues/1654
+use Df\Harness\PhpUnit\PhpUnitWorktreeBootstrap as Boot;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase as _P;
 /**
@@ -46,8 +50,12 @@ final class PhpUnitBootstrap extends _P {
 			$loader = new ClassLoader();
 			$loader->set('', ['/orig/app/code']);
 			$mf = ['autoload' => ['files' => ['app/etc/NonComposerComponentRegistration.php', 'extra_funcs.php'], 'psr-0' => ['' => ['app/code/']]]];
-			self::assertTrue(function_exists('df_phpunit_apply_override'));
-			df_phpunit_apply_override($loader, $mf, $tmp, 'acme/m2');
+			# 2027-01-01
+			# "Refactor phpunit_worktree_bootstrap.php into PhpUnitWorktreeBootstrap class":
+			# https://github.com/dmitry-ai/harness/issues/1654
+			self::assertTrue(class_exists(Boot::class));
+			self::assertNull(Boot::shiftCliTarget(__FILE__));
+			Boot::applyOverride($loader, $mf, $tmp, 'acme/m2');
 			self::assertSame(["$tmp/app/code", '/orig/app/code'], $loader->getFallbackDirs());
 			self::assertSame(
 				strtolower("$tmp/app/code/Acme/RootDemo/Helper.php")
