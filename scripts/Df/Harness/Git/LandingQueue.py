@@ -33,10 +33,18 @@ class LandingQueue:
 	# @used-by tests/121–140/139.py::T139::t4
 	# @used-by tests/121–140/139.py::T139::t7
 	# @used-by tests/121–140/139.py::T139::t8
+	# @used-by tests/241–260/257.py::T257::t2
 	def __init__(self, repo: Path | str, *, leases_dir: Path | None=None, clock: Any | None=None, git_read_fn: Callable[[list[str]], Any] | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
-		base = Path(leases_dir).resolve() if None is not leases_dir else (project_paths(self.__main_repo).data_dir / 'repo-leases')
+		# 2027-01-02
+		# "Route LandingLease and LandingQueue to V3 temp leases dir (Slice S4)":
+		# https://github.com/dmitry-ai/harness/issues/1678
+		if None is not leases_dir:
+			base = Path(leases_dir).resolve()
+		else:
+			pp = project_paths(self.__main_repo)
+			base = pp.temp_dir / 'leases' if pp.is_v3 else pp.data_dir / 'repo-leases'
 		repo_hash = hashlib.sha256(self.__main_repo.as_posix().lower().encode('utf-8')).hexdigest()[:16]
 		self.__dir = base / f'{repo_hash}-tickets'
 		self.__lock = self.__dir / '.queue.lock'
@@ -150,6 +158,7 @@ class LandingQueue:
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
 	# @used-by tests/121–140/139.py::T139::_enqueue
+	# @used-by tests/241–260/257.py::T257::t2
 	def enqueue(self, request: Mapping[str, Any]) -> LandingTicket:
 		wt_norm = Path(str(request['worktree_path'])).resolve().as_posix()
 		head_sha = str(request.get('head_sha') or '').strip()
