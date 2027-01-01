@@ -196,11 +196,21 @@ class T134(unittest.TestCase):
 		attr_f.write_text('<?php\n', encoding='utf-8')
 		neon_pu12 = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t10-pu12', env['m_dir']).read_text(encoding='utf-8')
 		self.assertTrue('scanFiles:' not in neon_pu12 and 'phpstan_phpunit_attributes_stub.php' not in neon_pu12)
+	# 2027-01-01
+	# "Preserve Interface|Concrete unions in PhpStanRunner via BenevolentUnionType resolver":
+	# https://github.com/dmitry-ai/harness/issues/1618
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		env = self._seed_store(self._base() / 't11', full_static=True)
+		neon_txt = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t11', env['m_dir']).read_text(encoding='utf-8')
+		self.assertIn('Df\\Harness\\PhpStan\\Mage2ProUnionTypeNodeResolverExtension', neon_txt)
+		self.assertIn('tags: [phpstan.phpDoc.typeNodeResolverExtension]', neon_txt)
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`T134.t1()`
 	# @used-by :meth:`T134.t10()`
+	# @used-by :meth:`T134.t11()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`
@@ -221,6 +231,7 @@ class T134(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`T134.t1()`
 	# @used-by :meth:`T134.t10()`
+	# @used-by :meth:`T134.t11()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`

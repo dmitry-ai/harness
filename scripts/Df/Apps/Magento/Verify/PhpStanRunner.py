@@ -254,7 +254,10 @@ class PhpStanRunner:
 	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
 	@classmethod
 	def __neon_services(cls, use_s: bool, do_ext: Path) -> list[str]:
-		svcs = ['    -', '        class: Df\\Harness\\PhpStan\\Mage2ProPhpDocNodeVisitor', '        tags: [phpstan.parser.richParserNodeVisitor]'] if cls.BOOTSTRAP_FILE.is_file() else []
+		# 2027-01-01
+		# "Preserve Interface|Concrete unions in PhpStanRunner via BenevolentUnionType resolver":
+		# https://github.com/dmitry-ai/harness/issues/1618
+		svcs = ['    -', '        class: Df\\Harness\\PhpStan\\Mage2ProPhpDocNodeVisitor', '        tags: [phpstan.parser.richParserNodeVisitor]', '    -', '        class: Df\\Harness\\PhpStan\\Mage2ProUnionTypeNodeResolverExtension', '        tags: [phpstan.phpDoc.typeNodeResolverExtension]'] if cls.BOOTSTRAP_FILE.is_file() else []
 		if use_s and do_ext.is_file():
 			svcs.extend(['    -', '        class: Magento\\PhpStan\\Reflection\\Php\\DataObjectClassReflectionExtension', '        tags: {phpstan.broker.methodsClassReflectionExtension: {priority: 100}}'])
 		return ['services:', *svcs] if svcs else []
@@ -353,6 +356,7 @@ class PhpStanRunner:
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.__run_locked()`
 	# @used-by tests/121–140/134.py::T134::t10
+	# @used-by tests/121–140/134.py::T134::t11
 	# @used-by tests/121–140/134.py::T134::t2
 	# @used-by tests/121–140/134.py::T134::t8
 	@classmethod
