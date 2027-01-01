@@ -1,9 +1,18 @@
 <?php
 # 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 namespace Df\Harness\PhpStan\Test;
+use Acme\Block\Bad as AcmeBad;
+use Acme\Block\Clean as AcmeClean;
+use Acme\Block\NoInt as AcmeNoInt;
+use Acme\Block\Proxied as AcmeProxied;
+use Acme\Plugin\Blk as AcmePluginBlk;
+use Acme\Plugin\Virt as AcmePluginVirt;
 use Composer\Autoload\ClassLoader;
+use Df\Harness\PhpStan\Mage2ProCodegenFinalRule as F;
 use Df\Harness\PhpStan\Mage2ProPhpDocNodeVisitor as V;
 use Df\Harness\PhpStan\Mage2ProUnionTypeNodeResolverExtension as U;
+use Magento\Framework\ObjectManager\NoninterceptableInterface as INonInt;
+use Magento\Framework\View\Element\AbstractBlock as MBlock;
 use PhpParser\Comment;
 use PhpParser\Comment\Doc;
 use PhpParser\Node\Arg;
@@ -14,6 +23,8 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
 use PhpParser\Node\Param;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Foreach_;
@@ -25,6 +36,7 @@ use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\NodeTraverser;
 use PHPStan\Analyser\ConstantResolver;
 use PHPStan\Analyser\NameScope;
+use PHPStan\Analyser\Scope;
 use PHPStan\PhpDoc\TypeNodeResolver;
 use PHPStan\PhpDoc\TypeNodeResolverExtension;
 use PHPStan\PhpDoc\TypeNodeResolverExtensionRegistry;
@@ -32,7 +44,10 @@ use PHPStan\PhpDoc\TypeNodeResolverExtensionRegistryProvider;
 use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 use PHPStan\PhpDocParser\Ast\Type\UnionTypeNode;
+use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\ExtendedMethodReflection;
 use PHPStan\Reflection\InitializerExprTypeResolver;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Reflection\ReflectionProvider\ReflectionProviderProvider;
 use PHPStan\TrinaryLogic;
 use PHPStan\Type\BenevolentUnionType;
@@ -315,6 +330,57 @@ final class PhpStanBootstrap extends _P {
 	}
 
 	/**
+	 * 2027-01-01
+	 * "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	 * https://github.com/dmitry-ai/harness/issues/1649
+	 * @test
+	 */
+	#[Test]
+	function t10():void {
+		$blk = MBlock::class;
+		$plg = AcmePluginBlk::class;
+		$vPlg = AcmePluginVirt::class;
+		$px = AcmeProxied::class;
+		$cln = AcmeClean::class;
+		$xml = "<config><virtualType name=\"{$vPlg}\" type=\"{$plg}\"/><type name=\"{$blk}\"><plugin name=\"p1\" type=\"{$vPlg}\"/></type><!-- {$cln}\\Proxy --><type name=\"X\"><arguments><argument name=\"a\" xsi:type=\"object\">{$cln}\\Proxy\\Helper</argument><argument name=\"b\" xsi:type=\"object\">{$px}\\Proxy</argument></arguments></type></config>";
+		$rp = self::createStub(ReflectionProvider::class); /** @var ReflectionProvider&Stub $rp */
+		$okCtor = self::stubCtor(false, true);
+		$badCtor = self::stubCtor(true, true);
+		$blkCr = self::stubCls(AcmeBad::class, [$blk], ['ctor' => $okCtor, 'final' => true]);
+		$niCr = self::stubCls(AcmeNoInt::class, [$blk], ['final' => true, 'nonInt' => true]);
+		$pxCr = self::stubCls($px, [$blk], ['ctor' => $badCtor]);
+		$clnCr = self::stubCls($cln, [], ['ctor' => $okCtor, 'final' => true]);
+		$pCr = self::createStub(ClassReflection::class); /** @var ClassReflection&Stub $pCr */
+		$pCr->method('hasNativeMethod')->willReturnCallback(static fn(string $m):bool => 'afterexecute' === strtolower($m));
+		$map = [AcmeBad::class => $blkCr, AcmeNoInt::class => $niCr, $px => $pxCr, $cln => $clnCr, $plg => $pCr];
+		$rp->method('hasClass')->willReturnCallback(static fn(string $c):bool => isset($map[$c]));
+		$rp->method('getClass')->willReturnCallback(static fn(string $c):ClassReflection => $map[$c]);
+		$rule = new F($rp, '', [], static fn():array => [['vendor/acme/mod/etc/di.xml', $xml]]);
+		$scope = self::createStub(Scope::class); /** @var Scope&Stub $scope */
+		$badNode = new Class_('Bad', ['flags' => Class_::MODIFIER_FINAL, 'stmts' => [
+			new ClassMethod('__construct', ['flags' => Class_::MODIFIER_PUBLIC])
+			,new ClassMethod('execute', ['flags' => Class_::MODIFIER_FINAL | Class_::MODIFIER_PUBLIC])
+			,new ClassMethod('helper', ['flags' => Class_::MODIFIER_FINAL | Class_::MODIFIER_PUBLIC | Class_::MODIFIER_STATIC])
+		]]);
+		$badNode->namespacedName = new Name(AcmeBad::class);
+		self::assertCount(2, $rule->processNode($badNode, $scope));
+		$pxNode = new Class_('Proxied', ['stmts' => [
+			new ClassMethod('__construct', ['flags' => Class_::MODIFIER_FINAL | Class_::MODIFIER_PUBLIC])
+			,new ClassMethod('run', ['flags' => Class_::MODIFIER_FINAL | Class_::MODIFIER_PUBLIC])
+		]]);
+		$pxNode->namespacedName = new Name($px);
+		$pxErrs = $rule->processNode($pxNode, $scope);
+		self::assertCount(2, $pxErrs);
+		self::assertStringContainsString('Proxy', $pxErrs[1]->getMessage());
+		$clnNode = new Class_('Clean', ['flags' => Class_::MODIFIER_FINAL]);
+		$clnNode->namespacedName = new Name($cln);
+		self::assertSame([], $rule->processNode($clnNode, $scope));
+		$niNode = new Class_('NoInt', ['flags' => Class_::MODIFIER_FINAL]);
+		$niNode->namespacedName = new Name(AcmeNoInt::class);
+		self::assertSame([], $rule->processNode($niNode, $scope));
+	}
+
+	/**
 	 * 2026-12-31
 	 * "Fix mage2pro PHPDoc normalization in Mage2ProPhpDocNodeVisitor":
 	 * https://github.com/dmitry-ai/harness/issues/1475
@@ -334,6 +400,45 @@ final class PhpStanBootstrap extends _P {
 		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
 		# https://github.com/dmitry-ai/harness/issues/1638
 		require_once dirname(__DIR__) . '/PhpStanAutoloader.php';
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	 * https://github.com/dmitry-ai/harness/issues/1649
+	 * @used-by self::t10()
+	 * @param string[] $parents
+	 * @param array{ctor?: ExtendedMethodReflection, final?: bool, nonInt?: bool} $opts
+	 */
+	private static function stubCls(string $name, array $parents, array $opts = []):ClassReflection {
+		$r = self::createStub(ClassReflection::class); /** @var ClassReflection&Stub $r */
+		$r->method('getName')->willReturn($name);
+		$r->method('isFinalByKeyword')->willReturn((bool)($opts['final'] ?? false));
+		$r->method('isInterface')->willReturn(false);
+		$r->method('isTrait')->willReturn(false);
+		$r->method('isAbstract')->willReturn(false);
+		$r->method('getParentClassesNames')->willReturn($parents);
+		$r->method('getInterfaces')->willReturn([]);
+		$nonInt = (bool)($opts['nonInt'] ?? false);
+		$r->method('isSubclassOf')->willReturnCallback(static fn(string $c):bool => $nonInt && INonInt::class === $c);
+		$ctor = $opts['ctor'] ?? null;
+		$r->method('hasConstructor')->willReturn(null !== $ctor);
+		if (null !== $ctor) {$r->method('getConstructor')->willReturn($ctor);}
+		return $r;
+	}
+
+	/**
+	 * 2027-01-01
+	 * "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	 * https://github.com/dmitry-ai/harness/issues/1649
+	 * @used-by self::t10()
+	 */
+	private static function stubCtor(bool $isFinal, bool $isPublic):ExtendedMethodReflection {
+		$r = self::createStub(ExtendedMethodReflection::class); /** @var ExtendedMethodReflection&Stub $r */
+		$r->method('isFinalByKeyword')->willReturn($isFinal ? TrinaryLogic::createYes() : TrinaryLogic::createNo());
+		$r->method('isFinal')->willReturn($isFinal ? TrinaryLogic::createYes() : TrinaryLogic::createNo());
+		$r->method('isPublic')->willReturn($isPublic);
+		return $r;
 	}
 
 	/**

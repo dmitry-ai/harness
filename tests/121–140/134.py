@@ -237,6 +237,23 @@ class T134(unittest.TestCase):
 		self.assertTrue(r1['cache_dir'] and r2['cache_dir'] and r1['cache_dir'] != r2['cache_dir'])
 		pd = PhpStanRunner.BOOTSTRAP_FILE.parent
 		self.assertTrue((pd / 'Mage2ProPhpDocNodeVisitor.php').is_file() and (pd / 'Mage2ProUnionTypeNodeResolverExtension.php').is_file() and (not (pd / 'phpstan_mage2pro_bootstrap.php').exists()))
+	# 2027-01-01
+	# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	# https://github.com/dmitry-ai/harness/issues/1649
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		env = self._seed_store(self._base() / 't13')
+		neon = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t13', env['m_dir']).read_text(encoding='utf-8')
+		self.assertTrue('Df\\Harness\\PhpStan\\Mage2ProCodegenFinalRule' in neon and 'tags: [phpstan.rules.rule]' in neon and 'magentoRoot:' in neon)
+		di = env['core'] / 'etc/di.xml'
+		di.parent.mkdir(parents=True, exist_ok=True)
+		di.write_text('<config><type name="A"><plugin name="p" type="P"/></type></config>', encoding='utf-8')
+		probe_out = json.dumps({'errors': ['probe'], 'files': [], 'totals': {'errors': 1, 'file_errors': 0}})
+		runner = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=1, stderr='', stdout=probe_out))
+		r1 = runner.run_targets((env['core'] / 'Info.php',))
+		di.write_text('<config><type name="A"><plugin name="p" type="P2"/></type></config>', encoding='utf-8')
+		r2 = runner.run_targets((env['core'] / 'Info.php',))
+		self.assertTrue(r1['cache_dir'] and r2['cache_dir'] and r1['cache_dir'] != r2['cache_dir'])
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
@@ -244,6 +261,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t10()`
 	# @used-by :meth:`T134.t11()`
 	# @used-by :meth:`T134.t12()`
+	# @used-by :meth:`T134.t13()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`
@@ -266,6 +284,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t10()`
 	# @used-by :meth:`T134.t11()`
 	# @used-by :meth:`T134.t12()`
+	# @used-by :meth:`T134.t13()`
 	# @used-by :meth:`T134.t2()`
 	# @used-by :meth:`T134.t3()`
 	# @used-by :meth:`T134.t4()`

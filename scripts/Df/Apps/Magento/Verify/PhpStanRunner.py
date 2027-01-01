@@ -46,6 +46,7 @@ class PhpStanRunner:
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.exec_cli()`
 	# @used-by tests/121–140/134.py::T134::t12
+	# @used-by tests/121–140/134.py::T134::t13
 	# @used-by tests/121–140/134.py::T134::t3
 	# @used-by tests/121–140/134.py::T134::t4
 	# @used-by tests/121–140/134.py::T134::t5
@@ -103,6 +104,7 @@ class PhpStanRunner:
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.exec_cli()`
 	# @used-by tests/121–140/134.py::T134::t12
+	# @used-by tests/121–140/134.py::T134::t13
 	# @used-by tests/121–140/134.py::T134::t3
 	# @used-by tests/121–140/134.py::T134::t4
 	# @used-by tests/121–140/134.py::T134::t5
@@ -156,7 +158,10 @@ class PhpStanRunner:
 		# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
 		# https://github.com/dmitry-ai/harness/issues/1480
 		lines.extend(cls.__neon_scan_files(m_root))
-		lines.extend(cls.__neon_services(use_s, do_ext))
+		# 2027-01-01
+		# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+		# https://github.com/dmitry-ai/harness/issues/1649
+		lines.extend(cls.__neon_services(use_s, do_ext, m_root, scan_dirs))
 		return '\n'.join(lines) + '\n'
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
@@ -171,8 +176,11 @@ class PhpStanRunner:
 		# 2027-01-01
 		# "Split PHPStan bootstrap and stub into one-class PascalCase files":
 		# https://github.com/dmitry-ai/harness/issues/1638
+		# 2027-01-01
+		# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+		# https://github.com/dmitry-ai/harness/issues/1649
 		helpers = (cls.BOOTSTRAP_FILE, *sorted(cls.BOOTSTRAP_FILE.parent.glob('Mage2Pro*.php'))) if cls.BOOTSTRAP_FILE.parent.is_dir() else ()
-		parts = [m_root.resolve().as_posix().lower(), *(p.resolve().as_posix().lower() for p in overlay_roots), *(f'{f.name}:{hashlib.sha256(f.read_bytes()).hexdigest()[:8]}' for f in helpers if f.is_file())]
+		parts = [m_root.resolve().as_posix().lower(), *(p.resolve().as_posix().lower() for p in overlay_roots), cls.__di_xml_fingerprint(m_root, overlay_roots), *(f'{f.name}:{hashlib.sha256(f.read_bytes()).hexdigest()[:8]}' for f in helpers if f.is_file())]
 		return f"{base}-{hashlib.sha256('|'.join(parts).encode('utf-8')).hexdigest()[:8]}"
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
@@ -188,6 +196,22 @@ class PhpStanRunner:
 					out.append({'file': Path(str(fpath)).as_posix(), 'ignorable': bool(m.get('ignorable', True)), 'line': int(m.get('line') or 0), 'message': str(m.get('message') or '').strip()})
 		out.sort(key=lambda p: (p['file'].lower(), int(p['line']), p['message']))
 		return out
+	# 2027-01-01
+	# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	# https://github.com/dmitry-ai/harness/issues/1649
+	# @used-by :meth:`PhpStanRunner.__cache_slug()`
+	@classmethod
+	def __di_xml_fingerprint(cls, m_root: Path, overlay_roots: Sequence[Path]) -> str:
+		h, entries = (hashlib.sha256(), [])
+		roots = [m_root / 'app/etc', *(ov / 'etc' for ov in overlay_roots)]
+		for base in (m_root / 'app/code', m_root / 'vendor'):
+			if base.is_dir():
+				roots.extend(cls.__module_etc_dirs(base))
+		for rdir in roots:
+			cls.__scan_di_etc(rdir, entries)
+		for row in sorted(entries):
+			h.update(f'{row}\n'.encode('utf-8'))
+		return f'di:{h.hexdigest()[:12]}'
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
@@ -251,6 +275,25 @@ class PhpStanRunner:
 		if valid and None is not ctx:
 			cls.__record_receipt(ctx, str(meta.get('level') or cls.DEFAULT_LEVEL), valid)
 		return {**meta, 'command': cmd, 'errors': errors, 'exit_code': ex, 'phpstan_exit_code': rc, 'problem_count': len(problems), 'problems': problems, 'valid': valid}
+	# 2027-01-01
+	# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	# https://github.com/dmitry-ai/harness/issues/1649
+	# @used-by :meth:`PhpStanRunner.__di_xml_fingerprint()`
+	@staticmethod
+	def __module_etc_dirs(base: Path) -> list[Path]:
+		out: list[Path] = []
+		try:
+			with os.scandir(base) as vit:
+				vdirs = [v.path for v in vit if v.is_dir()]
+		except OSError:
+			vdirs = []
+		for vp in vdirs:
+			try:
+				with os.scandir(vp) as pit:
+					out.extend((Path(p.path) / 'etc' for p in pit if p.is_dir()))
+			except OSError:
+				continue
+		return out
 	# 2026-12-31
 	# "Stub PHPUnit 12 Test attribute in PhpStanRunner for PHPUnit 9 stores":
 	# https://github.com/dmitry-ai/harness/issues/1480
@@ -264,11 +307,16 @@ class PhpStanRunner:
 	# https://github.com/dmitry-ai/harness/issues/1451
 	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
 	@classmethod
-	def __neon_services(cls, use_s: bool, do_ext: Path) -> list[str]:
+	def __neon_services(cls, use_s: bool, do_ext: Path, m_root: Path, scan_dirs: Sequence[Path]=()) -> list[str]:
 		# 2027-01-01
 		# "Preserve Interface|Concrete unions in PhpStanRunner via BenevolentUnionType resolver":
 		# https://github.com/dmitry-ai/harness/issues/1618
-		svcs = ['    -', '        class: Df\\Harness\\PhpStan\\Mage2ProPhpDocNodeVisitor', '        tags: [phpstan.parser.richParserNodeVisitor]', '    -', '        class: Df\\Harness\\PhpStan\\Mage2ProUnionTypeNodeResolverExtension', '        tags: [phpstan.phpDoc.typeNodeResolverExtension]'] if cls.BOOTSTRAP_FILE.is_file() else []
+		# 2027-01-01
+		# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+		# https://github.com/dmitry-ai/harness/issues/1649
+		ovs = [cls.__neon_str(p) for p in scan_dirs if p.is_dir()]
+		ov_lines = ['            overlayDirs:', *(f'                - {s}' for s in ovs)] if ovs else ['            overlayDirs: []']
+		svcs = ['    -', '        class: Df\\Harness\\PhpStan\\Mage2ProPhpDocNodeVisitor', '        tags: [phpstan.parser.richParserNodeVisitor]', '    -', '        class: Df\\Harness\\PhpStan\\Mage2ProUnionTypeNodeResolverExtension', '        tags: [phpstan.phpDoc.typeNodeResolverExtension]', '    -', '        class: Df\\Harness\\PhpStan\\Mage2ProCodegenFinalRule', '        arguments:', f'            magentoRoot: {cls.__neon_str(m_root)}', *ov_lines, '        tags: [phpstan.rules.rule]'] if cls.BOOTSTRAP_FILE.is_file() else []
 		if use_s and do_ext.is_file():
 			svcs.extend(['    -', '        class: Magento\\PhpStan\\Reflection\\Php\\DataObjectClassReflectionExtension', '        tags: {phpstan.broker.methodsClassReflectionExtension: {priority: 100}}'])
 		return ['services:', *svcs] if svcs else []
@@ -294,6 +342,7 @@ class PhpStanRunner:
 	# https://github.com/dmitry-ai/harness/issues/1262
 	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
 	# @used-by :meth:`PhpStanRunner.__neon_scan_files()`
+	# @used-by :meth:`PhpStanRunner.__neon_services()`
 	@staticmethod
 	def __neon_str(p: Path) -> str:
 		return "'" + p.resolve().as_posix().replace("'", "''") + "'"
@@ -341,6 +390,25 @@ class PhpStanRunner:
 		else:
 			r = next(((m_root / rel).resolve() for rel in cls.__BIN_CANDIDATES if (m_root / rel).is_file()), None)
 		return r
+	# 2027-01-01
+	# "Add Mage2ProCodegenFinalRule PHPStan rule for Magento di.xml interception":
+	# https://github.com/dmitry-ai/harness/issues/1649
+	# @used-by :meth:`PhpStanRunner.__di_xml_fingerprint()`
+	@staticmethod
+	def __scan_di_etc(rdir: Path, entries: list[str]) -> None:
+		cands: list[Path] = []
+		try:
+			with os.scandir(rdir) as it:
+				cands = [rdir / 'di.xml', *(Path(e.path) / 'di.xml' for e in it if e.is_dir())]
+		except OSError:
+			cands = []
+		for xf in cands:
+			try:
+				if xf.is_file():
+					st = xf.stat()
+					entries.append(f'{xf.as_posix().lower()}:{st.st_mtime_ns}:{st.st_size}')
+			except OSError:
+				continue
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
@@ -368,6 +436,7 @@ class PhpStanRunner:
 	# @used-by :meth:`PhpStanRunner.__run_locked()`
 	# @used-by tests/121–140/134.py::T134::t10
 	# @used-by tests/121–140/134.py::T134::t11
+	# @used-by tests/121–140/134.py::T134::t13
 	# @used-by tests/121–140/134.py::T134::t2
 	# @used-by tests/121–140/134.py::T134::t8
 	@classmethod
