@@ -99,6 +99,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.__resolve_pkg_and_config()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__find_store_and_m2v()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCodegenFinalCheck.MagentoCodegenFinalCheck.__locate_owned_module()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__locate_module()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__locate_owned_module()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__is_store_repo()`
@@ -165,6 +166,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`ComposerModuleLocator.is_magento_composer_module()`
 	# @used-by :meth:`ComposerModuleLocator.locate_owned()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.__resolve_pkg_and_config()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCodegenFinalCheck.MagentoCodegenFinalCheck.__locate_owned_module()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__locate_module()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__locate_package()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__locate_owned_module()`

@@ -39,6 +39,7 @@ class StageContext:
 	# @used-by tests/201–220/205.py::T205::t8
 	# @used-by tests/221–240/221.py::T221::t4
 	# @used-by tests/221–240/226.py::T226::t3
+	# @used-by tests/241–260/250.py::T250::_eval
 	# @used-by tests/41–60/41.py::T41::t10
 	# @used-by tests/41–60/41.py::T41::t3
 	# @used-by tests/41–60/41.py::T41::t4
@@ -198,6 +199,8 @@ class StageContext:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCodegenFinalCheck.MagentoCodegenFinalCheck.__resolve_candidate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCodegenFinalCheck.MagentoCodegenFinalCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__is_candidate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__is_candidate()`

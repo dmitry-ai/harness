@@ -304,6 +304,7 @@ class AppRegistry:
 	# @used-by tests/1–20/17.py
 	# @used-by tests/21–40/36.py::T36::t5
 	# @used-by tests/21–40/36.py::T36::t8
+	# @used-by tests/241–260/250.py::T250::t1
 	@classmethod
 	def find_aspect_spec(cls, aspect_id: str, *, root: Path | str | None=None, primary: Path | str | None=None) -> Any:
 		# 2026-12-27

@@ -300,6 +300,31 @@
 				"write_to_file"
 			],
 			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "MagentoCodegenFinalCheck",
+			"default_lifetime": "turn",
+			"description": "Block final class and final/non-public __construct() on Magento 2 codegen-interceptable classes and enforce exact @final PHPDoc spelling",
+			"id": "magento.codegen_final",
+			"module_path": "Df.Apps.Magento.Aspect.MagentoCodegenFinalCheck",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 152,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-2",
+			"stages": ["PRE_TOOL", "GIT_STAGED"],
+			"tool_selector": [
+				"apply_patch",
+				"edit",
+				"edit_file",
+				"multi_replace_file_content",
+				"patch",
+				"replace_file_content",
+				"write",
+				"write_file",
+				"write_to_file"
+			],
+			"waivable": true
 		}
 	],
 	"author_gold_tag": "11.6.6",
