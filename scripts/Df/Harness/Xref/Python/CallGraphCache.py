@@ -341,6 +341,7 @@ class CallGraphCache:
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`CallGraphCache.__init__()`
+	# @used-by tests/241–260/255.py::T255::t7
 	# @used-by tests/81–100/87.py::T87::t10
 	# @used-by tests/81–100/87.py::T87::t11
 	# @used-by tests/81–100/87.py::T87::t12
@@ -348,8 +349,11 @@ class CallGraphCache:
 	@staticmethod
 	def cache_path(repo_root: Path) -> Path:
 		root = Path(repo_root).resolve()
-		base = next((p for p in (root, *root.parents)[:5] if (p / 'ꘖ').is_dir()), root)
-		return base / 'ꘖ/data/caches/xref-py-graph.sqlite'
+		# 2027-01-02
+		# "Route CallGraphCache to V3 local xref contour without depth truncation (Slice S2)":
+		# https://github.com/dmitry-ai/harness/issues/1667
+		base = next((p for p in (root, *root.parents) if (p / 'ꘖ').is_dir()), root)
+		return base / ('ꘖ/Ⰿ/♙/xref/xref-py-graph.sqlite' if (s := base / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file() and (not any((x.is_symlink() or (hasattr(x, 'is_junction') and x.is_junction()) for x in (base / 'ꘖ', base / 'ꘖ/Ⰿ', base / 'ꘖ/Ⰿ/♕', s)))) else 'ꘖ/data/caches/xref-py-graph.sqlite')
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__scan_cached_files()`
