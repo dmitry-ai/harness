@@ -9,10 +9,13 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeExcludeManager:
 	# 2026-12-24 "Prevent LandAttemptLedger from writing /ꘖ/data/ into .git/info/exclude": https://github.com/dmitry-ai/harness/issues/896
-	__PROTECTED_CONTAINER_RELS = frozenset({'ꘖ', 'ꘖ/data', 'ꙮ', '🕮'})
+	# 2027-01-02 "Protect V3 tracked containers in WorktreeExcludeManager (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1671
+	__PROTECTED_CONTAINER_RELS = frozenset({'ꘖ', 'ꘖ/data', 'ꘖ/Ⰿ'.casefold(), 'ꘖ/Ⰿ/♕'.casefold(), 'ꙮ', '🕮'})
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
+	# @used-by tests/241–260/256.py::T256::t3
 	def __init__(self, base_dir: Path | str) -> None:
 		self.__target = HostPathNormalizer(str(base_dir)).normalize().resolve()
 	# @used-by :meth:`WorktreeExcludeManager.ensure()`
@@ -49,6 +52,7 @@ class WorktreeExcludeManager:
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
+	# @used-by tests/241–260/256.py::T256::t3
 	def ensure(self) -> dict:
 		self.__target.mkdir(parents=True, exist_ok=True)
 		enclosing = self.__detect_enclosing()

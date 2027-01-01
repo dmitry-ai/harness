@@ -6,6 +6,12 @@ from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 # "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1670
 from Df.Harness.Git.WorktreeCommandGuard import WorktreeCommandGuard
+# 2027-01-02
+# "Protect V3 tracked containers in WorktreeExcludeManager (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1671
+from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
+from types import SimpleNamespace
+from unittest import mock
 import tempfile
 import unittest
 # 2027-01-02
@@ -42,3 +48,21 @@ class T256(unittest.TestCase):
 		self.assertTrue(WorktreeCommandGuard('rm -rf "C:/work/proj/ꘖ/♺/worktrees/task-1"').check(mode='delete'))
 		self.assertTrue(WorktreeCommandGuard('rm -rf "C:/work/proj/ꘖ/data/worktrees/task-1"').check(mode='delete'))
 		self.assertEqual([], WorktreeCommandGuard('rm -rf "C:/work/proj/ꘖ/♺/scratch/tmp.md"').check(mode='delete'))
+	# 2027-01-02
+	# "Protect V3 tracked containers in WorktreeExcludeManager (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1671
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve()
+			git_d = root / '.git'
+			(git_d / 'info').mkdir(parents=True)
+			fake_run = lambda cmd, **kw: SimpleNamespace(returncode=0 if 'rev-parse' in cmd else (1 if 'check-ignore' in cmd else 0), stdout=f'{root}\n{git_d}\n' if 'rev-parse' in cmd else '')
+			with mock.patch('Df.Harness.Git.WorktreeExcludeManager.subprocess.run', side_effect=fake_run):
+				for rel in ('ꘖ/Ⰿ', 'ꘖ/Ⰿ/♕'):
+					with self.assertRaises(ValueError):
+						WorktreeExcludeManager(root / rel).ensure()
+				res = WorktreeExcludeManager(root / 'ꘖ/♺/worktrees').ensure()
+				self.assertTrue(res['excluded'])
+				self.assertEqual('/ꘖ/♺/worktrees/', res['pattern'])
