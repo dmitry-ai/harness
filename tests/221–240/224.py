@@ -8,15 +8,25 @@ from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.StopChecksGate import StopChecksGate
 from Df.Harness.Journal.JournalBaselineSpecification import JournalBaselineSpecification
 from Df.Harness.lib import journal_integrity_ops as jio
+from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_capture_admission, dfh_verify_admission
+from Df.Harness.lib.journal_core import dfh_state_dir
+from agent_tools import text_workflow as _tw
+import atexit
+import hashlib
 import json
 import os
 import stat
 import unittest
+# 2027-01-01 "Accept admitted concurrent journal updates in JournalBaselineSpecification":
+# https://github.com/dmitry-ai/harness/issues/1645
+_TD = TemporaryDirectory()
+atexit.register(_TD.cleanup)
+_TD_ROOT = Path(_TD.name).resolve()
 # 2026-12-31
 # "Verify pre-existing journal baseline integrity in StopChecksGate":
 # https://github.com/dmitry-ai/harness/issues/1535
 class T224(unittest.TestCase):
-	_WARM = (GateEnforcementPolicy, HarnessGateSpecs, JournalBaselineSpecification, StopChecksGate, TurnAspectPolicy, jio)
+	_WARM = (GateEnforcementPolicy, HarnessGateSpecs, JournalBaselineSpecification, StopChecksGate, TurnAspectPolicy, _tw, dfh_admission_binding, dfh_capture_admission, dfh_state_dir, dfh_verify_admission, jio)
 	# 2026-12-31
 	# "Verify pre-existing journal baseline integrity in StopChecksGate":
 	# https://github.com/dmitry-ai/harness/issues/1535
@@ -25,6 +35,10 @@ class T224(unittest.TestCase):
 	# @used-by :meth:`T224.t3()`
 	# @used-by :meth:`T224.t4()`
 	# @used-by :meth:`T224.t5()`
+	# @used-by :meth:`T224.t6()`
+	# @used-by :meth:`T224.t7()`
+	# @used-by :meth:`T224.t8()`
+	# @used-by :meth:`T224.t9()`
 	def _seed_journal(self, root: Path, steps: tuple[int, ...]=(1, 20)) -> Path:
 		jdir = root / 'ꙮ'
 		for side in ('≻', '≺'):
@@ -34,6 +48,20 @@ class T224(unittest.TestCase):
 				fp.parent.mkdir(parents=True, exist_ok=True)
 				fp.write_text(f'step {st} {side}\n', encoding='utf-8')
 		return jdir
+	# 2027-01-01 "Accept admitted concurrent journal updates in JournalBaselineSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1645
+	# @used-by :meth:`T224.t6()`
+	# @used-by :meth:`T224.t7()`
+	# @used-by :meth:`T224.t8()`
+	def _write_admitted_group(self, jdir: Path, step: int, req_text: str, res_text: str) -> Path:
+		ident = dfh_admission_binding(jdir, [req_text], res_text, f'native-tk{step}', [f'rid-{step}'])
+		cap = dfh_capture_admission([jdir], [req_text], res_text, ident)
+		gdir = dfh_state_dir(jdir) / 'answer-groups'
+		gdir.mkdir(parents=True, exist_ok=True)
+		gf = gdir / f'native-tk{step}.json'
+		grp = {'admission': dict(cap.reference), 'journal': str(jdir.resolve()), 'request_ids': [f'rid-{step}'], 'requests': [req_text], 'response_sha256': ident['response_sha256'], 'status': 'complete', 'steps': [step], 'turn': f'native-tk{step}', 'version': 1}
+		gf.write_text(json.dumps(grp), encoding='utf-8')
+		return gf
 	# 2026-12-31
 	# "Verify pre-existing journal baseline integrity in StopChecksGate":
 	# https://github.com/dmitry-ai/harness/issues/1535
@@ -123,3 +151,63 @@ class T224(unittest.TestCase):
 				pol = TurnAspectPolicy(grants={'gate.journal_write': frozenset({surf})}, policy_sha256='j1')
 				self.assertTrue(GateEnforcementPolicy.allows_answer_gate('journal_integrity', pol), surf)
 				self.assertIsNone(StopChecksGate().run({**base, 'aspect_policy': {'effective': {'grants': {'gate.journal_write': [surf]}, 'restrictions': {}}, 'policy_sha256': 'j1'}}))
+	# 2027-01-01 "Accept admitted concurrent journal updates in JournalBaselineSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1645
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		root = _TD_ROOT / 't6'
+		jdir = self._seed_journal(root, (19, 20))
+		snap = JournalBaselineSpecification.capture(jdir)
+		new_req, new_res = ('reunited request 19\n', 'reunited response 19\n')
+		self._write_admitted_group(jdir, 19, new_req, new_res)
+		(jdir / '≻/1–20/19.md').write_bytes(new_req.encode('utf-8'))
+		(jdir / '≺/1–20/19.md').write_bytes(new_res.encode('utf-8'))
+		self.assertEqual([], JournalBaselineSpecification.verify({'journal_baseline': snap}))
+		base = {'journal_baseline': snap, 'key': 'k2', 'prepared': {'journal_steps': [21]}, 'project_root': str(root), 'readiness_check': {'verified': True}, 'status': 'prepared', 'unfinished_work_banner_check': {'verified': True}}
+		self.assertIsNone(StopChecksGate().run(base))
+	# 2027-01-01 "Accept admitted concurrent journal updates in JournalBaselineSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1645
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		jdir_a, jdir_b = (self._seed_journal(_TD_ROOT / 't7a', (19, 20)), self._seed_journal(_TD_ROOT / 't7b', (20,)))
+		snap = JournalBaselineSpecification.capture(jdir_a)
+		grp_b = json.loads(self._write_admitted_group(jdir_b, 20, 'req b\n', 'res b\n').read_text(encoding='utf-8'))
+		gdir_a = dfh_state_dir(jdir_a) / 'answer-groups'
+		gdir_a.mkdir(parents=True, exist_ok=True)
+		(gdir_a / 'forged-19.json').write_text(json.dumps({**grp_b, 'admission': {'file': grp_b['admission']['file'], 'schema_version': 1, 'sha256': '0' * 64}, 'journal': str(jdir_a.resolve()), 'steps': [19]}), encoding='utf-8')
+		(gdir_a / 'cross-20.json').write_text(json.dumps({**grp_b, 'journal': str(jdir_a.resolve()), 'steps': [20]}), encoding='utf-8')
+		(jdir_a / '≺/1–20/19.md').write_bytes(b'res b\n')
+		(jdir_a / '≺/1–20/20.md').write_bytes(b'res b\n')
+		errs = JournalBaselineSpecification.verify({'journal_baseline': snap})
+		self.assertEqual(2, len(errs))
+		self.assertTrue(any(('19.md' in e and 'modified' in e for e in errs)) and any(('20.md' in e and 'modified' in e for e in errs)))
+	# 2027-01-01 "Accept admitted concurrent journal updates in JournalBaselineSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1645
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		jdir_a = self._seed_journal(_TD_ROOT / 't8', (19,))
+		snap = JournalBaselineSpecification.capture(jdir_a)
+		self._write_admitted_group(jdir_a, 19, 'step 19 ≻\n', 'res b\n')
+		(jdir_a / '≺/1–20/19.md').unlink()
+		self.assertTrue(any(('19.md' in e and 'deleted' in e for e in JournalBaselineSpecification.verify({'journal_baseline': snap}))))
+	# 2027-01-01 "Accept admitted concurrent journal updates in JournalBaselineSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1645
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		jdir = self._seed_journal(_TD_ROOT / 't9', (19, 20))
+		snap = JournalBaselineSpecification.capture(jdir)
+		ident = dfh_admission_binding(jdir, ['req19\n'], 'res19\n', 'manual-19', None)
+		cap = dfh_capture_admission([jdir], ['req19\n'], 'res19\n', ident)
+		gdir = dfh_state_dir(jdir) / 'answer-groups'
+		gdir.mkdir(parents=True, exist_ok=True)
+		(gdir / 'manual-19.json').write_text(json.dumps({'admission': dict(cap.reference), 'journal': str(jdir.resolve()), 'request_ids': None, 'requests': ['req19\n'], 'response_sha256': ident['response_sha256'], 'status': 'complete', 'steps': [19], 'turn': 'manual-19', 'version': 1}), encoding='utf-8')
+		(jdir / '≺/1–20/19.md').write_bytes(b'res19\n')
+		self.assertEqual([], JournalBaselineSpecification.verify({'journal_baseline': snap}))
+		id20 = dfh_admission_binding(jdir, ['req20\n'], 'res20\n', 'bad-20', None)
+		raw20 = json.dumps({'binding': id20, 'integrity': [{'broken': True}], 'kind': 'publication_admission', 'schema_version': 1}).encode('utf-8')
+		sha20 = hashlib.sha256(raw20).hexdigest()
+		p20 = Path(cap.reference['file']).parent / f'{sha20}.json'
+		p20.write_bytes(raw20)
+		(gdir / 'bad-20.json').write_text(json.dumps({'admission': {'file': str(p20), 'schema_version': 1, 'sha256': sha20}, 'journal': str(jdir.resolve()), 'request_ids': None, 'requests': ['req20\n'], 'response_sha256': id20['response_sha256'], 'status': 'complete', 'steps': [20], 'turn': 'bad-20', 'version': 1}), encoding='utf-8')
+		(jdir / '≺/1–20/20.md').write_bytes(b'res20\n')
+		self.assertEqual(['Pre-existing journal entry modified: ≺/1–20/20.md'], JournalBaselineSpecification.verify({'journal_baseline': snap}))

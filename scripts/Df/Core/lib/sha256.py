@@ -39,6 +39,7 @@ import hashlib
 # @used-by :meth:`Df.Harness.Experiment.PreregistrationAuditor.PreregistrationAuditor.__load_plan()`
 # @used-by :meth:`Df.Harness.Experiment.ResultValidator.ResultValidator.__check_run()`
 # @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`
+# @used-by :meth:`Df.Harness.Journal.JournalBaselineSpecification.JournalBaselineSpecification.__verify_group_admission()`
 # @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__replace_existing()`
 # @used-by :meth:`Df.Harness.Project.CardSyncer.CardSyncer.__write_result()`
 # @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__match_remaining_entry()`

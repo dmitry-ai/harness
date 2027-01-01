@@ -8,6 +8,7 @@ import json
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_admission_binding()`
 # @used-by :func:`Df.Harness.lib.admission_ops.dfh_capture_admission()`
 # @used-by :func:`agent_tools.admission._bytes()`
+# @used-by :meth:`Df.Harness.Journal.JournalBaselineSpecification.JournalBaselineSpecification.__verify_group_admission()`
 def df_json_bytes(value: Any, *, indent: int | str | None=None) -> bytes:
 	if None is indent:
 		txt = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))

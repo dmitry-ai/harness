@@ -19,6 +19,9 @@ import json
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__capture_admission()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
+# @used-by tests/221–240/224.py
+# @used-by tests/221–240/224.py::T224::_write_admitted_group
+# @used-by tests/221–240/224.py::T224::t9
 # @used-by tests/241–260/243.py::T243::_build_frag
 def dfh_admission_binding(directory, requests, response: str, turn: str, request_ids) -> dict:
 	return {'journal': str(Path(directory).resolve()), 'turn': turn, 'request_ids': request_ids, 'requests_sha256': df_sha256(df_json_bytes(requests)), 'response_sha256': df_sha256(response.encode('utf-8'))}
@@ -41,6 +44,9 @@ def dfh_admission_same_binding(saved: dict | None, current: dict) -> bool:
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__capture_admission()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
+# @used-by tests/221–240/224.py
+# @used-by tests/221–240/224.py::T224::_write_admitted_group
+# @used-by tests/221–240/224.py::T224::t9
 # @used-by tests/241–260/243.py::T243::_build_frag
 def dfh_capture_admission(paths, requests, response: str, identity: dict, *, extra_fields: dict | None=None) -> PublicationAdmission:
 	from agent_tools.text_workflow import gate_requests
@@ -89,7 +95,9 @@ def dfh_resolve_admission_proof_file(raw_file: str, journal_dir: str) -> Path:
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
+# @used-by :meth:`Df.Harness.Journal.JournalBaselineSpecification.JournalBaselineSpecification.__verify_group_admission()`
 # @used-by :mod:`agent_tools.admission`
+# @used-by tests/221–240/224.py
 def dfh_verify_admission(reference, identity: dict) -> dict:
 	from agent_tools.text_workflow import verify_integrity
 	if not isinstance(reference, dict) or 1 != reference.get('schema_version') or (not isinstance(reference.get('file'), str)) or (not Path(reference['file']).is_absolute()):

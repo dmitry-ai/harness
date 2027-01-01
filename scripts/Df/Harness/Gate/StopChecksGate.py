@@ -22,6 +22,7 @@ class StopChecksGate:
 	# @used-by tests/21–40/37.py::T37::t20
 	# @used-by tests/21–40/37.py::T37::t4
 	# @used-by tests/221–240/224.py::T224::t5
+	# @used-by tests/221–240/224.py::T224::t6
 	# @used-by tests/221–240/225.py::T225::t3
 	# @used-by tests/61–80/66.py::T66::t6
 	# @used-by tests/61–80/66.py::T66::t7

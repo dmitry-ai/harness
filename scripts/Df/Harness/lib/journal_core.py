@@ -401,6 +401,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__load_restored_group()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
+# @used-by :meth:`Df.Harness.Journal.JournalBaselineSpecification.JournalBaselineSpecification.__load_complete_groups()`
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__commit_locked()`
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__validate_target_reservation()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
@@ -409,6 +410,10 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
 # @used-by tests/1–20/10.py::T10::_write_group
 # @used-by tests/1–20/10.py::T10::_write_res
+# @used-by tests/221–240/224.py
+# @used-by tests/221–240/224.py::T224::_write_admitted_group
+# @used-by tests/221–240/224.py::T224::t7
+# @used-by tests/221–240/224.py::T224::t9
 # @used-by tests/221–240/236.py::T236::_write_res
 # @used-by tests/241–260/243.py
 # @used-by tests/241–260/243.py::T243::_build_frag
