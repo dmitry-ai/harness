@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+# 2027-01-02
+# "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
+# https://github.com/dmitry-ai/harness/issues/1670
+from Df.Harness.Git.WorktreeCommandGuard import WorktreeCommandGuard
 import tempfile
 import unittest
 # 2027-01-02
@@ -29,3 +33,12 @@ class T256(unittest.TestCase):
 			(leg / 'ꘖ/data').mkdir(parents=True)
 			self.assertEqual(leg / 'ꘖ/data/arch-reviews', RepoOwnerResolver.arch_dir(leg))
 			self.assertEqual(leg, RepoOwnerResolver.root_from_index_path(leg / 'ꘖ/data/arch-reviews/index.json'))
+	# 2027-01-02
+	# "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1670
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t2(self) -> None:
+		self.assertTrue(WorktreeCommandGuard('rm -rf "C:/work/proj/ꘖ/♺/worktrees/task-1"').check(mode='delete'))
+		self.assertTrue(WorktreeCommandGuard('rm -rf "C:/work/proj/ꘖ/data/worktrees/task-1"').check(mode='delete'))
+		self.assertEqual([], WorktreeCommandGuard('rm -rf "C:/work/proj/ꘖ/♺/scratch/tmp.md"').check(mode='delete'))

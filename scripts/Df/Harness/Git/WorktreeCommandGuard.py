@@ -7,9 +7,13 @@ from Df.Harness.Git.GitGlobalOptsScanner import GitGlobalOptsScanner
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class WorktreeCommandGuard:
 	__DELETE_EXES = frozenset({'del', 'erase', 'rd', 'remove-item', 'ri', 'rm', 'rmdir'})
-	__WT_MARKERS = ('.git/worktrees', 'ꘖ/data/worktrees')
+	# 2027-01-02
+	# "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1670
+	__WT_MARKERS = ('.git/worktrees', 'ꘖ/data/worktrees', 'ꘖ/♺/worktrees')
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
+	# @used-by tests/241–260/256.py::T256::t2
 	def __init__(self, command_line: str) -> None:
 		self.__cmd = str(command_line or '')
 	# @used-by :meth:`WorktreeCommandGuard.check()`
@@ -37,6 +41,7 @@ class WorktreeCommandGuard:
 		return r
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
+	# @used-by tests/241–260/256.py::T256::t2
 	def check(self, *, mode: str='remove') -> list[str]:
 		r: list[str] = []
 		if 'delete' == mode:
