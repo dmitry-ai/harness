@@ -5,6 +5,10 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 import json
+# 2027-01-01
+# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+# https://github.com/dmitry-ai/harness/issues/1646
+from Df.Harness.Gate.EmergencyBypassRecorder import EmergencyBypassRecorder
 from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 from Df.Harness.Git.RepoGate import RepoGate
 # 2026-12-27
@@ -71,7 +75,12 @@ class LandTimeoutEscalationSpecification:
 			cid = cls.__resolve_turn_cid(main_repo, tk) if tk else None
 			if ((not tk) or cid):
 				from Df.Harness.Aspect.StageAdapter import StageAdapter
-				r = None if StageAdapter.resolve_live_policy(main_repo, conversation_id=cid, allow_fallback=False).is_unrestricted_cli() else res
+				# 2027-01-01
+				# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+				# https://github.com/dmitry-ai/harness/issues/1646
+				pol = StageAdapter.resolve_live_policy(main_repo, conversation_id=cid, allow_fallback=False)
+				if pol.is_unrestricted_cli():
+					r = EmergencyBypassRecorder.record_if_emergency(pol, main_repo, EmergencyBypassRecorder.GATE_LAND_ESCALATION, conversation_id=cid)
 		return r
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__collect_scope()`
@@ -427,6 +436,7 @@ class LandTimeoutEscalationSpecification:
 	# @used-by tests/181–200/182.py::T182::t18
 	# @used-by tests/181–200/182.py::T182::t5
 	# @used-by tests/181–200/182.py::T182::t6
+	# @used-by tests/241–260/251.py::T251::t2
 	@classmethod
 	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any] | None:
 		rows = LandAttemptLedger.read_recent(main_repo, ledger_path=ledger_path, limit=LandAttemptLedger.MAX_ENTRIES)

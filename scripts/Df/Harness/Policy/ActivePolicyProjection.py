@@ -317,6 +317,7 @@ class ActivePolicyProjection:
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`Df.Harness.Gate.EmergencyBypassRecorder.EmergencyBypassRecorder.__active_targets()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.record_bypassed_for_payload()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
@@ -351,6 +352,7 @@ class ActivePolicyProjection:
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`ActivePolicyProjection.resolve_analytical_owner()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyBypassRecorder.EmergencyBypassRecorder.__active_targets()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
 	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__collect_turns_watch()`

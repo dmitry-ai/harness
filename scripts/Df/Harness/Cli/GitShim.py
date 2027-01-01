@@ -6,6 +6,10 @@ from typing import Any
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
 # 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+# 2027-01-01
+# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+# https://github.com/dmitry-ai/harness/issues/1646
+from Df.Harness.Gate.EmergencyBypassRecorder import EmergencyBypassRecorder
 from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 # 2026-12-31
 # "Enforce Git tag immutability across Harness Git enforcement planes":
@@ -34,6 +38,8 @@ class GitShim:
 	# @used-by tests/201–220/211.py::T211::t9
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/221–240/223.py::T223::t6
+	# @used-by tests/241–260/251.py::T251::t5
+	# @used-by tests/241–260/251.py::T251::t6
 	# @used-by tests/41–60/42.py::T42::t6
 	def __init__(self, argv: list[str] | None=None, *, mode: str='prepare', shim_mode: str | None=None, cwd: Path | None=None, script_dir: Path | None=None) -> None:
 		self.__argv = list(sys.argv[1:] if None is argv else argv)
@@ -88,6 +94,19 @@ class GitShim:
 		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 		child_env = {**os.environ, **self.__policy_root_env(), 'GIT_OPTIONAL_LOCKS': '0'}
 		return (effective, child_env)
+	# 2027-01-01
+	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1646
+	# @used-by :meth:`GitShim.__verify_mutating()`
+	def __probe_emergency_mutating(self, effective: list[str], expanded: list[str], ctx: tuple[str, Path | None, Path], pol) -> None:
+		subcommand, resolved_repo, repo_root = ctx
+		if subcommand in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS and None is not resolved_repo:
+			try:
+				verify_git_write_invocation(expanded, cwd=self.__cwd, policy=pol)
+			except (OSError, RuntimeError, ValueError):
+				pass
+		else:
+			EmergencyBypassRecorder.probe_bypass(repo_root, lambda: MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd, policy=pol.empty()), EmergencyBypassRecorder.GATE_MAIN_MUTATION)
 	# 2026-12-31
 	# "Route agent git worktree remove through WorktreeRemovalGuard in GitShim":
 	# https://github.com/dmitry-ai/harness/issues/1500
@@ -177,10 +196,12 @@ class GitShim:
 	def __verify_mutating(self, effective: list[str], subcommand: str) -> None:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 		expanded = GitWriteCommandInspector.expand_attached_global_opts(effective)
+		resolved_repo = resolve_git_repo_from_argv(expanded, cwd=self.__cwd)
+		repo_root = resolved_repo or self.__cwd or Path.cwd()
 		pol = None
 		if is_agent_git_context():
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			pol = StageAdapter.resolve_live_policy(resolve_git_repo_from_argv(expanded, cwd=self.__cwd) or self.__cwd or Path.cwd())
+			pol = StageAdapter.resolve_live_policy(repo_root)
 		# 2026-12-31
 		# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 		# https://github.com/dmitry-ai/harness/issues/1487
@@ -191,6 +212,11 @@ class GitShim:
 			# https://github.com/dmitry-ai/harness/issues/1529
 			if subcommand in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS:
 				verify_git_write_invocation(expanded, cwd=self.__cwd, policy=pol)
+		# 2027-01-01
+		# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+		# https://github.com/dmitry-ai/harness/issues/1646
+		elif pol.is_emergency():
+			self.__probe_emergency_mutating(effective, expanded, (subcommand, resolved_repo, repo_root), pol)
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
@@ -205,6 +231,8 @@ class GitShim:
 	# @used-by tests/201–220/211.py::T211::t9
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/221–240/223.py::T223::t6
+	# @used-by tests/241–260/251.py::T251::t5
+	# @used-by tests/241–260/251.py::T251::t6
 	# @used-by tests/41–60/42.py::T42::t6
 	def run(self) -> Any:
 		if 'main' == self.__mode:

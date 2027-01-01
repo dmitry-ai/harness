@@ -460,6 +460,7 @@ class RepoGate:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
 	# @used-by tests/101–120/117.py::T117::t10
+	# @used-by tests/241–260/251.py::T251::_stub_gate
 	@staticmethod
 	def filter_unwaived_paths(pol, mod_key: str, relative: list[str] | tuple[str, ...], *, extra_surfaces: tuple[str, ...]=()) -> list[str]:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
@@ -478,6 +479,7 @@ class RepoGate:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
 	# @used-by tests/101–120/117.py::T117::t10
+	# @used-by tests/241–260/251.py::T251::_stub_gate
 	@staticmethod
 	def hook_policy_allows(pol, mod_key: str, relative: list[str] | tuple[str, ...]=(), *, extra_surfaces: tuple[str, ...]=()) -> bool:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter

@@ -172,9 +172,14 @@ class TurnAspectPolicy:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_commit()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	# @used-by :meth:`TurnAspectPolicy.is_unrestricted()`
@@ -302,6 +307,7 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/223.py::T223::t6
 	# @used-by tests/221–240/223.py::T223::t7
 	# @used-by tests/221–240/231.py::T231::t4
+	# @used-by tests/241–260/251.py::T251::t5
 	def with_freestyle(self, active: bool, *, intrinsic: bool=False) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		if not active:
@@ -346,7 +352,12 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy_for_pre_tool()`
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__probe_emergency_mutating()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_commit()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
@@ -433,6 +444,7 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/228.py::T228::t5
 	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/221–240/232.py::T232::t4
+	# @used-by tests/241–260/251.py::T251::t5
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/61–80/63.py::T63::t14

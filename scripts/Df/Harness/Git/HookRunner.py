@@ -1,5 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2027-01-01
+# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+# https://github.com/dmitry-ai/harness/issues/1646
+from Df.Harness.Gate.EmergencyBypassRecorder import EmergencyBypassRecorder
 from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 # 2026-12-31
@@ -20,8 +24,37 @@ class HookRunner:
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
 	# @used-by tests/221–240/223.py::T223::t7
+	# @used-by tests/241–260/251.py::T251::t3
 	def __init__(self, gate) -> None:
 		self.__gate = gate
+	# 2027-01-01
+	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1646
+	# @used-by :meth:`HookRunner.__run_commit_msg()`
+	def __check_commit_msg(self, raw_msg: str, pol) -> None:
+		staged = self.__gate.staged_paths()
+		unw = self.__gate.filter_unwaived_paths(pol, 'issue_first', staged, extra_surfaces=('shell',))
+		if unw or ((not staged) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
+			self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
+	# 2027-01-01
+	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1646
+	# @used-by :meth:`HookRunner.__run_pre_commit()`
+	def __check_pre_commit(self, is_agent: bool, pol) -> None:
+		staged = self.__gate.staged_paths()
+		if staged:
+			self.__gate.verify_staged_blob_sizes(staged)
+			if is_agent:
+				self.__gate.verify_agent_staged(staged, use_index=True, policy=pol)
+	# 2027-01-01
+	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1646
+	# @used-by :meth:`HookRunner.__run_pre_push()`
+	def __check_pre_push(self, stdin_text: str | None, is_agent: bool, pol) -> None:
+		lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
+		if is_agent and (not TagImmutabilitySpecification.is_waived(policy=pol)) and None is not (err := TagImmutabilitySpecification.verify_pre_push_lines(lines)):
+			raise ValueError(err)
+		self.__gate.verify_push_blob_sizes(stdin_lines=lines)
 	# 2026-12-28
 	# "Bypass Git hook and push blob-size guards during active Emergency Mode":
 	# https://github.com/dmitry-ai/harness/issues/1177
@@ -48,10 +81,12 @@ class HookRunner:
 		# https://github.com/dmitry-ai/harness/issues/1487
 		pol = self.__live_policy()
 		if not pol.is_unrestricted_cli():
-			staged = self.__gate.staged_paths()
-			unw = self.__gate.filter_unwaived_paths(pol, 'issue_first', staged, extra_surfaces=('shell',))
-			if unw or ((not staged) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
-				self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
+			self.__check_commit_msg(raw_msg, pol)
+		# 2027-01-01
+		# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+		# https://github.com/dmitry-ai/harness/issues/1646
+		elif pol.is_emergency():
+			EmergencyBypassRecorder.probe_bypass(self.__gate.root, lambda: self.__check_commit_msg(raw_msg, pol.empty()), EmergencyBypassRecorder.GATE_HOOK_BYPASS)
 	# 2026-12-30
 	# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
 	# https://github.com/dmitry-ai/harness/issues/1427
@@ -68,11 +103,12 @@ class HookRunner:
 		# https://github.com/dmitry-ai/harness/issues/1487
 		pol = self.__live_policy()
 		if not pol.is_unrestricted_cli():
-			staged = self.__gate.staged_paths()
-			if staged:
-				self.__gate.verify_staged_blob_sizes(staged)
-				if is_agent:
-					self.__gate.verify_agent_staged(staged, use_index=True, policy=pol)
+			self.__check_pre_commit(is_agent, pol)
+		# 2027-01-01
+		# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+		# https://github.com/dmitry-ai/harness/issues/1646
+		elif pol.is_emergency():
+			EmergencyBypassRecorder.probe_bypass(self.__gate.root, lambda: self.__check_pre_commit(is_agent, pol.empty()), EmergencyBypassRecorder.GATE_HOOK_BYPASS)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_pre_push(self, stdin_text: str | None, is_agent: bool) -> None:
 		# 2026-12-28
@@ -83,13 +119,12 @@ class HookRunner:
 		# https://github.com/dmitry-ai/harness/issues/1487
 		pol = self.__live_policy()
 		if not pol.is_unrestricted_cli():
-			lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
-			# 2026-12-31
-			# "Enforce Git tag immutability across Harness Git enforcement planes":
-			# https://github.com/dmitry-ai/harness/issues/1529
-			if is_agent and (not TagImmutabilitySpecification.is_waived(policy=pol)) and None is not (err := TagImmutabilitySpecification.verify_pre_push_lines(lines)):
-				raise ValueError(err)
-			self.__gate.verify_push_blob_sizes(stdin_lines=lines)
+			self.__check_pre_push(stdin_text, is_agent, pol)
+		# 2027-01-01
+		# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+		# https://github.com/dmitry-ai/harness/issues/1646
+		elif pol.is_emergency():
+			EmergencyBypassRecorder.probe_bypass(self.__gate.root, lambda: self.__check_pre_push(stdin_text, is_agent, pol.empty()), EmergencyBypassRecorder.GATE_PUSH_BYPASS)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
 	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/101–120/117.py::T117::t6
@@ -97,6 +132,7 @@ class HookRunner:
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
 	# @used-by tests/221–240/223.py::T223::t7
+	# @used-by tests/241–260/251.py::T251::t3
 	def run(self, hook_name: str, argv: list[str] | tuple[str, ...]=(), *, stdin_text: str | None=None, agent_context: bool | None=None) -> int:
 		is_agent = AgentContextDetector().detect() if None is agent_context else bool(agent_context)
 		r = 0

@@ -192,6 +192,7 @@ class LandAttemptLedger:
 	# @used-by tests/121–140/135.py::T135::t11
 	# @used-by tests/181–200/182.py::T182::t17
 	# @used-by tests/181–200/182.py::T182::t18
+	# @used-by tests/241–260/251.py::T251::t2
 	@classmethod
 	def record(cls, main_repo: Path | str, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], ledger_path: Path | None=None, turn_key: str | None=None, max_entries: int=MAX_ENTRIES, extra_worktrees: Sequence[Path | str]=()) -> dict[str, Any]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)

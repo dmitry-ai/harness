@@ -2,6 +2,10 @@
 from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
+# 2027-01-01
+# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+# https://github.com/dmitry-ai/harness/issues/1646
+from Df.Harness.Gate.EmergencyBypassRecorder import EmergencyBypassRecorder
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
@@ -64,6 +68,10 @@ class PerTestDurationGate:
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
 			pol = StageAdapter.resolve_live_policy(repo_root)
 			if pol.is_unrestricted() or any((pol.grants_aspect(aid) for aid in HarnessGateSpecs.aspect_ids_for_duration())):
+				# 2027-01-01
+				# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+				# https://github.com/dmitry-ai/harness/issues/1646
+				EmergencyBypassRecorder.record_if_emergency(pol, repo_root, EmergencyBypassRecorder.GATE_DURATION)
 				r = []
 		return r
 	# 2026-12-29
@@ -264,6 +272,7 @@ class PerTestDurationGate:
 	# @used-by tests/1–20/4.py::T4::t5
 	# @used-by tests/1–20/4.py::T4::t6
 	# @used-by tests/21–40/37.py::T37::t8
+	# @used-by tests/241–260/251.py::T251::t1
 	@staticmethod
 	def evaluate(repo_root: Path, tests_dir: Path, shards_dir: Path | None, *, total_tests: int, base_ref: str | None=None, confirm_fn: Callable | None=None, diff_files: Sequence[str] | None=None) -> tuple[bool, list[str], dict]:
 		records = PerTestDurationGate.load_shards(shards_dir)

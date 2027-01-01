@@ -260,6 +260,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/201–220/206.py::T206::t2
 	# @used-by tests/221–240/230.py::T230::t4
 	# @used-by tests/221–240/230.py::T230::t5
+	# @used-by tests/241–260/251.py::T251::_seed_em
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -369,6 +370,12 @@ class EmergencyOverrideStore:
 	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
 	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/141–160/151.py::T151::t8
+	# @used-by tests/241–260/251.py::T251::t1
+	# @used-by tests/241–260/251.py::T251::t2
+	# @used-by tests/241–260/251.py::T251::t3
+	# @used-by tests/241–260/251.py::T251::t4
+	# @used-by tests/241–260/251.py::T251::t5
+	# @used-by tests/241–260/251.py::T251::t6
 	@classmethod
 	def load(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		r, cid = (None, str(conversation_id or '').strip().lower())
@@ -386,6 +393,7 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :func:`Df.Harness.lib.lite_lease._emergency_store_lease()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyBypassRecorder.EmergencyBypassRecorder.__active_targets()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.resolve_capture_provenance()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__load_active_emergency()`
@@ -459,6 +467,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyBypassRecorder.EmergencyBypassRecorder.__record_to_dirs()`
 	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_for_payload()`
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/121–140/132.py::T132::t1

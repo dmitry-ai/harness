@@ -274,7 +274,7 @@ class TagImmutabilitySpecification:
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__check_pre_push()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__validate_write_subcommand()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_tag_immutability()`
 	# @used-by tests/221–240/223.py::T223::t5
@@ -309,7 +309,7 @@ class TagImmutabilitySpecification:
 	# 2026-12-31
 	# "Enforce Git tag immutability across Harness Git enforcement planes":
 	# https://github.com/dmitry-ai/harness/issues/1529
-	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__check_pre_push()`
 	# @used-by tests/221–240/223.py::T223::t3
 	@classmethod
 	def verify_pre_push_lines(cls, lines: Sequence[str] | None) -> str | None:

@@ -395,8 +395,10 @@ class MainCheckoutMutationSpecification:
 		parts = s[1:].split('/', 1) if 'nt' == os.name and s.startswith('/') else []
 		head, rest = (parts[0], parts[1]) if 2 == len(parts) else ('', '')
 		return PathUriCodec.normalize_host_path(f'/{head.lower()}/{rest}').as_posix() if head.lower() in ('cygdrive', 'mnt') else (f'{head.upper()}:/{rest}' if 1 == len(head) and head.isalpha() else s)
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__probe_emergency_mutating()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
-	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__enforce_standard()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__probe_emergency_bypass()`
 	@classmethod
 	def verify_or_raise(cls, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | str | None=None, is_agent: bool | None=None, fallback_repo_root: Path | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector

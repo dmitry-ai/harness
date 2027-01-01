@@ -1,6 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2027-01-01
+# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+# https://github.com/dmitry-ai/harness/issues/1646
+from Df.Harness.Gate.EmergencyBypassRecorder import EmergencyBypassRecorder
 from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 from Df.Harness.Git.CommitArgsParser import CommitArgsParser
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
@@ -16,9 +20,33 @@ class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/101–120/117.py::T117::t7
+	# @used-by tests/241–260/251.py::T251::t4
 	# @used-by tests/61–80/76.py::T76::t9
 	def __init__(self, gate) -> None:
 		self.__gate = gate
+	# 2027-01-01
+	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1646
+	# @used-by :meth:`PushValidator.validate()`
+	def __enforce_standard(self, cmd_name: str, norm: list[str], cwd: Path | None, ctx: tuple[bool, object]) -> None:
+		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
+		is_agent, pol = ctx
+		if not self.__gate.hook_policy_allows(pol, 'main_checkout_git_mutation', extra_surfaces=('shell',)):
+			MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=pol)
+		if cmd_name in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS:
+			if cmd_name not in ('tag', 'update-ref'):
+				self.__gate.ensure_hooks()
+			self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, pol)
+	# 2027-01-01
+	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
+	# https://github.com/dmitry-ai/harness/issues/1646
+	# @used-by :meth:`PushValidator.validate()`
+	def __probe_emergency_bypass(self, cmd_name: str, norm: list[str], cwd: Path | None, ctx: tuple[bool, object]) -> None:
+		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
+		is_agent, empty = ctx
+		EmergencyBypassRecorder.probe_bypass(self.__gate.root, lambda: MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=empty), EmergencyBypassRecorder.GATE_MAIN_MUTATION)
+		if cmd_name in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS:
+			EmergencyBypassRecorder.probe_bypass(self.__gate.root, lambda: self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, empty), EmergencyBypassRecorder.git_write_gate(cmd_name))
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`PushValidator.validate()`
 	def __resolve_agent_policy(self, is_agent: bool, policy=None):
@@ -43,13 +71,9 @@ class PushValidator:
 		return clean
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
-	# @used-by :meth:`PushValidator.validate()`
+	# @used-by :meth:`PushValidator.__enforce_standard()`
+	# @used-by :meth:`PushValidator.__probe_emergency_bypass()`
 	def __validate_write_subcommand(self, cmd_name: str, argv: list[str] | tuple[str, ...], cwd: Path | None, is_agent: bool, pol=None) -> None:
-		# 2026-12-31
-		# "Enforce Git tag immutability across Harness Git enforcement planes":
-		# https://github.com/dmitry-ai/harness/issues/1529
-		if cmd_name not in ('tag', 'update-ref'):
-			self.__gate.ensure_hooks()
 		enforce_gw = is_agent and (not self.__gate.hook_policy_allows(pol, 'git_write', extra_surfaces=('shell',)))
 		if is_agent and cmd_name in ('push', 'tag', 'update-ref'):
 			self.__verify_tag_immutability(cmd_name, argv, pol)
@@ -123,10 +147,10 @@ class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/101–120/117.py::T117::t7
+	# @used-by tests/241–260/251.py::T251::t4
 	# @used-by tests/61–80/76.py::T76::t9
 	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
-		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 		norm = GitWriteCommandInspector.normalize_git_argv(argv)
 		sub_idx, _ = GitWriteCommandInspector.parse_git_argv(norm)
 		cmd_name = subcommand if None is not subcommand else (norm[sub_idx].lower() if None is not sub_idx else None)
@@ -138,13 +162,9 @@ class PushValidator:
 			# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 			# https://github.com/dmitry-ai/harness/issues/1487
 			if not (None is not pol and pol.is_unrestricted_cli()):
-				if not self.__gate.hook_policy_allows(pol, 'main_checkout_git_mutation', extra_surfaces=('shell',)):
-					MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=pol)
-				# 2026-12-31
-				# "Enforce Git tag immutability across Harness Git enforcement planes":
-				# https://github.com/dmitry-ai/harness/issues/1529
-				if cmd_name in TagImmutabilitySpecification.VERIFIED_WRITE_SUBCOMMANDS:
-					self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, pol)
+				self.__enforce_standard(cmd_name, norm, cwd, (is_agent, pol))
+			elif pol.is_emergency():
+				self.__probe_emergency_bypass(cmd_name, norm, cwd, (is_agent, pol.empty()))
 	# @used-by :meth:`PushValidator.__verify_commit_agent_args()`
 	@staticmethod
 	def __read_commit_msg(msg: str | None, msg_file: str | None, cwd: Path | None) -> str | None:
