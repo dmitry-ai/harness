@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from Df.Harness.Journal.ForeignSyncQuarantine import ForeignSyncQuarantine
 from Df.Harness.Journal.IdleProbeCache import IdleProbeCache
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 # 2027-01-01
@@ -152,19 +153,22 @@ def _resolve_current_sync_journal(root: Path, key: str, journal_directory: Any, 
 def _sync_foreign_batch(root: Path, ordered: list[tuple[str, dict[str, Any]]], cur_low: str, journal_directory: Any, *, folder_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int, time_budget_s: float) -> tuple[list[dict[str, Any]], set[str], list[dict[str, Any]]]:
 	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
 	# https://github.com/dmitry-ai/harness/issues/1602
-	started, cache, max_probes = (time.monotonic(), IdleProbeCache(Path(folder_fn(root)), time.time()), max(DEFAULT_FOREIGN_MAX_PROBES, max_entries * 2))
-	synced, skipped, seen_cids, checked = ([], [], set(), set())
+	# 2027-01-01
+	# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+	# https://github.com/dmitry-ai/harness/issues/1630
+	started, tdir, max_probes, (q_keys, q_cids) = (time.monotonic(), (td := Path(folder_fn(root))), max(DEFAULT_FOREIGN_MAX_PROBES, max_entries * 2), ForeignSyncQuarantine.active_quarantined_scope(td, ordered))
+	cache, synced, skipped, seen_cids, checked = (IdleProbeCache(tdir, time.time()), [], [], set(q_cids), set())
 	for turn_key, entry in ordered:
-		if (0 < max_entries and max_entries <= len(synced)) or max_probes <= len(checked) or (0.0 < time_budget_s and time_budget_s <= time.monotonic() - started):
+		if (0 < max_entries and max_entries <= len(synced)) or max_probes <= len(checked) or (0.0 < time_budget_s and time_budget_s <= time.monotonic() - started) or (not ForeignSyncQuarantine.has_interactive_budget()):
 			break
 		cid = str(entry.get('conversation_id') or '').strip()
-		if (not cid) or cid.lower() == cur_low or cid.lower() in seen_cids or cache.is_fresh(turn_key):
+		if (not cid) or cid.lower() == cur_low or cid.lower() in seen_cids or cache.is_fresh(turn_key) or turn_key in q_keys:
 			continue
 		checked.add(turn_key)
 		# 2027-01-01
 		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
 		# https://github.com/dmitry-ai/harness/issues/1617
-		with IncrementalScanPolicy.foreign_scan_scope(IncrementalScanPolicy.resolve_foreign_from_step(Path(folder_fn(root)), ordered, cid, read_fn)):
+		with IncrementalScanPolicy.foreign_scan_scope(IncrementalScanPolicy.resolve_foreign_from_step(tdir, ordered, cid, read_fn)):
 			hit, miss = _try_sync_foreign_entry(root, turn_key, entry, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn)
 		cache.apply_outcome(turn_key, hit, miss)
 		if None is not hit:
@@ -189,7 +193,11 @@ def _try_sync_foreign_entry(root: Path, turn_key: str, entry: dict[str, Any], jo
 			r = (None, {'conversation_id': cid, 'reason': skip_why, 'turn_key': turn_key})
 		else:
 			try:
-				res = sync_fn(root, cid, platform=st.get('platform'), backend=st.get('native_backend'), from_step=from_step, journal_directory=st.get('journal') or journal_directory, adopt_conflict=adopt_conflict)
+				# 2027-01-01
+				# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+				# https://github.com/dmitry-ai/harness/issues/1630
+				with ForeignSyncQuarantine.guard(Path(folder_fn(root)), turn_key, conversation_id=cid):
+					res = sync_fn(root, cid, platform=st.get('platform'), backend=st.get('native_backend'), from_step=from_step, journal_directory=st.get('journal') or journal_directory, adopt_conflict=adopt_conflict)
 				# 2026-12-12 "Align LivenessProbe tail completion with TurnScanner and transition abandoned turns": https://github.com/dmitry-ai/harness/issues/684
 				# 2026-12-12 "Retire superseded and unowned committed prepared turns from pending-sync": https://github.com/dmitry-ai/harness/issues/685
 				r = dfh_route_foreign_sync_outcome(root, turn_key, cid, st, journal_directory, res, adopt_conflict=adopt_conflict)
@@ -293,23 +301,31 @@ def dfh_reconcile_current_before_begin(root: Path, native: dict[str, Any], turn:
 # @used-by :mod:`agent_tools.journal_sync_all`
 # @used-by tests/221–240/236.py::T236::t10
 # @used-by tests/241–260/244.py::T244::t4
+# @used-by tests/241–260/245.py::T245::t2
+# @used-by tests/241–260/245.py::T245::t3
+# @used-by tests/241–260/245.py::T245::t5
 def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None, *, journal_directory: Any=None, folder_fn: Any, dir_fn: Any, read_fn: Any, sync_fn: Any, max_entries: int=DEFAULT_FOREIGN_MAX_ENTRIES, time_budget_s: float=DEFAULT_FOREIGN_TIME_BUDGET_S) -> list[dict[str, Any]]:
-	from Df.Harness.Journal.PendingIndex import PendingIndex
-	jdir = dir_fn(root, journal_directory)
-	dfh_prune_terminal_conflict_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn)
-	turns_dir = folder_fn(root)
-	prepared, had_index = PendingIndex(turns_dir, read_fn=read_fn).run()
-	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
-	# https://github.com/dmitry-ai/harness/issues/1602
-	res_only = {k: v for k, v in dfh_iter_turn_reservations(jdir).items() if k not in prepared}
-	ordered = dfh_order_candidates_by_recency(turns_dir, prepared) + dfh_order_candidates_by_recency(turns_dir, res_only)
-	cur_low = str(current_cid or '').strip().lower()
-	synced, checked, skipped = _sync_foreign_batch(root, ordered, cur_low, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn, max_entries=max_entries, time_budget_s=time_budget_s)
-	if skipped:
-		dfh_prune_stale_open_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn, candidate_skips=skipped, exclude_cids={cur_low} if cur_low else None)
-	if had_index or checked:
-		dfh_prune_resolved_from_index(turns_dir, prepared, checked, read_fn=read_fn, had_entries=True)
-	return synced
+	# 2027-01-01
+	# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+	# https://github.com/dmitry-ai/harness/issues/1630
+	r: list[dict[str, Any]] = []
+	if ForeignSyncQuarantine.has_interactive_budget():
+		from Df.Harness.Journal.PendingIndex import PendingIndex
+		jdir = dir_fn(root, journal_directory)
+		dfh_prune_terminal_conflict_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn)
+		turns_dir = folder_fn(root)
+		prepared, had_index = PendingIndex(turns_dir, read_fn=read_fn).run()
+		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
+		# https://github.com/dmitry-ai/harness/issues/1602
+		res_only = {k: v for k, v in dfh_iter_turn_reservations(jdir).items() if k not in prepared}
+		ordered = dfh_order_candidates_by_recency(turns_dir, prepared) + dfh_order_candidates_by_recency(turns_dir, res_only)
+		cur_low = str(current_cid or '').strip().lower()
+		r, checked, skipped = _sync_foreign_batch(root, ordered, cur_low, journal_directory, folder_fn=folder_fn, read_fn=read_fn, sync_fn=sync_fn, max_entries=max_entries, time_budget_s=time_budget_s)
+		if skipped:
+			dfh_prune_stale_open_reservations(root, jdir, folder_fn=folder_fn, read_fn=read_fn, candidate_skips=skipped, exclude_cids={cur_low} if cur_low else None)
+		if had_index or checked:
+			dfh_prune_resolved_from_index(turns_dir, prepared, checked, read_fn=read_fn, had_entries=True)
+	return r
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :mod:`agent_tools.journal_sync_all`
@@ -338,6 +354,7 @@ def dfh_resolve_sync_provenance(value: dict[str, Any], *, adopt_conflict: bool) 
 	return r
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by tests/241–260/244.py::T244::t4
+# @used-by tests/241–260/245.py::T245::t2
 def dfh_run_all_open_sweep(root_p: Path, jdir: Path, journal_directory: Any, *, adopt_conflict: bool, from_step: int, folder_fn: Any, read_fn: Any, sync_fn: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 	synced: list[dict[str, Any]] = []
 	skipped: list[dict[str, Any]] = []

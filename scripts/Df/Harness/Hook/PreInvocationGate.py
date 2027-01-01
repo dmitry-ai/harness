@@ -6,6 +6,10 @@ from pathlib import Path
 # 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message, dfh_format_turn_begin_message, dfh_latest_completed_user_step, dfh_pre_flush_begin_context, dfh_resolve_opencode_pre_invocation_target, dfh_resolve_pre_invocation_target, dfh_terminate_error
+# 2027-01-01
+# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+# https://github.com/dmitry-ai/harness/issues/1630
+import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
@@ -14,6 +18,7 @@ class PreInvocationGate:
 	# @used-by tests/201–220/210.py::T210::t15
 	# @used-by tests/201–220/210.py::T210::t8
 	# @used-by tests/21–40/26.py::T26::t1
+	# @used-by tests/241–260/245.py::T245::t3
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -39,7 +44,7 @@ class PreInvocationGate:
 				r = {**ag_ctx, 'canon_root': target_root, 'launcher_root': launcher_root, 'max_user_step': max_user_step}
 		return r
 	# @used-by :meth:`PreInvocationGate.run()`
-	def __run_begin(self, ctx: dict) -> dict:
+	def __run_begin(self, ctx: dict, started_mono: float) -> dict:
 		from Df.Harness.lib.completion_commands import dfh_begin
 		r: dict = {}
 		plat = str(ctx.get('platform') or 'antigravity')
@@ -63,7 +68,10 @@ class PreInvocationGate:
 				r = {}
 			else:
 				if 'primary' == res.get('role') and res.get('turn_key') and 'handed_off' != res.get('status'):
-					r = PreInvocationGate.__finalize_begin_success(ctx, res, bool(begin_kw.get('defer_foreign_reconcile')))
+					# 2027-01-01
+					# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+					# https://github.com/dmitry-ai/harness/issues/1630
+					r = PreInvocationGate.__finalize_begin_success(ctx, res, bool(begin_kw.get('defer_foreign_reconcile')), started_mono)
 		return r
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
@@ -71,14 +79,19 @@ class PreInvocationGate:
 	# @used-by tests/201–220/210.py::T210::t15
 	# @used-by tests/201–220/210.py::T210::t8
 	# @used-by tests/21–40/26.py::T26::t1
+	# @used-by tests/241–260/245.py::T245::t3
 	def run(self) -> dict:
+		# 2027-01-01
+		# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+		# https://github.com/dmitry-ai/harness/issues/1630
+		started_mono = time.monotonic()
 		err_out, ctx = self.__resolve_invocation()
 		if None is not err_out:
 			r = err_out
 		elif None is ctx:
 			r = {}
 		else:
-			r = self.__run_begin(ctx)
+			r = self.__run_begin(ctx, started_mono)
 		return r
 	# 2026-12-31
 	# "Cap interactive PreInvocation PolicyCompilerService timeout to 4.0s":
@@ -107,11 +120,14 @@ class PreInvocationGate:
 	# https://github.com/dmitry-ai/harness/issues/1615
 	# @used-by :meth:`PreInvocationGate.__run_begin()`
 	@staticmethod
-	def __finalize_begin_success(ctx: dict, res: dict, defer_foreign: bool) -> dict:
+	def __finalize_begin_success(ctx: dict, res: dict, defer_foreign: bool, started_mono: float) -> dict:
 		canon_root, conversation_id, plat = (ctx['canon_root'], ctx['conversation_id'], str(ctx.get('platform') or 'antigravity'))
 		PreInvocationGate.__write_active_pointer(ctx, res)
 		if defer_foreign:
-			PreInvocationGate.__reconcile_foreign_best_effort(canon_root, conversation_id)
+			# 2027-01-01
+			# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+			# https://github.com/dmitry-ai/harness/issues/1630
+			PreInvocationGate.__reconcile_foreign_best_effort(canon_root, conversation_id, started_mono)
 		return PreInvocationGate.__format_begin_response(canon_root, res, conversation_id, plat)
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
@@ -144,12 +160,17 @@ class PreInvocationGate:
 	# https://github.com/dmitry-ai/harness/issues/1615
 	# @used-by :meth:`PreInvocationGate.__finalize_begin_success()`
 	@staticmethod
-	def __reconcile_foreign_best_effort(canon_root: Path, conversation_id: str) -> None:
+	def __reconcile_foreign_best_effort(canon_root: Path, conversation_id: str, started_mono: float) -> None:
 		try:
+			# 2027-01-01
+			# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+			# https://github.com/dmitry-ai/harness/issues/1630
+			from Df.Harness.Journal.ForeignSyncQuarantine import ForeignSyncQuarantine
 			from Df.Harness.lib.completion_commands import dfh_sync
 			from Df.Harness.lib.completion_core import dfh_journal_dir, dfh_read_meta, dfh_turns_folder
 			from Df.Harness.lib.journal_sync_ops import dfh_reconcile_foreign_open_reservations
-			dfh_reconcile_foreign_open_reservations(canon_root, conversation_id, folder_fn=dfh_turns_folder, dir_fn=dfh_journal_dir, read_fn=dfh_read_meta, sync_fn=dfh_sync)
+			with ForeignSyncQuarantine.interactive_budget_scope(ForeignSyncQuarantine.resolve_interactive_deadline(started_mono)):
+				dfh_reconcile_foreign_open_reservations(canon_root, conversation_id, folder_fn=dfh_turns_folder, dir_fn=dfh_journal_dir, read_fn=dfh_read_meta, sync_fn=dfh_sync)
 		except Exception:
 			pass
 	# @used-by :meth:`PreInvocationGate.__resolve_target()`

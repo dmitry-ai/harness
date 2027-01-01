@@ -314,6 +314,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__restore_file_map()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by :meth:`Df.Harness.Journal.ForeignSyncQuarantine.ForeignSyncQuarantine.enter()`
 # @used-by :meth:`Df.Harness.Journal.IdleProbeCache.IdleProbeCache.flush()`
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__restore_file_map()`
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__write_journal_group()`

@@ -15,6 +15,10 @@ from Df.Harness.Hook.SubagentChecker import SubagentChecker
 # 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 from Df.Harness.Journal.ConflictReconcileCompatibility import ConflictReconcileCompatibility
 # 2027-01-01
+# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+# https://github.com/dmitry-ai/harness/issues/1630
+from Df.Harness.Journal.ForeignSyncQuarantine import ForeignSyncQuarantine
+# 2027-01-01
 # "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
 # https://github.com/dmitry-ai/harness/issues/1617
 from Df.Harness.Platform.Antigravity.IncrementalScanPolicy import IncrementalScanPolicy
@@ -40,6 +44,7 @@ class JournalReconciler:
 	# @used-by tests/221–240/230.py::T230::t11
 	# @used-by tests/241–260/243.py::T243::t7
 	# @used-by tests/241–260/244.py::T244::t5
+	# @used-by tests/241–260/245.py::T245::t4
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -195,7 +200,12 @@ class JournalReconciler:
 	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
-		TurnSidecarCleaner.cleanup_turn_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root), key)
+		# 2027-01-01
+		# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+		# https://github.com/dmitry-ai/harness/issues/1630
+		folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+		TurnSidecarCleaner.cleanup_turn_sidecars(folder, key)
+		ForeignSyncQuarantine.clear(folder, key)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`JournalReconciler.run()`
 	def __reconcile_eligible(self, eligible: list[dict]) -> tuple[list[dict], list[str]]:
@@ -352,6 +362,7 @@ class JournalReconciler:
 	# @used-by tests/141–160/155.py::T155::t10
 	# @used-by tests/221–240/230.py::T230::t11
 	# @used-by tests/241–260/243.py::T243::t7
+	# @used-by tests/241–260/245.py::T245::t4
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5

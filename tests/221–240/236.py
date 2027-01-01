@@ -24,7 +24,10 @@ import unittest
 # 2027-01-01
 # "Isolate current-turn PreInvocation initialization before foreign reconciliation":
 # https://github.com/dmitry-ai/harness/issues/1615
-for _mod in ('Df.Harness.Completion.TurnTelemetryRepository', 'Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Git.GlobalIgnoreSyncer', 'Df.Harness.Journal.IntegrityAuditor', 'Df.Harness.Journal.JournalBaselineSpecification', 'Df.Harness.Journal.PendingIndex', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.Policy.PolicyCompilerService', 'Df.Harness.Policy.PresetPolicyReconciler', 'Df.Harness.lib.completion_commands', 'Df.Harness.lib.journal_records', 'Df.Harness.lib.path_resolve', 'agent_tools.issue_lifecycle'):
+# 2027-01-01
+# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
+# https://github.com/dmitry-ai/harness/issues/1630
+for _mod in ('Df.Harness.Completion.TurnTelemetryRepository', 'Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.EmergencyOverrideStore', 'Df.Harness.Gate.FreestyleOverrideStore', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Git.GlobalIgnoreSyncer', 'Df.Harness.Journal.ForeignSyncQuarantine', 'Df.Harness.Journal.IntegrityAuditor', 'Df.Harness.Journal.JournalBaselineSpecification', 'Df.Harness.Journal.PendingIndex', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.Policy.ActivePolicyProjection', 'Df.Harness.Policy.PolicyCompilerService', 'Df.Harness.Policy.PresetPolicyReconciler', 'Df.Harness.Policy.TurnPolicyRepository', 'Df.Harness.lib.completion_commands', 'Df.Harness.lib.completion_core', 'Df.Harness.lib.completion_state', 'Df.Harness.lib.journal_records', 'Df.Harness.lib.path_resolve', 'agent_tools.issue_lifecycle'):
 	importlib.import_module(_mod)
 _REG = importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 importlib.import_module('Df.Harness.Aspect.AspectCatalog').AspectCatalog.build_registry()
@@ -366,7 +369,7 @@ class T236(unittest.TestCase):
 			return {'turns': [{'turn_key': 'k_f15'}], 'valid': True}
 		ok_chk = lambda *_a, **_kw: {'verified': True, 'violations': []}
 		ops = {'code_lifecycle_status': ok_chk, 'directory': lambda _r, _j=None: jdir, 'folder': lambda _r: tdir, 'issue_first_status': ok_chk, 'native': lambda _r, _c, **_kw: nat, 'policy': lambda: {}, 'policy_registry': AspectCatalog.build_registry(), 'sync': _sync, 'tdd_status': ok_chk, 'title_sync_fn': lambda _c, t, **_kw: events.append(f'title:{t}') or {'synced': True, 'title': t}}
-		with patch.object(LivenessProbe, 'resolve_ag_summary_db', return_value=None), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_HAS_COMPLETED), patch('Df.Harness.lib.completion_state.dfh_instruction_snapshot', return_value={}), patch('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', return_value=([], [])), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.capture_begin_quota'), patch('Df.Harness.lib.completion_commands.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.lib.path_resolve.dfh_load_registry', return_value=_REG):
+		with patch.object(LivenessProbe, 'resolve_ag_summary_db', return_value=None), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_HAS_COMPLETED), patch('Df.Harness.lib.completion_state.dfh_instruction_snapshot', return_value={}), patch('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', return_value=([], [])), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.capture_begin_quota'), patch('Df.Harness.lib.completion_commands.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.lib.completion_commands.dfh_load_registry', return_value=_REG):
 			res = dfh_begin(root, cid_c, platform='antigravity', journal_directory=jdir, defer_foreign_reconcile=defer, ops=ops)
 		return (events, res)
 	# 2026-12-31

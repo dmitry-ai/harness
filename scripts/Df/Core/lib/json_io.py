@@ -19,6 +19,7 @@ def df_json_bytes(value: Any, *, indent: int | str | None=None) -> bytes:
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_turn_index_for_project()`
 # @used-by :func:`agent_tools.project_drift._load_json_dict()`
+# @used-by :meth:`Df.Harness.Journal.ForeignSyncQuarantine.ForeignSyncQuarantine.__read_active_marker()`
 # @used-by :meth:`Df.Harness.Journal.IdleProbeCache.IdleProbeCache.__read_live()`
 # @used-by :meth:`Df.Harness.Journal.IdleProbeCache.IdleProbeCache.record_miss()`
 # @used-by :meth:`Df.Harness.Journal.ReservationPreservationPolicy.ReservationPreservationPolicy.__persist_gaps_locked()`
