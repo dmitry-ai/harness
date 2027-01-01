@@ -19,6 +19,7 @@ class IssueFirstEvaluator:
 	# @used-by tests/121–140/138.py::T138::t3
 	# @used-by tests/121–140/138.py::T138::t4
 	# @used-by tests/121–140/138.py::T138::t5
+	# @used-by tests/121–140/138.py::T138::t6
 	# @used-by tests/61–80/68.py
 	def __init__(self, events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> None:
 		self.__events = events or ()
@@ -192,7 +193,9 @@ class IssueFirstEvaluator:
 			# https://github.com/dmitry-ai/harness/issues/1522
 			if 'close' == action or ('edit' == action and 'closed' == str(ev.get('state') or '').strip().lower()):
 				self.__last_close_idx[(slug_key, int(num))] = idx
-			elif 'edit' == action and isinstance(ev.get('parent_number'), int) and (not isinstance(ev.get('parent_number'), bool)):
+			# 2027-01-01 "Fix IssueFirstEvaluator skipping parent_number index on closed-issue edit":
+			# https://github.com/dmitry-ai/harness/issues/1650
+			if 'edit' == action and isinstance(ev.get('parent_number'), int) and (not isinstance(ev.get('parent_number'), bool)):
 				self.__last_parent_edit_idx[(slug_key, int(num))] = idx
 	# @used-by :meth:`IssueFirstEvaluator.__activate_child_parent()`
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
@@ -294,6 +297,7 @@ class IssueFirstEvaluator:
 	# @used-by tests/121–140/138.py::T138::t3
 	# @used-by tests/121–140/138.py::T138::t4
 	# @used-by tests/121–140/138.py::T138::t5
+	# @used-by tests/121–140/138.py::T138::t6
 	# @used-by tests/61–80/68.py
 	def evaluate(self) -> dict:
 		self.__collect_known_repos()

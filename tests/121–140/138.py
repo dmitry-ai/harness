@@ -6,7 +6,10 @@ from unittest import mock
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
+from Df.Harness.Issue.Linter import Linter
+from Df.Harness.lib import path_resolve as _pres
 from Df.Harness.lib.hook_addon_ops import dfh_is_live_runtime_data_file
+from agent_tools import path_registry as _pr
 import atexit
 import hashlib
 import json
@@ -22,7 +25,7 @@ class T138(unittest.TestCase):
 	# 2026-12-31
 	# "Warm IssueFirstEvaluator project_root path in T138 to eliminate duration breach":
 	# https://github.com/dmitry-ai/harness/issues/1538
-	_WARM = (EvidenceWorkspace.evidence_issue_files(_TMP_ROOT, 'acme/w', 'issue-1.json'), IssueFirstEvaluator([{'action': 'create', 'kind': 'issue_action', 'number': 1, 'parent_number': 2, 'repo': 'acme/w', 'step': 1}], project_root=_TMP_ROOT).evaluate(), IssueFirstPostToolReceipt.merge_targets((), ()))
+	_WARM = (EvidenceWorkspace.evidence_issue_files(_TMP_ROOT, 'acme/w', 'issue-1.json'), IssueFirstEvaluator([{'action': 'create', 'kind': 'issue_action', 'number': 1, 'parent_number': 2, 'repo': 'acme/w', 'step': 1}], project_root=_TMP_ROOT).evaluate(), IssueFirstPostToolReceipt.merge_targets((), ()), Linter(), _pr.store_path('github_evidence_dir'), _pres.dfh_load_registry())
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-29
 	# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
@@ -85,7 +88,7 @@ class T138(unittest.TestCase):
 		reopen = {'action': 'edit', 'kind': 'issue_action', 'number': 1508, 'parent_number': 1497, 'repo': 'acme/reopen-demo', 'state': 'open', 'step': 5}
 		tail = [self._issue_ev(6, 'create', 1518, 1508), self._issue_ev(7, 'close', 1508, 1497)]
 		ok_fast = SimpleNamespace(agent_dir=proj / 'ꘖ', code_repos=(), evidence_dir=proj / 'ꘖ/KB/Evidence', fs_version=2, has_overlay=False, root=proj, similar_projects=(), turns_dir=proj / 'ꘖ/data/turns')
-		with mock.patch('agent_tools.path_registry.project_paths', return_value=ok_fast), mock.patch('agent_tools.path_registry.workspace_override', return_value=None):
+		with mock.patch('agent_tools.path_registry.project_paths', return_value=ok_fast), mock.patch('agent_tools.path_registry.store_path', return_value=proj / 'ꘖ/KB/Evidence/GitHub'), mock.patch('agent_tools.path_registry.workspace_override', return_value=None):
 			ok = IssueFirstEvaluator([*base, reopen, *tail], project_root=proj).evaluate()
 			self.assertTrue(ok['verified'], ok['violations'])
 			ok_no_trail = IssueFirstEvaluator([*base, reopen, tail[0]], project_root=proj).evaluate()
@@ -109,11 +112,29 @@ class T138(unittest.TestCase):
 		self.assertIn('closed parent issue #1508', res['violations'][0])
 		ok_reopen = IssueFirstEvaluator([*base, reopen, edit_close, reopen2, self._issue_ev(8, 'create', 1519, 1508)], project_root=proj).evaluate()
 		self.assertTrue(ok_reopen['verified'], ok_reopen['violations'])
+	# 2027-01-01 "Fix IssueFirstEvaluator skipping parent_number index on closed-issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1650
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		proj = self._TMP_ROOT / 'closed_edit_parent'
+		ev_dir = proj / 'ꘖ/KB/Evidence/GitHub/acme__reopen-demo'
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		(ev_dir / 'issue-1614.json').write_text(json.dumps({'issue': {'number': 1614, 'state': 'closed'}}), encoding='utf-8')
+		(ev_dir / 'issue-1645.json').write_text(json.dumps({'issue': {'number': 1645, 'parent_number': 1614, 'state': 'closed'}}), encoding='utf-8')
+		evs = [self._issue_ev(1, 'create', 1614), self._issue_ev(2, 'close', 1614), self._issue_ev(3, 'create', 1645), self._issue_ev(4, 'close', 1645), {'action': 'edit', 'kind': 'issue_action', 'number': 1645, 'parent_number': 1614, 'repo': 'acme/reopen-demo', 'state': 'closed', 'step': 5}]
+		ok_fast = SimpleNamespace(agent_dir=proj / 'ꘖ', code_repos=(), evidence_dir=proj / 'ꘖ/KB/Evidence', fs_version=2, has_overlay=False, root=proj, similar_projects=(), turns_dir=proj / 'ꘖ/data/turns')
+		with mock.patch('agent_tools.path_registry.project_paths', return_value=ok_fast), mock.patch('agent_tools.path_registry.store_path', return_value=proj / 'ꘖ/KB/Evidence/GitHub'), mock.patch('agent_tools.path_registry.workspace_override', return_value=None):
+			res = IssueFirstEvaluator(evs, project_root=proj).evaluate()
+			bad = IssueFirstEvaluator([self._issue_ev(1, 'create', 1614), self._issue_ev(2, 'close', 1614), self._issue_ev(3, 'create', 1646, 1614)], project_root=proj).evaluate()
+		self.assertTrue(res['verified'], res['violations'])
+		self.assertFalse(bad['verified'])
+		self.assertIn('closed parent issue #1614', bad['violations'][0])
 	# 2026-12-31
 	# "Clear reopened parent from closed_parents in IssueFirstEvaluator":
 	# https://github.com/dmitry-ai/harness/issues/1522
 	# @used-by :meth:`T138.t4()`
 	# @used-by :meth:`T138.t5()`
+	# @used-by :meth:`T138.t6()`
 	@staticmethod
 	def _issue_ev(step: int, action: str, num: int, parent_num: int | None=None) -> dict:
 		r: dict = {'action': action, 'kind': 'issue_action', 'number': num, 'repo': 'acme/reopen-demo', 'step': step}

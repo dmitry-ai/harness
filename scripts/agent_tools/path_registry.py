@@ -363,6 +363,7 @@ def same_project_root(first: str | Path | None, second: str | Path | None, *, re
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.resolve_or_create()`
 # @used-by :mod:`agent_tools.intake`
 # @used-by :mod:`agent_tools.runtime`
+# @used-by tests/121–140/138.py
 def store_path(name: str, *, registry: PathRegistry | None=None) -> Path:
 	return dfh_store_path(name, registry=registry)
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.resolve_issue_targets()`
