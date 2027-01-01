@@ -7,6 +7,10 @@ from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 # "Filter PowerShell builtin tokens in ShellWriteTargetInspector":
 # https://github.com/dmitry-ai/harness/issues/1523
 from Df.Harness.Command.PowerShellBuiltinTokenFilter import PowerShellBuiltinTokenFilter
+# 2027-01-01
+# "Suppress SyntaxWarning in shell-fragment Python AST parsing via QuietPythonAst":
+# https://github.com/dmitry-ai/harness/issues/1641
+from Df.Harness.Command.QuietPythonAst import QuietPythonAst
 # 2026-12-27
 # "Track virtual working directories across shell write-target analysis":
 # https://github.com/dmitry-ai/harness/issues/1099
@@ -25,10 +29,10 @@ class ShellWriteTargetInspector:
 	@staticmethod
 	def __ast_write_paths(code: str, quote: str='') -> list[tuple[str, str, str]]:
 		r: list[tuple[str, str, str]] = []
-		try:
-			tree = ast.parse(code)
-		except SyntaxError:
-			tree = None
+		# 2027-01-01
+		# "Suppress SyntaxWarning in shell-fragment Python AST parsing via QuietPythonAst":
+		# https://github.com/dmitry-ai/harness/issues/1641
+		tree = QuietPythonAst.parse(code)
 		if None is not tree:
 			pvars: dict[str, str] = {}
 			for node in ast.walk(tree):
@@ -372,6 +376,7 @@ class ShellWriteTargetInspector:
 	# @used-by tests/201–220/218.py::T218::t3
 	# @used-by tests/201–220/218.py::T218::t4
 	# @used-by tests/201–220/218.py::T218::t5
+	# @used-by tests/241–260/248.py::T248::t2
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14

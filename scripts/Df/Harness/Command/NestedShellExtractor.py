@@ -135,15 +135,17 @@ class NestedShellExtractor:
 		return cls.__extract_pwsh_argv_cmd(inv.args)
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__extract_python_inline()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_nested()`
+	# @used-by tests/241–260/248.py::T248::t2
 	@classmethod
 	def extract_python_subprocess_cmds(cls, code: str) -> list[str]:
 		out: list[str] = []
 		if code and any((k in code for k in cls.__PY_HINTS)):
+			# 2027-01-01
+			# "Suppress SyntaxWarning in shell-fragment Python AST parsing via QuietPythonAst":
+			# https://github.com/dmitry-ai/harness/issues/1641
+			from Df.Harness.Command.QuietPythonAst import QuietPythonAst
 			import ast
-			try:
-				tree = ast.parse(code)
-			except SyntaxError:
-				tree = None
+			tree = QuietPythonAst.parse(code)
 			if None is not tree:
 				for node in ast.walk(tree):
 					if isinstance(node, ast.Call) and cls.__is_py_exec_call(node):

@@ -2,6 +2,10 @@
 from __future__ import annotations
 from typing import Any
 from Df.Harness.Command.CommandParser import CommandParser
+# 2027-01-01
+# "Suppress SyntaxWarning in shell-fragment Python AST parsing via QuietPythonAst":
+# https://github.com/dmitry-ai/harness/issues/1641
+from Df.Harness.Command.QuietPythonAst import QuietPythonAst
 from Df.Harness.lib.trace_common import dfh_iter_antigravity_subagents, dfh_parse_tool_args
 import ast
 # 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
@@ -146,13 +150,11 @@ def _inv_script_name(inv: Any) -> str:
 	return str(raw or '').replace('\\', '/').rstrip('/').lower().rsplit('/', 1)[-1]
 # @used-by :func:`_py_inv_is_inspection()`
 def _is_non_inspection_inline(code: str) -> bool:
-	try:
-		tree = ast.parse(code.strip())
-	except SyntaxError:
-		r = True
-	else:
-		r = (not tree.body) or any((_is_write_call_node(n) for n in ast.walk(tree))) or all((_is_trivial_stmt(st) for st in tree.body))
-	return r
+	# 2027-01-01
+	# "Suppress SyntaxWarning in shell-fragment Python AST parsing via QuietPythonAst":
+	# https://github.com/dmitry-ai/harness/issues/1641
+	tree = QuietPythonAst.parse(code.strip())
+	return None is tree or (not tree.body) or any((_is_write_call_node(n) for n in ast.walk(tree))) or all((_is_trivial_stmt(st) for st in tree.body))
 # @used-by :func:`dfh_is_investigation_subagent()`
 def _is_spawn_tool(name: str) -> bool:
 	return _tool_leaf_name(name) in ('invoke_subagent', 'spawn_agent', 'subagent')
@@ -217,6 +219,7 @@ def _py_inv_is_inspection(inv: Any, prev_herestr: str) -> bool:
 def _tool_leaf_name(name: str) -> str:
 	return str(name or '').strip().rsplit(':', 1)[-1].rsplit('/', 1)[-1].rsplit('.', 1)[-1].lower()
 # @used-by :func:`Df.Harness.lib.trace_effects._track_turn_steps()`
+# @used-by tests/241–260/248.py::T248::t2
 def dfh_classify_shell_tracking(shell_cmd: str, has_kb: bool) -> tuple[bool, bool, bool, bool, bool]:
 	is_kb, is_svc, is_prep, is_rec, has_insp, prev_hs = (False, False, False, False, False, '')
 	for inv in CommandParser.parse_all(shell_cmd):
