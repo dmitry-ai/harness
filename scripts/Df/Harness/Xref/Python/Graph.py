@@ -27,6 +27,8 @@ class Graph:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	# @used-by tests/81–100/87.py::T87::t8
 	# @used-by tests/81–100/87.py::T87::t9
 	def __init__(self, repo_index: dict) -> None:
@@ -36,6 +38,8 @@ class Graph:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	# @used-by tests/81–100/87.py::T87::t8
 	# @used-by tests/81–100/87.py::T87::t9
 	def build(self, *, use_cache: bool=True) -> dict[str, set[tuple[str, str]]]:

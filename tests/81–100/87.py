@@ -29,6 +29,9 @@ import Df
 import ast
 import io
 import json
+# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+# https://github.com/dmitry-ai/harness/issues/1628
+import os
 import sqlite3
 import sys
 import tempfile
@@ -200,9 +203,61 @@ class T87(unittest.TestCase):
 				conn.execute('PRAGMA user_version = 999')
 				conn.commit()
 			self.assertEqual(cold, Graph(Model(root).build_repo_index()).build())
+	# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+	# https://github.com/dmitry-ai/harness/issues/1628
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = self._seed_py_repo(Path(td).resolve(), ('# @used-by :func:`b.run()`', 'def foo() -> int:', '\treturn 1'), ('from a import foo', '# @used-by unused', 'def run() -> int:', '\treturn foo()'))
+			Graph(Model(root).build_repo_index()).build()
+			db_p = CallGraphCache.cache_path(root)
+			base_rows = self._symbol_rows(db_p)
+			self.assertGreater(base_rows, 0)
+			for msg in ('database is locked', 'database is busy'):
+				cache = CallGraphCache(root)
+				cache.load_or_index(('scripts/d.py', 'd'), 'def z() -> int:\n\treturn 1\n', (1, 1), lambda r, m, s: Model(root).index_file(r, m, s))
+				with patch('Df.Harness.Xref.Python.CallGraphCache.sqlite3.connect', side_effect=sqlite3.OperationalError(msg)):
+					cache.flush()
+				self.assertEqual(base_rows, self._symbol_rows(db_p))
+			seen: list[str] = []
+			with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}), patch('Df.Harness.Xref.Python.CallGraphCache.sqlite3.connect', return_value=SimpleNamespace(close=lambda: None, execute=lambda sql, *_a: seen.append(sql) or (SimpleNamespace(fetchone=lambda: (CallGraphCache.SCHEMA_VERSION,)) if sql.startswith('PRAGMA') else ()))):
+				CallGraphCache(root)
+			self.assertIn('PRAGMA synchronous=FULL', seen)
+	# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+	# https://github.com/dmitry-ai/harness/issues/1628
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = self._seed_py_repo(Path(td).resolve(), ('# @used-by :func:`b.run()`', 'def foo() -> int:', '\treturn 1'), ('from a import foo', '# @used-by unused', 'def run() -> int:', '\treturn foo()'))
+			cold = Graph(Model(root).build_repo_index(use_cache=False)).build(use_cache=False)
+			Graph(Model(root).build_repo_index()).build()
+			db_p = CallGraphCache.cache_path(root)
+			base_rows, orig_conn = (self._symbol_rows(db_p), sqlite3.connect)
+			with closing(orig_conn(str(db_p), isolation_level=None)) as real_conn:
+				# @used-by :meth:`T87.t12()`
+				def _mid_lock(sql: str, *args: object):
+					if 'FROM symbol_cache' in sql:
+						raise sqlite3.OperationalError('database is locked')
+					return real_conn.execute(sql, *args)
+				with patch('Df.Harness.Xref.Python.CallGraphCache.sqlite3.connect', return_value=SimpleNamespace(close=lambda: None, commit=real_conn.commit, execute=_mid_lock, executemany=real_conn.executemany, rollback=real_conn.rollback)):
+					self.assertEqual(cold, Graph(Model(root).build_repo_index()).build())
+			self.assertEqual(base_rows, self._symbol_rows(db_p))
+			cache, first = (CallGraphCache(root), [True])
+			cache.load_or_index(('scripts/d.py', 'd'), 'def z() -> int:\n\treturn 1\n', (1, 1), lambda r, m, s: Model(root).index_file(r, m, s))
+			# @used-by :meth:`T87.t12()`
+			def _corrupt(*a: object, **kw: object):
+				if first[0]:
+					first[0] = False
+					raise sqlite3.DatabaseError('database disk image is malformed')
+				return orig_conn(*a, **kw)
+			with patch('Df.Harness.Xref.Python.CallGraphCache.sqlite3.connect', side_effect=_corrupt):
+				cache.flush()
+			self.assertEqual(0, self._symbol_rows(db_p))
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`T87.t10()`
+	# @used-by :meth:`T87.t11()`
+	# @used-by :meth:`T87.t12()`
 	# @used-by :meth:`T87.t8()`
 	# @used-by :meth:`T87.t9()`
 	@staticmethod
@@ -212,3 +267,11 @@ class T87(unittest.TestCase):
 		(root / 'scripts/b.py').write_text('\n'.join((*b_lines, '')), encoding='utf-8')
 		(root / 'scripts/c.py').write_text('\n'.join(('# @used-by unused', 'def solo() -> int:', '\treturn 0', '')), encoding='utf-8')
 		return root
+	# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+	# https://github.com/dmitry-ai/harness/issues/1628
+	# @used-by :meth:`T87.t11()`
+	# @used-by :meth:`T87.t12()`
+	@staticmethod
+	def _symbol_rows(db_p: Path) -> int:
+		with closing(sqlite3.connect(str(db_p))) as conn:
+			return int(conn.execute('SELECT COUNT(*) FROM symbol_cache').fetchone()[0])

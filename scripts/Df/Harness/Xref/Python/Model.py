@@ -17,6 +17,8 @@ class Model:
 	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	# @used-by tests/81–100/87.py::T87::t8
 	# @used-by tests/81–100/87.py::T87::t9
 	def __init__(self, repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> None:
@@ -27,6 +29,8 @@ class Model:
 	# @used-by tests/1–20/1.py::T1::t10
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	# @used-by tests/81–100/87.py::T87::t8
 	# @used-by tests/81–100/87.py::T87::t9
 	def build_repo_index(self, *, use_cache: bool=True) -> dict:
@@ -321,6 +325,8 @@ class Model:
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Model.build_repo_index()`
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	@staticmethod
 	def index_file(rel_posix: str, module_name: str, source: str) -> dict:
 		src, is_pkg = (source or '', rel_posix.endswith(('/__init__.py', '/.py')) or rel_posix in ('__init__.py', '.py'))

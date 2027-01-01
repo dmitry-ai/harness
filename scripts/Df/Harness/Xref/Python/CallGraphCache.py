@@ -17,6 +17,8 @@ class CallGraphCache:
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.build_repo_index()`
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	def __init__(self, repo_root: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__repo_key = self.__repo_root.as_posix().lower()
@@ -33,6 +35,8 @@ class CallGraphCache:
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__scan_cached_files()`
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	def flush(self) -> None:
 		if self.__enabled and (self.__p_stats or self.__p_syms or self.__p_edges):
 			try:
@@ -45,8 +49,11 @@ class CallGraphCache:
 						needs_reset = True
 				if needs_reset:
 					self.__reset_db()
-			except (OSError, sqlite3.Error):
-				self.__reset_db()
+			# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+			# https://github.com/dmitry-ai/harness/issues/1628
+			except (OSError, sqlite3.Error) as exc:
+				if not CallGraphCache.__is_transient_lock_error(exc):
+					self.__reset_db()
 			finally:
 				self.__p_stats.clear()
 				self.__p_syms.clear()
@@ -70,6 +77,8 @@ class CallGraphCache:
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`Df.Harness.Xref.Python.Model.Model.build_repo_index()`
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	def load_or_index(self, rel_mod: tuple[str, str], src: str, stat_sig: tuple[int, int] | None, index_fn: Callable[[str, str, str], dict]) -> dict:
 		rel, mod = rel_mod
 		sha = hashlib.sha256((src or '').encode('utf-8')).hexdigest()
@@ -159,8 +168,15 @@ class CallGraphCache:
 		try:
 			if self.__db_path.is_file() and (not self.__read_tables()):
 				self.__reset_db()
-		except (OSError, sqlite3.Error, ValueError):
-			self.__reset_db()
+		# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+		# https://github.com/dmitry-ai/harness/issues/1628
+		except (OSError, sqlite3.Error, ValueError) as exc:
+			if not CallGraphCache.__is_transient_lock_error(exc):
+				self.__reset_db()
+			else:
+				self.__stats.clear()
+				self.__syms.clear()
+				self.__edges.clear()
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`CallGraphCache.__load()`
@@ -276,6 +292,14 @@ class CallGraphCache:
 	@staticmethod
 	def __is_safe_path(path: Path) -> bool:
 		return not any((p.is_symlink() for p in (path, path.parent, path.parent.parent) if p.exists() or p.is_symlink()))
+	# 2027-01-01 "Preserve SQLite CallGraphCache on transient locked or busy OperationalError":
+	# https://github.com/dmitry-ai/harness/issues/1628
+	# @used-by :meth:`CallGraphCache.__load()`
+	# @used-by :meth:`CallGraphCache.flush()`
+	@staticmethod
+	def __is_transient_lock_error(exc: BaseException) -> bool:
+		msg = str(exc).lower()
+		return isinstance(exc, sqlite3.OperationalError) and ('locked' in msg or 'busy' in msg)
 	# 2026-12-31 "Add SQLite WAL CallGraphCache for Python Xref indexing":
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`CallGraphCache.__direct_edges()`
@@ -318,6 +342,8 @@ class CallGraphCache:
 	# https://github.com/dmitry-ai/harness/issues/1568
 	# @used-by :meth:`CallGraphCache.__init__()`
 	# @used-by tests/81–100/87.py::T87::t10
+	# @used-by tests/81–100/87.py::T87::t11
+	# @used-by tests/81–100/87.py::T87::t12
 	# @used-by tests/81–100/87.py::T87::t8
 	@staticmethod
 	def cache_path(repo_root: Path) -> Path:
