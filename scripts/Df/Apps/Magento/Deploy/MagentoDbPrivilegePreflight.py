@@ -21,7 +21,10 @@ class MagentoDbPrivilegePreflight:
 	# 2026-12-30
 	# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
 	# https://github.com/dmitry-ai/harness/issues/1368
-	PREFLIGHT_PHP = (Path(__file__).resolve().parents[1] / 'Php/preflight.php').resolve().read_text(encoding='utf-8')
+	# 2027-01-01
+	# "Refactor preflight.php into DbPrivilegePreflight class":
+	# https://github.com/dmitry-ai/harness/issues/1658
+	PREFLIGHT_PHP = (Path(__file__).resolve().parents[1] / 'Php/DbPrivilegePreflight.php').resolve().read_text(encoding='utf-8')
 	REQUIRED_PRIVILEGES = ('ALTER', 'ALTER ROUTINE', 'CREATE', 'CREATE ROUTINE', 'CREATE TEMPORARY TABLES', 'CREATE VIEW', 'DELETE', 'DROP', 'EXECUTE', 'INDEX', 'INSERT', 'LOCK TABLES', 'SELECT', 'SHOW VIEW', 'TRIGGER', 'UPDATE')
 	# 2026-12-29
 	# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
@@ -37,7 +40,10 @@ class MagentoDbPrivilegePreflight:
 	# 2026-12-30
 	# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
 	# https://github.com/dmitry-ai/harness/issues/1368
-	__PREFLIGHT_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/preflight.php').resolve()
+	# 2027-01-01
+	# "Refactor preflight.php into DbPrivilegePreflight class":
+	# https://github.com/dmitry-ai/harness/issues/1658
+	__PREFLIGHT_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/DbPrivilegePreflight.php').resolve()
 	__SETUP_PHP_NAMES = frozenset({'installdata.php', 'installschema.php', 'recurring.php', 'recurringdata.php', 'upgradedata.php', 'upgradeschema.php'})
 	# 2026-12-28
 	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":

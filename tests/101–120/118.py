@@ -223,15 +223,18 @@ class T118(unittest.TestCase):
 		ws = SimpleNamespace(delete_paths=(), upload_paths=('app/code/A/B/X.php',))
 		env = {'confinement_prefix': '/srv/app', 'deploy_key': '', 'env_vars': {}, 'root_dir': '/srv/app/html', 'ssh_options': (), 'ssh_target': 'u@prod'}
 		res = MagentoDbPrivilegePreflight(tr, Path('.')).capture(env, ws, skip_db=False)
-		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php/preflight.php').resolve()
-		self.assertTrue(expected.is_file() and '2.4.7-p4' == res['core_version'] and 1 == len(seen))
+		# 2027-01-01
+		# "Refactor preflight.php into DbPrivilegePreflight class":
+		# https://github.com/dmitry-ai/harness/issues/1658
+		php_dir = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php').resolve()
+		self.assertTrue((php_dir / 'DbPrivilegePreflight.php').is_file() and (not (php_dir / 'preflight.php').exists()) and '2.4.7-p4' == res['core_version'] and 1 == len(seen))
 		sc = seen[0]
 		self.assertNotIn(' -r ', sc)
 		self.assertIn('( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;', sc)
 		m = re.search(r"printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d > \"\$_df_php\"; php -f \"\$_df_php\" -- ", sc)
 		self.assertIsNotNone(m)
 		dec = base64.b64decode(m.group(1)).decode('utf-8')
-		self.assertTrue(dec.startswith('<?php') and 'SHOW GRANTS FOR CURRENT_USER()' in dec and MagentoDbPrivilegePreflight.DB_VALIDATOR_REL in dec)
+		self.assertTrue(dec.startswith('<?php') and 'final class DbPrivilegePreflight' in dec and 'SHOW GRANTS FOR CURRENT_USER()' in dec and MagentoDbPrivilegePreflight.DB_VALIDATOR_REL in dec)
 	# 2026-12-30
 	# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
 	# https://github.com/dmitry-ai/harness/issues/1369
