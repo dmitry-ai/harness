@@ -156,7 +156,10 @@ class T19(unittest.TestCase):
 			(tdir / '2.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T2(unittest.TestCase):\n\t@patch.dict(os.environ, {'ANTIGRAVITY_ACCOUNT': ''})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n", encoding='utf-8')
 			dec_e = dfh_audit_metadata_test_env_isolation(root / 'tests')
 			self.assertTrue(any(('partial os.environ patch' in e and 'T2' not in e and 't1' in e for e in dec_e)), dec_e)
-			(tdir / '3.py').write_text('"""doc"""\nimport os, unittest\nfrom unittest.mock import patch\nclass T3(unittest.TestCase):\n\t@patch.dict(os.environ, {\'ANTIGRAVITY_ACCOUNT\': \'\'})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n', encoding='utf-8')
+			# 2027-01-01
+			# "Skip UTF-8 decode on non-matching test files in dfh_audit_metadata_test_env_isolation":
+			# https://github.com/dmitry-ai/harness/issues/1622
+			(tdir / '3.py').write_text('"' * 3 + 'doc' + '"' * 3 + '\nimport os, unittest\nfrom unittest.mock import patch\nclass T3(unittest.TestCase):\n\t@patch.dict(os.environ, {\'ANTIGRAVITY_ACCOUNT\': \'\'})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n', encoding='utf-8')
 			fb_e = dfh_audit_metadata_test_env_isolation(root / 'tests')
 			self.assertEqual(2, sum(('partial os.environ patch' in e and 't1' in e for e in fb_e)), fb_e)
 	# 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
@@ -182,6 +185,10 @@ class T19(unittest.TestCase):
 			tdir = Path(td).resolve() / '1–20'
 			tdir.mkdir(parents=True, exist_ok=True)
 			(tdir / '1.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T1(unittest.TestCase):\n\tdef setUp(self):\n\t\tpatch.dict(os.environ, {}, clear=True).start()\n\tdef t1(self):\n\t\tbuild_answer_metadata(None)\n", encoding='utf-8')
+			# 2027-01-01
+			# "Skip UTF-8 decode on non-matching test files in dfh_audit_metadata_test_env_isolation":
+			# https://github.com/dmitry-ai/harness/issues/1622
+			(tdir / '3.py').write_bytes(b'# \xff\nimport unittest\n')
 			self.assertEqual([], dfh_audit_metadata_test_env_isolation(Path(td).resolve()))
 			(tdir / '2.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T2(unittest.TestCase):\n\tdef t1(self):\n\t\twith patch.dict(os.environ, {'CODEX_HOME': ''}):\n\t\t\tpass\n", encoding='utf-8')
 			self.assertTrue(any(('partial os.environ patch' in e for e in dfh_audit_metadata_test_env_isolation(Path(td).resolve()))))

@@ -20,6 +20,10 @@ WORKTREE_LAND_GATE_CONTRACTS: dict[str, dict[str, tuple[tuple[str, str], ...]]] 
 	'verify_worktree_xref_changes': {'scaling_tests': (('1–20/19.py', 'T19.t5'), ('1–20/6.py', 'T6.t9'))},
 }
 _ENV_AUDIT_TOKENS = ('answer-prepare', 'build_answer_metadata', 'build_github_issue_metadata', 'build_problem_metadata', 'cleanup-report', 'cleanup_report', 'format_answer_metadata_header', 'format_github_issue_metadata_header', 'format_problem_metadata_block', 'prepend_github_issue_metadata', 'problem-metadata', 'record_cleanup_answer')
+# 2027-01-01
+# "Skip UTF-8 decode on non-matching test files in dfh_audit_metadata_test_env_isolation":
+# https://github.com/dmitry-ai/harness/issues/1622
+_ENV_AUDIT_TOKENS_B, _HOST_PROFILE_ENV_BYTES = (tuple((t.encode('ascii') for t in _ENV_AUDIT_TOKENS)), tuple((v.encode('ascii') for v in HOST_PROFILE_ENV_VARS)))
 _METADATA_CLI_COMMANDS = frozenset({'answer-prepare', 'cleanup-report', 'problem-metadata'})
 _METADATA_SYMBOLS = frozenset({'build_answer_metadata', 'build_github_issue_metadata', 'build_problem_metadata', 'cleanup_report', 'format_answer_metadata_header', 'format_github_issue_metadata_header', 'format_problem_metadata_block', 'prepend_github_issue_metadata', 'record_cleanup_answer'})
 _SUBPROCESS_RUNNERS = frozenset({'Popen', 'check_call', 'check_output', 'run'})
@@ -195,7 +199,6 @@ def _find_test_method(tree: ast.Module, qualname: str) -> ast.FunctionDef | None
 # 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 # @used-by :func:`_audit_file_slices()`
 # @used-by :func:`_node_has_env_token()`
-# @used-by :func:`dfh_audit_metadata_test_env_isolation()`
 # @used-by tests/1–20/19.py::T19::t9
 def _has_env_audit_signal(text: str) -> bool:
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
@@ -363,10 +366,13 @@ def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
 	errs, tdir = ([], Path(tests_dir))
 	for path in TestLayoutSpecification.discover_test_files(tdir):
 		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
-		src = path.read_text(encoding='utf-8')
-		if not _has_env_audit_signal(src):
+		# 2027-01-01
+		# "Skip UTF-8 decode on non-matching test files in dfh_audit_metadata_test_env_isolation":
+		# https://github.com/dmitry-ai/harness/issues/1622
+		raw = path.read_bytes()
+		if not ((b'.dict' in raw and b'environ' in raw and any((v in raw for v in _HOST_PROFILE_ENV_BYTES))) or (any((a in raw for a in (b'answer-prepare', b'cleanup', b'metadata'))) and any((t in raw for t in _ENV_AUDIT_TOKENS_B)))):
 			continue
-		rel, slices = (TestLayoutSpecification.module_selector(path, tdir), _scan_def_slices(src))
+		rel, slices = (TestLayoutSpecification.module_selector(path, tdir), _scan_def_slices(src := raw.decode('utf-8')))
 		fast = _audit_file_slices(rel, slices) if None is not slices else None
 		errs.extend(fast if None is not fast else _audit_file_full(rel, src))
 	return errs
