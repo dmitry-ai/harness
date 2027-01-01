@@ -45,6 +45,7 @@ class JournalReconciler:
 	# @used-by tests/241–260/243.py::T243::t7
 	# @used-by tests/241–260/244.py::T244::t5
 	# @used-by tests/241–260/245.py::T245::t4
+	# @used-by tests/241–260/247.py::T247::t3
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -58,7 +59,10 @@ class JournalReconciler:
 		# 2027-01-01
 		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
 		# https://github.com/dmitry-ai/harness/issues/1617
-		scan_opts = IncrementalScanPolicy.reconciler_scan_options(from_step, self.__ops.get('scan_options'))
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		scan_opts = IncrementalScanPolicy.reconciler_scan_options(from_step, self.__ops.get('scan_options'), skip_audits_for_prepared=True)
 		scan_ops = {**self.__ops, 'scan_options': scan_opts} if scan_opts else self.__ops
 		native_fn = self.__ops.get('native') if (None is not self.__ops.get('native') and (not dfh_is_default_native_ops(self.__ops))) else (lambda r, c, **kw: dfh_native_scan(r, c, ops=scan_ops, **kw))
 		self.native = preloaded_native if None is not preloaded_native else native_fn(self.root, conversation, platform=platform, backend=backend)

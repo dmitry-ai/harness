@@ -2,6 +2,10 @@
 from __future__ import annotations
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Git.ShellSegmenter import ShellSegmenter
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+from Df.Harness.lib.runtime_cache import dfh_cached_addon_roots
 from Df.Harness.lib.shell import dfh_protected_browser_perimeter
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
@@ -12,14 +16,18 @@ class CdpBypassAudit:
 	__NET_CLIENTS = frozenset({'curl', 'get-nettcpconnection', 'httpx', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr', 'netstat', 'requests', 'tcpclient', 'urllib', 'urlopen', 'websocket', 'websockets', 'wget'})
 	__PROFILE_ASSETS = ('devtoolsactiveport', 'local state', '/cookies', '/login data', '/web data')
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
+	# @used-by tests/241–260/247.py::T247::t2
 	def __init__(self, text: str, *, config=None) -> None:
 		self.__text = text
 		self.__config = config
 	# @used-by :meth:`CdpBypassAudit.__is_sanctioned()`
 	def __is_sanctioned_addon(self, seg_norm: str) -> bool:
 		try:
-			from agent_tools.runtime import sanctioned_addon_code_roots
-			roots = sanctioned_addon_code_roots(self.__config)
+			# 2027-01-01
+			# "Accelerate TurnScanner delivery scans via runtime memoization":
+			# https://github.com/dmitry-ai/harness/issues/1635
+			from agent_tools import runtime as rt
+			roots = dfh_cached_addon_roots(self.__config, rt, rt._expand_path)
 		except Exception:
 			roots = []
 		r = False
@@ -33,13 +41,17 @@ class CdpBypassAudit:
 	def __is_sanctioned(self, seg: str, seg_norm: str) -> bool:
 		return (not CdpBypassAudit.__is_inline_exec(seg)) and (CommandParser.is_sanctioned_runner(seg) or self.__is_sanctioned_addon(seg_norm))
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
+	# @used-by tests/241–260/247.py::T247::t2
 	def detect(self) -> list[str]:
 		r: list[str] = []
 		if isinstance(self.__text, str) and self.__text.strip():
 			perim = dfh_protected_browser_perimeter(self.__config)
 			for seg in ShellSegmenter(self.__text).split():
 				seg_norm = seg.replace('\\\\', '/').replace('\\', '/').casefold()
-				if (not self.__is_sanctioned(seg, seg_norm)) and CdpBypassAudit.__matches_bypass(seg, seg_norm, perim):
+				# 2027-01-01
+				# "Accelerate TurnScanner delivery scans via runtime memoization":
+				# https://github.com/dmitry-ai/harness/issues/1635
+				if CdpBypassAudit.__matches_bypass(seg, seg_norm, perim) and (not self.__is_sanctioned(seg, seg_norm)):
 					snippet = ' '.join(seg.strip().split())[:240]
 					if snippet not in r:
 						r.append(snippet)

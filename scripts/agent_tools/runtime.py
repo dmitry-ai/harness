@@ -177,7 +177,6 @@ def resolve_opencode_paths(backend=None, *, instance=None, conversation_id=None,
 def role_settings(platform, role, seen=()):
 	return dfh_role_settings(platform, role, seen=seen, settings_fn=settings)
 # @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_sanctioned_code()`
-# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned_addon()`
 def sanctioned_addon_code_roots(config=None):
 	return dfh_cached_addon_roots(config, sys.modules[__name__], _expand_path)
 # @used-by :func:`Df.Harness.lib.browser.dfh_headless_mcp_args()`

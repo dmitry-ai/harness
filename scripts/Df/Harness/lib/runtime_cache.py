@@ -11,6 +11,11 @@ import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-11-28 "Implement AddonsProfileAdapter with stat-keyed runtime cache invalidation": https://github.com/dmitry-ai/harness/issues/465
 _DERIVED_CACHE: dict[tuple, Any] = {}
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+_MISSING = object()
+_SCAN_MEMO: ContextVar[dict[Any, Any] | None] = ContextVar('dfh_runtime_scan_memo', default=None)
 _SETTINGS_CACHE: dict[tuple, tuple[dict, tuple[tuple[Path, tuple | None], ...]]] = {}
 _SKIP_SHELL_VIOLATIONS: ContextVar[bool] = ContextVar('harness_skip_shell_violations', default=False)
 # @used-by :func:`_compute_browser_perimeter()`
@@ -28,6 +33,7 @@ def _collect_one_session(sess: dict, ports: set[int], profile_dirs: set[str], ac
 	prof_path = prof.get('path') if isinstance(prof, dict) else None
 	if isinstance(prof_path, str) and prof_path.strip():
 		profile_dirs.add(prof_path.strip().replace('\\', '/').rstrip('/').casefold())
+# @used-by :func:`_resolve_addon_roots()`
 # @used-by :func:`dfh_cached_addon_roots()`
 def _compute_addon_roots(cfg_all: dict, expand_fn) -> tuple[Path, ...]:
 	roots: list[Path] = []
@@ -35,6 +41,7 @@ def _compute_addon_roots(cfg_all: dict, expand_fn) -> tuple[Path, ...]:
 		if isinstance(plat_cfg, dict):
 			_extract_platform_addon_roots(plat_cfg, expand_fn, roots)
 	return tuple(dict.fromkeys(roots))
+# @used-by :func:`_resolve_browser_perimeter()`
 # @used-by :func:`dfh_cached_browser_perimeter()`
 def _compute_browser_perimeter(cfg: dict) -> dict:
 	ports: set[int] = set()
@@ -121,61 +128,142 @@ def _load_uncached_settings(runtime_file: Path, validate_fn) -> tuple[dict, tupl
 	value = reg.expand_data(raw)
 	validate_fn(value)
 	return (value, tuple(((p, _file_stat_key(p)) for p in dict.fromkeys(extra_paths))))
-# @used-by :func:`dfh_cached_addon_roots()`
-# @used-by :func:`dfh_cached_browser_perimeter()`
+# @used-by :func:`_resolve_addon_roots()`
+# @used-by :func:`_resolve_browser_perimeter()`
 def _put_derived(dkey: tuple, value: Any) -> Any:
 	if 64 < len(_DERIVED_CACHE):
 		_DERIVED_CACHE.clear()
 	_DERIVED_CACHE[dkey] = value
 	return value
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+# @used-by :func:`dfh_cached_addon_roots()`
+def _resolve_addon_roots(runtime_mod, expand_fn) -> list[Path]:
+	entry_key, cfg = _safe_default_readonly(runtime_mod)
+	if None is entry_key or None is getattr(expand_fn, '__hash__', None):
+		r = list(_compute_addon_roots(cfg, expand_fn))
+	else:
+		dkey = ('addon_roots', entry_key, expand_fn)
+		cached = _DERIVED_CACHE.get(dkey)
+		if None is cached:
+			cached = _put_derived(dkey, _compute_addon_roots(cfg, expand_fn))
+		r = list(cached)
+	return r
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+# @used-by :func:`dfh_cached_browser_perimeter()`
+def _resolve_browser_perimeter(runtime_mod) -> dict:
+	entry_key, cfg = _safe_default_readonly(runtime_mod)
+	if None is entry_key:
+		r = _compute_browser_perimeter(cfg)
+	else:
+		dkey = ('browser_perimeter', entry_key)
+		cached = _DERIVED_CACHE.get(dkey)
+		if None is cached:
+			cached = _put_derived(dkey, _compute_browser_perimeter(cfg))
+		r = {'active_port_files': list(cached['active_port_files']), 'ports': list(cached['ports']), 'profile_dirs': list(cached['profile_dirs'])}
+	return r
+# @used-by :func:`_resolve_addon_roots()`
+# @used-by :func:`_resolve_browser_perimeter()`
+def _safe_default_readonly(runtime_mod) -> tuple[tuple | None, dict]:
+	# 2027-01-01
+	# "Accelerate TurnScanner delivery scans via runtime memoization":
+	# https://github.com/dmitry-ai/harness/issues/1635
+	memo = _scan_memo_active(runtime_mod)
+	hit, cached = _scan_memo_get(memo, 'default_readonly', (runtime_mod,))
+	if hit:
+		r = cached
+	else:
+		try:
+			r = _load_default_readonly(runtime_mod)
+		except Exception:
+			r = (None, {})
+		_scan_memo_put(memo, 'default_readonly', (runtime_mod,), r)
+	return r
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+# @used-by :func:`_safe_default_readonly()`
 # @used-by :func:`dfh_cached_addon_roots()`
 # @used-by :func:`dfh_cached_browser_perimeter()`
-def _safe_default_readonly(runtime_mod) -> tuple[tuple | None, dict]:
-	try:
-		r = _load_default_readonly(runtime_mod)
-	except Exception:
-		r = (None, {})
-	return r
+def _scan_memo_active(runtime_mod) -> dict[Any, Any] | None:
+	memo = _SCAN_MEMO.get()
+	unpatched = getattr(runtime_mod, '_UNPATCHED_SETTINGS', _MISSING)
+	return memo if None is not memo and _MISSING is not unpatched and getattr(runtime_mod, 'settings', _MISSING) is unpatched else None
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+# @used-by :func:`_safe_default_readonly()`
+# @used-by :func:`dfh_cached_addon_roots()`
+# @used-by :func:`dfh_cached_browser_perimeter()`
+def _scan_memo_get(memo: dict[Any, Any] | None, tag: str, objs: tuple[Any, ...]) -> tuple[bool, Any]:
+	entry = memo.get((tag, *(id(o) for o in objs))) if None is not memo else None
+	ok = None is not entry and len(entry[0]) == len(objs) and all((a is b for a, b in zip(entry[0], objs)))
+	return (True, entry[1]) if ok else (False, None)
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+# @used-by :func:`_safe_default_readonly()`
+# @used-by :func:`dfh_cached_addon_roots()`
+# @used-by :func:`dfh_cached_browser_perimeter()`
+def _scan_memo_put(memo: dict[Any, Any] | None, tag: str, objs: tuple[Any, ...], value: Any) -> None:
+	if None is not memo:
+		memo[(tag, *(id(o) for o in objs))] = (objs, value)
 # @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_touches_antigravity_addons()`
 # @used-by :func:`agent_tools.runtime.sanctioned_addon_code_roots()`
+# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned_addon()`
 # @used-by :mod:`agent_tools.runtime_cache`
+# @used-by tests/241–260/247.py::T247::t1
+# @used-by tests/241–260/247.py::T247::t5
 def dfh_cached_addon_roots(config, runtime_mod, expand_fn) -> list[Path]:
+	# 2027-01-01
+	# "Accelerate TurnScanner delivery scans via runtime memoization":
+	# https://github.com/dmitry-ai/harness/issues/1635
 	if None is not config:
 		r = list(_compute_addon_roots(config, expand_fn))
 	else:
-		entry_key, cfg = _safe_default_readonly(runtime_mod)
-		if None is entry_key:
-			r = list(_compute_addon_roots(cfg, expand_fn))
-		else:
-			dkey = ('addon_roots', entry_key)
-			cached = _DERIVED_CACHE.get(dkey)
-			if None is cached:
-				cached = _put_derived(dkey, _compute_addon_roots(cfg, expand_fn))
+		memo = _scan_memo_active(runtime_mod)
+		hit, cached = _scan_memo_get(memo, 'addon_roots', (runtime_mod, expand_fn))
+		if hit:
 			r = list(cached)
+		else:
+			r = _resolve_addon_roots(runtime_mod, expand_fn)
+			_scan_memo_put(memo, 'addon_roots', (runtime_mod, expand_fn), tuple(r))
 	return r
 # @used-by :func:`Df.Harness.lib.shell.dfh_protected_browser_perimeter()`
 # @used-by :mod:`agent_tools.runtime_cache`
+# @used-by tests/241–260/247.py::T247::t1
+# @used-by tests/241–260/247.py::T247::t5
 def dfh_cached_browser_perimeter(config, runtime_mod) -> dict:
+	# 2027-01-01
+	# "Accelerate TurnScanner delivery scans via runtime memoization":
+	# https://github.com/dmitry-ai/harness/issues/1635
 	if None is not config:
 		r = _compute_browser_perimeter(config)
 	else:
-		entry_key, cfg = _safe_default_readonly(runtime_mod)
-		if None is entry_key:
-			r = _compute_browser_perimeter(cfg)
-		else:
-			dkey = ('browser_perimeter', entry_key)
-			cached = _DERIVED_CACHE.get(dkey)
-			if None is cached:
-				cached = _put_derived(dkey, _compute_browser_perimeter(cfg))
+		memo = _scan_memo_active(runtime_mod)
+		hit, cached = _scan_memo_get(memo, 'browser_perimeter', (runtime_mod,))
+		if hit:
 			r = {'active_port_files': list(cached['active_port_files']), 'ports': list(cached['ports']), 'profile_dirs': list(cached['profile_dirs'])}
+		else:
+			r = _resolve_browser_perimeter(runtime_mod)
+			_scan_memo_put(memo, 'browser_perimeter', (runtime_mod,), {'active_port_files': list(r['active_port_files']), 'ports': list(r['ports']), 'profile_dirs': list(r['profile_dirs'])})
 	return r
 # @used-by :func:`Df.Harness.lib.path_state.dfh_clear_path_cache()`
 # @used-by :func:`_load_uncached_settings()`
 # @used-by :mod:`agent_tools.runtime_cache`
 # @used-by tests/181–200/198.py::T198::t4
+# @used-by tests/241–260/247.py::T247::t1
 def dfh_clear_runtime_cache() -> None:
 	_SETTINGS_CACHE.clear()
 	_DERIVED_CACHE.clear()
+	# 2027-01-01
+	# "Accelerate TurnScanner delivery scans via runtime memoization":
+	# https://github.com/dmitry-ai/harness/issues/1635
+	if None is not (memo := _SCAN_MEMO.get()):
+		memo.clear()
 	try:
 		from agent_tools.evidence_loader import clear_observation_cache
 		clear_observation_cache()
@@ -214,6 +302,20 @@ def dfh_load_cached_settings_readonly(runtime_file: Path, validate_fn) -> tuple[
 			_SETTINGS_CACHE[key] = (value, extra_stats)
 			r = ((*key, extra_stats), value)
 	return r
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.scan()`
+# @used-by tests/241–260/247.py::T247::t1
+# @used-by tests/241–260/247.py::T247::t5
+@contextmanager
+def dfh_runtime_scan_memo():
+	prev = _SCAN_MEMO.get()
+	tok = _SCAN_MEMO.set({} if None is prev else prev)
+	try:
+		yield
+	finally:
+		_SCAN_MEMO.reset(tok)
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_effects()`
 # @used-by :mod:`agent_tools.runtime_cache`
 def dfh_run_shell_violation_scan(fn, *args, **kwargs) -> None:

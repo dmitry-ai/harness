@@ -13,6 +13,10 @@ from Df.Harness.Journal.ReservationPreservationPolicy import ReservationPreserva
 from Df.Harness.Meta.Builders import Builders
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+from Df.Harness.Platform.Antigravity.IncrementalScanPolicy import IncrementalScanPolicy
 from Df.Harness.lib import completion_core, completion_record, completion_state
 from Df.Harness.lib.hook_stop_ops import dfh_find_target_turn
 from Df.Harness.lib.journal_core import dfh_state_dir
@@ -31,6 +35,7 @@ class FreestyleCapturer:
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__capture_unprepared_freestyle()`
 	# @used-by tests/141–160/155.py::T155::_run_capturer
 	# @used-by tests/141–160/156.py::T156::t10
+	# @used-by tests/241–260/247.py::T247::t3
 	def __init__(self, root: Path, session_id: str, last_user_step: int, ctx: Mapping[str, Any]) -> None:
 		self.__root = Path(root).resolve()
 		self.__session_id = str(session_id or '').strip()
@@ -131,13 +136,17 @@ class FreestyleCapturer:
 	# https://github.com/dmitry-ai/harness/issues/1307
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__capture_unprepared_freestyle()`
 	# @used-by tests/141–160/155.py::T155::_run_capturer
+	# @used-by tests/241–260/247.py::T247::t3
 	def run(self) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		raw_text = str(self.__ctx.get('last_planner_text') or '')
 		if raw_text.strip() and self.__session_id:
 			try:
 				plat = str(self.__ctx.get('platform') or 'antigravity')
-				native = completion_core.dfh_native_scan(self.__root, self.__session_id, platform=plat, backend=self.__ctx.get('backend'))
+				# 2027-01-01
+				# "Accelerate TurnScanner delivery scans via runtime memoization":
+				# https://github.com/dmitry-ai/harness/issues/1635
+				native = completion_core.dfh_native_scan(self.__root, self.__session_id, platform=plat, backend=self.__ctx.get('backend'), ops={'scan_options': IncrementalScanPolicy.FREESTYLE_SCAN_OPTIONS})
 				turn = dfh_find_target_turn(native, self.__last_user_step)
 				if None is not turn and turn.get('requests'):
 					key = completion_core.dfh_turn_key(native, turn)

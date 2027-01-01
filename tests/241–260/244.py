@@ -135,7 +135,10 @@ class T244(unittest.TestCase):
 			with IncrementalScanPolicy.foreign_scan_scope(20):
 				JournalReconciler(root, cid_f, platform='antigravity', from_step=0, _ops={'adapter': lambda _p: ag_adapter, 'platform_name': lambda p: p or 'antigravity'})
 			dfh_native_scan(root, cid_f, platform='antigravity', ops={'adapter': lambda _p: ag_adapter, 'platform_name': lambda p: p or 'antigravity', 'scan_options': {'min_start_step': 7}})
-		self.assertEqual([{'min_start_step': 20}, {'min_start_step': 7}], seen_opts)
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		self.assertEqual([{'min_start_step': 20, 'skip_audits_for_prepared': True}, {'min_start_step': 7}], seen_opts)
 		merged = {'requests': [{'id': f'{cid_f}-0', 'native_step': 0}, {'id': f'{cid_f}-20', 'native_step': 20}], 'start_step': 0}
 		self.assertTrue(IncrementalScanPolicy.turn_meets_from_step(merged, 20))
 		self.assertFalse(IncrementalScanPolicy.turn_meets_from_step({'requests': [{'id': f'{cid_f}-0', 'native_step': 0}], 'start_step': 0}, 20))

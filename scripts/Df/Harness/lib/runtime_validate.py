@@ -50,6 +50,7 @@ def dfh_exists_flag(path_str: Any) -> bool:
 # @used-by :func:`agent_tools.runtime.sanctioned_addon_code_roots()`
 # @used-by :func:`dfh_exists_flag()`
 # @used-by :func:`dfh_resolve_glob_paths()`
+# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_sanctioned_addon()`
 def dfh_expand_path(value: Any) -> str:
 	text = str(value)
 	return dfh_load_registry().expand(text) if '${' in text or re.search('%[A-Za-z_][A-Za-z0-9_]*%', text) else dfh_normalize_path_str(os.path.expanduser(text))

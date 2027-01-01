@@ -26,6 +26,10 @@ from Df.Harness.lib.clarifications_ops import dfh_build_segment_metadata, dfh_me
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_resolve_journal_dir, dfh_step_file
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
 from Df.Harness.lib.request_binding import dfh_completion_project_id
+# 2027-01-01
+# "Accelerate TurnScanner delivery scans via runtime memoization":
+# https://github.com/dmitry-ai/harness/issues/1635
+from Df.Harness.lib.runtime_cache import dfh_runtime_scan_memo
 from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_merge_turn_accumulators, dfh_record_normalized_tool_effects
 import json
@@ -41,11 +45,9 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers_with_options()`
 	# @used-by tests/221–240/230.py::T230::t10
 	# @used-by tests/241–260/244.py::T244::t2
+	# @used-by tests/241–260/247.py::T247::t4
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
-		self.__ops = _ops or {}
-		self.__root = root
-		self.__root_p = Path(root).resolve()
-		self.__conversation_id = conversation_id
+		self.__ops, self.__root, self.__root_p, self.__conversation_id = (_ops or {}, root, Path(root).resolve(), conversation_id)
 		self.__paths = dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=conversation_id, settings_fn=self.__ops.get('settings'))
 		self.__backend = Path(self.__paths['backend_dir']).resolve()
 		self.__init_scan_state()
@@ -141,7 +143,10 @@ class TurnScanner:
 		# 2027-01-01
 		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
 		# https://github.com/dmitry-ai/harness/issues/1617
-		self.__pending_start, self.__scan_options, self.__skipped_starts = (None, {}, set())
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		self.__pending_start, self.__scan_options, self.__skipped_starts, self.__skip_audits, self.__turns_dir = (None, {}, set(), False, None)
 	# @used-by :meth:`TurnScanner.__resolve_segment_completion()`
 	def __is_final_idle(self, start: int, last: dict) -> tuple[bool, bool]:
 		final_step = last.get('step_index')
@@ -172,13 +177,18 @@ class TurnScanner:
 		self.__requests = {index: {'id': f'{self.__conversation_id}-{index}', 'text': text, 'native_step': index, 'project_binding': binding} for index, text, binding in selected}
 		self.__load_statuses_and_journal()
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`TurnScanner.__scan_segment()`
 	# @used-by :meth:`TurnScanner.__should_defer_segment()`
 	def __load_segment_turn_state(self, start: int) -> dict[str, Any] | None:
 		from Df.Harness.lib import journal as dfh_journal
 		from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
 		from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
 		backend = getattr(self, '_TurnScanner__backend', None)
-		t_dir = dfh_journal.dfh_turns_dir(self.__root_p)
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		t_dir = getattr(self, '_TurnScanner__turns_dir', None) or dfh_journal.dfh_turns_dir(self.__root_p)
+		self.__turns_dir = t_dir
 		pending_s = getattr(self, '_TurnScanner__pending_start', None)
 		cands = (start,) if None is pending_s or pending_s == start else (start, pending_s)
 		r = next((st_d for st in (cands if None is not backend else ()) if None is not (st_d := SubagentChecker.load_turn_state_json(t_dir / f'{dfh_expected_turn_key(backend, self.__conversation_id, st)}.json'))), None)
@@ -259,11 +269,15 @@ class TurnScanner:
 		seg['tool_steps'].append(step_idx)
 		# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 		seg['tool_records'].append({'step': step_idx, 'tools': [c.get('name', '') for c in calls], 'outputs': [o[:4000] for o in outputs]})
-		for c_idx, call in enumerate(calls):
-			matched = [outputs[c_idx]] if c_idx < len(outputs) else outputs
-			# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
-			# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-			self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=0)
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		if not self.__skip_audits:
+			for c_idx, call in enumerate(calls):
+				matched = [outputs[c_idx]] if c_idx < len(outputs) else outputs
+				# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
+				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+				self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=0)
 		for act_item in IssueActionExtractor.extract_for_calls(calls, outputs, bg_index=seg.get('bg_tdd_index')):
 			seg['issue_actions'].append({**act_item, 'step': step_idx})
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
@@ -325,10 +339,15 @@ class TurnScanner:
 			self.__skipped_starts.add(start)
 			visited = IncrementalScanPolicy.skipped_visited_cids(self.__conversation_id, segment)
 		else:
+			# 2027-01-01
+			# "Accelerate TurnScanner delivery scans via runtime memoization":
+			# https://github.com/dmitry-ai/harness/issues/1635
+			st = self.__load_segment_turn_state(start) if self.__scan_options.get('skip_audits_for_prepared') else None
+			self.__skip_audits = IncrementalScanPolicy.should_skip_tool_audits(self.__scan_options, st, self.__turns_dir, self.__conversation_id)
 			for pos, row in enumerate(segment):
 				if isinstance(row, dict):
 					self.__scan_segment_row(segment, pos, row, seg, seg_models)
-			visited = self.__collect_subagent_bfs(position, segment, seg)
+			visited = IncrementalScanPolicy.skipped_visited_cids(self.__conversation_id, segment) if self.__skip_audits else self.__collect_subagent_bfs(position, segment, seg)
 		return self.__finalize_segment(start, end, segment, seg, visited, seg_models)
 	# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 	# @used-by :meth:`TurnScanner.__scan_segment()`
@@ -342,11 +361,14 @@ class TurnScanner:
 			seg_models.append(row['model'].strip())
 		if 'CHECKPOINT' == row.get('type') and isinstance(step_idx, int):
 			seg['checkpoint_steps'].append(step_idx)
-		if row.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') and row.get('content'):
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		if (not self.__skip_audits) and row.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') and row.get('content'):
 			self.__handle_system_message(str(row.get('content')), step_idx, seg)
 		calls = [c for c in row.get('tool_calls') or () if isinstance(c, dict)]
 		if calls and isinstance(step_idx, int):
-			self.__record_tool_calls(step_idx, calls, self.__collect_outputs(segment, pos, step_idx=step_idx, file_reads=seg['file_reads']), seg)
+			self.__record_tool_calls(step_idx, calls, self.__collect_outputs(segment, pos, step_idx=step_idx, file_reads=None if self.__skip_audits else seg['file_reads']), seg)
 	# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# 2026-12-28
@@ -380,13 +402,18 @@ class TurnScanner:
 	# @used-by :func:`agent_tools.platforms.antigravity.native_answers_with_options()`
 	# @used-by tests/221–240/230.py::T230::t10
 	# @used-by tests/241–260/244.py::T244::t2
+	# @used-by tests/241–260/247.py::T247::t4
 	def scan(self, *, scan_options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		# 2027-01-01
 		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
 		# https://github.com/dmitry-ai/harness/issues/1617
-		self.__scan_options, self.__skipped_starts = (dict(scan_options) if isinstance(scan_options, Mapping) else {}, set())
-		self.__load_context()
-		grouped = self.__group_segments()
+		# 2027-01-01
+		# "Accelerate TurnScanner delivery scans via runtime memoization":
+		# https://github.com/dmitry-ai/harness/issues/1635
+		self.__scan_options, self.__skipped_starts, self.__skip_audits = (dict(scan_options) if isinstance(scan_options, Mapping) else {}, set(), False)
+		with dfh_runtime_scan_memo():
+			self.__load_context()
+			grouped = self.__group_segments()
 		active = grouped[-1] if grouped and (not grouped[-1]['completed']) else None
 		out: dict[str, Any] = {'platform': 'antigravity', 'conversation_id': self.__conversation_id, 'native_backend': str(self.__backend), 'source_file': str(self.__path), 'primary': not bool(self.__summary['parent_conversation_id']), 'turns': grouped, 'active_turn_id': active['turn_id'] if active else None, 'binding_diagnostic': {'active': self.__scope_active, 'binding': self.__scope_binding, 'expected_root': str(self.__root_p), 'expected_job_id': self.__expected_job_id}}
 		if self.__paths.get('instance'):

@@ -48,6 +48,7 @@ def _record_ask_call(row: dict, call: dict, out_row: dict | None) -> dict[str, A
 # @used-by :func:`agent_tools.platforms.clarifications.build_segment_metadata()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__finalize_segment()`
 # @used-by tests/241–260/244.py
+# @used-by tests/241–260/247.py
 def dfh_build_segment_metadata(segment: list[dict], seg_models: list[str] | tuple[str, ...], config_fn) -> dict[str, Any]:
 	raw_model = df_last(seg_models)
 	model_name, effort_val = (None, None)
