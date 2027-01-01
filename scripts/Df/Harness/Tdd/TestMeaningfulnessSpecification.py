@@ -17,8 +17,22 @@ class TestMeaningfulnessSpecification:
 	__JS_LINT_RE = re.compile(r'(?:readdirSync\s*\(\s*__dirname\s*\)[\s\S]{0,400}\.(?:js|cjs|mjs|ts|tsx)[\'"][\s\S]{0,400}readFileSync|readFileSync\s*\(\s*path\.join\s*\(\s*__dirname\b[^)\n]*\.(?:js|cjs|mjs|ts|tsx|ps1|vbs)[\'"][\s\S]{0,200}(?:\.split\s*\(|assert\.(?:match|doesNotMatch)|\.includes\s*\())')
 	__PATCH_ROOTS = frozenset({'mock.patch', 'patch', 'unittest.mock.patch'})
 	__PATCH_SUBS = frozenset({'dict', 'multiple', 'object'})
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	__PHP_ARG_TOK_RE = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|[()[\]{},]")
+	__PHP_BIND_TO_RE = re.compile(r'->\s*bindTo\s*\(', re.I)
 	__PHP_DP_RE = re.compile(r'(?:Setup\\Patch\\Data\\|DataPatchInterface\b|AdapterInterface[\s\S]{0,2000}strpos\s*\(\s*\$sql\b)')
 	__PHP_LINT_RE = re.compile(r'file_get_contents\s*\([^)\n]*(?:__DIR__|dirname\s*\(\s*__DIR__)[^)\n]*\$[^)\n]*\)(?:[\s\S]{0,400}\.php[\'"][\s\S]{0,200}(?:assertMatchesRegularExpression|assertStringContainsString|preg_match|strpos)|[\s\S]{0,400}(?:assertMatchesRegularExpression|assertStringContainsString|preg_match|strpos)[\s\S]{0,200}\.php[\'"])|file_get_contents\s*\([^)\n]*(?:__DIR__|dirname\s*\(\s*__DIR__)[^)\n]*\.php[\'"][^)\n]*\)[\s\S]{0,400}(?:assertMatchesRegularExpression|assertStringContainsString|preg_match|strpos)')
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	__PHP_MASK_CHAR_RE = re.compile(r'[^\n]')
+	__PHP_OM_RE = re.compile(r'(?i)^\\?(?:Magento\\Framework\\App\\)?ObjectManager$')
+	__PHP_REFL_SET_RE = re.compile(r'(?is)->\s*getMethod\s*\([\s\S]{0,400}->\s*(?:setAccessible|invoke|invokeArgs|getClosure)\s*\(')
+	__PHP_STRIP_RE = re.compile(r"<<<[ \t]*(['\"]?)([A-Za-z_]\w*)\1\r?\n[\s\S]*?\r?\n[ \t]*\2\b|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|(//[^\n]*|#(?!\[)[^\n]*|/\*[\s\S]*?\*/)")
+	__PHP_USE_ITEM_RE = re.compile(r'(?i)^\\?([A-Za-z_][A-Za-z0-9_\\]*)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?$')
+	__PHP_USE_RE = re.compile(r'(?is)(?:^|[;{}]|<\?(?:php)?)\s*use\s+(?!function\b|const\b|\()([^;{}]+(?:\{[^}]+\})?)(?=;)')
 	__PRIV_MANGLE_RE = re.compile(r'(?:^|\.)_[A-Z][A-Za-z0-9]*__[A-Za-z0-9_]+$')
 	__REPO_ANCHORS = frozenset({'HARNESS_CODE', 'HARNESS_META', 'PRIMARY', 'PRIMARY_AGENTS_DIR', 'REPO_ROOT', 'SCRIPTS', 'SCRIPTS_DIR', 'SCRIPT_DIR', '__file__'})
 	__TEMP_RE = re.compile(r'(?i)\b(?:tmp|temp|tmpdir|tmp_path|mkdtemp|fixture|sandbox|TemporaryDirectory)\b')
@@ -190,6 +204,7 @@ class TestMeaningfulnessSpecification:
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
 	# https://github.com/dmitry-ai/harness/issues/1235
+	# @used-by :meth:`TestMeaningfulnessSpecification.__php_has_private_mangling()`
 	# @used-by :meth:`TestMeaningfulnessSpecification.check_nonpy_content()`
 	@classmethod
 	def __match_touched(cls, content: str, pattern: re.Pattern[str], added_lines: set[int] | None, *, skip_temp: bool=False) -> bool:
@@ -206,6 +221,110 @@ class TestMeaningfulnessSpecification:
 				r = True
 				break
 		return r
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	# @used-by :meth:`TestMeaningfulnessSpecification.__php_has_private_mangling()`
+	@classmethod
+	def __php_bind_mangles(cls, bufs: tuple[str, str], spec: tuple[re.Pattern[str], int], om_names: set[str], added_lines: set[int] | None) -> bool:
+		code, clean = bufs
+		pat, idx = spec
+		r = False
+		for m in pat.finditer(code):
+			args, end = cls.__php_call_args(clean, m.end() - 1)
+			if idx < len(args) and cls.__php_scope_is_mangling(args[idx], om_names):
+				start_ln = code.count('\n', 0, m.start()) + 1
+				end_ln = code.count('\n', 0, max(end, m.end())) + 1
+				if None is added_lines or any((start_ln <= ln <= end_ln for ln in added_lines)):
+					r = True
+					break
+		return r
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	# @used-by :meth:`TestMeaningfulnessSpecification.__php_bind_mangles()`
+	@classmethod
+	def __php_call_args(cls, content: str, open_paren: int) -> tuple[list[str], int]:
+		args, depth, start, end = ([], 0, open_paren + 1, open_paren)
+		for m in cls.__PHP_ARG_TOK_RE.finditer(content, open_paren + 1):
+			tok = m.group(0)
+			if tok in ('(', '[', '{'):
+				depth += 1
+			elif tok in (')', ']', '}'):
+				if 0 == depth:
+					args.append(content[start:m.start()].strip())
+					end = m.end()
+					break
+				depth -= 1
+			elif ',' == tok and 0 == depth:
+				args.append(content[start:m.start()].strip())
+				start = m.end()
+		return (args, end)
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	# @used-by :meth:`TestMeaningfulnessSpecification.check_nonpy_content()`
+	@classmethod
+	def __php_has_private_mangling(cls, content: str, added_lines: set[int] | None) -> bool:
+		clean = cls.__PHP_STRIP_RE.sub(lambda m: cls.__PHP_MASK_CHAR_RE.sub(' ', m.group(0)) if None is not m.group(3) else m.group(0), content)
+		code = cls.__PHP_STRIP_RE.sub(lambda m: cls.__PHP_MASK_CHAR_RE.sub(' ', m.group(0)), content)
+		cl, om, rm = cls.__php_use_aliases(code)
+		cl_pat = '|'.join(sorted(map(re.escape, cl)))
+		rm_pat = '|'.join(sorted(map(re.escape, rm)))
+		cl_re = re.compile(rf'(?i)(?<![A-Za-z0-9_\\$])\\?(?:{cl_pat})\s*::\s*bind\s*\(')
+		rm_re = re.compile(rf'(?is)new\s+\\?(?:{rm_pat})\b[\s\S]{{0,400}}->\s*(?:setAccessible|invoke|invokeArgs|getClosure)\s*\(')
+		return (
+			cls.__php_bind_mangles((code, clean), (cl_re, 2), om, added_lines)
+			or cls.__php_bind_mangles((code, clean), (cls.__PHP_BIND_TO_RE, 1), om, added_lines)
+			or cls.__match_touched(code, rm_re, added_lines)
+			or cls.__match_touched(code, cls.__PHP_REFL_SET_RE, added_lines)
+		)
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	# @used-by :meth:`TestMeaningfulnessSpecification.__php_bind_mangles()`
+	@classmethod
+	def __php_scope_is_mangling(cls, arg: str, om_names: set[str]) -> bool:
+		raw = arg.strip()
+		quoted = 2 <= len(raw) and raw[0] == raw[-1] and raw[0] in ("'", '"')
+		s = raw[1:-1].replace('\\\\', '\\').strip() if quoted else raw
+		if (not quoted) and s.lower().endswith('::class'):
+			s = s[:-7].strip()
+		trimmed = s.lstrip('\\')
+		low = trimmed.lower()
+		return bool(low) and low not in ('null', 'self', 'static') and low not in om_names and (not cls.__PHP_OM_RE.match(trimmed))
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	# @used-by :meth:`TestMeaningfulnessSpecification.__php_has_private_mangling()`
+	@classmethod
+	def __php_use_aliases(cls, code: str) -> tuple[set[str], set[str], set[str]]:
+		cl, om, rm = ({'closure'}, {'objectmanager'}, {'reflectionmethod'})
+		for body in cls.__PHP_USE_RE.findall(code):
+			for item in cls.__php_use_items(body):
+				if None is not (m := cls.__PHP_USE_ITEM_RE.match(item)):
+					fqn, alias = (m.group(1), m.group(2))
+					low, name = (fqn.lower(), (alias or fqn.rsplit('\\', 1)[-1]).lower())
+					if 'closure' == low:
+						cl.add(name)
+					elif cls.__PHP_OM_RE.match(fqn):
+						om.add(name)
+					elif 'reflectionmethod' == low:
+						rm.add(name)
+		return (cl, om, rm)
+	# 2027-01-01
+	# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1620
+	# @used-by :meth:`TestMeaningfulnessSpecification.__php_use_aliases()`
+	@staticmethod
+	def __php_use_items(body: str) -> list[str]:
+		if '{' in body and '}' in body:
+			pfx, rest = body.split('{', 1)
+			base = pfx.strip().rstrip('\\')
+			r = [f'{base}\\{s}' for raw in rest.split('}', 1)[0].split(',') if (s := raw.strip()) and (not s.lower().startswith(('function ', 'const ')))]
+		else:
+			r = [s for raw in body.split(',') if (s := raw.strip())]
+		return r
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
 	# https://github.com/dmitry-ai/harness/issues/1235
@@ -213,6 +332,12 @@ class TestMeaningfulnessSpecification:
 	# @used-by tests/121–140/129.py::T129::t10
 	# @used-by tests/121–140/129.py::T129::t17
 	# @used-by tests/121–140/129.py::T129::t8
+	# @used-by tests/241–260/246.py::T246::t1
+	# @used-by tests/241–260/246.py::T246::t2
+	# @used-by tests/241–260/246.py::T246::t3
+	# @used-by tests/241–260/246.py::T246::t4
+	# @used-by tests/241–260/246.py::T246::t5
+	# @used-by tests/241–260/246.py::T246::t6
 	@classmethod
 	def check_content(cls, path: str | Path, content: str, *, added_line_numbers: set[int] | None=None) -> list[str]:
 		p = Path(str(path))
@@ -236,6 +361,11 @@ class TestMeaningfulnessSpecification:
 				errs.append(f'ONE_SHOT_DATA_PATCH_TEST ({p_name}): permanent unit test targets one-shot Magento DataPatchInterface or fake-SQL mock interpreter; verify DataPatches via deploy dry-run and DB state checks')
 			if cls.__match_touched(content, cls.__PHP_LINT_RE, added_lines, skip_temp=True):
 				errs.append(f'SOURCE_TEXT_LINTER_TEST ({p_name}): PHP unit test reads repo files via __DIR__ for regex/string linting instead of testing runtime behavior')
+			# 2027-01-01
+			# "Reject PHP private SUT mangling in TestMeaningfulnessSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1620
+			if cls.__php_has_private_mangling(content, added_lines):
+				errs.append(f'PRIVATE_SUT_MANGLING_TEST ({p_name}): PHP unit test invokes private SUT internals via Closure::bind/bindTo or ReflectionMethod::setAccessible; test public contract instead')
 		elif low.endswith(('.cjs', '.js', '.mjs', '.ts', '.tsx')) and cls.__match_touched(content, cls.__JS_LINT_RE, added_lines, skip_temp=True):
 			errs.append(f'SOURCE_TEXT_LINTER_TEST ({p_name}): JS/TS unit test scans repo source files via __dirname for line-count/regex linting instead of testing runtime behavior')
 		return errs
