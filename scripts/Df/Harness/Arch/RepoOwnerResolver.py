@@ -40,6 +40,15 @@ class RepoOwnerResolver:
 	@classmethod
 	def __is_temp_compatible(cls, base: Path | None, cand: Path | None) -> bool:
 		return None is not cand and (None is base or (not cls.is_in_tempdir(base)) or cls.is_in_tempdir(cand))
+	# 2027-01-02
+	# "Resolve V3 worktree owners and arch-reviews index paths in RepoOwnerResolver (Slice S3)":
+	# https://github.com/dmitry-ai/harness/issues/1669
+	# @used-by :meth:`RepoOwnerResolver.arch_dir()`
+	# @used-by :meth:`RepoOwnerResolver.index_paths_for_root()`
+	@staticmethod
+	def __is_v3_root(owner: Path) -> bool:
+		s = owner / 'ꘖ/Ⰿ/♕/.v3-layout.json'
+		return s.is_file() and (not any((x.is_symlink() or (hasattr(x, 'is_junction') and x.is_junction()) for x in (owner / 'ꘖ', owner / 'ꘖ/Ⰿ', owner / 'ꘖ/Ⰿ/♕', s))))
 	# @used-by :meth:`RepoOwnerResolver.__resolve_anchor_owner()`
 	@classmethod
 	def __lookup_loaded_reverse_map(cls, bound_slice: list[Path], anchor: Path) -> Path | None:
@@ -171,16 +180,23 @@ class RepoOwnerResolver:
 	def __worktree_dir_owner(cls, res: Path) -> Path | None:
 		r: Path | None = None
 		for anc in cls.__temp_bounded_ancestors(res):
-			if 3 <= len(anc.parents) and 'worktrees' == anc.parent.name and 'data' == anc.parents[1].name and 'ꘖ' == anc.parents[2].name:
+			# 2027-01-02
+			# "Resolve V3 worktree owners and arch-reviews index paths in RepoOwnerResolver (Slice S3)":
+			# https://github.com/dmitry-ai/harness/issues/1669
+			if 3 <= len(anc.parents) and 'worktrees' == anc.parent.name and anc.parents[1].name in ('data', '♺') and 'ꘖ' == anc.parents[2].name:
 				r = anc.parents[4] if 4 <= len(anc.parents) and '_' == anc.parents[3].name else anc.parents[3]
 				break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.tracker_path()`
 	# @used-by :meth:`RepoOwnerResolver.index_paths_for_root()`
+	# @used-by tests/241–260/256.py::T256::t1
 	@classmethod
 	def arch_dir(cls, owner: Path | str) -> Path:
 		res = Path(owner).resolve()
-		rel = '_/ꘖ/data/arch-reviews' if cls.is_dual_repo_root(res) else 'ꘖ/data/arch-reviews'
+		# 2027-01-02
+		# "Resolve V3 worktree owners and arch-reviews index paths in RepoOwnerResolver (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1669
+		rel = 'ꘖ/Ⰿ/♕/arch-reviews' if cls.__is_v3_root(res) else ('_/ꘖ/data/arch-reviews' if cls.is_dual_repo_root(res) else 'ꘖ/data/arch-reviews')
 		return res / rel
 	# @used-by :meth:`RepoOwnerResolver.resolve_repo_owner()`
 	@classmethod
@@ -204,13 +220,19 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__load_merged_index()`
+	# @used-by tests/241–260/256.py::T256::t1
 	@classmethod
 	def index_paths_for_root(cls, root: Path | str) -> list[Path]:
 		res = Path(root).resolve()
 		primary = cls.arch_dir(res) / 'index.json'
 		out = [primary]
+		# 2027-01-02
+		# "Resolve V3 worktree owners and arch-reviews index paths in RepoOwnerResolver (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1669
+		if cls.__is_v3_root(res) and (leg := res / 'ꘖ/data/arch-reviews/index.json').is_file():
+			out.append(leg)
 		alt = res / ('ꘖ/data/arch-reviews/index.json' if cls.is_dual_repo_root(res) else '_/ꘖ/data/arch-reviews/index.json')
-		if alt != primary and (res / '_').is_dir():
+		if alt not in out and (res / '_').is_dir():
 			out.append(alt)
 		return out
 	# @used-by :meth:`RepoOwnerResolver.__owner_at_ancestor()`
@@ -267,6 +289,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__collect_repo_turns()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__resolve_turn_cid()`
 	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__watch_paths()`
+	# @used-by tests/241–260/256.py::T256::t1
 	# @used-by tests/41–60/53.py
 	@classmethod
 	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False, standalone_fallback: bool=True) -> Path | None:
@@ -280,8 +303,13 @@ class RepoOwnerResolver:
 				r = cls.__worktree_dir_owner(res) or cls.__resolve_anchor_owner(res, allow_registry_scan=allow_registry_scan, standalone_fallback=standalone_fallback)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
+	# @used-by tests/241–260/256.py::T256::t1
 	@staticmethod
 	def root_from_index_path(idx_path: Path | str) -> Path:
 		idx_res = Path(idx_path).resolve()
-		base = idx_res.parents[3]
-		return base.parent if '_' == base.name and 4 < len(idx_res.parents) else base
+		# 2027-01-02
+		# "Resolve V3 worktree owners and arch-reviews index paths in RepoOwnerResolver (Slice S3)":
+		# https://github.com/dmitry-ai/harness/issues/1669
+		i = next((k for k, p in enumerate(idx_res.parents) if 'ꘖ' == p.name), -1)
+		base = idx_res.parents[i + 1] if 0 <= i and i + 1 < len(idx_res.parents) else idx_res.parents[3]
+		return base.parent if '_' == base.name and 1 <= len(base.parents) else base
