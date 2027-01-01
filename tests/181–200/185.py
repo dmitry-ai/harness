@@ -92,6 +92,53 @@ class T185(unittest.TestCase):
 		self.assertEqual((), self._eval('Catalog/Image.php', ok_unclosed))
 		self.assertEqual((), self._eval('Catalog/Plugin/Ctrl.php', ok_spi))
 		self.assertTrue(any(('Duplicate' in v.message for v in self._eval('Xml/G.php', bad_dup))))
+	# 2027-01-01
+	# "Refine facade @var hints and guard authored @var deletion in MagentoPhpDocStyleCheck":
+	# https://github.com/dmitry-ai/harness/issues/1621
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		imp = 'use Magento\\Framework\\App\\Request\\Http as HttpReq;\nuse Magento\\Framework\\App\\RequestInterface as IReq;\n'
+		bad_inl = imp + 'final class C {\n\tfunction f():void {\n\t\t$req = df_request_o(); /** @var IReq $req */\n\t}\n}'
+		bad_pre = imp + 'final class C {\n\tfunction f():void {\n\t\t/** @var IReq $req */\n\t\t$req = df_request_o();\n\t}\n}'
+		ok_u = imp + 'final class C {\n\tfunction f():void {\n\t\t$req = df_request_o(); /** @var IReq|HttpReq $req */\n\t}\n}'
+		bad_oth = imp + 'final class C {\n\tfunction f($x):void {\n\t\t$req = $x->req(); /** @var IReq $req */\n\t}\n}'
+		v_inl = self._eval('Sentry/Client.php', bad_inl)
+		v_pre = self._eval('Sentry/Client.php', bad_pre)
+		v_oth = self._eval('Sentry/Client.php', bad_oth)
+		self.assertTrue(any(('Remove redundant @var' in v.message and 'or reuse' not in v.message for v in v_inl)))
+		self.assertTrue(any(('Remove redundant @var' in v.message for v in v_pre)))
+		self.assertEqual((), self._eval('Sentry/Client.php', ok_u))
+		self.assertTrue(any(('Pair Magento DI interface' in v.message and 'or reuse df_request_o()' in v.message for v in v_oth)))
+	# 2027-01-01
+	# "Refine facade @var hints and guard authored @var deletion in MagentoPhpDocStyleCheck":
+	# https://github.com/dmitry-ai/harness/issues/1621
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		b_dec = 'function df_json_decode($s) {/** @var mixed|bool|null $r */\n\t$r = $s;\n\treturn $r;\n}'
+		c_del = 'function df_json_decode($s) {\n\t$r = $s;\n\treturn $r;\n}'
+		c_rem = 'function df_json_decode($s) {\n\treturn $s;\n}'
+		b_par = 'function f($s) {\n\t/** @var string $s */\n\treturn $s;\n}'
+		c_typ = 'function f(string $s) {\n\treturn $s;\n}'
+		b_fac = 'use Magento\\Framework\\App\\RequestInterface as IReq;\nfunction g() {\n\t$req = df_request_o(); /** @var IReq $req */\n\treturn $req;\n}'
+		c_fac = 'function g() {\n\t$req = df_request_o();\n\treturn $req;\n}'
+		self.assertTrue(any(('Do not delete existing authored @var' in v.message and '$r' in v.message for v in self._eval('Core/lib/json.php', c_del, baseline=b_dec))))
+		self.assertEqual((), self._eval('Core/lib/json.php', c_rem, baseline=b_dec))
+		self.assertEqual((), self._eval('Core/lib/s.php', c_typ, baseline=b_par))
+		self.assertEqual((), self._eval('Sentry/Client.php', c_fac, baseline=b_fac))
+	# 2027-01-01
+	# "Refine facade @var hints and guard authored @var deletion in MagentoPhpDocStyleCheck":
+	# https://github.com/dmitry-ai/harness/issues/1621
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		b_nar = 'function f(array $a) {\n\t/** @var string[] $a note */\n\treturn "$a";\n}'
+		c_nar = 'function f(array $a) {\n\treturn "$a";\n}'
+		b_dnf = 'class A { function __construct($a) { /** @var (X&Y)|null $a */ return $a; } }'
+		c_dnf = 'class A { function __construct(\n\t#[Attr] private readonly (X&Y)|null $a\n) { return $a; } }'
+		imp = 'use Magento\\Framework\\App\\RequestInterface as IReq;\n'
+		bad_mix = imp + 'final class C {\n\tfunction f($x):void {\n\t\t$req = $x->req(); /** @var IReq $req */\n\t\t$req = df_request_o();\n\t}\n}'
+		self.assertTrue(any(('Do not delete existing authored @var' in v.message for v in self._eval('Core/lib/a.php', c_nar, baseline=b_nar))))
+		self.assertEqual((), self._eval('Core/A.php', c_dnf, baseline=b_dnf))
+		self.assertTrue(any(('Pair Magento DI interface' in v.message for v in self._eval('Sentry/Client.php', bad_mix))))
 	# 2026-12-30
 	# "Enforce inline 130-column PHPDoc @var placement and Interface|Implementation unions":
 	# https://github.com/dmitry-ai/harness/issues/1386
@@ -99,6 +146,9 @@ class T185(unittest.TestCase):
 	# @used-by :meth:`T185.t2()`
 	# @used-by :meth:`T185.t3()`
 	# @used-by :meth:`T185.t5()`
+	# @used-by :meth:`T185.t6()`
+	# @used-by :meth:`T185.t7()`
+	# @used-by :meth:`T185.t8()`
 	def _eval(self, rel: str, raw: str, *, baseline: str | None=None, pkg_dir: Path | None=None) -> tuple:
 		root = self._SEED['core'] if None is pkg_dir else pkg_dir
 		src = self._php(raw)

@@ -260,6 +260,7 @@ class PhpLexer:
 		return (props, nxt)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_param_tokens()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__parse_param_types()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__parse_one_param()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PluginSignaturePolicy.PluginSignaturePolicy.__extract_param()`
 	@classmethod
@@ -275,6 +276,8 @@ class PhpLexer:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__parse_group_use()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__scan_func_params()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__toks_assign_facade()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__try_parse_func()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__scope_has_source_grep()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.__parse_func()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperIdiomMatcher.CoreHelperIdiomMatcher.__call_end()`
@@ -306,6 +309,7 @@ class PhpLexer:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_param_tokens()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__parse_group_use()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__parse_param_types()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__parse_method()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PluginSignaturePolicy.PluginSignaturePolicy.check_method()`
 	# @used-by :meth:`PhpLexer.parse_typed_property()`
@@ -331,6 +335,7 @@ class PhpLexer:
 		return parts
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_param_tokens()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__parse_param_types()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PluginSignaturePolicy.PluginSignaturePolicy.__extract_param()`
 	# @used-by :meth:`PhpLexer.peel_param_prefix()`
 	@classmethod
@@ -348,6 +353,8 @@ class PhpLexer:
 		return out
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_php_optional_types()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__assigns_facade()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoPhpDocStyleCheck.MagentoPhpDocStyleCheck.__extract_scopes()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.__index_file()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperIdiomMatcher.CoreHelperIdiomMatcher.match_source()`
