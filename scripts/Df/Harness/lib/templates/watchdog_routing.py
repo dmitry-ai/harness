@@ -9,7 +9,7 @@ from __future__ import annotations
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
 from pathlib import Path
-from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _skip_py_flags, _split_compound_safe_cmds, _wd_cid_safe, _wd_decode_path, _wd_is_link, _wd_read_json, _wd_record_emergency_fast_path, _wd_turns_under, _wd_ws_roots, _wt_path_parts
+from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _is_unrestricted_tool_safe, _is_unrestricted_turn_active, _skip_py_flags, _split_compound_safe_cmds, _wd_cid_safe, _wd_decode_path, _wd_is_link, _wd_read_ptr, _wd_record_emergency_fast_path, _wd_turns_under, _wd_ws_roots, _wt_path_parts
 import json
 import os
 # __HARNESS_TEMPLATE_BODY__
@@ -81,12 +81,16 @@ def _is_mutating_emergency_tool(tname: str, raw_pc: tuple[str, str]) -> bool:
 # "Add unrestricted freestyle and emergency fast-path to hook runner templates":
 # https://github.com/dmitry-ai/harness/issues/1479
 # @used-by :func:`_is_emergency_recovery_command()`
+# @used-by tests/241–260/255.py::T255::t5
 def _is_primary_emergency_caller(data: dict | None) -> bool:
 	r = False
 	if isinstance(data, dict) and (not any((data.get(k) for k in ('parentConversationId', 'parent_conversation_id', 'parentId', 'parent_id')))):
 		roles = {str(data.get(k) or '').strip().lower() for k in ('agent', 'agent_name', 'role')}
 		safe = '' if roles & _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES else _wd_cid_safe(data)
-		ptrs = [ptr for root in (_wd_ws_roots(data) if safe else ()) if None is not (td := _wd_turns_under(root, True)) and isinstance(ptr := _wd_read_json(td / f'{safe}-active-context.json'), dict)]
+		# 2027-01-02
+		# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+		# https://github.com/dmitry-ai/harness/issues/1666
+		ptrs = [ptr for root in (_wd_ws_roots(data) if safe else ()) if None is not (td := _wd_turns_under(root, True)) and isinstance(ptr := _wd_read_ptr(td, safe), dict)]
 		r = bool(ptrs) and all(((not p.get('parent_cid')) and 'primary' == str(p.get('role') or '').strip().lower() and (not ({str(p.get(k) or '').strip().lower() for k in ('agent', 'agent_name', 'role')} & _WATCHDOG_UNRESTRICTED_BLOCKED_ROLES)) for p in ptrs))
 	return r
 # 2026-12-30
@@ -117,9 +121,13 @@ def _is_recovery_write_path(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
 	r = False
 	if None is not parts:
-		if 4 <= len(parts) and ('ꘖ', 'data', 'scratch') == tuple(parts[-4:-1]) and 3 < len(parts[-1]) and parts[-1].lower().endswith('.md'):
+		# 2027-01-02
+		# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+		# https://github.com/dmitry-ai/harness/issues/1666
+		low = tuple((p.casefold() for p in parts))
+		if 4 <= len(low) and low[-4:-1] in (('ꘖ', 'data', 'scratch'), ('ꘖ', '♺', 'scratch')) and 3 < len(parts[-1]) and parts[-1].lower().endswith('.md'):
 			r = True
-		elif 3 <= len(parts) and ('ꘖ', 'data', 'continuation.md') == tuple(parts[-3:]):
+		elif (3 <= len(low) and ('ꘖ', 'data', 'continuation.md') == low[-3:]) or (4 <= len(low) and ('ꘖ', 'Ⰿ'.casefold(), '♕', 'continuation.md') == low[-4:]):
 			r = True
 	return r
 # 2026-12-30
@@ -214,7 +222,10 @@ def _is_safe_worktree_land_args(args: list[str]) -> bool:
 # @used-by :func:`_is_safe_arch_record_args()`
 def _is_scratch_file(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
-	return None is not parts and 4 <= len(parts) and ('ꘖ', 'data', 'scratch') == tuple(parts[-4:-1]) and bool(parts[-1])
+	# 2027-01-02
+	# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1666
+	return None is not parts and 4 <= len(parts) and tuple((p.casefold() for p in parts[-4:-1])) in (('ꘖ', 'data', 'scratch'), ('ꘖ', '♺', 'scratch')) and bool(parts[-1])
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
@@ -234,7 +245,10 @@ def _is_self_repair_worktree_command(cmd: str) -> bool:
 # @used-by :func:`_is_safe_worktree_land_args()`
 def _is_self_repair_worktree_dir(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
-	return None is not parts and 4 <= len(parts) and ('ꘖ', 'data', 'worktrees') == tuple(parts[-4:-1]) and bool(parts[-1]) and (not any((c.isspace() for c in parts[-1]))) and 'turns' != parts[-1].lower()
+	# 2027-01-02
+	# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1666
+	return None is not parts and 4 <= len(parts) and tuple((p.casefold() for p in parts[-4:-1])) in (('ꘖ', 'data', 'worktrees'), ('ꘖ', '♺', 'worktrees')) and bool(parts[-1]) and (not any((c.isspace() for c in parts[-1]))) and 'turns' != parts[-1].lower()
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
@@ -246,7 +260,10 @@ def _is_self_repair_worktree_path(raw_path: str) -> bool:
 	r = False
 	if None is not parts and 'turns' not in [p.lower() for p in parts]:
 		for i in range(len(parts) - 4):
-			if ('ꘖ', 'data', 'worktrees') == tuple(parts[i:i + 3]) and bool(parts[i + 3]) and (not any((c.isspace() for c in parts[i + 3]))):
+			# 2027-01-02
+			# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+			# https://github.com/dmitry-ai/harness/issues/1666
+			if tuple((p.casefold() for p in parts[i:i + 3])) in (('ꘖ', 'data', 'worktrees'), ('ꘖ', '♺', 'worktrees')) and bool(parts[i + 3]) and (not any((c.isspace() for c in parts[i + 3]))):
 				r = True
 				break
 	return r
@@ -321,6 +338,7 @@ def _watchdog_seconds(script_name: str) -> float | None:
 # @used-by tests/161–180/179.py::T179::t16
 # @used-by tests/161–180/179.py::T179::t18
 # @used-by tests/161–180/179.py::T179::t5
+# @used-by tests/241–260/255.py::T255::t5
 def _watchdog_timeout_response(script_name: str, raw_stdin: str) -> tuple[str, int, str]:
 	if script_name in ('check_post_tool_delta.py', 'check_pre_invocation.py'):
 		r = ('{}', 0, 'timeout_fallback')

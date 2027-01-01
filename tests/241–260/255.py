@@ -3,6 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+# 2027-01-02
+# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+# https://github.com/dmitry-ai/harness/issues/1666
+from Df.Harness.lib import storage as dfh_storage
+from Df.Harness.lib.templates import watchdog_analytical, watchdog_routing
+from unittest import mock
 import json
 import tempfile
 import unittest
@@ -77,3 +83,67 @@ class T255(unittest.TestCase):
 			(root / 'ꘖ/♺/.gitignore').write_bytes(b'*\r\n!keep\n')
 			ActiveTurnPointer.write(tdir, cid, {'role': 'primary', 'turn_key': 'tk3'})
 			self.assertEqual(b'*\n', (root / 'ꘖ/♺/.gitignore').read_bytes())
+	# 2027-01-02
+	# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1666
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'p4'
+			tdir, ptr_dir, sent, cid = (root / 'ꘖ/Ⰿ/♕/turns', root / 'ꘖ/♺/active-turns', root / 'ꘖ/Ⰿ/♕/.v3-layout.json', '44444444-4444-4444-4444-444444444444')
+			for d in (tdir, ptr_dir, root / 'ꘖ/data/turns', sent):
+				d.mkdir(parents=True)
+			self.assertIsNone(watchdog_analytical._wd_turns_under(root, True))
+			sent.rmdir()
+			sent.write_text('{"version":3}\n', encoding='utf-8')
+			(ptr_dir / f'{cid}.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary', 'turn_key': 'tk4', 'turns_dir': str(tdir)}), encoding='utf-8')
+			(tdir / f'{cid}-emergency.json').write_text(json.dumps({'bypassed_gates': [], 'conversation_id': cid, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+			self.assertEqual((tdir, [root]), (watchdog_analytical._wd_turns_under(root, True), watchdog_analytical._wd_turns_owners(tdir)))
+			self.assertEqual((True, [root, root]), watchdog_analytical._is_analytical_turn_active({'conversationId': cid, 'cwd': str(root)}))
+			self.assertTrue(watchdog_analytical._is_analytical_write_safe({}, str(root / 'ꘖ/♺/scratch/a.md'), {'cwd': str(root)}, [root]))
+			self.assertFalse(watchdog_analytical._is_analytical_safe_cmd('cat ꘖ/Ⰿ/♕/turns/a.json'))
+			watchdog_analytical._wd_record_emergency_fast_path(tdir, cid)
+			exp_lk = dfh_storage._resolve_lock_path(tdir / f'{cid}-emergency.lock')
+			self.assertIn('PRETOOL-MUTATION-BYPASS', json.loads((tdir / f'{cid}-emergency.json').read_text(encoding='utf-8'))['bypassed_gates'])
+			self.assertEqual(([], True, b'*\n'), (list(tdir.glob('*.lock')) + list(tdir.glob('*.tmp')), exp_lk.is_file(), (root / 'ꘖ/♺/.gitignore').read_bytes()))
+	# 2027-01-02
+	# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1666
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t5(self) -> None:
+		wt = 'C:/p/ꘖ/♺/worktrees/w1'
+		mk = lambda name, args: watchdog_routing._watchdog_timeout_response('check_rules_and_server_gate.py', json.dumps({'toolCall': {'args': args, 'name': name}}))[2]
+		self.assertEqual('timeout_self_repair_allow', mk('run_command', {'CommandLine': f'git -C {wt} status'}))
+		self.assertEqual('timeout_self_repair_allow', mk('write_file', {'Path': f'{wt}/scripts/a.py'}))
+		self.assertEqual('timeout_recovery_allow', mk('write_file', {'Path': 'C:/p/ꘖ/♺/scratch/ans.md'}))
+		self.assertEqual('timeout_recovery_allow', mk('write_file', {'Path': 'C:/p/ꘖ/Ⰿ/♕/continuation.md'}))
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'p5'
+			(root / 'ꘖ/Ⰿ/♕/turns').mkdir(parents=True)
+			(root / 'ꘖ/♺/active-turns').mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			cid = '55555555-5555-5555-5555-555555555555'
+			(root / 'ꘖ/♺/active-turns' / f'{cid}.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary'}), encoding='utf-8')
+			self.assertTrue(watchdog_routing._is_primary_emergency_caller({'conversationId': cid, 'cwd': str(root)}))
+	# 2027-01-02
+	# "Route standalone watchdog templates to V3 three-contour paths (Slice S2)":
+	# https://github.com/dmitry-ai/harness/issues/1666
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'p6'
+			tdir, ptr_dir, cid = (root / 'ꘖ/Ⰿ/♕/turns', root / 'ꘖ/♺/active-turns', '66666666-6666-6666-6666-666666666666')
+			tdir.mkdir(parents=True)
+			ptr_dir.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(tdir / f'{cid}-active-context.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary'}), encoding='utf-8')
+			(ptr_dir / f'{cid}.json').write_text('{bad json', encoding='utf-8')
+			self.assertIsNone(watchdog_analytical._wd_read_ptr(tdir, cid))
+			(tdir / f'{cid}-emergency.json').write_text(json.dumps({'bypassed_gates': [], 'conversation_id': cid, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+			with mock.patch.object(watchdog_analytical, '_wd_is_link', side_effect=lambda p: p == root / 'ꘖ/♺'):
+				watchdog_analytical._wd_record_emergency_fast_path(tdir, cid)
+			self.assertEqual([], list(tdir.glob('*.lock')) + list(tdir.glob('*.tmp')))
+			self.assertEqual([], json.loads((tdir / f'{cid}-emergency.json').read_text(encoding='utf-8'))['bypassed_gates'])

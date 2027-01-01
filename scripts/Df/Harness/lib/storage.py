@@ -84,6 +84,7 @@ def _release_stream_lock(stream) -> None:
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :func:`dfh_locked()`
+# @used-by tests/241–260/255.py::T255::t4
 def _resolve_lock_path(path: Path) -> Path:
 	proj = _v3_tracked_project_root(path)
 	if None is proj:
