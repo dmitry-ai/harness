@@ -106,6 +106,25 @@ class T229(unittest.TestCase):
 				m_pos.assert_not_called()
 		finally:
 			self._drop_raw(nul_p)
+	# 2027-01-02
+	# "Route check_post_tool_delta fast-path turns and pointers to V3 contours":
+	# https://github.com/dmitry-ai/harness/issues/1709
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		d = self._TMP / 't5_v3'
+		turns, ptr_dir = (d / 'ꘖ/Ⰿ/♕/turns', d / 'ꘖ/♺/active-turns')
+		turns.mkdir(parents=True, exist_ok=True)
+		ptr_dir.mkdir(parents=True, exist_ok=True)
+		(d / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+		(d / 'ꘖ/Ⰿ/♕/paths.json').write_text('{"fs_version":3,"profile":"v3_software","version":1}\n', encoding='utf-8')
+		cid = '55555555-5555-4555-8555-000000000229'
+		(ptr_dir / f'{cid}.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary', 'turns_dir': str(turns)}), encoding='utf-8')
+		(turns / f'{cid}-freestyle.json').write_text(json.dumps({'conversation_id': cid, 'schema_version': 1, 'status': 'active'}), encoding='utf-8')
+		with patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': '', 'HARNESS_PATHS_FILE': ''}, clear=False):
+			self.assertEqual(turns, check_post_tool_delta._fast_turns_dir(str(d)))
+			self.assertFalse(check_post_tool_delta._should_dispatch({'conversationId': cid, 'cwd': str(d), 'stepIdx': 2, 'toolCall': {'args': {'command': 'echo x'}, 'id': 'tc-v3', 'name': 'bash'}}))
+			(d / 'ꘖ/Ⰿ/♕/paths.json').write_text('{"fs_version":3,"paths":{"turns_dir":"custom"},"version":1}\n', encoding='utf-8')
+			self.assertIsNone(check_post_tool_delta._fast_turns_dir(str(d)))
 	# 2026-12-31
 	# "Clean stray Windows nul files in PostToolDeltaHook":
 	# https://github.com/dmitry-ai/harness/issues/1556
