@@ -111,9 +111,11 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t4(self) -> None:
-		self.assertIn('ꘖ/Ⰿ/♙/', HARNESS_GLOBAL_IGNORE_PATTERNS)
-		self.assertIn('ꘖ/♺/', HARNESS_GLOBAL_IGNORE_PATTERNS)
-		self.assertFalse(any((p.startswith('!') for p in HARNESS_GLOBAL_IGNORE_PATTERNS)))
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		self.assertEqual(('ꘖ/♺/', 'ꘖ/Ⰿ/♙/'), HARNESS_GLOBAL_IGNORE_PATTERNS)
+		self.assertFalse(any((p.startswith('!') or 'ꘖ/data' in p or '*.lock' in p for p in HARNESS_GLOBAL_IGNORE_PATTERNS)))
 		# 2027-01-02
 		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
 		# https://github.com/dmitry-ai/harness/issues/1705
@@ -125,6 +127,7 @@ class T254(unittest.TestCase):
 			txt = (repo / '.gitignore').read_text(encoding='utf-8')
 			self.assertIn('ꘖ/Ⰿ/♙/', txt)
 			self.assertIn('ꘖ/♺/', txt)
+			self.assertNotIn('ꘖ/data', txt)
 	# 2027-01-02
 	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 	# https://github.com/dmitry-ai/harness/issues/1664

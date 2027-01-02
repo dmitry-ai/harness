@@ -20,7 +20,10 @@ GIT_IGNORE_START = '# >>> harness:ephemeral-ignore:start >>>'
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
-HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', 'ꘖ/data/.test-impact-staged-*.json', 'ꘖ/data/arch-reviews/backups/', 'ꘖ/data/arch-reviews/blobs/', 'ꘖ/data/arch-reviews/packages/', 'ꘖ/data/arch-reviews/worktree-edits/', 'ꘖ/data/browser-locks/', 'ꘖ/data/deploy/dry-run-stage/', 'ꘖ/data/deploy/rollback-blobs/', 'ꘖ/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/', 'ꘖ/data/land-attempts/', 'ꘖ/data/land-cache/', 'ꘖ/data/repo-leases/', 'ꘖ/data/runtime-snapshots/', 'ꘖ/data/scratch/', 'ꘖ/data/test-impact/', 'ꘖ/data/test-impact-index.json', 'ꘖ/data/test-worker-slots/', 'ꘖ/data/turns/*-recovery/', 'ꘖ/data/turns/*-trace-index.journal.jsonl', 'ꘖ/data/turns/*-trace-index.json', 'ꘖ/data/turns/*.tmp', 'ꘖ/data/turns/.*', 'ꘖ/data/turns/subagent-concurrency/', 'ꘖ/data/worktrees/', 'ꘖ/♺/', 'ꘖ/Ⰿ/♙/')
+# 2027-01-02
+# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+# https://github.com/dmitry-ai/harness/issues/1706
+HARNESS_GLOBAL_IGNORE_PATTERNS = ('ꘖ/♺/', 'ꘖ/Ⰿ/♙/')
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
@@ -177,15 +180,10 @@ class GlobalIgnoreSyncer:
 	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
 	@staticmethod
 	def __resolve_project_git_root(project_root: Path) -> tuple[Path, str] | None:
-		meta = project_root / '_'
-		if (meta / '.git').exists() and (meta / 'ꘖ').exists():
-			r: tuple[Path, str] | None = (meta, '')
-		elif (project_root / '.git').exists():
-			pfx = '_/' if (meta / 'ꘖ').is_dir() and (not (project_root / 'ꘖ').is_dir()) else ''
-			r = (project_root, pfx)
-		else:
-			r = None
-		return r
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		return (project_root, '') if (project_root / '.git').exists() else None
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
 	@staticmethod

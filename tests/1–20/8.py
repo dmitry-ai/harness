@@ -47,7 +47,11 @@ class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		self.assertIn('ꘖ/data/turns/subagent-concurrency/', HARNESS_GLOBAL_IGNORE_PATTERNS)
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		# RATCHET-OK: Issue #1706 trims HARNESS_GLOBAL_IGNORE_PATTERNS to V3 contours (ꘖ/♺/, ꘖ/Ⰿ/♙/)
+		self.assertEqual(('ꘖ/♺/', 'ꘖ/Ⰿ/♙/'), HARNESS_GLOBAL_IGNORE_PATTERNS)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			plain = root / 'plain'
@@ -60,7 +64,8 @@ class T8(unittest.TestCase):
 			body = (repo / '.gitignore').read_text(encoding='utf-8')
 			self.assertIn(GIT_IGNORE_START, body)
 			self.assertIn(GIT_IGNORE_END, body)
-			self.assertIn('ꘖ/data/turns/subagent-concurrency/', body)
+			self.assertIn('ꘖ/♺/', body)
+			self.assertIn('ꘖ/Ⰿ/♙/', body)
 			res2 = GlobalIgnoreSyncer.sync_project_gitignore(repo)
 			self.assertTrue(res2['valid'] and (not res2['changed']))
 	# 2026-12-27
@@ -110,22 +115,31 @@ class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		# RATCHET-OK: Issue #1706 strips raw duplicates of V3 contours (ꘖ/♺/, ꘖ/Ⰿ/♙/) instead of legacy ꘖ/data/* and **/*.lock
 		with tempfile.TemporaryDirectory() as td:
 			repo = T8._mk_git(Path(td).resolve() / 'meta')
 			gi = repo / '.gitignore'
-			gi.write_text('/Ⰿ/≻/♕/⛯/\n**/*.lock\n__pycache__/\n*.py[cod]\n/ꘖ/data/scratch/\n/ꘖ/data/worktrees/\n', encoding='utf-8')
+			gi.write_text('/Ⰿ/≻/♕/⛯/\n__pycache__/\n*.py[cod]\n/ꘖ/♺/\n/ꘖ/Ⰿ/♙/\n', encoding='utf-8')
 			self.assertFalse(GlobalIgnoreSyncer.sync_project_gitignore(repo, check=True)['valid'])
 			res = GlobalIgnoreSyncer.sync_project_gitignore(repo)
 			self.assertTrue(res['valid'] and res['changed'])
 			lines = gi.read_text(encoding='utf-8').splitlines()
 			self.assertEqual(['/Ⰿ/≻/♕/⛯/', '__pycache__/', '*.py[cod]'], lines[:lines.index(GIT_IGNORE_START)])
-			self.assertEqual(1, lines.count('**/*.lock'))
+			self.assertEqual(1, lines.count('ꘖ/♺/'))
+			self.assertEqual(1, lines.count('ꘖ/Ⰿ/♙/'))
 			self.assertTrue(GlobalIgnoreSyncer.sync_project_gitignore(repo, check=True)['valid'])
 			gi.write_text(f'{GIT_IGNORE_START}\nonly-start\n', encoding='utf-8')
 			self.assertFalse(GlobalIgnoreSyncer.sync_project_gitignore(repo)['valid'])
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		# RATCHET-OK: Issue #1706 drops legacy _/ꘖ dual-repo handling in GlobalIgnoreSyncer
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			dual = root / 'dual'
@@ -137,9 +151,9 @@ class T8(unittest.TestCase):
 			self.assertFalse(chk['valid'])
 			res = GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=False)
 			self.assertTrue(res['valid'])
-			self.assertEqual(2, res['changed_count'])
-			self.assertTrue((dual / '_/.gitignore').is_file())
-			self.assertFalse((dual / '.gitignore').exists())
+			self.assertEqual(1, res['changed_count'])
+			self.assertFalse((dual / '_/.gitignore').exists())
+			self.assertTrue((std / '.gitignore').is_file())
 			self.assertTrue(GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=True)['valid'])
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
@@ -177,11 +191,15 @@ class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		# RATCHET-OK: Issue #1706 tests CRLF preservation against V3 ꘖ/♺/ pattern
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
 			repo = T8._mk_git(base / 'crlf')
 			gi = repo / '.gitignore'
-			gi.write_bytes(b'__pycache__/\r\n/\xea\x98\x96/data/scratch/\r\n')
+			gi.write_bytes('__pycache__/\r\n/ꘖ/♺/\r\n'.encode('utf-8'))
 			self.assertTrue(GlobalIgnoreSyncer.sync_project_gitignore(repo)['valid'])
 			self.assertIn(b'\r\n', gi.read_bytes())
 			chk_msg = GlobalIgnoreSyncer.sync_project_gitignore(T8._mk_git(base / 'stale'), check=True)['issues'][0]['message']
@@ -229,27 +247,23 @@ class T8(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1096
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		# 2026-12-29
-		# "Replace legacy deploy staging ignore pattern in GlobalIgnoreSyncer":
-		# https://github.com/dmitry-ai/harness/issues/1298
-		# RATCHET-OK: Issue #1298 replaces legacy Ⰿ/≻/♙/deploy/ ignore pattern with ꘖ/data/deploy/staged/
-		expected = ('ꘖ/data/deploy/dry-run-stage/', 'ꘖ/data/deploy/rollback-blobs/', 'ꘖ/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/')
-		self.assertTrue(all((p in HARNESS_GLOBAL_IGNORE_PATTERNS for p in expected)) and ('Ⰿ/≻/♙/deploy/' not in HARNESS_GLOBAL_IGNORE_PATTERNS))
+		# 2027-01-02
+		# "Trim GlobalIgnoreSyncer to V3 contours and drop legacy dual-prefix paths (Slice A4)":
+		# https://github.com/dmitry-ai/harness/issues/1706
+		# RATCHET-OK: Issue #1706 removes all legacy ꘖ/data/* and _/ꘖ/ patterns from GlobalIgnoreSyncer
+		self.assertEqual(('ꘖ/♺/', 'ꘖ/Ⰿ/♙/'), HARNESS_GLOBAL_IGNORE_PATTERNS)
+		self.assertFalse(any(('ꘖ/data' in p or '*.lock' in p for p in HARNESS_GLOBAL_IGNORE_PATTERNS)))
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			repo = T8._mk_git(root / 'meta')
 			res = GlobalIgnoreSyncer.sync_project_gitignore(repo)
 			body = (repo / '.gitignore').read_text(encoding='utf-8')
-			self.assertTrue(res['valid'] and all((p in body for p in expected)))
+			self.assertTrue(res['valid'] and ('ꘖ/♺/' in body) and ('ꘖ/Ⰿ/♙/' in body) and ('ꘖ/data/' not in body))
 			dual = T8._mk_git(root / 'dual_top')
 			(dual / '_/ꘖ').mkdir(parents=True, exist_ok=True)
 			GlobalIgnoreSyncer.sync_project_gitignore(dual)
 			d_body = (dual / '.gitignore').read_text(encoding='utf-8')
-			# 2026-12-29
-			# "Replace legacy deploy staging ignore pattern in GlobalIgnoreSyncer":
-			# https://github.com/dmitry-ai/harness/issues/1298
-			# RATCHET-OK: Issue #1298 moves deploy staging under ꘖ/ so dual-layout repos prefix it with _/
-			self.assertTrue('_/ꘖ/data/deploy/staged/' in d_body and '_/ꘖ/data/deploy/rollback-blobs/' in d_body and ('Ⰿ/≻/♙/deploy/' not in d_body))
+			self.assertTrue(('ꘖ/♺/' in d_body) and ('_/ꘖ/' not in d_body))
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :meth:`T8._seed_manifest_cases()`
 	# @used-by :meth:`T8.t2()`
