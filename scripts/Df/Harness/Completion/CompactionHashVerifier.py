@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2027-01-02
+# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+# https://github.com/dmitry-ai/harness/issues/1698
+from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import hashlib
 import json
@@ -23,6 +27,17 @@ class CompactionHashVerifier:
 			if raw_p and isinstance(sha, str) and sha:
 				r[cls.__resolve_rel(root_res, str(raw_p))[1].lower()] = sha
 		return r
+	# 2027-01-02
+	# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+	# https://github.com/dmitry-ai/harness/issues/1698
+	# @used-by :meth:`CompactionHashVerifier.read_digests_dir()`
+	@staticmethod
+	def __ensure_temp_gitignore(temp_dir: Path) -> None:
+		if not dfh_is_linked(temp_dir):
+			gi = temp_dir / '.gitignore'
+			if (not gi.is_file()) or b'*\n' != gi.read_bytes():
+				temp_dir.mkdir(parents=True, exist_ok=True)
+				dfh_replace_bytes(gi, b'*\n')
 	# @used-by :meth:`CompactionHashVerifier.build_recovery_receipt()`
 	@classmethod
 	def __existing_hashes(cls, root: Path, receipt_path: Path | None, read_fn: Any) -> dict[str, str]:
@@ -36,26 +51,42 @@ class CompactionHashVerifier:
 				r.update(cls.extract_recorded_hashes(root, data, None))
 		return r
 	# @used-by :meth:`CompactionHashVerifier.record_pre_read_digest()`
-	@staticmethod
-	def __find_turns_dir(base: Path) -> tuple[Path, Path] | None:
+	@classmethod
+	def __find_turns_dir(cls, base: Path) -> tuple[Path, Path] | None:
 		r: tuple[Path, Path] | None = None
 		for depth, anc in enumerate((base, *base.parents)):
 			if 6 < depth:
 				break
-			for rel in ('ꘖ/data/turns', '_/ꘖ/data/turns'):
+			# 2027-01-02
+			# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+			# https://github.com/dmitry-ai/harness/issues/1698
+			rels = ('ꘖ/Ⰿ/♕/turns',) if cls.__is_v3_root(anc) else ('ꘖ/data/turns', '_/ꘖ/data/turns')
+			for rel in rels:
 				cand = anc / rel
-				if cand.is_dir():
+				if cand.is_dir() and (not dfh_is_linked(cand)):
 					r = (anc.resolve(), cand.resolve())
 					break
 			if None is not r:
 				break
 		return r
+	# 2027-01-02
+	# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+	# https://github.com/dmitry-ai/harness/issues/1698
+	# @used-by :meth:`CompactionHashVerifier.__find_turns_dir()`
+	# @used-by :meth:`CompactionHashVerifier.read_digests_dir()`
+	@staticmethod
+	def __is_v3_root(anc: Path) -> bool:
+		s = anc / 'ꘖ/Ⰿ/♕/.v3-layout.json'
+		return s.is_file() and (not any((dfh_is_linked(p) for p in (anc / 'ꘖ', anc / 'ꘖ/Ⰿ', anc / 'ꘖ/Ⰿ/♕', s))))
 	# @used-by :meth:`CompactionHashVerifier.build_recovery_receipt()`
 	@classmethod
 	def __load_pre_read_digests(cls, root: Path, turns_dir: Path | None, conversation_id: str | None) -> dict[str, str]:
 		r: dict[str, str] = {}
 		cid = cls.__safe_cid(conversation_id)
-		fp = (turns_dir / 'read-digests' / f'{cid}.json') if None is not turns_dir and cid else None
+		# 2027-01-02
+		# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+		# https://github.com/dmitry-ai/harness/issues/1698
+		fp = (cls.read_digests_dir(turns_dir) / f'{cid}.json') if None is not turns_dir and cid else None
 		data = cls.__read_json_mapping(fp)
 		entries = data.get('digests') if isinstance(data, Mapping) else None
 		if isinstance(entries, Mapping):
@@ -77,9 +108,12 @@ class CompactionHashVerifier:
 			r = raw if isinstance(raw, Mapping) else None
 		return r
 	# @used-by :meth:`CompactionHashVerifier.record_pre_read_digest()`
-	@staticmethod
-	def __persist_read_digest(tdir: Path, cid: str, rel: str, sha: str) -> bool:
-		fp, r = (tdir / 'read-digests' / f'{cid}.json', False)
+	@classmethod
+	def __persist_read_digest(cls, tdir: Path, cid: str, rel: str, sha: str) -> bool:
+		# 2027-01-02
+		# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+		# https://github.com/dmitry-ai/harness/issues/1698
+		fp, r = (cls.read_digests_dir(tdir, ensure_gitignore=True) / f'{cid}.json', False)
 		try:
 			fp.parent.mkdir(parents=True, exist_ok=True)
 			with dfh_locked(fp.with_suffix('.lock'), timeout=0):
@@ -122,6 +156,7 @@ class CompactionHashVerifier:
 					r[rel] = sha
 		return dict(sorted(r.items()))
 	# @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
+	# @used-by tests/241–260/260.py::T260::t13
 	@classmethod
 	def build_recovery_receipt(cls, root: Path, key: str, comp: Mapping[str, Any], compact_mode: bool, rel_dir: str, now_fn: Any, *, receipt_path: Path | None=None, read_fn: Any=None, conversation_id: str | None=None, turns_dir: Path | None=None) -> dict[str, Any]:
 		pre_reads, evicted = (list(comp.get('pre_checkpoint_read_files') or []), list(comp.get('evicted_unreread_files') or []))
@@ -151,6 +186,24 @@ class CompactionHashVerifier:
 		except OSError:
 			raw = None
 		return None if None is raw else (hash_fn(raw) if None is not hash_fn else hashlib.sha256(raw).hexdigest())
+	# 2027-01-02
+	# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+	# https://github.com/dmitry-ai/harness/issues/1698
+	# @used-by :meth:`CompactionHashVerifier.__load_pre_read_digests()`
+	# @used-by :meth:`CompactionHashVerifier.__persist_read_digest()`
+	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.store_path()`
+	# @used-by tests/241–260/260.py::T260::t13
+	@classmethod
+	def read_digests_dir(cls, turns_dir: Path, *, ensure_gitignore: bool=False) -> Path:
+		td = Path(turns_dir).resolve()
+		if not (4 <= len(td.parts) and ('ꘖ', 'Ⰿ', '♕', 'turns') == td.parts[-4:] and cls.__is_v3_root(td.parents[3])):
+			r = td / 'read-digests'
+		else:
+			temp_dir = td.parents[3] / 'ꘖ/♺'
+			if ensure_gitignore:
+				cls.__ensure_temp_gitignore(temp_dir)
+			r = temp_dir / 'turns/read-digests'
+		return r
 	# @used-by :func:`Df.Harness.lib.completion_compaction.dfh_compaction_status()`
 	# @used-by :meth:`CompactionHashVerifier.verify_evicted_files()`
 	@staticmethod
@@ -159,6 +212,7 @@ class CompactionHashVerifier:
 		return isinstance(receipt, Mapping) and (None is last_cp or (isinstance(cov, int) and cov >= last_cp))
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_read_digest()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolPostAllowRecorder.PreToolPostAllowRecorder.__record_read_digest()`
+	# @used-by tests/241–260/260.py::T260::t13
 	@classmethod
 	def record_pre_read_digest(cls, target_path: str | Path, payload: Mapping[str, Any] | None=None) -> bool:
 		r = False

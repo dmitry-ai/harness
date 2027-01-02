@@ -27,6 +27,7 @@ class RuleReadWindowStore:
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_rule_read()`
 	# @used-by :meth:`RuleReadWindowStore.from_binding()`
 	# @used-by tests/201–220/217.py::T217::t4
+	# @used-by tests/241–260/260.py::T260::t13
 	def __init__(self, turns_dir: Path, turn_key: str, *, actor_id: str | None=None, is_child: bool=False) -> None:
 		self.__turns_dir, self.__turn_key = (Path(turns_dir), str(turn_key or '').strip())
 		self.__actor_id, self.__is_child = (RuleReadWindowStore.__norm_actor_id(actor_id), bool(is_child))
@@ -53,6 +54,7 @@ class RuleReadWindowStore:
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.has_rule_read()`
 	# @used-by tests/201–220/217.py::T217::t4
 	# @used-by tests/201–220/217.py::T217::t5
+	# @used-by tests/241–260/260.py::T260::t13
 	def has_read(self, rule_id: str, *, watermark: int=0) -> bool:
 		data = RuleReadWindowStore.__read_store(RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key), self.__turn_key)
 		actors = data.get('actor_reads') if self.__is_child and isinstance(data.get('actor_reads'), dict) else {}
@@ -77,12 +79,16 @@ class RuleReadWindowStore:
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__credit_missing()`
 	# @used-by :meth:`RuleReadWindowStore.record_read()`
 	# @used-by tests/201–220/217.py::T217::t4
+	# @used-by tests/241–260/260.py::T260::t13
 	def record_reads(self, rule_ids: Sequence[str], *, watermark: int=0) -> bool:
 		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
-		rids = [s for raw in rule_ids if (s := str(raw or '').strip())]
-		fp, r = (RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key), False)
+		rids, r = ([s for raw in rule_ids if (s := str(raw or '').strip())], False)
 		if self.__turn_key and rids and ((not self.__is_child) or bool(self.__actor_id)):
 			with suppress(OSError, TimeoutError, ValueError):
+				# 2027-01-02
+				# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+				# https://github.com/dmitry-ai/harness/issues/1698
+				fp = RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key, ensure_gitignore=True)
 				fp.parent.mkdir(parents=True, exist_ok=True)
 				with dfh_locked(fp.with_suffix('.lock'), timeout=2.0):
 					out = RuleReadWindowStore.__read_store(fp, self.__turn_key)
@@ -311,14 +317,16 @@ class RuleReadWindowStore:
 	@classmethod
 	def __persist_cursor(cls, turns_dir: Path, turn_key: str, actor_key: str, cursor: dict[str, Any]) -> None:
 		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
-		fp = cls.store_path(turns_dir, turn_key)
+		# 2027-01-02
+		# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+		# https://github.com/dmitry-ai/harness/issues/1698
+		fp = cls.store_path(turns_dir, turn_key, ensure_gitignore=True)
 		with suppress(OSError, TimeoutError, ValueError):
 			fp.parent.mkdir(parents=True, exist_ok=True)
 			with dfh_locked(fp.with_suffix('.lock'), timeout=2.0):
 				doc = cls.__read_store(fp, turn_key)
 				cursors = {**(doc.get('cursors') if isinstance(doc.get('cursors'), dict) else {}), actor_key: cursor}
-				out = {**doc, 'cursors': cursors, 'turn_key': turn_key, 'updated_at': datetime.now(timezone.utc).isoformat()}
-				dfh_replace_bytes(fp, (json.dumps(out, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+				dfh_replace_bytes(fp, (json.dumps({**doc, 'cursors': cursors, 'turn_key': turn_key, 'updated_at': datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
@@ -487,5 +495,9 @@ class RuleReadWindowStore:
 	# @used-by :meth:`RuleReadWindowStore.has_read()`
 	# @used-by :meth:`RuleReadWindowStore.record_reads()`
 	@classmethod
-	def store_path(cls, turns_dir: Path, turn_key: str) -> Path:
-		return Path(turns_dir) / 'read-digests' / f'{cls.__safe_key(turn_key)}-rules.json'
+	def store_path(cls, turns_dir: Path, turn_key: str, *, ensure_gitignore: bool=False) -> Path:
+		# 2027-01-02
+		# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+		# https://github.com/dmitry-ai/harness/issues/1698
+		from Df.Harness.Completion.CompactionHashVerifier import CompactionHashVerifier
+		return CompactionHashVerifier.read_digests_dir(turns_dir, ensure_gitignore=ensure_gitignore) / f'{cls.__safe_key(turn_key)}-rules.json'

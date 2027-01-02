@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Completion.CompactionHashVerifier import CompactionHashVerifier
+from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
 from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Migrate import V3ProjectAuditor as _aud_mod
@@ -235,3 +237,23 @@ class T260(unittest.TestCase):
 			(v3_only / 'ꘖ/Ⰿ/♕/text-project.json').write_text(json.dumps({'id': dfh_text_project_id(v3_only), 'kind': 'client_text_workspace', 'project_root': v3_only.as_posix(), 'schema_version': 1}), encoding='utf-8')
 			self.assertEqual((True, False, False), (dfh_is_app_only_project_json(v3_only / 'ꘖ/Ⰿ/♕/project.json'), dfh_is_app_only_project_json(up_v3 / 'ꘖ/Ⰿ/♕/project.json'), dfh_is_app_only_project_json(empty_j / 'ꘖ/Ⰿ/♕/project.json')))
 			self.assertTrue(dfh_completion_project_id(v3_only).startswith('text-') and dfh_native_project_id(v3_only).startswith('text-') and '~022' == dfh_native_project_id(up_v3))
+	# 2027-01-02
+	# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
+	# https://github.com/dmitry-ai/harness/issues/1698
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root, leg = (Path(tmp).resolve() / 'v3p', Path(tmp).resolve() / 'v2p')
+			v3_t, leg_t, doc = (root / 'ꘖ/Ⰿ/♕/turns', leg / 'ꘖ/data/turns', root / 'a.txt')
+			for d in (v3_t, leg_t):
+				d.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			doc.write_text('hello\n', encoding='utf-8')
+			self.assertTrue(CompactionHashVerifier.record_pre_read_digest(doc, {'conversationId': 'cid-1', 'cwd': str(root)}))
+			self.assertTrue((root / 'ꘖ/♺/turns/read-digests/cid-1.json').is_file() and b'*\n' == (root / 'ꘖ/♺/.gitignore').read_bytes() and (not (root / 'ꘖ/data').exists()) and (not (v3_t / 'read-digests').exists()))
+			rec = CompactionHashVerifier.build_recovery_receipt(root, 'tk1', {'evicted_unreread_files': ['a.txt'], 'pre_checkpoint_read_files': ['a.txt']}, True, 'r', lambda: 'now', conversation_id='cid-1', turns_dir=v3_t)
+			self.assertIn('a.txt', rec['file_hashes'])
+			rw = RuleReadWindowStore(v3_t, 'tk-1')
+			self.assertTrue(rw.record_reads(('CODE-1',), watermark=1) and rw.has_read('CODE-1', watermark=1) and (root / 'ꘖ/♺/turns/read-digests/tk-1-rules.json').is_file())
+			self.assertEqual(leg_t / 'read-digests', CompactionHashVerifier.read_digests_dir(leg_t))
