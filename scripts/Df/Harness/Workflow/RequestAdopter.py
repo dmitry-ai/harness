@@ -6,6 +6,7 @@ from Df.Harness.Workflow.StateUpdater import StateUpdater
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class RequestAdopter:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.adopt_requests()`
+	# @used-by tests/241–260/254.py::T254::t10
 	def __init__(self, root, conversation_id: str, *, allow_finalized: bool=False, backend=None, platform=None, engine=None, update_fn=None) -> None:
 		self.__root = root
 		self.__conversation_id = conversation_id
@@ -15,14 +16,16 @@ class RequestAdopter:
 		self.__engine = engine
 		self.__update_fn = update_fn
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.adopt_requests()`
+	# @used-by tests/241–260/254.py::T254::t10
 	def adopt(self) -> dict:
-		from agent_tools.journal import ensure_project_journal_upgraded
 		from agent_tools.metrics import native_requests
 		from agent_tools.path_registry import project_paths
 		state = StateLoader(self.__root).load() if None is self.__engine else self.__engine.load()
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
 		if 'complete' == state.get('stages', {}).get('finalize', {}).get('status') and (not self.__allow_finalized):
 			raise ValueError('Initial analysis finalize stage is already complete. Post-finalize questions do not require adopt-requests unless explicitly reopening analysis with --allow-finalized')
-		ensure_project_journal_upgraded(self.__root)
 		pp = project_paths(self.__root, exact_root=True)
 		if None is not self.__engine:
 			self.__engine.pp = pp

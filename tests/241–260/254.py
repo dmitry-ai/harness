@@ -10,6 +10,7 @@ from Df.Harness.Idea.V2LayoutAuditor import V2LayoutAuditor
 from Df.Harness.Migrate.V3ProjectAuditor import V3ProjectAuditor
 from Df.Harness.Upwork.ProjectInitializer import ProjectInitializer
 from Df.Harness.Workflow.AnswerRecorder import AnswerRecorder
+from Df.Harness.Workflow.RequestAdopter import RequestAdopter
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_has_v3_sentinel, dfh_v3_contour_paths, dfh_v3_sentinel_path, dfh_v3_sentinel_sig, dfh_validate_overlay
 from Df.Harness.lib.storage import dfh_local_dir_for, dfh_locked, dfh_replace_bytes, dfh_temp_dir_for, dfh_tracked_dir_for
@@ -219,8 +220,9 @@ class T254(unittest.TestCase):
 				(root / rel).mkdir(parents=True)
 			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"schema_version":1,"version":3}\n', encoding='utf-8')
 			nat = {'active_turn_id': None, 'conversation_id': '11111111-1111-1111-1111-111111111111', 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(root / 'tx.jsonl'), 'turns': [{'aborted': False, 'completed': False, 'owned': True, 'requests': [], 'start_step': 0, 'turn_id': 'ag-t0'}]}
-			with patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')):
+			with patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')), patch('agent_tools.metrics.native_requests', return_value=[]):
 				rec = JournalReconciler(root, nat['conversation_id'], journal_directory=root / 'ꙮ', preloaded_native=nat, _ops={'folder': lambda _r: root / 'ꘖ/Ⰿ/♕/turns'}).run()
 				with self.assertRaises(ValueError):
 					AnswerRecorder(root, 'See [bad](file:///C:/a%20b.md)', journal_directory=root / 'ꙮ').record()
-			self.assertTrue(rec['valid'])
+				adp = RequestAdopter(root, nat['conversation_id'], engine=type('E', (), {'load': lambda _s: {'requests': [], 'stages': {}}})(), update_fn=lambda _r, _ev, _fn: {'adopted': True}).adopt()
+			self.assertEqual((True, True), (rec['valid'], adp['adopted']))
