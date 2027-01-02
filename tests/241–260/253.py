@@ -3,6 +3,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+# 2027-01-02
+# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+# https://github.com/dmitry-ai/harness/issues/1713
+from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
 from Df.Harness.Research.BatchCollector import BatchCollector
 from Df.Harness.Research.BrowserCollector import BrowserCollector
 from Df.Harness.Research.Collector import Collector
@@ -47,3 +51,14 @@ class T253(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Research.BatchCollector.HttpCollector', side_effect=fake):
 			BatchCollector(Path(td), {'requests': [{'url': 'https://example.test/a'}]})._BatchCollector__run_plan_entry({'url': 'https://example.test/a'}, 0, {}, False)
 		self.assertEqual([604800], seen)
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			v3 = Path(td).resolve() / 'v3'
+			v3.mkdir(parents=True)
+			self.assertEqual(v3, ReviewStorageRouter.extract_root_from_package_ref(f'{v3.as_posix()}/ꘖ/♺/arch-reviews/packages/p.json'))
+			self.assertEqual(v3, ReviewStorageRouter.extract_root_from_package_ref(f'{v3.as_posix()}/ꘖ/Ⰿ/♕/arch-reviews/packages/p.json'))

@@ -20,7 +20,10 @@ import json
 import re
 class ReviewStorageRouter:
 	__ISSUE_URL_RE = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+', re.I)
-	__PKG_MARKERS = ('/_/ꘖ/data/arch-reviews/packages/', '/ꘖ/data/arch-reviews/packages/')
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	__PKG_MARKERS = ('/ꘖ/♺/arch-reviews/packages/', '/ꘖ/Ⰿ/♕/arch-reviews/packages/', '/_/ꘖ/data/arch-reviews/packages/', '/ꘖ/data/arch-reviews/packages/')
 	__REPO_SCOPED_KINDS = frozenset({'adr_precedent', 'code_diff', 'design'})
 	# @used-by :meth:`ReviewStorageRouter.resolve_prepare_roots()`
 	@classmethod
@@ -209,6 +212,7 @@ class ReviewStorageRouter:
 		return list(cls.iter_candidate_storage_roots(session_root, repo=repo, issue_url=issue_url, package_ref=package_ref))
 	# @used-by :meth:`ReviewStorageRouter.iter_candidate_storage_roots()`
 	# @used-by :meth:`ReviewStorageRouter.locate_package_root()`
+	# @used-by tests/241–260/253.py::T253::t4
 	@classmethod
 	def extract_root_from_package_ref(cls, package_ref: str | None) -> Path | None:
 		norm = str(package_ref or '').strip().replace('\\', '/')
