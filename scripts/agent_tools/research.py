@@ -16,7 +16,7 @@ from Df.Harness.Research.Response import Response
 from Df.Harness.Research.SafeRedirects import SafeRedirects
 from Df.Harness.Research.SiteSummarizer import SiteSummarizer
 from Df.Harness.Research.SitemapExtractor import SitemapExtractor
-from Df.Harness.lib.research import BROWSER_MODES, HTTP_DEFAULT_ACCEPT, MAX_BYTES, METRIC_KEYS, PROFILES, VOID_ELEMENTS, dfh_bounded_metrics, dfh_classify_network_error, dfh_compact_extraction_for_disk, dfh_extract_github_blob_lines, dfh_extractor_version, dfh_fingerprint, dfh_inside, dfh_json_data, dfh_metric_counts, dfh_observation_capabilities, dfh_observed_use, dfh_request_context, dfh_request_key, dfh_select_dom_tab
+from Df.Harness.lib.research import BROWSER_MODES, HTTP_DEFAULT_ACCEPT, MAX_BYTES, METRIC_KEYS, PROFILES, SOURCE_MAX_AGE, VOID_ELEMENTS, dfh_bounded_metrics, dfh_classify_network_error, dfh_compact_extraction_for_disk, dfh_extract_github_blob_lines, dfh_extractor_version, dfh_fingerprint, dfh_inside, dfh_json_data, dfh_metric_counts, dfh_observation_capabilities, dfh_observed_use, dfh_request_context, dfh_request_key, dfh_select_dom_tab
 # @used-by :mod:`agent_tools.research`
 def _extract_sitemap(text):
 	return SitemapExtractor(text).extract()
@@ -43,26 +43,46 @@ def classify_html_challenge(raw_html: str, *, parsed: dict | None=None, status: 
 # @used-by :mod:`agent_tools.research`
 def classify_network_error(exc):
 	return dfh_classify_network_error(exc)
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
 # @used-by :mod:`agent_tools.research`
-def collect(root, url, *, headers=None, scope='public', max_age=86400, refresh_reason=None, timeout=15, fetcher=None, observation_kind='http', context=None, extra_meta=None):
+# @used-by tests/241–260/253.py::T253::t1
+def collect(root, url, *, headers=None, scope='public', max_age=SOURCE_MAX_AGE, refresh_reason=None, timeout=15, fetcher=None, observation_kind='http', context=None, extra_meta=None):
 	return Collector(root, url, headers=headers, scope=scope, max_age=max_age, refresh_reason=refresh_reason, timeout=timeout, fetcher=fetcher, observation_kind=observation_kind, context=context, extra_meta=extra_meta).collect()
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_browser()`
 # @used-by :mod:`agent_tools.research`
-def collect_browser(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None):
+# @used-by tests/241–260/253.py::T253::t1
+def collect_browser(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=SOURCE_MAX_AGE, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None):
 	return BrowserCollector(root, url, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, cdp_port=cdp_port, timeout=timeout, context=context, config=config, http_get=http_get, cdp_call=cdp_call, cdp_fetcher=cdp_fetcher, headless_shell=headless_shell).collect()
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_browser()`
 # @used-by :mod:`agent_tools.research`
-def collect_browser_batch(root, urls, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None):
+# @used-by tests/241–260/253.py::T253::t1
+def collect_browser_batch(root, urls, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=SOURCE_MAX_AGE, cdp_port=None, timeout=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None):
 	return BatchCollector.collect_browser_batch(root, urls, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, cdp_port=cdp_port, timeout=timeout, context=context, config=config, http_get=http_get, cdp_call=cdp_call, cdp_fetcher=cdp_fetcher)
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_http()`
 # @used-by :mod:`agent_tools.research`
-def collect_http(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None):
+# @used-by tests/241–260/253.py::T253::t1
+def collect_http(root, url, *, profile='html', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=SOURCE_MAX_AGE, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None):
 	return HttpCollector(root, url, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call, headless_shell=headless_shell).collect()
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_collect_http()`
 # @used-by :mod:`agent_tools.research`
-def collect_http_batch(root, urls, *, profile='auto', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=86400, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None):
+# @used-by tests/241–260/253.py::T253::t1
+def collect_http_batch(root, urls, *, profile='auto', scope='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age=SOURCE_MAX_AGE, headers=None, context=None, fetcher=None, browser='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None):
 	return BatchCollector.collect_http_batch(root, urls, profile=profile, scope=scope, session_id=session_id, chrome_profile=chrome_profile, browser_context_id=browser_context_id, refresh_reason=refresh_reason, max_age=max_age, headers=headers, context=context, fetcher=fetcher, browser=browser, cdp_port=cdp_port, cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`
 # @used-by :mod:`agent_tools.research`

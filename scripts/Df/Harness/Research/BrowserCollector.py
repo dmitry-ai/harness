@@ -5,7 +5,7 @@ from Df.Harness.Research.Extractor import Extractor
 from Df.Harness.Research.Response import Response
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 from Df.Harness.lib.browser import dfh_validate_profile_selector_args
-from Df.Harness.lib.research import PROFILES
+from Df.Harness.lib.research import PROFILES, SOURCE_MAX_AGE
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _BASE_KEYS = ('url', 'final_url', 'cached', 'observation', 'status', 'kind', 'collector', 'content_type', 'observed_at', 'error', 'error_kind', 'dns_resolved')
@@ -14,11 +14,15 @@ _CDP_KEYS = ('cdp_identity', 'cdp_identity_sha256', 'target_id', 'target_mode', 
 _OPT_KEYS = ('cdp_identity', 'cdp_identity_sha256', 'target_profile')
 class BrowserCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2027-01-01
+	# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
 	# @used-by :func:`agent_tools.research.collect_browser()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__run_browser_fallback()`
-	def __init__(self, root, url, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, cdp_port=None, timeout: float=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None) -> None:
+	# @used-by tests/241–260/253.py::T253::t1
+	def __init__(self, root, url, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=SOURCE_MAX_AGE, cdp_port=None, timeout: float=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None, headless_shell=None) -> None:
 		self.__root = root
 		self.__url = url
 		self.__profile = profile

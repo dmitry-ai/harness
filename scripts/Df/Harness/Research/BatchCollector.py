@@ -5,13 +5,14 @@ from Df.Harness.Research.HttpCollector import HttpCollector
 from Df.Harness.Research.SiteSummarizer import SiteSummarizer
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 from Df.Harness.lib.browser import dfh_validate_profile_selector_args
-from Df.Harness.lib.research import BROWSER_MODES, PROFILES
+from Df.Harness.lib.research import BROWSER_MODES, PROFILES, SOURCE_MAX_AGE
 from contextlib import ExitStack
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class BatchCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_plan()`
 	# @used-by :meth:`BatchCollector.collect_http_batch()`
+	# @used-by tests/241–260/253.py::T253::t3
 	def __init__(self, root, plan: dict, *, fetcher=None, browser: str='auto', cdp_port=None, session_id=None, chrome_profile=None, browser_context_id=None, cdp_fetcher=None, http_get=None, cdp_call=None) -> None:
 		self.__root = root
 		self.__plan = plan
@@ -26,6 +27,7 @@ class BatchCollector:
 		self.__cdp_call = cdp_call
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`BatchCollector.run()`
+	# @used-by tests/241–260/253.py::T253::t3
 	def __run_plan_entry(self, entry, idx: int, shared_shell: dict, use_lazy: bool) -> dict:
 		try:
 			if not isinstance(entry, dict):
@@ -37,7 +39,10 @@ class BatchCollector:
 			eff_cp, eff_bctx = (entry.get('chrome_profile', self.__chrome_profile), entry.get('browser_context_id', self.__browser_context_id))
 			allow_lazy = use_lazy and (not (entry_sid or self.__session_id or eff_cp or eff_bctx))
 			eff_cdp = (lambda pr, t, **kw: self.__lazy_headless_fetch(shared_shell, pr, t, **kw)) if allow_lazy else self.__cdp_fetcher
-			r = HttpCollector(self.__root, entry['url'], profile=profile, scope=entry.get('scope', 'public'), session_id=entry_sid, chrome_profile=eff_cp, browser_context_id=eff_bctx, refresh_reason=entry.get('refresh_reason'), max_age=entry.get('max_age', 86400), headers=entry.get('headers'), context=entry.get('context'), fetcher=self.__fetcher, browser=entry.get('browser', self.__browser), cdp_port=self.__cdp_port, cdp_fetcher=eff_cdp, http_get=self.__http_get, cdp_call=self.__cdp_call).collect()
+			# 2027-01-01
+			# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+			# https://github.com/dmitry-ai/harness/issues/1663
+			r = HttpCollector(self.__root, entry['url'], profile=profile, scope=entry.get('scope', 'public'), session_id=entry_sid, chrome_profile=eff_cp, browser_context_id=eff_bctx, refresh_reason=entry.get('refresh_reason'), max_age=entry.get('max_age', SOURCE_MAX_AGE), headers=entry.get('headers'), context=entry.get('context'), fetcher=self.__fetcher, browser=entry.get('browser', self.__browser), cdp_port=self.__cdp_port, cdp_fetcher=eff_cdp, http_get=self.__http_get, cdp_call=self.__cdp_call).collect()
 		except PermissionError:
 			raise
 		except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -135,10 +140,14 @@ class BatchCollector:
 			r = {'url': url, 'error': type(exc).__name__, 'detail': str(exc)}
 		return r
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2027-01-01
+	# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
 	# @used-by :func:`agent_tools.research.collect_browser_batch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.collect()`
+	# @used-by tests/241–260/253.py::T253::t1
 	@classmethod
-	def collect_browser_batch(cls, root, urls, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, cdp_port=None, timeout: float=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None) -> dict:
+	def collect_browser_batch(cls, root, urls, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=SOURCE_MAX_AGE, cdp_port=None, timeout: float=15, context=None, config=None, http_get=None, cdp_call=None, cdp_fetcher=None) -> dict:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, browser_context_id=browser_context_id, context=context)
 		cleaned = [str(u).strip() for u in (urls or ()) if str(u).strip()]
 		if not cleaned:
@@ -154,10 +163,14 @@ class BatchCollector:
 				shared_shell['instance'].close()
 		return cls.__build_batch_result(root, results, include_detail=False)
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2027-01-01
+	# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
 	# @used-by :func:`agent_tools.research.collect_http_batch()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.collect()`
+	# @used-by tests/241–260/253.py::T253::t1
 	@classmethod
-	def collect_http_batch(cls, root, urls, *, profile: str='auto', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, headers=None, context=None, fetcher=None, browser: str='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None) -> dict:
+	def collect_http_batch(cls, root, urls, *, profile: str='auto', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=SOURCE_MAX_AGE, headers=None, context=None, fetcher=None, browser: str='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None) -> dict:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, browser_context_id=browser_context_id, context=context)
 		if 'never' == browser and (sel['chrome_profile'] or sel['browser_context_id']):
 			raise ValueError('browser="never" cannot be combined with explicit Chrome profile selectors')

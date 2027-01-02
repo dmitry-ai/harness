@@ -1,0 +1,49 @@
+# 2027-01-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Research.BatchCollector import BatchCollector
+from Df.Harness.Research.BrowserCollector import BrowserCollector
+from Df.Harness.Research.Collector import Collector
+from Df.Harness.Research.HttpCollector import HttpCollector
+from Df.Harness.Text.SourceEvaluator import SourceEvaluator
+from Df.Harness.lib.text_sources import SOURCE_MAX_AGE
+from agent_tools import research
+import inspect
+import tempfile
+import unittest
+# 2027-01-01 "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
+class T253(unittest.TestCase):
+	# 2027-01-01 "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		self.assertEqual(604800, SOURCE_MAX_AGE)
+		for fn in (Collector.__init__, BrowserCollector.__init__, HttpCollector.__init__, BatchCollector.collect_browser_batch, BatchCollector.collect_http_batch, research.collect, research.collect_browser, research.collect_browser_batch, research.collect_http, research.collect_http_batch):
+			self.assertEqual(604800, inspect.signature(fn).parameters['max_age'].default)
+	# 2027-01-01 "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		now = datetime(2027, 1, 10, 12, 0, tzinfo=timezone.utc)
+		fresh_obs = (now - timedelta(days=6)).isoformat()
+		stale_obs = (now - timedelta(days=8)).isoformat()
+		url = 'https://example.test/docs#intro'
+		spec = {'currency': 'current', 'currency_basis': 'live docs', 'url': url}
+		with tempfile.TemporaryDirectory() as td:
+			ev = SourceEvaluator(Path(td), f'See {url}', spec)
+			with patch('Df.Harness.Text.SourceEvaluator.dfh_source_datetime', return_value=type('D', (datetime,), {'now': classmethod(lambda cls, tz=None: now)})), patch('Df.Harness.Text.SourceEvaluator.dfh_source_attempt', return_value=None):
+				ev._SourceEvaluator__check_freshness({'final_url': 'https://example.test/docs', 'observed_at': fresh_obs})
+				with self.assertRaisesRegex(ValueError, 'older than 7 days'):
+					ev._SourceEvaluator__check_freshness({'final_url': 'https://example.test/docs', 'observed_at': stale_obs})
+	# 2027-01-01 "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		seen: list[float] = []
+		fake = lambda *a, **kw: (seen.append(kw['max_age']), type('H', (), {'collect': lambda s: {'url': a[1]}})())[1]
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Research.BatchCollector.HttpCollector', side_effect=fake):
+			BatchCollector(Path(td), {'requests': [{'url': 'https://example.test/a'}]})._BatchCollector__run_plan_entry({'url': 'https://example.test/a'}, 0, {}, False)
+		self.assertEqual([604800], seen)

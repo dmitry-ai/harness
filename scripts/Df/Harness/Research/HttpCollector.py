@@ -5,15 +5,19 @@ from Df.Harness.Research.Collector import Collector
 from Df.Harness.Research.Extractor import Extractor
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 from Df.Harness.lib.browser import dfh_validate_profile_selector_args
-from Df.Harness.lib.research import BROWSER_MODES, PROFILES
+from Df.Harness.lib.research import BROWSER_MODES, PROFILES, SOURCE_MAX_AGE
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _HTTP_KEYS = ('url', 'final_url', 'cached', 'observation', 'status', 'kind', 'collector', 'content_type', 'observed_at', 'error', 'error_kind', 'dns_resolved')
 _STATIC_PREFIXES = ('application/json', 'application/xml', 'text/xml', 'application/pdf', 'application/zip', 'application/vnd.openxmlformats')
 class HttpCollector:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# 2027-01-01
+	# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
 	# @used-by :func:`agent_tools.research.collect_http()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_plan_entry()`
-	def __init__(self, root, url, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=86400, headers=None, context=None, fetcher=None, browser: str='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None) -> None:
+	# @used-by tests/241–260/253.py::T253::t1
+	def __init__(self, root, url, *, profile: str='html', scope: str='public', session_id=None, chrome_profile=None, browser_context_id=None, refresh_reason=None, max_age: float=SOURCE_MAX_AGE, headers=None, context=None, fetcher=None, browser: str='auto', cdp_port=None, cdp_fetcher=None, http_get=None, cdp_call=None, headless_shell=None) -> None:
 		self.__root = root
 		self.__url = url
 		self.__profile = profile

@@ -20,6 +20,10 @@ HTTP_DEFAULT_ACCEPT = 'text/html,application/xhtml+xml,text/markdown;q=0.9,*/*;q
 MAX_BYTES = 16 * 1024 * 1024
 METRIC_KEYS = ('uses', 'cache_hits', 'fresh_attempts', 'failed_attempts', 'http_unavailable')
 PROFILES = ('html', 'shopify', 'tracking', 'document')
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
+SOURCE_MAX_AGE = 604800
 VOID_ELEMENTS = ('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr')
 # 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 _ALLOWED_CTX_KEYS = frozenset({'browser_context_id', 'chrome_profile', 'currency', 'egress', 'language', 'selected_country', 'session', 'session_id', 'state_fingerprint', 'url_country'})

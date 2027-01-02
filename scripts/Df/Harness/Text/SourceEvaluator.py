@@ -18,11 +18,13 @@ class SourceEvaluator:
 	# @used-by :func:`agent_tools.text_sources._evaluate()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
 	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
+	# @used-by tests/241–260/253.py::T253::t2
 	def __init__(self, root, candidate: str, spec) -> None:
 		self.__root = root
 		self.__candidate = candidate
 		self.__spec = spec
 	# @used-by :meth:`SourceEvaluator.evaluate()`
+	# @used-by tests/241–260/253.py::T253::t2
 	def __check_freshness(self, meta: dict) -> None:
 		dt = dfh_source_datetime()
 		latest = dfh_source_attempt(self.__root, self.__candidate, self.__spec['url'], None, None, read_only=True)
@@ -36,8 +38,11 @@ class SourceEvaluator:
 		observed = dt.fromisoformat(meta['observed_at'])
 		if None is observed.tzinfo or observed > dt.now(timezone.utc):
 			raise ValueError('Source observation needs a nonfuture timezone-aware timestamp')
+		# 2027-01-01
+		# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+		# https://github.com/dmitry-ai/harness/issues/1663
 		if 'current' == self.__spec['currency'] and SOURCE_MAX_AGE < (dt.now(timezone.utc) - observed).total_seconds():
-			raise ValueError('Current-source observation is older than 24 hours; collect a justified refresh')
+			raise ValueError('Current-source observation is older than 7 days; collect a justified refresh')
 	# @used-by :meth:`SourceEvaluator.evaluate()`
 	def __validate_http_ref(self, ref) -> None:
 		loc = ref.get('locator') if isinstance(ref, dict) else None

@@ -75,13 +75,14 @@ If no suitable anchor exists on the page, use `locator.type: text`, an exact quo
 <!-- 2026-11-16 "Resolve HTML heading-wrapper/Markdown fragment scopes, structural anti-bot challenge classification, and unified DOM/intake source-check provenance": https://github.com/dmitry-ai/harness/issues/81 -->  
 The collector must confirm that the section title is unique and that the heading carries no section anchor (`section_anchors` empty, ignoring page-level layout wrappers); a prose note from the author does not replace this check.  
 
-`currency: current` requires an observation no older than 24 hours.  
+<!-- 2027-01-01 "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator": https://github.com/dmitry-ai/harness/issues/1663 -->  
+`currency: current` requires an observation no older than 7 days (`SOURCE_MAX_AGE`).  
 That window defines receipt freshness rather than automatic proof that a standard is still in force.  
 `currency: historical` requires non-empty `edition` and `currency_basis` fields; applicability of a historical edition to the claim is evaluated during review.  
 An archived edition cannot be relabeled `current` merely by changing the field value.  
 
 <!-- 2026-11-16 "Resolve HTML heading-wrapper/Markdown fragment scopes, structural anti-bot challenge classification, and unified DOM/intake source-check provenance": https://github.com/dmitry-ai/harness/issues/81 -->  
-For the canonical Upwork job URL of an initialized project (`ꘖ/project.json -> job_id`, across `upwork.com` and `www.upwork.com`), `source-check` also accepts `evidence.kind: "intake"` referencing `manifest: "Evidence/<sha256>.json"` (or its registered `Intake` receipt), `source_sha256`, `documentation: false`, `locator`, and `quote`, binding currency to the content-addressed snapshot immutability rather than the 24-hour live-HTTP window.  
+For the canonical Upwork job URL of an initialized project (`ꘖ/project.json -> job_id`, across `upwork.com` and `www.upwork.com`), `source-check` also accepts `evidence.kind: "intake"` referencing `manifest: "Evidence/<sha256>.json"` (or its registered `Intake` receipt), `source_sha256`, `documentation: false`, `locator`, and `quote`, binding currency to the content-addressed snapshot immutability rather than the 7-day (`SOURCE_MAX_AGE`) live-HTTP window.  
 
 ## Unavailability and Replacement
 

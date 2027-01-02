@@ -8,14 +8,16 @@ from Df.Harness.Research.Collector import Collector
 from Df.Harness.Research.LinkAuditor import LinkAuditor
 from Df.Harness.Research.NetworkLinkChecker import NetworkLinkChecker
 from Df.Harness.Text.Finding import Finding
-from Df.Harness.lib.research import dfh_json_data, dfh_readable_reference
+# 2027-01-01
+# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+# https://github.com/dmitry-ai/harness/issues/1663
+from Df.Harness.lib.research import SOURCE_MAX_AGE, dfh_json_data, dfh_readable_reference
 from Df.Harness.lib.text_claims import dfh_claim_subset, dfh_evidence_inputs, dfh_registry_path, dfh_text_digest
 from Df.Harness.lib.text_core import dfh_scan
 from Df.Harness.lib.text_workflow import dfh_text_folder
 from agent_tools.claims import contract_issues, evidence_contract_issues
 from agent_tools.storage import locked, replace_bytes
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-SOURCE_MAX_AGE = 86400
 # @used-by :func:`dfh_source_attempt()`
 def _write_attempt_if_newer(root, candidate: str, observation, reference, previous, index, dt) -> None:
 	meta = Collector.load_observation(root, observation)

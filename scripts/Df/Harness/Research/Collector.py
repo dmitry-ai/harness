@@ -7,19 +7,23 @@ from urllib.parse import urldefrag
 from urllib.request import Request, build_opener
 from Df.Harness.Research.Response import Response
 from Df.Harness.Research.SafeRedirects import SafeRedirects
-from Df.Harness.lib.research import HTTP_DEFAULT_ACCEPT, dfh_classify_network_error, dfh_fingerprint, dfh_inside, dfh_json_data, dfh_observed_use, dfh_request_context, dfh_request_key, dfh_research_max_bytes, dfh_research_seam
+from Df.Harness.lib.research import HTTP_DEFAULT_ACCEPT, SOURCE_MAX_AGE, dfh_classify_network_error, dfh_fingerprint, dfh_inside, dfh_json_data, dfh_observed_use, dfh_request_context, dfh_request_key, dfh_research_max_bytes, dfh_research_seam
 import hashlib
 import json
 import time
 import uuid
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Collector:
+	# 2027-01-01
+	# "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1663
 	# @used-by :func:`agent_tools.research.collect()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__collect_single()`
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.capture()`
 	# @used-by :meth:`Df.Harness.Research.HttpCollector.HttpCollector.__collect_http_and_fallback()`
 	# @used-by :meth:`Df.Harness.Text.SourceProber.SourceProber.probe()`
-	def __init__(self, root, url: str, *, headers=None, scope: str='public', max_age: float=86400, refresh_reason=None, timeout: float=15, fetcher=None, observation_kind: str='http', context=None, extra_meta=None) -> None:
+	# @used-by tests/241–260/253.py::T253::t1
+	def __init__(self, root, url: str, *, headers=None, scope: str='public', max_age: float=SOURCE_MAX_AGE, refresh_reason=None, timeout: float=15, fetcher=None, observation_kind: str='http', context=None, extra_meta=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__url = url
 		self.__headers = headers
