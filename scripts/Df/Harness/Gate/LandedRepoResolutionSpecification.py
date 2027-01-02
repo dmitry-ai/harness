@@ -38,7 +38,10 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
-	__WT_SEG = '/ꘖ/data/worktrees/'
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	__WT_SEGS = ('/ꘖ/♺/worktrees/', '/ꘖ/data/worktrees/')
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
@@ -78,7 +81,10 @@ class LandedRepoResolutionSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1210
 	# @used-by :meth:`LandedRepoResolutionSpecification.__is_repo_resolved()`
 	def __has_workspace_wt_land(self, rr: str, d_ts: float) -> bool:
-		prefixes = (f'{rr}{self.__WT_SEG}', f'{rr}/_{self.__WT_SEG}')
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		prefixes = tuple((f'{rr}{s}' for s in self.__WT_SEGS)) + (f'{rr}/_/ꘖ/data/worktrees/',)
 		return any((k.startswith(prefixes) and ts >= d_ts for k, ts in self.__landed.items()))
 	# 2026-12-30
 	# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
@@ -151,7 +157,10 @@ class LandedRepoResolutionSpecification:
 	def __workspace_repos(self, ws_root: str) -> tuple[str, ...]:
 		ws_norm, seen, repos = (self.__norm(ws_root), set(), [])
 		prefix = f'{ws_norm}/'
-		extra = [c for c in self.__landed if self.__WT_SEG not in c and (c == ws_norm or c.startswith(prefix))]
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		extra = [c for c in self.__landed if (not any((s in c for s in self.__WT_SEGS))) and (c == ws_norm or c.startswith(prefix))]
 		for c in (*self.__workspace_git_dirs(Path(ws_root)), *extra):
 			if (nk := self.__norm(c)) not in seen and (Path(c) / '.git').exists():
 				seen.add(nk)
@@ -410,9 +419,13 @@ class LandedRepoResolutionSpecification:
 	# @used-by :meth:`LandedRepoResolutionSpecification.__has_rotated_reflog_land()`
 	@classmethod
 	def __workspace_removed_worktree(cls, raw_rr: str) -> tuple[str, str]:
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
 		norm = raw_rr.replace('\\', '/').rstrip('/')
-		idx = norm.casefold().find(cls.__WT_SEG)
-		ws, tail = (norm[:idx], norm[idx + len(cls.__WT_SEG):]) if 0 < idx else ('', '')
+		cf = norm.casefold()
+		hit = next(((idx, seg) for seg in cls.__WT_SEGS if 0 < (idx := cf.find(seg))), None)
+		ws, tail = (norm[:hit[0]], norm[hit[0] + len(hit[1]):]) if None is not hit else ('', '')
 		ws = ws[:-2] if ws.endswith('/_') else ws
 		return (ws, tail) if ws and tail and '/' not in tail and (not Path(raw_rr).exists()) else ('', '')
 	# 2026-12-28
@@ -466,6 +479,7 @@ class LandedRepoResolutionSpecification:
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135
 	# @used-by tests/101–120/106.py::T106::t19
+	# @used-by tests/241–260/256.py::T256::t9
 	@classmethod
 	def resolve_landed_times(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> dict[str, float]:
 		# 2026-12-30

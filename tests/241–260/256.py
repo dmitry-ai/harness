@@ -11,6 +11,10 @@ from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
 # https://github.com/dmitry-ai/harness/issues/1673
 from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
 # 2027-01-02
+# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+# https://github.com/dmitry-ai/harness/issues/1711
+from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+# 2027-01-02
 # "Discover V3 active-turns pointers in ReviewerIsolationPreToolGate (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1676
 from Df.Harness.Gate.ReviewerIsolationPreToolGate import ReviewerIsolationPreToolGate
@@ -18,6 +22,10 @@ from Df.Harness.Gate.ReviewerIsolationPreToolGate import ReviewerIsolationPreToo
 # "Resolve V3 Harness turns directory in SelfRepairContextSpecification (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1674
 from Df.Harness.Gate.SelfRepairContextSpecification import SelfRepairContextSpecification
+# 2027-01-02
+# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+# https://github.com/dmitry-ai/harness/issues/1711
+from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
 # 2027-01-02
 # "Guard V3 worktrees under ꘖ/♺/worktrees in WorktreeCommandGuard (Slice S3)":
 # https://github.com/dmitry-ai/harness/issues/1670
@@ -32,6 +40,7 @@ from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
 from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 from types import SimpleNamespace
 from unittest import mock
+import json
 import tempfile
 import unittest
 # 2027-01-02
@@ -161,3 +170,22 @@ class T256(unittest.TestCase):
 			ptr.write_text('{"agent":"arch-auditor","conversation_id":"rev-8","role":"arch-auditor"}', encoding='utf-8')
 			hit = ReviewerIsolationPreToolGate().check('write_file', {'Path': str(v3 / 'x.py')}, {'conversationId': 'rev-8', 'cwd': str(v3)})
 			self.assertIn('REVIEWER-ISOLATION-GATE', str(hit or ''))
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'v3_rot'
+			tdir, m_repo = (root / 'ꘖ/Ⰿ/♕/turns', root / 'code_repo')
+			tdir.mkdir(parents=True)
+			(m_repo / '.git/logs').mkdir(parents=True)
+			cid, tk = ('20202020-1711-4202-8202-000000000020', 'tk_v3_rot')
+			wt_ok, wt_later = (root / 'ꘖ/♺/worktrees/w_v3_ok', root / 'ꘖ/♺/worktrees/w_v3_later')
+			(m_repo / '.git/logs/HEAD').write_text(f"{'1' * 40} {'2' * 40} Dev <d@e> 1798414325 +0300\tmerge task/w_v3_ok: Fast-forward\n", encoding='utf-8')
+			UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': {'file:ok': {'denied_at': '2026-12-27T19:11:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': wt_ok.as_posix(), 'resolved': False, 'target_display': wt_ok.name, 'target_key': 'file:ok', 'tool_name': 'edit_file'}}, 'turn_key': tk}), encoding='utf-8')
+			(tdir / 'execution-receipts.jsonl').write_text(json.dumps({'branch': 'task/w_v3_later', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T05:00:00+00:00', 'worktree_path': wt_later.as_posix()}) + '\n', encoding='utf-8')
+			with mock.patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+				self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid))
+				self.assertIn(wt_later.resolve().as_posix().lower(), LandedRepoResolutionSpecification.resolve_landed_times([tdir], cid, lambda p: Path(p).resolve().as_posix().lower()))

@@ -356,6 +356,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t8
 	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/241–260/241.py::T241::t4
+	# @used-by tests/241–260/256.py::T256::t9
 	# @used-by tests/61–80/66.py::T66::t12
 	# @used-by tests/61–80/66.py::T66::t14
 	# @used-by tests/61–80/66.py::T66::t15
@@ -385,6 +386,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/241–260/241.py::T241::t2
 	# @used-by tests/241–260/241.py::T241::t3
 	# @used-by tests/241–260/241.py::T241::t4
+	# @used-by tests/241–260/256.py::T256::t9
 	# @used-by tests/61–80/63.py::T63::t1
 	# @used-by tests/61–80/63.py::T63::t12
 	# @used-by tests/61–80/63.py::T63::t14
