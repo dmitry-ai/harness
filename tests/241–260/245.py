@@ -3,9 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Completion.JournalReconciler import JournalReconciler
-from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+# 2027-01-02
+# "Delete retired TurnSidecarCleaner module and warm-import references (Slice S5)":
+# https://github.com/dmitry-ai/harness/issues/1685
+from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
 from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
 from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
@@ -25,7 +28,7 @@ import tempfile
 import time
 import unittest
 _REG = dfh_load_registry()
-_WARM = (ActiveTurnPointer, ActiveWorktreeLocator, AntigravitySqliteTimelineAdapter, ForeignSyncQuarantine, LiteOverrideStore, PendingIndex, TelemetryDigestWriter, TurnSidecarCleaner, WorkspaceContextFacade, _warm_ha, _warm_ho)
+_WARM = (ActiveTurnPointer, ActiveWorktreeLocator, AntigravitySqliteTimelineAdapter, ForeignSyncQuarantine, LiteOverrideStore, PendingIndex, RecyclableGcService, TelemetryDigestWriter, WorkspaceContextFacade, _warm_ha, _warm_ho)
 _TD = tempfile.TemporaryDirectory()
 atexit.register(_TD.cleanup)
 _TD_ROOT = Path(_TD.name).resolve()

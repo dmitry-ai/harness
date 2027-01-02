@@ -6,11 +6,15 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Artifact import CompositeDeliverableBuilder as _warm_cdb, DeliverableEnvelopeCodec as _warm_dec
 from Df.Harness.Aspect import AspectPolicyPresenter as _warm_app
-from Df.Harness.Completion import JournalReconciler as _warm_jr, NarrowReconciler as _warm_nr, PublicationAdmission as _warm_pa, TurnSidecarCleaner as _warm_tsc
+from Df.Harness.Completion import JournalReconciler as _warm_jr, NarrowReconciler as _warm_nr, PublicationAdmission as _warm_pa
 from Df.Harness.Completion.JournalReconciler import JournalReconciler
 from Df.Harness.Gate import EmergencyCompletionSpecification as _warm_ecs, EmergencyReportSpecification as _warm_ers, FreestyleCompletionSpecification as _warm_fcs, LiteOverrideStore as _warm_los, PlanDeliverableSpecification as _warm_pds
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
+# 2027-01-02
+# "Delete retired TurnSidecarCleaner module and warm-import references (Slice S5)":
+# https://github.com/dmitry-ai/harness/issues/1685
+from Df.Harness.Gc import RecyclableGcService as _warm_rgs
 from Df.Harness.Hook import FreestyleCapturer as _warm_fc
 from Df.Harness.Hook.FreestyleCapturer import FreestyleCapturer
 from Df.Harness.Hook.StopGate import StopGate
