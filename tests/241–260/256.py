@@ -189,3 +189,13 @@ class T256(unittest.TestCase):
 			with mock.patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
 				self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid))
 				self.assertIn(wt_later.resolve().as_posix().lower(), LandedRepoResolutionSpecification.resolve_landed_times([tdir], cid, lambda p: Path(p).resolve().as_posix().lower()))
+	# 2027-01-02
+	# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+	# https://github.com/dmitry-ai/harness/issues/1712
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		errs = WorktreeCommandGuard('rm -rf ꘖ/♺/worktrees/w1').check(mode='delete')
+		self.assertEqual(1, len(errs))
+		self.assertIn('ꘖ/♺/worktrees/', errs[0])
+		self.assertNotIn('ꘖ/data/worktrees/', errs[0])

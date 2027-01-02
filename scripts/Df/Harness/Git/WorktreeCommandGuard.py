@@ -13,6 +13,7 @@ class WorktreeCommandGuard:
 	__WT_MARKERS = ('.git/worktrees', 'ꘖ/data/worktrees', 'ꘖ/♺/worktrees')
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
+	# @used-by tests/241–260/256.py::T256::t10
 	# @used-by tests/241–260/256.py::T256::t2
 	def __init__(self, command_line: str) -> None:
 		self.__cmd = str(command_line or '')
@@ -41,12 +42,16 @@ class WorktreeCommandGuard:
 		return r
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
 	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
+	# @used-by tests/241–260/256.py::T256::t10
 	# @used-by tests/241–260/256.py::T256::t2
 	def check(self, *, mode: str='remove') -> list[str]:
 		r: list[str] = []
 		if 'delete' == mode:
 			if self.__has_managed_delete():
-				r.append('EXEC-5: Direct shell/Python deletion of managed worktrees under `ꘖ/data/worktrees/` is prohibited; use `harness.py worktree-cleanup` so locked worktrees are diagnosed rather than silently suppressed.')
+				# 2027-01-02
+				# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+				# https://github.com/dmitry-ai/harness/issues/1712
+				r.append('EXEC-5: Direct shell/Python deletion of managed worktrees under `ꘖ/♺/worktrees/` is prohibited; use `harness.py worktree-cleanup` so locked worktrees are diagnosed rather than silently suppressed.')
 		elif self.__has_raw_wt_remove():
 			r.append('EXEC-5: Direct `git worktree remove` is prohibited; use `harness.py worktree-land` or `harness.py worktree-cleanup` so locked worktrees fail closed with lock-holder diagnostics.')
 		return r
