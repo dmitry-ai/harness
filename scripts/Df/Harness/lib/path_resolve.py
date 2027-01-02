@@ -283,6 +283,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__handoff_target_live()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_active_contexts()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
+# @used-by :meth:`Df.Harness.Path.Layout.Layout.__project_paths()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__build_project_report()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_overlay_peers()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__match_roots()`

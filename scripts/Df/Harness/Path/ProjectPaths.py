@@ -85,6 +85,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_project_paths()`
 	# @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.is_v3()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__build_project_report()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 	# @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__match_roots()`
@@ -366,6 +367,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.evidence_issue_files()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__save_executor_metadata()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.evidence_dir()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__init__()`
 	# @used-by :meth:`Df.Harness.Project.Context.LetterDiscoverer.LetterDiscoverer.default_config()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__run_locked()`
@@ -468,6 +470,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.__load_raw()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.kb_dir()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__init__()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.assemble()`
@@ -511,6 +514,7 @@ class ProjectPaths:
 	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 	# https://github.com/dmitry-ai/harness/issues/1664
 	# @used-by :func:`Df.Harness.lib.storage.dfh_local_dir_for()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.__contour_root()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def local_dir(self) -> Path:
@@ -536,6 +540,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_is_client_deliverable_path()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__prune_names()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.candidate_files()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.software_deliverables_dir()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.__check_deliverable_links()`
@@ -631,6 +636,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.cli_input.dfh_verify_scratch_input_path()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_scratch_answer_path()`
 	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.shadow_replay_base()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.scratch_dir()`
 	# @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
 	@property
@@ -674,6 +680,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_active_contexts()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.__contour_root()`
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property
@@ -701,6 +708,7 @@ class ProjectPaths:
 	# https://github.com/dmitry-ai/harness/issues/1664
 	# @used-by :func:`Df.Harness.lib.storage.dfh_tracked_dir_for()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.arch_dir()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.__contour_root()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def tracked_dir(self) -> Path:
@@ -729,6 +737,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.turns_dir()`
 	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__load_turn_metas()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__record_phase()`
@@ -775,6 +784,7 @@ class ProjectPaths:
 	def workflow_json(self) -> Path:
 		return Path(self.paths_str['workflow_json'])
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
+	# @used-by :meth:`Df.Harness.Path.Layout.Layout.worktrees_dir()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property
 	def worktrees_dir(self) -> Path:

@@ -45,6 +45,7 @@ def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 # @used-by :func:`_resolve_lock_path()`
 # @used-by :func:`dfh_local_dir_for()`
 # @used-by :func:`dfh_temp_dir_for()`
+# @used-by :meth:`Df.Harness.Path.Layout.Layout.__fast_contour_root()`
 def _ensure_v3_gitignore(contour_dir: Path) -> None:
 	gi = contour_dir / '.gitignore'
 	if (not gi.is_file()) or b'*\n' != gi.read_bytes():
@@ -172,6 +173,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_runtime_store_dir()`
 # @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__write_worktree_backup()`
+# @used-by :meth:`Df.Harness.Path.Layout.Layout.__contour_root()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__prepare_v3_contours()`
@@ -428,6 +430,7 @@ def dfh_replace_stream(path: Path, src: Any, *, on_chunk: Callable[[bytes], Any]
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.shadow_replay_base()`
+# @used-by :meth:`Df.Harness.Path.Layout.Layout.__contour_root()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__prepare_v3_contours()`
 # @used-by tests/241–260/254.py::T254::t2
 # @used-by tests/241–260/254.py::T254::t6
