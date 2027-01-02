@@ -12,7 +12,10 @@ class ActiveWorktreeLocator:
 		for depth, anc in enumerate((base, *base.parents)):
 			if 6 < depth:
 				break
-			for rel in ('ꘖ/data/worktrees', '_/ꘖ/data/worktrees'):
+			# 2027-01-02
+			# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+			# https://github.com/dmitry-ai/harness/issues/1712
+			for rel in ('ꘖ/♺/worktrees', 'ꘖ/data/worktrees', '_/ꘖ/data/worktrees'):
 				cand = anc / rel
 				if cand.is_dir():
 					key = cand.resolve().as_posix().lower()
@@ -51,6 +54,7 @@ class ActiveWorktreeLocator:
 	# @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_active_worktrees_part()`
 	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__active_worktrees_hint()`
+	# @used-by tests/241–260/259.py::T259::t8
 	@classmethod
 	def list_active_worktrees(cls, root: Path, *, extra_roots: Sequence[Path | str]=()) -> list[dict[str, str]]:
 		r, seen = ([], set())

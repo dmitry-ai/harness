@@ -163,3 +163,18 @@ class T259(unittest.TestCase):
 				with _browser_mod.dfh_endpoint_lock('http://127.0.0.1:9222', {'workspace_root': str(v2)}):
 					pass
 		self.assertEqual([(v3 / 'ꘖ/♺/locks/browser').resolve(), (v2 / 'ꘖ/data/browser-locks').resolve()], [p.parent for p in seen])
+	# 2027-01-02
+	# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+	# https://github.com/dmitry-ai/harness/issues/1712
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			wt, gd = (v3 / 'ꘖ/♺/worktrees/wt-v3', v3 / 'gd')
+			wt.mkdir(parents=True)
+			gd.mkdir(parents=True)
+			(gd / 'HEAD').write_text('ref: refs/heads/task/v3\n', encoding='utf-8')
+			(wt / '.git').write_text(f'gitdir: {gd}\n', encoding='utf-8')
+			found = ActiveWorktreeLocator.list_active_worktrees(v3)
+			self.assertEqual([{'branch': 'task/v3', 'name': 'wt-v3', 'path': wt.resolve().as_posix()}], found)
