@@ -20,6 +20,7 @@ import os
 class WorktreeLandParityChecker:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.verify_worktree_land_parity()`
 	# @used-by tests/101–120/119.py::T119::t13
+	# @used-by tests/61–80/78.py::T78::t12
 	# @used-by tests/61–80/78.py::T78::t6
 	def __init__(self, main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: Mapping[str, str] | None=None) -> None:
 		self.__main_repo = Path(main_repo).resolve()
@@ -79,6 +80,7 @@ class WorktreeLandParityChecker:
 		cand = proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
 		return cand or base
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
+	# @used-by tests/61–80/78.py::T78::t12
 	def __resolve_project_root(self) -> Path:
 		if None is not self.__project_root:
 			r = self.__project_root
@@ -86,9 +88,12 @@ class WorktreeLandParityChecker:
 			r = project_paths(self.__main_repo).root.resolve()
 			parts = self.__wt_path.parts
 			for idx in range(len(parts) - 3):
-				if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
+				# 2027-01-02
+				# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+				# https://github.com/dmitry-ai/harness/issues/1712
+				if (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()) in (('ꘖ', '♺', 'worktrees'), ('ꘖ', 'data', 'worktrees')):
 					cand = Path(*parts[:idx]).resolve()
-					if (cand / 'ꘖ/data/turns').is_dir():
+					if (cand / 'ꘖ/Ⰿ/♕/turns').is_dir() or (cand / 'ꘖ/data/turns').is_dir():
 						r = HookWorkspaceLocator.unwrap_project_root(cand) or cand
 						break
 		return r

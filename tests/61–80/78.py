@@ -241,6 +241,19 @@ class T78(unittest.TestCase):
 			with patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules', return_value=[]):
 				hits, closed = XrefCallerSelector(wt).select_preflight_tests(wt / 'tests', {'scripts/pkg/a.py': [{'name': 'fn', 'start_line': 2}]}, 'main', 8)
 			self.assertTrue(closed and [(wt / 'tests/1–20/1.py').resolve()] == hits)
+	# 2027-01-02
+	# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+	# https://github.com/dmitry-ai/harness/issues/1712
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			v3 = Path(td).resolve() / 'v3'
+			code, wt = (Path(td).resolve() / 'ext_code', v3 / 'ꘖ/♺/worktrees/wt-v3')
+			(v3 / 'ꘖ/Ⰿ/♕/turns').mkdir(parents=True)
+			code.mkdir(parents=True)
+			wt.mkdir(parents=True)
+			self.assertEqual(v3.resolve(), WorktreeLandParityChecker(code, wt)._WorktreeLandParityChecker__resolve_project_root())
 	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 	# @used-by :meth:`T78.t1()`
 	# @used-by :meth:`T78.t11()`
