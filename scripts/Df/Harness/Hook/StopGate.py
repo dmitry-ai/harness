@@ -304,6 +304,11 @@ class StopGate:
 			if None is not state_ctx:
 				handoff_decision = self.__evaluate_handoff(ctx, state_ctx)
 				r = handoff_decision if None is not handoff_decision else self.__evaluate_matched_state(ctx, state_ctx)
+				# 2027-01-02
+				# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+				# https://github.com/dmitry-ai/harness/issues/1683
+				if 'allow' == r.get('decision'):
+					self.__run_post_allow_gc(ctx, state_ctx)
 		return r
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
@@ -395,3 +400,18 @@ class StopGate:
 		else:
 			r = (None, False)
 		return r
+	# 2027-01-02
+	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+	# https://github.com/dmitry-ai/harness/issues/1683
+	# @used-by :meth:`StopGate.run()`
+	@staticmethod
+	def __run_post_allow_gc(ctx: dict, state_ctx: dict) -> None:
+		try:
+			if (Path(ctx['canon_root']) / 'ꘖ/Ⰿ/♕/.v3-layout.json').is_file():
+				from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
+				matched = state_ctx.get('matched_state')
+				if isinstance(matched, dict) and 'delivered' == matched.get('status') and (tk := str(matched.get('key') or '').strip()):
+					RecyclableGcService.dispose_delivered_turn(state_ctx['t_dir'], tk)
+				RecyclableGcService.sweep_stop_gate(ctx['canon_root'])
+		except OSError:
+			pass

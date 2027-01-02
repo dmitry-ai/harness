@@ -18,6 +18,7 @@ def _alive_nt(pid: int) -> bool:
 		r = ok and 259 == code.value
 	return r
 # @used-by :func:`agent_tools.landing_lease._pid_is_alive()`
+# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__lease_or_slot_pinned()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__is_alive()`
 # @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.reconcile_running()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_live_auth()`

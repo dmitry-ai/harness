@@ -25,6 +25,10 @@ EMERGENCY_COMMANDS = frozenset({'emergency-disable', 'emergency-enable', 'emerge
 # "Implement FreestyleOverrideStore policy preset and CLI":
 # https://github.com/dmitry-ai/harness/issues/1283
 FREESTYLE_COMMANDS = frozenset({'freestyle-disable', 'freestyle-enable', 'freestyle-status'})
+# 2027-01-02
+# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+# https://github.com/dmitry-ai/harness/issues/1683
+GC_COMMANDS = frozenset({'gc'})
 # 2027-01-01
 # "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
 # https://github.com/dmitry-ai/harness/issues/1623
@@ -70,7 +74,10 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2027-01-01
 # "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
 # https://github.com/dmitry-ai/harness/issues/1623
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('git_blame', GIT_BLAME_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2027-01-02
+# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+# https://github.com/dmitry-ai/harness/issues/1683
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('gc', GC_COMMANDS), ('git_blame', GIT_BLAME_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -187,7 +194,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2027-01-01
 	# "Add line-level git-blame-scope attribution CLI via GitLineAttribution":
 	# https://github.com/dmitry-ai/harness/issues/1623
-	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'git_blame', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'waf') if None is group else (group,)
+	# 2027-01-02
+	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+	# https://github.com/dmitry-ai/harness/issues/1683
+	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'gc', 'git_blame', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -205,6 +215,12 @@ def _register_cli_group(g: str) -> None:
 		# "Implement FreestyleOverrideStore policy preset and CLI":
 		# https://github.com/dmitry-ai/harness/issues/1283
 		_register_override_group(g)
+	# 2027-01-02
+	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+	# https://github.com/dmitry-ai/harness/issues/1683
+	elif 'gc' == g:
+		from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
+		RecyclableGcService.register_commands(dfh_register_command)
 	elif 'idea' == g:
 		from Df.Harness.Idea.IdeaCli import IdeaCli
 		IdeaCli().register(dfh_register_command)
@@ -449,6 +465,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/221–240/227.py::T227::t7
 # @used-by tests/241–260/243.py
 # @used-by tests/241–260/243.py::T243::t5
+# @used-by tests/241–260/258.py::T258::t7
 # @used-by tests/41–60/59.py::T59::t6
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8

@@ -2,8 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
-from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
+# 2027-01-02
+# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+# https://github.com/dmitry-ai/harness/issues/1683
+from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
 # 2027-01-01
 # "Preserve active-wait turn boundaries on retryable preparation failures":
 # https://github.com/dmitry-ai/harness/issues/1605
@@ -207,8 +209,11 @@ class JournalReconciler:
 		# 2027-01-01
 		# "Quarantine crash-prone foreign turns via ForeignSyncQuarantine":
 		# https://github.com/dmitry-ai/harness/issues/1630
+		# 2027-01-02
+		# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+		# https://github.com/dmitry-ai/harness/issues/1683
 		folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
-		TurnSidecarCleaner.cleanup_turn_sidecars(folder, key)
+		RecyclableGcService.dispose_delivered_turn(folder, key)
 		ForeignSyncQuarantine.clear(folder, key)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`JournalReconciler.run()`
@@ -315,8 +320,10 @@ class JournalReconciler:
 	# @used-by :meth:`JournalReconciler.run()`
 	def __sync_delivered_title(self, results: list[dict]) -> None:
 		if any(('delivered' == item.get('status') for item in results)):
-			# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
-			TurnSidecarCleaner.prune_expired_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root))
+			# 2027-01-02
+			# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+			# https://github.com/dmitry-ai/harness/issues/1683
+			RecyclableGcService.prune_expired_turn_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root))
 			j_hint = self.journal_directory
 			if None is j_hint:
 				folder = (self.__ops.get('folder') or dfh_turns_folder)(self.root)

@@ -638,9 +638,9 @@ class ProjectPaths:
 		return Path(self.paths_str['rendered_json'])
 	# @used-by :func:`Df.Harness.lib.cli_input.dfh_verify_scratch_input_path()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_scratch_answer_path()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.shadow_replay_base()`
 	# @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`
 	# @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.rewrite()`
-	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.run()`
 	@property
 	def scratch_dir(self) -> Path:
 		return Path(self.paths_str['scratch_dir'])
@@ -677,6 +677,7 @@ class ProjectPaths:
 	# https://github.com/dmitry-ai/harness/issues/1664
 	# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.temp_arch_dir()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__sweep()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
@@ -719,6 +720,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Completion.BudgetEvaluator.BudgetEvaluator.run()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__sweep()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`
 	# @used-by :meth:`Df.Harness.Grounding.DeliveredIssueTracker.DeliveredIssueTracker.__append_registry_turns_dir()`

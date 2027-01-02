@@ -295,7 +295,7 @@ class ActiveTurnPointer:
 				r = ptr
 		return r
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
-	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.on_turn_abandoned()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.on_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 	# @used-by tests/141–160/156.py::T156::t3
 	# @used-by tests/241–260/255.py::T255::t1
@@ -370,6 +370,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/141–160/155.py::T155::t1
 	# @used-by tests/241–260/255.py::T255::t1
+	# @used-by tests/241–260/258.py::T258::t3
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
@@ -502,6 +503,7 @@ class ActiveTurnPointer:
 	# @used-by tests/241–260/255.py::T255::t1
 	# @used-by tests/241–260/255.py::T255::t3
 	# @used-by tests/241–260/257.py::T257::t5
+	# @used-by tests/241–260/258.py::T258::t3
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t5

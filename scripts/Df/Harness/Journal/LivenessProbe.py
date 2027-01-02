@@ -5,8 +5,6 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
-from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
 # 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
 # 2026-12-31
@@ -190,8 +188,11 @@ class LivenessProbe:
 					# https://github.com/dmitry-ai/harness/issues/1586
 					ReservationPreservationPolicy.preserve_on_abandon(cur, entry)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
-					# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
-					TurnSidecarCleaner.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
+					# 2027-01-02
+					# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+					# https://github.com/dmitry-ai/harness/issues/1683
+					from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
+					RecyclableGcService.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
 	def __mark_turns_abandoned(cls, turns_dir: Path, abandon_reasons: Mapping[str, Any], read_fn: Any) -> None:
@@ -316,6 +317,7 @@ class LivenessProbe:
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._is_native_idle_for_sync()`
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__owner_doc_pinned()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__child_sidecar_stale()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__liveness_stale_reason()`
 	# @used-by :meth:`LivenessProbe.__abandoned_open_reason()`

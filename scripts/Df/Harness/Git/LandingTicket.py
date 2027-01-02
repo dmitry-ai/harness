@@ -55,6 +55,7 @@ class LandingTicket:
 	# https://github.com/dmitry-ai/harness/issues/1271
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__write_ticket_unlocked()`
 	# @used-by tests/121–140/129.py::T129::t15
+	# @used-by tests/241–260/258.py::T258::t10
 	def to_dict(self) -> dict[str, Any]:
 		return {'actor_conversation_id': self.actor_conversation_id, 'branch': self.branch, 'conversation_id': self.conversation_id, 'created_at': float(self.created_at), 'error': self.error, 'head_sha': self.head_sha, 'leader_pid': self.leader_pid, 'options': LandingTicket.normalize_options(self.options), 'owner': self.owner, 'pid': int(self.pid), 'platform': self.platform, 'repo': self.repo, 'result': dict(self.result) if isinstance(self.result, dict) else None, 'status': self.status, 'ticket_id': self.ticket_id, 'turn_key': self.turn_key, 'updated_at': float(self.updated_at), 'worktree_path': self.worktree_path}
 	# 2026-12-29

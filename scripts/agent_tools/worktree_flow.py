@@ -207,6 +207,7 @@ def worktree_begin(repo: Path | str, task_id: str, *, base_ref: str='main', work
 # @used-by :func:`_runtime_land_opts()`
 # @used-by :func:`worktree_land()`
 # @used-by :func:`worktree_land_batch()`
+# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__remove_worktree()`
 def worktree_cleanup(repo: Path | str, target: Path | str, *, force: bool=False) -> dict:
 	return WorktreeCleaner(repo, target, force=force, git_exec_fn=_git_exec, lock_finder_fn=worktree_guard.find_worktree_lock_holders).cleanup()
 # @used-by :func:`dispatch_worktree_land()`

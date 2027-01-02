@@ -172,6 +172,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__write_worktree_backup()`
 # @used-by tests/241–260/254.py::T254::t2
 def dfh_local_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
@@ -351,6 +352,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 # @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__update_locked()`
+# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__archive_untracked()`
+# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__stage_backup_files()`
 # @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__write_relocated_test()`
 # @used-by :meth:`Df.Harness.Git.StagedGateReceiptCache.StagedGateReceiptCache.record_pass()`
 # @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.relocate_in_tree()`
@@ -418,6 +421,7 @@ def dfh_replace_stream(path: Path, src: Any, *, on_chunk: Callable[[bytes], Any]
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.shadow_replay_base()`
 # @used-by tests/241–260/254.py::T254::t2
 def dfh_temp_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths

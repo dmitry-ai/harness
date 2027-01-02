@@ -55,6 +55,8 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.V3ContourStagedSpecification.V3ContourStagedSpecification.__filter_present_paths()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__backup_worktree()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__remove_worktree()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__cherry_pick_three_way()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__replay_single_commit()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__sync_combined_xref()`
@@ -270,6 +272,7 @@ class RepoGate:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_harness_code()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__remove_worktree()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_worktree()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
@@ -324,6 +327,7 @@ class RepoGate:
 	# @used-by :func:`agent_tools.worktree_flow._current_branch()`
 	# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__changed_files()`
 	# @used-by :meth:`Df.Harness.Gate.V3ContourStagedSpecification.V3ContourStagedSpecification.__filter_present_paths()`
+	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__backup_worktree()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.diff_entries()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_blob_fragment()`

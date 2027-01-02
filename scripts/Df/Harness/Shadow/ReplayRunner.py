@@ -2,10 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
 from Df.Harness.Shadow.CommandExecutor import CommandExecutor
 from Df.Harness.Shadow.ReplayPipeline import ReplayPipeline
 from Df.Harness.Shadow.WorkspaceCloner import WorkspaceCloner
-from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.runtime_resolve import dfh_resolve_antigravity_paths
 from Df.Harness.lib.shadow_clone import dfh_cleanup_shadow_root, dfh_remap_shadow_state, dfh_shadow_isolation_context
 from Df.Harness.lib.shadow_command import dfh_persist_shadow_replay_receipt, dfh_resolve_shadow_launcher, dfh_stage_command_shadow_copies
@@ -15,6 +15,7 @@ NOT_RUN_STAGES = ('live_llm_generation', 'live_upwork_browser_capture', 'live_an
 class ReplayRunner:
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
 	# @used-by tests/1–20/9.py::T9::t3
+	# @used-by tests/241–260/258.py::T258::t6
 	def __init__(self, project: str | Path, conversation_id: str | None=None, *, launcher: str | Path | None=None, workspace: str | Path | None=None, platform: str='antigravity', backend: str | Path | None=None, response_file: str | Path | None=None, keep: bool=False, exec_rename_domain: str | None=None, command: str | None=None, legacy_ctx: Any=None) -> None:
 		self.__src_project = Path(project).resolve()
 		self.__cid = str(conversation_id or '').strip().lower()
@@ -78,10 +79,14 @@ class ReplayRunner:
 			resp_p = Path(self.__response_file).resolve() if None is not self.__response_file else None
 			ReplayPipeline(shadow_project, shadow_launcher, shadow_root, self.__cid, self.__platform, backend_dir, native_tx, resp_p, checks, verified, errors).run()
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
+	# @used-by tests/241–260/258.py::T258::t6
 	def run(self) -> dict:
 		command_mode = bool(self.__exec_rename_domain or self.__command)
 		src_launcher = dfh_resolve_shadow_launcher(self.__src_project, self.__launcher) if command_mode else (Path(self.__launcher).resolve() if None is not self.__launcher else None)
-		shadow_root = dfh_project_paths(self.__ws_root, exact_root=True).scratch_dir / 'shadow-replay' / f'run-{uuid.uuid4().hex[:12]}'
+		# 2027-01-02
+		# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
+		# https://github.com/dmitry-ai/harness/issues/1683
+		shadow_root = RecyclableGcService.shadow_replay_base(self.__ws_root) / f'run-{uuid.uuid4().hex[:12]}'
 		checks, verified, errors = ({}, [], [])
 		try:
 			shadow_project, shadow_launcher, relocations, old_states, shadow_daily = self.__prepare_stage(src_launcher, shadow_root, command_mode)
