@@ -14,6 +14,7 @@ def df_chop(s: str, max_: int=0) -> str:
 # Trim whitespace (and optional extra `charlist` characters) from string or list of strings.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L22-L89
 # @used-by :func:`Df.Core.lib.empty.df_est()`
+# @used-by :func:`Df.Core.lib.fs.path.ds.trim.df_trim_ds()`
 # @used-by :func:`Df.Core.lib.js.ejs.df_ejs()`
 # @used-by :func:`Df.Core.lib.text.csv.df_csv_parse()`
 # @used-by :func:`Df.Core.lib.text.explode.df_explode_space()`
@@ -41,11 +42,12 @@ def df_trim(s: Any, charlist: str | None=None, throw: Any=False) -> Any:
 	return df_try(_do, s if False is throw else throw)
 # Strip leading whitespace or explicit `charlist` characters.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L91-L98
-# @used-by unused
+# @used-by :func:`Df.Core.lib.fs.path.ds.trim.df_trim_ds_left()`
 def df_trim_left(s: str, charlist: str='') -> str:
 	return s.lstrip(charlist if charlist else ' \t\n\r\0\x0b')
 # Strip trailing whitespace or explicit `charlist` characters.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L100-L107
+# @used-by :func:`Df.Core.lib.fs.path.ds.trim.df_trim_ds_right()`
 # @used-by :func:`df_chop()`
 def df_trim_right(s: str, charlist: str='') -> str:
 	return s.rstrip(charlist if charlist else ' \t\n\r\0\x0b')
@@ -68,6 +70,7 @@ def df_trim_text_a(s: str, trimA: list[str], f: Callable[[str, str], str]) -> st
 	return r
 # Chop `trim` prefix (or first matching prefix in list `trim`) from string or list `s`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/trim.php#L136-L171
+# @used-by :func:`Df.Core.lib.url.parse.df_domain()`
 # @used-by :func:`Df.Harness.lib.markdown.dfh_display_address()`
 # @used-by :func:`Df.Harness.lib.markdown.dfh_technical_label()`
 # @used-by :func:`agent_tools.markdown_links.display_address()`

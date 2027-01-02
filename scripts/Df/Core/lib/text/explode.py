@@ -18,7 +18,7 @@ def df_explode_multiple(delimiters: list[str], s: str) -> list[str]:
 	return cur.split(main)
 # 2016-09-03 Normalize backslashes to `/` and split a filesystem path into segments.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/explode.php#L18-L27
-# @used-by unused
+# @used-by :func:`Df.Core.lib.url.parse.df_url_trim_index()`
 def df_explode_path(p: str) -> list[str]:
 	return df_explode_xpath(p.replace('\\', '/'))
 # 2022-11-17 Split a string by spaces, trimming and discarding empty segments.

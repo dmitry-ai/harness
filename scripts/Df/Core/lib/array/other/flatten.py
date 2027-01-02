@@ -5,6 +5,8 @@ from typing import Any
 # 2016-03-25 http://stackoverflow.com/a/1320156 Recursively flatten nested lists, tuples, and dict values into a flat list.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/other/flatten.php#L2-L29
 # @used-by :func:`Df.Core.lib.array.unpack.dfa_unpack()`
+# @used-by :func:`Df.Core.lib.fs.path.ds.cc.df_cc_path()`
+# @used-by :func:`Df.Core.lib.fs.path.ds.cc.df_cc_path_t()`
 # @used-by :func:`Df.Core.lib.reflection.text.cc.df_cc_class()`
 # @used-by :func:`Df.Core.lib.reflection.text.cc.df_cc_class_uc()`
 # @used-by :func:`Df.Core.lib.reflection.text.explode.df_explode_class_camel()`

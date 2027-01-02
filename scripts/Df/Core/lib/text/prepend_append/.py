@@ -4,7 +4,7 @@ from Df.Core.lib.text.starts_ends import df_ends_with, df_starts_with
 # 2026-11-26 "Port Df/Core/lib/text and reflection helper libraries": https://github.com/dmitry-ai/harness/issues/324
 # 2016-03-08 Append `tail` to `s` unless `s` already ends with `tail`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/prepend-append/.php#L2-L7
-# @used-by unused
+# @used-by :func:`Df.Core.lib.fs.path.ds.cc.df_cc_path_t()`
 def df_append(s: str, tail: str) -> str:
 	return s if df_ends_with(s, tail) else s + tail
 # 2016-03-08 Prepend `head` to `s` unless `s` already starts with `head`.

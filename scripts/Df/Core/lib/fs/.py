@@ -2,6 +2,14 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Core.Codec.FileUriCodec import FileUriCodec
+# 2027-01-02
+# "Port mage2pro/core fs/path/ds and url libraries into Df.Core (Slice P1)":
+# https://github.com/dmitry-ai/harness/issues/1716
+from Df.Core.lib.fs.path.ds.add import df_add_ds_right
+from Df.Core.lib.fs.path.ds.cc import df_cc_path, df_cc_path_p, df_cc_path_t
+from Df.Core.lib.fs.path.ds.const import DF_DS, DF_DS_CHARS, DF_DS_REAL
+from Df.Core.lib.fs.path.ds.normalize import df_path_n, df_path_n_real
+from Df.Core.lib.fs.path.ds.trim import df_trim_ds, df_trim_ds_left, df_trim_ds_right
 # 2026-11-26 "Extract general duplicated helpers into Df/Core and Df/Qa": https://github.com/dmitry-ai/harness/issues/378
 # Return True iff resolved `child` lies inside or equals resolved `parent`.
 # @used-by unused
@@ -15,8 +23,12 @@ def df_path_inside(child: str | Path, parent: str | Path) -> bool:
 # @used-by :func:`Df.Harness.lib.hook_addon_ops._norm_posix()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__norm_posix()`
 # @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.norm_posix()`
+# @used-by tests/261–280/261.py::T261::t1
 def df_path_posix(path: str | Path) -> str:
-	return path.as_posix() if isinstance(path, Path) else str(path).replace('\\', '/')
+	# 2027-01-02
+	# "Port mage2pro/core fs/path/ds and url libraries into Df.Core (Slice P1)":
+	# https://github.com/dmitry-ai/harness/issues/1716
+	return df_path_n(path)
 # Return effective lowercase file suffix, treating dotfiles such as `.py` as their own suffix.
 # @used-by :func:`agent_tools.xref_gate._path_suffix()`
 # @used-by :meth:`Df.Harness.Arch.PolyglotAtomicitySpecification.PolyglotAtomicitySpecification.check_source()`

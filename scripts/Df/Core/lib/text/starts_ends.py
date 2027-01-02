@@ -4,6 +4,7 @@ from Df.Core.lib.array.find import df_find
 # 2026-11-26 "Port Df/Core/lib/text and reflection helper libraries": https://github.com/dmitry-ai/harness/issues/324
 # Return True iff `haystack` ends with `n` (or any suffix in list `n`); empty needle returns True.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/starts-ends.php#L2-L34
+# @used-by :func:`Df.Core.lib.fs.path.ds.cc.df_cc_path()`
 # @used-by :func:`Df.Core.lib.text.prepend_append.df_append()`
 # @used-by :meth:`Df.Core.Text.Marker.Marker.marked()`
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__isClosure()`
@@ -16,7 +17,11 @@ def df_ends_with(haystack: str, n: str | list[str]) -> bool:
 	return r
 # Return True iff `haystack` starts with `n` (or any prefix in list `n`); empty needle returns True.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/starts-ends.php#L36-L93
+# @used-by :func:`Df.Core.lib.fs.path.ds.cc.df_cc_path()`
 # @used-by :func:`Df.Core.lib.text.prepend_append.df_prepend()`
+# @used-by :func:`Df.Core.lib.url.check.df_check_https()`
+# @used-by :func:`Df.Core.lib.url.check.df_is_url_absolute()`
+# @used-by :func:`Df.Core.lib.url.parse.df_url_trim_index()`
 # @used-by :func:`Df.Harness.lib.issue.dfh_is_excluded_meta_rel()`
 # @used-by :func:`agent_tools.issue_first_gate._is_excluded_meta_rel()`
 # @used-by :meth:`Df.Core.Text.Marker.Marker.marked()`

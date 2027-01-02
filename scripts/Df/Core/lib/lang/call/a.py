@@ -5,6 +5,7 @@ from typing import Any
 # 2016-01-14 Apply `f` to a single scalar or recursively map across a list/dict of arguments.
 # 2024-06-10 "`df_call_a()` should accept the first 2 arguments in an arbitrary ordering": https://github.com/mage2pro/core/issues/417
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/lang/call/a.php#L2-L50
+# @used-by :func:`Df.Core.lib.fs.path.ds.trim.df_trim_ds()`
 # @used-by :func:`Df.Core.lib.html.df_html_b()`
 # @used-by :func:`Df.Core.lib.text.camel.df_camel_to_underscore()`
 # @used-by :func:`Df.Core.lib.text.camel.df_explode_camel()`

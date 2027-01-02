@@ -32,6 +32,7 @@ def df_cc_s(*a: Any) -> str:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/text/concatenate.php#L56-L82
 # @used-by :func:`Df.Core.lib.reflection.text.cc.df_cc_method()`
 # @used-by :func:`Df.Core.lib.text.n.cc.df_cc_n()`
+# @used-by :func:`Df.Core.lib.url.parse.df_url_bp()`
 # @used-by :func:`df_cc_br()`
 # @used-by :func:`df_cc_s()`
 # @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.__format()`

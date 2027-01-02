@@ -15,6 +15,7 @@ def _is_custom_object(v: Any) -> bool:
 # 2015-02-07 Remove '', None, [], False (and optional extra values) non-recursively while preserving 0.
 # 2017-02-13 Added `False` to the removal list.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/array/clean/main.php#L5-L94
+# @used-by :func:`Df.Core.lib.fs.path.ds.cc.df_cc_path()`
 # @used-by :func:`Df.Core.lib.reflection.text.cc.df_cc_class()`
 # @used-by :func:`Df.Core.lib.text.concatenate.df_ccc()`
 # @used-by :func:`Df.Core.lib.text.explode.df_explode_space()`
