@@ -257,6 +257,7 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__read_doc()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__write_doc()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__is_unlinked_within()`
+# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__parent_turns_from_worktree()`
 # @used-by :meth:`Df.Harness.Runtime.AddonsProfileAdapter.AddonsProfileAdapter.__read_profiles_file()`
 def dfh_is_linked(path: Path, stop_at: Path | None=None) -> bool:
 	stop_norm = os.path.normcase(os.path.abspath(stop_at)) if None is not stop_at else None

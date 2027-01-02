@@ -12,6 +12,7 @@ from Df.Harness.Migrate.V3ProjectAuditor import V3ProjectAuditor
 from Df.Harness.Migrate.V3ProjectMigrator import V3ProjectMigrator
 from Df.Harness.Perf import HookTimingLogRepository as _htl_mod
 from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
 from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
@@ -257,3 +258,22 @@ class T260(unittest.TestCase):
 			rw = RuleReadWindowStore(v3_t, 'tk-1')
 			self.assertTrue(rw.record_reads(('CODE-1',), watermark=1) and rw.has_read('CODE-1', watermark=1) and (root / 'ꘖ/♺/turns/read-digests/tk-1-rules.json').is_file())
 			self.assertEqual(leg_t / 'read-digests', CompactionHashVerifier.read_digests_dir(leg_t))
+	# 2027-01-02
+	# "Resolve V3 parent turns directory for ꘖ/♺/worktrees in ExecutionReceiptRepository (Slice R3)":
+	# https://github.com/dmitry-ai/harness/issues/1699
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			base = Path(tmp).resolve()
+			v3p, v2p = (base / 'v3', base / 'v2')
+			v3_wt, v3_t = (v3p / 'ꘖ/♺/worktrees/w1/scripts', v3p / 'ꘖ/Ⰿ/♕/turns')
+			v2_wt, v2_t = (v2p / 'ꘖ/data/worktrees/w2/scripts', v2p / 'ꘖ/data/turns')
+			for d in (v3_wt, v3_t, v2_wt, v2_t):
+				d.mkdir(parents=True)
+			(v3p / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			with patch('Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path', return_value=None):
+				self.assertEqual(v3_t, ExecutionReceiptRepository.resolve_turns_dir(v3_wt, env={}))
+				self.assertEqual(v2_t, ExecutionReceiptRepository.resolve_turns_dir(v2_wt, env={}))
+				(v3p / 'ꘖ/Ⰿ/♕/.v3-layout.json').unlink()
+				self.assertIsNone(ExecutionReceiptRepository.resolve_turns_dir(v3_wt, env={}))

@@ -128,14 +128,17 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`ExecutionReceiptRepository.__workspace_existing_turns()`
 	@staticmethod
 	def __parent_turns_from_worktree(start: Path) -> Path | None:
-		r: Path | None = None
-		parts = start.parts
+		# 2027-01-02
+		# "Resolve V3 parent turns directory for ꘖ/♺/worktrees in ExecutionReceiptRepository (Slice R3)":
+		# https://github.com/dmitry-ai/harness/issues/1699
+		from Df.Harness.lib.path_template import dfh_is_linked
+		r, parts = (None, start.parts)
 		for idx in range(len(parts) - 3):
-			if ('ꘖ', 'data', 'worktrees') == (parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()):
-				cand = Path(*parts[:idx + 2]) / 'turns'
-				if cand.is_dir():
-					r = cand.resolve()
-					break
+			seg, ag = ((parts[idx], parts[idx + 1].lower(), parts[idx + 2].lower()), Path(*parts[:idx + 1]))
+			cand = (ag / 'Ⰿ/♕/turns') if ('ꘖ', '♺', 'worktrees') == seg and (ag / 'Ⰿ/♕/.v3-layout.json').is_file() else ((ag / 'data/turns') if ('ꘖ', 'data', 'worktrees') == seg else None)
+			if None is not cand and cand.is_dir() and (not any((dfh_is_linked(p) for p in (ag, cand.parent.parent, cand.parent, cand.parent / '.v3-layout.json', cand)))):
+				r = cand.resolve()
+				break
 		return r
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
 	@staticmethod
@@ -324,6 +327,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
 	# @used-by tests/241–260/241.py
+	# @used-by tests/241–260/260.py::T260::t14
 	# @used-by tests/61–80/63.py
 	@classmethod
 	def resolve_turns_dir(cls, target_path: str | Path | None=None, *, explicit_turns_dir: str | Path | None=None, env: Mapping[str, str] | None=None) -> Path | None:
