@@ -13,6 +13,8 @@ from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
 from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
+from Df.Harness.lib.path_schema import dfh_is_app_only_project_json
+from Df.Harness.lib.request_binding import dfh_completion_project_id, dfh_native_project_id, dfh_text_project_id
 from Df.Harness.lib.runtime_snapshot_ops import dfh_runtime_store_dir
 import json
 import os
@@ -216,3 +218,20 @@ class T260(unittest.TestCase):
 				self.assertEqual(want, HookTimingLogRepository().log_path().parent)
 			res = SnapshotPromoter(prim, configure_repo_hooks=False).activate_staged({'commit_sha': 'abc123', 'staging_dir': stg.as_posix(), 'store_dir': want.as_posix()})
 			self.assertTrue(res['valid'] and 'abc123' == json.loads((want / 'current.json').read_text(encoding='utf-8'))['current'] and 'abc123' == json.loads((leg / 'current.json').read_text(encoding='utf-8'))['current'])
+	# 2027-01-02
+	# "Treat V3 layout-only project.json as non-Upwork in dfh_is_app_only_project_json":
+	# https://github.com/dmitry-ai/harness/issues/1693
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			base = Path(tmp).resolve()
+			v3_only, up_v3, empty_j = (base / 'v3_only', base / 'up_v3', base / 'empty_j')
+			for p, doc in ((v3_only, {'fs_version': 3}), (up_v3, {'fs_version': 3, 'job_id': '~022'}), (empty_j, {})):
+				q = p / 'ꘖ/Ⰿ/♕'
+				q.mkdir(parents=True)
+				(q / '.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+				(q / 'project.json').write_text(json.dumps(doc), encoding='utf-8')
+			(v3_only / 'ꘖ/Ⰿ/♕/text-project.json').write_text(json.dumps({'id': dfh_text_project_id(v3_only), 'kind': 'client_text_workspace', 'project_root': v3_only.as_posix(), 'schema_version': 1}), encoding='utf-8')
+			self.assertEqual((True, False, False), (dfh_is_app_only_project_json(v3_only / 'ꘖ/Ⰿ/♕/project.json'), dfh_is_app_only_project_json(up_v3 / 'ꘖ/Ⰿ/♕/project.json'), dfh_is_app_only_project_json(empty_j / 'ꘖ/Ⰿ/♕/project.json')))
+			self.assertTrue(dfh_completion_project_id(v3_only).startswith('text-') and dfh_native_project_id(v3_only).startswith('text-') and '~022' == dfh_native_project_id(up_v3))

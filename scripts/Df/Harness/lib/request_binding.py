@@ -150,6 +150,7 @@ def dfh_canonical_path(value) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__load_context()`
 # @used-by tests/1–20/16.py::T16::t6
+# @used-by tests/241–260/260.py::T260::t12
 def dfh_completion_project_id(root) -> str:
 	root_p = Path(root).resolve()
 	if not root_p.is_dir():
@@ -217,6 +218,7 @@ def dfh_native_project_fields(root, *, role: str='AA') -> dict:
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :func:`dfh_review_project_id()`
 # @used-by tests/1–20/16.py::T16::t6
+# @used-by tests/241–260/260.py::T260::t12
 def dfh_native_project_id(root) -> str:
 	pp = dfh_project_paths(root, exact_root=True)
 	job = pp.project_json
@@ -275,5 +277,6 @@ def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__ensure_workspace_identity()`
 # @used-by tests/161–180/164.py::T164::_seed_text_env
 # @used-by tests/1–20/16.py::T16::t6
+# @used-by tests/241–260/260.py::T260::t12
 def dfh_text_project_id(root) -> str:
 	return dfh_raw_text_project_id(dfh_canonical_path(root))

@@ -358,13 +358,17 @@ def dfh_inspect_journal_dir_on_disk(j_dir: Path, reg: Any) -> tuple[int | None, 
 # @used-by :func:`_project_json_fs_profile()`
 # @used-by :func:`_v2_default_profile()`
 # @used-by tests/1–20/16.py::T16::t6
+# @used-by tests/241–260/260.py::T260::t12
 def dfh_is_app_only_project_json(pjson: Path) -> bool:
 	r = False
 	if pjson.is_file():
 		try:
 			doc = json.loads(pjson.read_text(encoding='utf-8-sig'))
+			# 2027-01-02
+			# "Treat V3 layout-only project.json as non-Upwork in dfh_is_app_only_project_json":
+			# https://github.com/dmitry-ai/harness/issues/1693
 			apps = doc.get('apps') if isinstance(doc, dict) else None
-			slug_ok = isinstance(apps, list) and bool(apps) and all((isinstance(a, str) and bool(s := a.strip()) and s[0].isalnum() and all((ch in 'abcdefghijklmnopqrstuvwxyz0123456789_-' for ch in s)) for a in apps))
+			slug_ok = (isinstance(doc, dict) and {'fs_version'} == set(doc) and int is type(doc['fs_version']) and doc['fs_version'] in (2, 3)) or (isinstance(apps, list) and bool(apps) and all((isinstance(a, str) and bool(s := a.strip()) and s[0].isalnum() and all((ch in 'abcdefghijklmnopqrstuvwxyz0123456789_-' for ch in s)) for a in apps)))
 			r = isinstance(doc, dict) and ('job_id' not in doc) and ('initialized' not in doc) and ('created_by' not in doc) and slug_ok
 		except (OSError, ValueError):
 			r = False
