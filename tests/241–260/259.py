@@ -1,10 +1,16 @@
 # 2027-01-02 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.WorktreeIsolationGate import WorktreeIsolationGate
 from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Git.WorktreeCreator import WorktreeCreator
+from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
+from Df.Harness.Git.WorktreeRegistryLock import WorktreeRegistryLock
 from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
@@ -93,3 +99,22 @@ class T259(unittest.TestCase):
 					self.assertIsNotNone(gate.check('edit_file', {'Path': str(ext / 'a.py')}, {'cwd': str(ws)}))
 				with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lambda _s, c: LivenessProbe.STATE_MISSING_OR_KILLED if 'c2' == c else LivenessProbe.STATE_RUNNING_LIVE):
 					self.assertIsNone(gate.check('edit_file', {'Path': str(ext / 'a.py')}, {'cwd': str(ws)}))
+	# 2027-01-02
+	# "Persist locally excluded .harness-owner.json passport in WorktreeCreator.begin() (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1688
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			repo = Path(tmp).resolve() / 'r'
+			tdir, wt_base = (repo / 'ꘖ/Ⰿ/♕/turns', repo / 'ꘖ/♺/worktrees')
+			for d in (tdir, repo / '.git/info'):
+				d.mkdir(parents=True)
+			(repo / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			ActiveTurnPointer.write(tdir, 'cid-wt', {'conversation_id': 'cid-wt', 'instance': 'A7', 'platform': 'antigravity', 'turn_key': 'tk-wt'})
+			git_fn = lambda _r, *a: (Path(a[4]).mkdir(parents=True, exist_ok=True) if 'worktree' == a[0] and 'add' == a[1] else None) or SimpleNamespace(returncode=0 if 'show-ref' != a[0] else 1, stderr='', stdout='')
+			with patch.dict(os.environ, {'ANTIGRAVITY_CONVERSATION_ID': 'cid-wt'}), patch.object(RepoGate, 'main_repo', return_value=repo), patch.object(RepoGate, 'git', return_value=b'deadbeef\n'), patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'task/t-own\n')), patch.object(WorktreeExcludeManager, 'ensure', return_value={}), patch.object(WorktreeRegistryLock, 'hold', return_value=nullcontext()):
+				WorktreeCreator(repo, 't-own', worktrees_dir=wt_base, git_exec_fn=git_fn).begin()
+			own = json.loads((wt_base / 't-own/.harness-owner.json').read_text(encoding='utf-8'))
+			self.assertEqual({'instance': 'A7', 'owner_conversation_id': 'cid-wt', 'owner_turn_key': 'tk-wt', 'platform': 'antigravity'}, own)
+			self.assertIn('/.harness-owner.json', (repo / '.git/info/exclude').read_text(encoding='utf-8').splitlines())

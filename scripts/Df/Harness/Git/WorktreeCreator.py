@@ -15,8 +15,10 @@ import re
 _SAFE_TASK_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeCreator:
+	OWNER_FILE = '.harness-owner.json'
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
+	# @used-by tests/241–260/259.py::T259::t5
 	# @used-by tests/41–60/55.py::T55::t12
 	def __init__(self, repo: Path | str, task_id: str, *, base_ref: str='main', worktrees_dir: Path | str | None=None, git_exec_fn=None) -> None:
 		self.__repo = Path(repo).resolve()
@@ -66,6 +68,7 @@ class WorktreeCreator:
 		return clean[:48]
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
+	# @used-by tests/241–260/259.py::T259::t5
 	# @used-by tests/41–60/55.py::T55::t12
 	def begin(self) -> dict:
 		main_repo = RepoGate(self.__repo).main_repo()
@@ -77,6 +80,10 @@ class WorktreeCreator:
 		# "Serialize git worktree registry mutations with WorktreeRegistryLock":
 		# https://github.com/dmitry-ai/harness/issues/1267
 		self.__create_and_lock(main_repo, wt_path, branch, safe_id)
+		# 2027-01-02
+		# "Persist locally excluded .harness-owner.json passport in WorktreeCreator.begin() (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1688
+		WorktreeCreator.__persist_owner_passport(main_repo, wt_path)
 		head = RepoGate(wt_path).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()
 		return {'valid': True, 'main_repo': main_repo.as_posix(), 'worktree': wt_path.as_posix(), 'branch': self.__current_branch(wt_path) or branch, 'base_ref': self.__base_ref, 'head': head, 'enclosing_ignore': ignore_info}
 	# 2026-12-27
@@ -147,7 +154,24 @@ class WorktreeCreator:
 	def __current_branch(repo: Path) -> str:
 		proc = RepoGate(repo).run_read(['rev-parse', '--abbrev-ref', 'HEAD'], check=False)
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
+	# 2027-01-02
+	# "Persist locally excluded .harness-owner.json passport in WorktreeCreator.begin() (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1688
+	# @used-by :meth:`WorktreeCreator.__persist_owner_passport()`
+	@staticmethod
+	def __ensure_owner_excluded(main_repo: Path) -> None:
+		from Df.Harness.lib.storage import dfh_replace_bytes
+		dot = main_repo / '.git'
+		excl = dot / 'info/exclude' if dot.is_dir() else None
+		if None is not excl:
+			excl.parent.mkdir(parents=True, exist_ok=True)
+			pat = f'/{WorktreeCreator.OWNER_FILE}'
+			cur = excl.read_text(encoding='utf-8', errors='replace') if excl.is_file() else ''
+			if pat not in {ln.strip() for ln in cur.splitlines()}:
+				sep = '' if (not cur) or cur.endswith('\n') else '\n'
+				dfh_replace_bytes(excl, (cur + sep + pat + '\n').encode('utf-8'))
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`WorktreeCreator.__persist_owner_passport()`
 	# @used-by :meth:`WorktreeCreator.__resolve_precredit_binding()`
 	@staticmethod
 	def __find_active_pointer(main_repo: Path, cid: str) -> tuple[dict, Path] | None:
@@ -162,6 +186,7 @@ class WorktreeCreator:
 				break
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`WorktreeCreator.__persist_owner_passport()`
 	# @used-by :meth:`WorktreeCreator.__resolve_precredit_binding()`
 	@staticmethod
 	def __follow_handoff_ptr(ptr: dict, src_dir: Path, cid: str) -> tuple[dict, Path]:
@@ -179,6 +204,22 @@ class WorktreeCreator:
 			else:
 				r = (ptr, t_found[1])
 		return r
+	# 2027-01-02
+	# "Persist locally excluded .harness-owner.json passport in WorktreeCreator.begin() (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1688
+	# @used-by :meth:`WorktreeCreator.begin()`
+	@staticmethod
+	def __persist_owner_passport(main_repo: Path, wt_path: Path) -> None:
+		from Df.Harness.lib.storage import dfh_replace_bytes
+		import json
+		WorktreeCreator.__ensure_owner_excluded(main_repo)
+		if wt_path.is_dir():
+			cid, is_codex = WorktreeCreator.__resolve_actor_id(None)
+			loc = WorktreeCreator.__find_active_pointer(main_repo, cid) if cid else None
+			ptr = WorktreeCreator.__follow_handoff_ptr(loc[0], loc[1], cid)[0] if None is not loc else {}
+			plat = str(ptr.get('platform') or ('codex' if is_codex else '')).strip().lower()
+			doc = {'instance': str(ptr.get('instance') or '').strip(), 'owner_conversation_id': str(ptr.get('conversation_id') or cid).strip(), 'owner_turn_key': str(ptr.get('turn_key') or '').strip(), 'platform': plat}
+			dfh_replace_bytes(wt_path / WorktreeCreator.OWNER_FILE, (json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 	# 2026-12-27
 	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
 	# https://github.com/dmitry-ai/harness/issues/1137
@@ -197,6 +238,7 @@ class WorktreeCreator:
 	# 2026-12-27
 	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
 	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :meth:`WorktreeCreator.__persist_owner_passport()`
 	# @used-by :meth:`WorktreeCreator.__precredit_code_rules()`
 	@staticmethod
 	def __resolve_actor_id(conversation_id: str | None) -> tuple[str, bool]:
