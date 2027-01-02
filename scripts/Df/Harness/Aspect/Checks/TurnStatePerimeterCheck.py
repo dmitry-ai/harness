@@ -28,9 +28,12 @@ class TurnStatePerimeterCheck:
 		if not cleaned:
 			r = False
 		else:
-			norm = posixpath.normpath(cleaned.replace('\\', '/')).lower()
+			# 2027-01-02
+			# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+			# https://github.com/dmitry-ai/harness/issues/1711
+			norm = posixpath.normpath(cleaned.replace('\\', '/')).casefold()
 			parts = [p for p in norm.split('/') if p]
-			r = any((('ꘖ', 'data', 'turns') == tuple(parts[i:i + 3]) for i in range(len(parts) - 2)))
+			r = any((('ꘖ', 'data', 'turns') == tuple(parts[i:i + 3]) for i in range(len(parts) - 2))) or any((('ꘖ', 'Ⰿ'.casefold(), '♕', 'turns') == tuple(parts[i:i + 4]) for i in range(len(parts) - 3)))
 		return r
 	# @used-by :meth:`TurnStatePerimeterCheck.is_turns_path()`
 	@staticmethod

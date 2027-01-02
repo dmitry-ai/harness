@@ -61,6 +61,11 @@ class T183(unittest.TestCase):
 		for tool in ('write_file', 'edit_file'):
 			ctx = StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=f'{self._CWD}/ꘖ/data/turns/a.json', tool_name=tool, repo_root=self._CWD), tool_args={'Path': f'{self._CWD}/ꘖ/data/turns/a.json'})
 			self.assertEqual(1, len(chk.evaluate(ctx)), tool)
+			# 2027-01-02
+			# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+			# https://github.com/dmitry-ai/harness/issues/1711
+			v3_ctx = StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=f'{self._CWD}/ꘖ/Ⰿ/♕/turns/a.json', tool_name=tool, repo_root=self._CWD), tool_args={'Path': f'{self._CWD}/ꘖ/Ⰿ/♕/turns/a.json'})
+			self.assertEqual(1, len(chk.evaluate(v3_ctx)), tool)
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
