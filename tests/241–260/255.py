@@ -4,6 +4,10 @@ from pathlib import Path
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 # 2027-01-02
+# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+# https://github.com/dmitry-ai/harness/issues/1712
+from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
+# 2027-01-02
 # "Route StagedGateReceiptCache to V3 local verify-receipts contour (Slice S2)":
 # https://github.com/dmitry-ai/harness/issues/1668
 from Df.Harness.Git.StagedGateReceiptCache import StagedGateReceiptCache
@@ -200,3 +204,15 @@ class T255(unittest.TestCase):
 			deep_leg.mkdir(parents=True)
 			(leg_root / 'ꘖ/data').mkdir(parents=True)
 			self.assertEqual(leg_root / 'ꘖ/data/caches/staged-gate-receipts.json', StagedGateReceiptCache.cache_path(deep_leg))
+	# 2027-01-02
+	# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+	# https://github.com/dmitry-ai/harness/issues/1712
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			ev = v3 / 'ꘖ/Ⰿ/♕/KB/Evidence/GitHub/acme__repo'
+			ev.mkdir(parents=True)
+			with mock.patch('agent_tools.path_registry.project_paths', side_effect=ValueError('fallback')):
+				self.assertEqual([ev.resolve()], IssueCloseVerifier._IssueCloseVerifier__evidence_dirs_for_root(v3, 'acme__repo'))

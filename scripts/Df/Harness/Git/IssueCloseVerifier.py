@@ -199,10 +199,14 @@ class IssueCloseVerifier:
 		return r
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`IssueCloseVerifier.__release_evidence_files()`
+	# @used-by tests/241–260/255.py::T255::t9
 	@staticmethod
 	def __evidence_dirs_for_root(rt: Path, safe: str) -> list[Path]:
 		from agent_tools.path_registry import project_paths
-		cands = [rt / '_/ꘖ/KB/Evidence/GitHub' / safe, rt / 'ꘖ/KB/Evidence/GitHub' / safe]
+		# 2027-01-02
+		# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+		# https://github.com/dmitry-ai/harness/issues/1712
+		cands = [rt / 'ꘖ/Ⰿ/♕/KB/Evidence/GitHub' / safe, rt / '_/ꘖ/KB/Evidence/GitHub' / safe, rt / 'ꘖ/KB/Evidence/GitHub' / safe]
 		try:
 			cands.insert(0, project_paths(rt).evidence_dir / 'GitHub' / safe)
 		except (OSError, ValueError):
