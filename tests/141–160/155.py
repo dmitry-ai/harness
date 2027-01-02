@@ -239,7 +239,10 @@ class T155(unittest.TestCase):
 		st_p, md_p = (tdir / f"{res['turn_key']}.json", root / 'ꙮ/≺/1–20/1.md')
 		before_md = md_p.read_bytes()
 		ops = {'directory': lambda _r, _d=None: root / 'ꙮ', 'folder': lambda _r: tdir, 'title_sync_fn': lambda *_a, **_k: {'synced': True}}
-		with patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=lambda *_a: _PP_CACHE[root]), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_jr, 'dfh_ensure_project_journal_upgraded', return_value=None):
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		with patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=lambda *_a: _PP_CACHE[root]), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'):
 			synced = JournalReconciler(root, cid, journal_directory=root / 'ꙮ', preloaded_native=nat, _ops=ops).run()['turns'][0]
 		after = json.loads(st_p.read_text(encoding='utf-8'))
 		self.assertEqual('freestyle_mode', synced['completion_provenance'])

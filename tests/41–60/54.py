@@ -266,7 +266,10 @@ class T54(unittest.TestCase):
 	# @used-by :meth:`T54.t9()`
 	@classmethod
 	def _run_rec(cls, root: Path, native: dict, jdir: Path, ops: dict) -> dict:
-		with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_load_registry', return_value=_REG), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.record_delivered', return_value=None):
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		with patch('Df.Harness.Completion.JournalReconciler.dfh_load_registry', return_value=_REG), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.record_delivered', return_value=None):
 			return JournalReconciler(root, cls._CID, journal_directory=jdir, preloaded_native=native, _ops=ops).run()
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`

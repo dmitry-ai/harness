@@ -31,7 +31,6 @@ from Df.Harness.lib.journal_core import dfh_norm_journal_response_text, dfh_reso
 from Df.Harness.lib.journal_records import dfh_matching_group_response
 from Df.Harness.lib.journal_reservations import dfh_release_turn_steps
 from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
-from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_resolve import dfh_load_registry
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.storage import dfh_locked
@@ -48,6 +47,7 @@ class JournalReconciler:
 	# @used-by tests/241–260/244.py::T244::t5
 	# @used-by tests/241–260/245.py::T245::t4
 	# @used-by tests/241–260/247.py::T247::t3
+	# @used-by tests/241–260/254.py::T254::t10
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -374,6 +374,7 @@ class JournalReconciler:
 	# @used-by tests/221–240/230.py::T230::t11
 	# @used-by tests/241–260/243.py::T243::t7
 	# @used-by tests/241–260/245.py::T245::t4
+	# @used-by tests/241–260/254.py::T254::t10
 	# @used-by tests/41–60/51.py::T51::t16
 	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
@@ -382,9 +383,11 @@ class JournalReconciler:
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:
 			raise ValueError('A child executor has no primary user journal to synchronize')
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
 		if not any((turn['owned'] for turn in self.native['turns'])):
 			raise ValueError('Native conversation has no user turns owned by this project')
-		dfh_ensure_project_journal_upgraded(self.root, selected=self.journal_directory)
 		# 2027-01-01
 		# "Bound Antigravity TurnScanner foreign sync via IncrementalScanPolicy":
 		# https://github.com/dmitry-ai/harness/issues/1617

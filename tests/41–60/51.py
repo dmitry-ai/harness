@@ -103,7 +103,10 @@ class T51(unittest.TestCase):
 			val_fail = {'admission_failure': {'detail': 'gate'}, 'exec5_check': {'verified': True}, 'journal': str(root / 'ꙮ'), 'key': 'k-fail', 'prepared': None, 'status': 'open'}
 			conflicts: list = []
 			ops = {'conflict': lambda *a, **k: (conflicts.append(a), {'status': 'conflict', 'turn_key': 'k-fail'})[1], 'state': lambda *a, **k: (root / 'k-fail.json', val_fail)}
-			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root):
+			# 2027-01-02
+			# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+			# https://github.com/dmitry-ai/harness/issues/1704
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root):
 				res_fail = JournalReconciler(root, self._CID, preloaded_native=native_fail, _ops=ops).run()
 				native_merged = {**native_fail, 'turns': [{**t0, 'completed': False, 'requests': [t0['requests'][0], t1['requests'][0]], 'response': None}]}
 				res_merged = JournalReconciler(root, self._CID, preloaded_native=native_merged, _ops=ops).run()
@@ -273,7 +276,7 @@ class T51(unittest.TestCase):
 			calls: list[str] = []
 			ops = {'conflict': lambda *a, **k: (calls.append('c'), {'status': 'conflict', 'turn_key': 'k-mid'})[1], 'record': lambda *a, **k: (calls.append('r'), (_ for _ in ()).throw(ValueError('unprepared')))[1], 'state': lambda *a, **k: (root / 'k-mid.json', dict(val))}
 			nat = {'active_turn_id': None, 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx), 'turns': [t0]}
-			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
 				r_tx = JournalReconciler(root, self._CID, preloaded_native=nat, _ops=ops).run()
 				r_end = JournalReconciler(root, self._CID, preloaded_native={**nat, 'source_file': str(root / 'missing.jsonl')}, _ops=ops).run()
 				r_adopt = JournalReconciler(root, self._CID, adopt_conflict=True, preloaded_native=nat, _ops=ops).run()
@@ -295,11 +298,11 @@ class T51(unittest.TestCase):
 			val = {'exec5_check': {'verified': True}, 'journal': str(root / 'ꙮ'), 'journal_required': True, 'key': 'k-sup', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
 			ops = {'conflict': lambda *a, **k: {'status': 'conflict', 'turn_key': 'k-sup'}, 'record': lambda *a, **k: (_ for _ in ()).throw(ValueError('unprepared')), 'state': lambda *a, **k: (root / 'k-sup.json', dict(val))}
 			base = {'active_turn_id': None, 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx), 'turns': [t0]}
-			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
 				r_ui, r_sup, r_oc = (JournalReconciler(root, self._CID, preloaded_native=base, _ops=ops).run(), JournalReconciler(root, self._CID, preloaded_native={**base, 'active_turn_id': t1['turn_id'], 'source_file': str(tx_live), 'turns': [t0, t1]}, _ops=ops).run(), JournalReconciler(root, self._CID, preloaded_native={**base, 'platform': 'opencode', 'source_file': str(db_f)}, _ops=ops).run())
 				with patch('Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn', return_value=(t0, 'tampered')):
 					r_suf = JournalReconciler(root, self._CID, preloaded_native={**base, 'source_file': str(tx_live)}, _ops=ops).run()
-			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='idle_has_completed_turns'):
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='idle_has_completed_turns'):
 				r_idle = JournalReconciler(root, self._CID, preloaded_native={**base, 'source_file': str(tx_live)}, _ops=ops).run()
 			self.assertEqual((False, False, False, False, False), (r_ui['valid'], r_sup['valid'], r_oc['valid'], r_suf['valid'], r_idle['valid']))
 	# 2026-12-28

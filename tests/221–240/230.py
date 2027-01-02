@@ -92,13 +92,16 @@ class T230(unittest.TestCase):
 			val = {'exec5_check': {'verified': True}, 'journal': str(proj / 'ꙮ'), 'journal_required': True, 'key': 'k-11', 'prepared': None, 'status': 'open', **fail_k}
 			ops = {'conflict': lambda *a, **k: (calls.append('c'), {'status': 'conflict', 'turn_key': 'k-11'})[1], 'record': lambda *a, **k: (calls.append('r'), {'journal_steps': [1]})[1], 'state': lambda *a, **k: (proj / 'k-11.json', dict(val))}
 			nat = {'active_turn_id': t1['turn_id'], 'conversation_id': cid, 'native_backend': str(proj), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx_bg), 'turns': [t0, t1]}
-			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=proj), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
+			# 2027-01-02
+			# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+			# https://github.com/dmitry-ai/harness/issues/1704
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=proj), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
 				res_bg = JournalReconciler(proj, cid, preloaded_native=nat, _ops=ops).run()
 				res_ab = JournalReconciler(proj, cid, preloaded_native={**nat, 'source_file': str(tx_idle)}, _ops=ops).run()
 			self.assertEqual((True, [], [t0['turn_id']], False), (res_bg['valid'], res_bg['turns'], res_bg['deferred_unprepared_turns'], res_ab['valid']))
 		self.assertEqual(['c', 'c'], calls)
 		k_ops = {'conflict': lambda *a, **k: {'status': 'conflict', 'turn_key': 'k-11'}, 'state': lambda *a, **k: (proj / 'k-11.json', dict(val))}
-		with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=proj), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='conversation_missing_or_killed'):
+		with patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=proj), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='conversation_missing_or_killed'):
 			self.assertFalse(JournalReconciler(proj, cid, preloaded_native=nat, _ops=k_ops).run()['valid'])
 	# 2026-12-31
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":

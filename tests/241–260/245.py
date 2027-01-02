@@ -116,7 +116,10 @@ class T245(unittest.TestCase):
 		st = {'conversation_id': cid_f, 'exec5_check': {'verified': True}, 'journal': str(jdir), 'key': 'k_f1', 'prepared': None, 'requests': native['turns'][0]['requests'], 'status': 'open'}
 		(tdir / 'k_f1.json').write_text(json.dumps(st), encoding='utf-8')
 		ops = {'directory': lambda _r, _j=None: jdir, 'folder': lambda _r: tdir, 'persist': lambda p, v: Path(p).write_text(json.dumps(v), encoding='utf-8'), 'read': T245._read_json, 'record': lambda *_a, **_kw: ({'body_sha256': 'a' * 64, 'journal_steps': [1], 'reused_complete_journal_group': False}, {'status': 'verified'}), 'state': lambda *_a, **_kw: (tdir / 'k_f1.json', dict(st)), 'title_sync_fn': lambda *_a, **_kw: {'synced': True}}
-		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), patch('Df.Harness.Completion.JournalReconciler.dfh_load_registry', return_value=_REG), patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.record_delivered'):
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), patch('Df.Harness.Completion.JournalReconciler.dfh_load_registry', return_value=_REG), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.record_delivered'):
 			res = JournalReconciler(root, cid_f, platform='antigravity', journal_directory=jdir, preloaded_native=native, _ops=ops).run()
 		self.assertEqual('delivered', res['turns'][0]['status'])
 		self.assertFalse(mp.exists())

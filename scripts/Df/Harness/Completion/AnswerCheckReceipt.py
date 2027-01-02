@@ -14,7 +14,6 @@ from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.lib.completion_core import dfh_env_conversation_id, dfh_journal_dir, dfh_persist, dfh_read_meta, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.hook_runtime_ops import dfh_find_open_turn_state_for_session
-from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.runtime_context import dfh_platform_name
@@ -262,8 +261,10 @@ class AnswerCheckReceipt:
 	@classmethod
 	def __run_fast_preparer(cls, root: Path, response: str, bundle: tuple[Path, dict[str, Any], dict[str, Any], dict[str, Any]], ctx_pair: tuple[Mapping[str, Any], Mapping[str, Any]]) -> dict[str, Any]:
 		from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
 		(spath, val, rec, snap), (cfg, ops) = (bundle, ctx_pair)
-		dfh_ensure_project_journal_upgraded(root, selected=cfg.get('journal_directory'))
 		snap_nat, snap_trn, plat = (dict(snap['native']), dict(snap['turn']), str(val.get('platform') or '').strip().lower())
 		fast_ops = {**ops, 'native': lambda *_a, **_k: {**snap_nat, 'turns': [snap_trn if cls.__transcript_matches(rec, None, plat) else {**snap_trn, 'requests': []}]}, 'state': lambda *_a, **_k: (spath, val)}
 		res = cfg['build_result'](root, spath, val, snap_trn, dry_run=False, ops=ops)

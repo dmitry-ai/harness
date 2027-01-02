@@ -28,7 +28,6 @@ from Df.Harness.lib.journal_reservations import dfh_reserve_turn_steps
 # "Isolate current-turn PreInvocation initialization before foreign reconciliation":
 # https://github.com/dmitry-ai/harness/issues/1615
 from Df.Harness.lib.journal_sync_ops import dfh_reconcile_current_before_begin, dfh_reconcile_foreign_open_reservations
-from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, dfh_same_project_root
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.request_binding import dfh_native_project_id
@@ -79,8 +78,10 @@ def _attach_begin_foreign(result: dict[str, Any], root: Path, native: dict[str, 
 	return result
 # @used-by :func:`dfh_begin()`
 def _begin_live(root: Path, native: dict[str, Any], turn: dict[str, Any], journal_directory: Any, ops: dict[str, Any]) -> dict[str, Any]:
+	# 2027-01-02
+	# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+	# https://github.com/dmitry-ai/harness/issues/1704
 	launcher_handoff = _try_launcher_handoff(root, native, ops)
-	dfh_ensure_project_journal_upgraded(root, selected=journal_directory)
 	key_fn, folder_fn, dir_fn, read_fn = (ops.get('key') or dfh_turn_key, ops.get('folder') or dfh_turns_folder, ops.get('directory') or dfh_journal_dir, ops.get('read') or dfh_read_meta)
 	sync_fn = ops.get('sync') or (lambda r, c=None, **kw: dfh_sync(r, c, ops=ops, **kw))
 	key = key_fn(native, turn)

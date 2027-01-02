@@ -369,7 +369,10 @@ class T236(unittest.TestCase):
 			return {'turns': [{'turn_key': 'k_f15'}], 'valid': True}
 		ok_chk = lambda *_a, **_kw: {'verified': True, 'violations': []}
 		ops = {'code_lifecycle_status': ok_chk, 'directory': lambda _r, _j=None: jdir, 'folder': lambda _r: tdir, 'issue_first_status': ok_chk, 'native': lambda _r, _c, **_kw: nat, 'policy': lambda: {}, 'policy_registry': AspectCatalog.build_registry(), 'sync': _sync, 'tdd_status': ok_chk, 'title_sync_fn': lambda _c, t, **_kw: events.append(f'title:{t}') or {'synced': True, 'title': t}}
-		with patch.object(LivenessProbe, 'resolve_ag_summary_db', return_value=None), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_HAS_COMPLETED), patch('Df.Harness.lib.completion_state.dfh_instruction_snapshot', return_value={}), patch('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', return_value=([], [])), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.capture_begin_quota'), patch('Df.Harness.lib.completion_commands.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.lib.completion_commands.dfh_load_registry', return_value=_REG):
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		with patch.object(LivenessProbe, 'resolve_ag_summary_db', return_value=None), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_HAS_COMPLETED), patch('Df.Harness.lib.completion_state.dfh_instruction_snapshot', return_value={}), patch('Df.Harness.lib.completion_state.dfh_similar_projects_metadata', return_value=([], [])), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.capture_begin_quota'), patch('Df.Harness.lib.completion_commands.dfh_load_registry', return_value=_REG):
 			res = dfh_begin(root, cid_c, platform='antigravity', journal_directory=jdir, defer_foreign_reconcile=defer, ops=ops)
 		return (events, res)
 	# 2026-12-31

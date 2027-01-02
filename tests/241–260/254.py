@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Completion.JournalReconciler import JournalReconciler
 from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer, HARNESS_GLOBAL_IGNORE_PATTERNS
 from Df.Harness.Idea.ProjectContext import ProjectContext
@@ -205,3 +206,18 @@ class T254(unittest.TestCase):
 			self.assertEqual(([], []), V2LayoutAuditor.audit(ctx, ()))
 			(root / '.gitignore').write_text('ꘖ/data/\n', encoding='utf-8')
 			self.assertTrue(V2LayoutAuditor.audit(ctx, ())[1])
+	# 2027-01-02
+	# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+	# https://github.com/dmitry-ai/harness/issues/1704
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'v3-no-upg'
+			for rel in ('ꙮ/≻', 'ꙮ/≺', 'ꘖ/Ⰿ/♕'):
+				(root / rel).mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"schema_version":1,"version":3}\n', encoding='utf-8')
+			nat = {'active_turn_id': None, 'conversation_id': '11111111-1111-1111-1111-111111111111', 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(root / 'tx.jsonl'), 'turns': [{'aborted': False, 'completed': False, 'owned': True, 'requests': [], 'start_step': 0, 'turn_id': 'ag-t0'}]}
+			with patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')):
+				rec = JournalReconciler(root, nat['conversation_id'], journal_directory=root / 'ꙮ', preloaded_native=nat, _ops={'folder': lambda _r: root / 'ꘖ/Ⰿ/♕/turns'}).run()
+			self.assertTrue(rec['valid'])
