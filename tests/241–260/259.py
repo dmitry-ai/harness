@@ -16,6 +16,7 @@ from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+from Df.Harness.lib import browser as _browser_mod
 import importlib.util
 import json
 import os
@@ -144,3 +145,21 @@ class T259(unittest.TestCase):
 			with patch.object(RepoGate, 'run_read', side_effect=rr), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
 				r_dead = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
 		self.assertTrue(None is not r_live and 'awaiting_active_repair_worktree' == r_live['stage'] and None is not r_dead and LandTimeoutEscalationSpecification.ESCALATION_STAGE == r_dead['stage'])
+	# 2027-01-02
+	# "Route dfh_endpoint_lock browser locks to ꘖ/♺/locks/browser on V3 projects (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1690
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3, v2 = (Path(tmp).resolve() / 'v3', Path(tmp).resolve() / 'v2')
+			(v3 / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(v2 / 'ꘖ/data').mkdir(parents=True)
+			seen: list[Path] = []
+			with patch.object(_browser_mod, 'locked', side_effect=lambda p: seen.append(Path(p).resolve()) or nullcontext()):
+				with _browser_mod.dfh_endpoint_lock('http://127.0.0.1:9222', {'workspace_root': str(v3)}):
+					pass
+				with _browser_mod.dfh_endpoint_lock('http://127.0.0.1:9222', {'workspace_root': str(v2)}):
+					pass
+		self.assertEqual([(v3 / 'ꘖ/♺/locks/browser').resolve(), (v2 / 'ꘖ/data/browser-locks').resolve()], [p.parent for p in seen])

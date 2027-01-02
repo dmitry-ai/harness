@@ -119,6 +119,7 @@ def dfh_endpoint(session):
 	return endpoint
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__lock()`
+# @used-by tests/241–260/259.py::T259::t7
 @contextmanager
 def dfh_endpoint_lock(endpoint, config):
 	key = hashlib.sha256(endpoint.encode()).hexdigest()
@@ -127,7 +128,11 @@ def dfh_endpoint_lock(endpoint, config):
 	from agent_tools.path_registry import project_paths, workspace_override
 	cfg_ws = Path(config['workspace_root']).resolve()
 	ovr_locks = workspace_override(cfg_ws, 'browser_locks_dir')
-	lock_dir = Path(ovr_locks) if ovr_locks else project_paths(cfg_ws).data_dir / 'browser-locks'
+	# 2027-01-02
+	# "Route dfh_endpoint_lock browser locks to ꘖ/♺/locks/browser on V3 projects (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1690
+	pp = project_paths(cfg_ws)
+	lock_dir = Path(ovr_locks) if ovr_locks else (pp.temp_dir / 'locks/browser' if getattr(pp, 'is_v3', False) else pp.data_dir / 'browser-locks')
 	with lock, locked(lock_dir / f'{key}.lock'):
 		yield
 # @used-by :func:`dfh_endpoint()`

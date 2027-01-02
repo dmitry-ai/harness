@@ -675,6 +675,7 @@ class ProjectPaths:
 	# 2027-01-02
 	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 	# https://github.com/dmitry-ai/harness/issues/1664
+	# @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_lock()`
 	# @used-by :func:`Df.Harness.lib.storage.dfh_temp_dir_for()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewIndexRepository.ReviewIndexRepository.temp_arch_dir()`
 	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__sweep()`
