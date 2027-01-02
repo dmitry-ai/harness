@@ -77,7 +77,6 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__git_rev()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__list_linked_worktrees()`
-	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__sibling_activity_ts()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__sibling_changed_paths()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
@@ -339,7 +338,6 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__git_rev()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__list_linked_worktrees()`
-	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__sibling_activity_ts()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__sibling_changed_paths()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__is_ancestor()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutCleanRestoreSpecification.MainCheckoutCleanRestoreSpecification.__has_clean_index()`

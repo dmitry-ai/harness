@@ -7,6 +7,7 @@ from unittest.mock import patch
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.WorktreeIsolationGate import WorktreeIsolationGate
 from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeCreator import WorktreeCreator
 from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
@@ -118,3 +119,28 @@ class T259(unittest.TestCase):
 			own = json.loads((wt_base / 't-own/.harness-owner.json').read_text(encoding='utf-8'))
 			self.assertEqual({'instance': 'A7', 'owner_conversation_id': 'cid-wt', 'owner_turn_key': 'tk-wt', 'platform': 'antigravity'}, own)
 			self.assertIn('/.harness-owner.json', (repo / '.git/info/exclude').read_text(encoding='utf-8').splitlines())
+	# 2027-01-02
+	# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1689
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t6(self) -> None:
+		self.assertFalse(hasattr(LandTimeoutEscalationSpecification, 'ACTIVE_REPAIR_TTL_SECONDS'))
+		self.assertFalse(hasattr(LandTimeoutEscalationSpecification, 'CLOCK_FN'))
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve()
+			wt, sib, lp, tdir = (root / 'wt', root / 'sib', root / 'la.jsonl', root / 'ꘖ/Ⰿ/♕/turns')
+			for d in (wt, sib, tdir):
+				d.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(tdir / 'tk-fix.json').write_text(json.dumps({'conversation_id': 'c-fix', 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+			(sib / '.harness-owner.json').write_text(json.dumps({'owner_conversation_id': 'c-fix', 'owner_turn_key': 'tk-fix', 'platform': 'antigravity'}), encoding='utf-8')
+			porc = f'worktree {root.as_posix()}\nbranch refs/heads/main\n\nworktree {wt.as_posix()}\nbranch refs/heads/task/a\n\nworktree {sib.as_posix()}\nbranch refs/heads/task/fix\n'.encode()
+			row = json.dumps({'failed_module': '46', 'landed': False, 'stage': 'duration_ratchet', 'valid': False, 'worktree': wt.as_posix()})
+			lp.write_text(f'{row}\n{row}\n', encoding='utf-8')
+			rr = lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b''))
+			with patch.object(RepoGate, 'run_read', side_effect=rr), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_RUNNING_LIVE):
+				r_live = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+			with patch.object(RepoGate, 'run_read', side_effect=rr), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
+				r_dead = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+		self.assertTrue(None is not r_live and 'awaiting_active_repair_worktree' == r_live['stage'] and None is not r_dead and LandTimeoutEscalationSpecification.ESCALATION_STAGE == r_dead['stage'])

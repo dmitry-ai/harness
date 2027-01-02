@@ -19,17 +19,8 @@ from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 # 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from Df.Harness.lib.worktree import dfh_fail_land
-# 2026-12-30
-# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
-# https://github.com/dmitry-ai/harness/issues/1397
-import time
 class LandTimeoutEscalationSpecification:
-	# 2026-12-30
-	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1397
-	ACTIVE_REPAIR_TTL_SECONDS = 2700
 	AWAITING_REPAIR_STAGE = 'awaiting_active_repair_worktree'
-	CLOCK_FN: Callable[[], float] | None = None
 	# 2027-01-01
 	# "Require module overlap for untouched duration_ratchet landing escalation":
 	# https://github.com/dmitry-ai/harness/issues/1636
@@ -171,15 +162,15 @@ class LandTimeoutEscalationSpecification:
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__sibling_wait_or_err()`
 	@classmethod
 	def __find_active_sibling_repair(cls, main_repo: Path, excluded: set[str], timed_stems: set[str], target_branch: str) -> tuple[Path, str] | None:
-		now = float(cls.CLOCK_FN()) if None is not cls.CLOCK_FN else time.time()
-		cutoff = now - cls.ACTIVE_REPAIR_TTL_SECONDS
 		r: tuple[Path, str] | None = None
 		for sib_path, sib_br in cls.__list_linked_worktrees(main_repo):
 			norm = sib_path.resolve().as_posix()
 			if norm in excluded or (not sib_path.is_dir()):
 				continue
-			act_ts = cls.__sibling_activity_ts(sib_path)
-			if None is not act_ts and cutoff <= act_ts:
+			# 2027-01-02
+			# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+			# https://github.com/dmitry-ai/harness/issues/1689
+			if cls.__sibling_owner_is_live(main_repo, sib_path):
 				paths = cls.__sibling_changed_paths(sib_path, target_branch)
 				if paths and cls.__is_repair_worktree(paths, timed_stems):
 					r = (sib_path, sib_br)
@@ -297,6 +288,23 @@ class LandTimeoutEscalationSpecification:
 	@staticmethod
 	def __prev_timeout_workers(unrelated: list[dict[str, Any]]) -> int | None:
 		return max((int(row['workers']) for row in unrelated if (bool(row.get('timed_out')) or bool(row.get('timeout_signature'))) and isinstance(row.get('workers'), int) and (not isinstance(row.get('workers'), bool))), default=None)
+	# 2027-01-02
+	# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1689
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__resolve_turn_cid()`
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__sibling_owner_is_live()`
+	@staticmethod
+	def __read_turn_doc(main_repo: Path, turn_key: str) -> dict[str, Any] | None:
+		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		res = Path(main_repo).resolve()
+		tdir = StageAdapter.turns_dir_for_root(RepoOwnerResolver.resolve_repo_owner(res, allow_registry_scan=False, standalone_fallback=False) or res)
+		sf = tdir / f'{turn_key}.json' if None is not tdir else None
+		try:
+			doc = json.loads(sf.read_text(encoding='utf-8')) if None is not sf and sf.is_file() and (not sf.is_symlink()) else None
+		except (OSError, ValueError):
+			doc = None
+		return doc if isinstance(doc, dict) else None
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__collect_scope()`
 	# @used-by tests/1–20/1.py::T1::t4
@@ -311,40 +319,16 @@ class LandTimeoutEscalationSpecification:
 			base = WorktreeDiffBaseSpecification(wt_path, target_branch).resolve()
 			stems.update((p.stem for p in DiffCoverage.select_targeted_test_modules(wt_path, prod_py, base_ref=base, include_working_tree=False)))
 		return stems
-	# 2026-12-30
-	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1397
-	# @used-by :meth:`LandTimeoutEscalationSpecification.__sibling_activity_ts()`
-	@staticmethod
-	def __resolve_git_index(wt_path: Path) -> Path | None:
-		dot = wt_path / '.git'
-		r: Path | None = None
-		if dot.is_dir():
-			r = dot / 'index'
-		elif dot.is_file():
-			try:
-				first = dot.read_text(encoding='utf-8', errors='replace').splitlines()[0].strip()
-			except (IndexError, OSError):
-				first = ''
-			if first.lower().startswith('gitdir:'):
-				raw_d = Path(first[7:].strip())
-				r = (raw_d if raw_d.is_absolute() else (wt_path / raw_d)).resolve() / 'index'
-		return r if None is not r and r.is_file() else None
 	# 2027-01-01
 	# "Honor unrestricted CLI policy in LandTimeoutEscalationSpecification preflight":
 	# https://github.com/dmitry-ai/harness/issues/1639
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__apply_policy_override()`
 	@staticmethod
 	def __resolve_turn_cid(main_repo: Path, turn_key: str) -> str | None:
-		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		res = Path(main_repo).resolve()
-		tdir = StageAdapter.turns_dir_for_root(RepoOwnerResolver.resolve_repo_owner(res, allow_registry_scan=False, standalone_fallback=False) or res)
-		sf = tdir / f'{turn_key}.json' if None is not tdir else None
-		try:
-			doc = json.loads(sf.read_text(encoding='utf-8')) if None is not sf and sf.is_file() and (not sf.is_symlink()) else None
-		except (OSError, ValueError):
-			doc = None
+		# 2027-01-02
+		# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1689
+		doc = LandTimeoutEscalationSpecification.__read_turn_doc(main_repo, turn_key)
 		return str(doc.get('actor_conversation_id') or doc.get('conversation_id') or '').strip() or None if isinstance(doc, dict) else None
 	# 2027-01-01
 	# "Require module overlap for untouched duration_ratchet landing escalation":
@@ -374,24 +358,6 @@ class LandTimeoutEscalationSpecification:
 	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1397
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__find_active_sibling_repair()`
-	@staticmethod
-	def __sibling_activity_ts(wt_path: Path) -> float | None:
-		stamps: list[float] = []
-		proc = RepoGate(wt_path).run_read(['log', '-1', '--format=%ct'], check=False)
-		raw_ts = proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
-		if raw_ts.isdigit():
-			stamps.append(float(raw_ts))
-		idx_f = LandTimeoutEscalationSpecification.__resolve_git_index(wt_path)
-		if None is not idx_f:
-			try:
-				stamps.append(float(idx_f.stat().st_mtime))
-			except OSError:
-				pass
-		return max(stamps) if stamps else None
-	# 2026-12-30
-	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1397
-	# @used-by :meth:`LandTimeoutEscalationSpecification.__find_active_sibling_repair()`
 	@classmethod
 	def __sibling_changed_paths(cls, wt_path: Path, target_branch: str) -> list[str]:
 		committed = cls.__changed_paths(wt_path, target_branch)
@@ -399,6 +365,29 @@ class LandTimeoutEscalationSpecification:
 		raw_st = proc.stdout.decode('utf-8', errors='replace').splitlines() if 0 == proc.returncode else ()
 		dirty = [ln[3:].split(' -> ')[-1].strip().strip('"').replace('\\', '/') for ln in raw_st if 3 < len(ln)]
 		return list(dict.fromkeys((*committed, *(p for p in dirty if p))))
+	# 2027-01-02
+	# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1689
+	# @used-by :meth:`LandTimeoutEscalationSpecification.__find_active_sibling_repair()`
+	@classmethod
+	def __sibling_owner_is_live(cls, main_repo: Path, sib_path: Path) -> bool:
+		r = False
+		own_f = sib_path / '.harness-owner.json'
+		try:
+			own = json.loads(own_f.read_text(encoding='utf-8')) if own_f.is_file() and (not own_f.is_symlink()) else None
+		except (OSError, ValueError):
+			own = None
+		tk = str(own.get('owner_turn_key') or '').strip() if isinstance(own, dict) else ''
+		tdoc = cls.__read_turn_doc(main_repo, tk) if tk else None
+		if isinstance(tdoc, dict) and 'open' == tdoc.get('status'):
+			cid = str(tdoc.get('actor_conversation_id') or tdoc.get('conversation_id') or own.get('owner_conversation_id') or '').strip()
+			plat = str(tdoc.get('platform') or own.get('platform') or '').strip().lower()
+			if (not cid) or plat not in ('antigravity', 'opencode'):
+				r = True
+			else:
+				from Df.Harness.Journal.LivenessProbe import LivenessProbe
+				r = LivenessProbe.STATE_MISSING_OR_KILLED != LivenessProbe.classify_platform_liveness({**own, **tdoc, 'platform': plat}, cid)
+		return r
 	# 2026-12-30
 	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1397
@@ -437,6 +426,7 @@ class LandTimeoutEscalationSpecification:
 	# @used-by tests/181–200/182.py::T182::t5
 	# @used-by tests/181–200/182.py::T182::t6
 	# @used-by tests/241–260/251.py::T251::t2
+	# @used-by tests/241–260/259.py::T259::t6
 	@classmethod
 	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any] | None:
 		rows = LandAttemptLedger.read_recent(main_repo, ledger_path=ledger_path, limit=LandAttemptLedger.MAX_ENTRIES)

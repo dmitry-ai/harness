@@ -9,6 +9,7 @@ from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
 from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
@@ -100,16 +101,20 @@ class T182(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1397
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		self.assertEqual((2700, 'awaiting_active_repair_worktree'), (LandTimeoutEscalationSpecification.ACTIVE_REPAIR_TTL_SECONDS, LandTimeoutEscalationSpecification.AWAITING_REPAIR_STAGE))
+		# 2027-01-02
+		# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1689
+		self.assertEqual('awaiting_active_repair_worktree', LandTimeoutEscalationSpecification.AWAITING_REPAIR_STAGE)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			wt, sib, lp = (root / 'wt', root / 'sib', root / 'la.jsonl')
-			wt.mkdir()
-			(sib / '.git').mkdir(parents=True)
-			(sib / '.git/index').write_text('x', encoding='utf-8')
-			os.utime(sib / '.git/index', (1_700_000_000, 1_700_000_000))
+			wt, sib, lp, tdir = (root / 'wt', root / 'sib', root / 'la.jsonl', root / 'ꘖ/Ⰿ/♕/turns')
+			for d in (wt, sib, tdir):
+				d.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(tdir / 'tk-fix.json').write_text(json.dumps({'conversation_id': 'c-fix', 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+			(sib / '.harness-owner.json').write_text(json.dumps({'owner_conversation_id': 'c-fix', 'owner_turn_key': 'tk-fix', 'platform': 'antigravity'}), encoding='utf-8')
 			porc = f'worktree {root.as_posix()}\nbranch refs/heads/main\n\nworktree {wt.as_posix()}\nbranch refs/heads/task/a\n\nworktree {sib.as_posix()}\nbranch refs/heads/task/fix\n'.encode()
-			with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b'1699990000\n' if 'log' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b'')))), patch.object(LandTimeoutEscalationSpecification, 'CLOCK_FN', staticmethod(lambda: 1_700_001_000.0)):
+			with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b''))), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_RUNNING_LIVE):
 				for stg in ('transient_host_contention', 'awaiting_active_repair_worktree'):
 					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda s=stg: {'error': s, 'landed': False, 'stage': s, 'valid': False}, ledger_path=lp, turn_key='tk')
 				self.assertEqual([], LandAttemptLedger.read_recent(root, ledger_path=lp))
@@ -124,13 +129,17 @@ class T182(unittest.TestCase):
 	def t6(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			wt, sib, lp = (root / 'wt', root / 'sib', root / 'la.jsonl')
-			wt.mkdir()
-			(sib / '.git').mkdir(parents=True)
-			(sib / '.git/index').write_text('x', encoding='utf-8')
-			os.utime(sib / '.git/index', (1_700_000_000, 1_700_000_000))
+			# 2027-01-02
+			# "Replace ACTIVE_REPAIR_TTL_SECONDS with owner passport and LivenessProbe in LandTimeoutEscalationSpecification (Slice S6)":
+			# https://github.com/dmitry-ai/harness/issues/1689
+			wt, sib, lp, tdir = (root / 'wt', root / 'sib', root / 'la.jsonl', root / 'ꘖ/Ⰿ/♕/turns')
+			for d in (wt, sib, tdir):
+				d.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(tdir / 'tk-stale.json').write_text(json.dumps({'conversation_id': 'c-stale', 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+			(sib / '.harness-owner.json').write_text(json.dumps({'owner_conversation_id': 'c-stale', 'owner_turn_key': 'tk-stale', 'platform': 'antigravity'}), encoding='utf-8')
 			porc = f'worktree {sib.as_posix()}\nbranch refs/heads/task/stale\n'.encode()
-			with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b'1700000000\n' if 'log' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b'')))), patch.object(LandTimeoutEscalationSpecification, 'CLOCK_FN', staticmethod(lambda: 1_700_003_600.0)):
+			with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b''))), patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
 				for _ in range(2):
 					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '46', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk')
 				res = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)

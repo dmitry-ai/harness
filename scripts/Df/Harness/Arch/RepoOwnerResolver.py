@@ -289,7 +289,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__policy_root_env()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyBypassRecorder.EmergencyBypassRecorder.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__collect_repo_turns()`
-	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__resolve_turn_cid()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__read_turn_doc()`
 	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__watch_paths()`
 	# @used-by tests/241–260/256.py::T256::t1
 	# @used-by tests/41–60/53.py

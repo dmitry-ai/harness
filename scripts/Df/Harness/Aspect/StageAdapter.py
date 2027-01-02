@@ -584,7 +584,7 @@ class StageAdapter:
 	# "Unify unrestricted CLI policy across Git hooks, shim, and test firewall":
 	# https://github.com/dmitry-ai/harness/issues/1487
 	# @used-by :meth:`Df.Harness.Gate.EmergencyBypassRecorder.EmergencyBypassRecorder.__resolve_turns_dir()`
-	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__resolve_turn_cid()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__read_turn_doc()`
 	# @used-by :meth:`Df.Harness.Receipt.HermeticFirewallPolicyGate.HermeticFirewallPolicyGate.__watch_paths()`
 	# @used-by :meth:`StageAdapter.__follow_pointer_handoff()`
 	# @used-by :meth:`StageAdapter.__resolve_turns_and_cid()`

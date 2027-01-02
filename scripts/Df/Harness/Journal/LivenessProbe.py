@@ -319,6 +319,7 @@ class LivenessProbe:
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
 	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__active_turn_entry()`
 	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__owner_doc_pinned()`
+	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__sibling_owner_is_live()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__child_sidecar_stale()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__liveness_stale_reason()`
 	# @used-by :meth:`LivenessProbe.__abandoned_open_reason()`
