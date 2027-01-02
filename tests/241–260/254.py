@@ -17,6 +17,7 @@ from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_has_v3_sentinel, dfh_v3_contour_paths, dfh_v3_sentinel_path, dfh_v3_sentinel_sig, dfh_validate_overlay
 from Df.Harness.lib.storage import dfh_local_dir_for, dfh_locked, dfh_replace_bytes, dfh_temp_dir_for, dfh_tracked_dir_for
 import json
+import os
 import tempfile
 import unittest
 dfh_load_registry()
@@ -30,7 +31,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t1(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp) / 'proj'
 			(root / '🕮').mkdir(parents=True)
 			(root / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
@@ -55,7 +59,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp) / 'proj'
 			sentinel = dfh_v3_sentinel_path(root)
 			sentinel.parent.mkdir(parents=True)
@@ -77,7 +84,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp) / 'proj'
 			tracked = root / 'ꘖ/Ⰿ/♕'
 			tracked.mkdir(parents=True)
@@ -104,7 +114,10 @@ class T254(unittest.TestCase):
 		self.assertIn('ꘖ/Ⰿ/♙/', HARNESS_GLOBAL_IGNORE_PATTERNS)
 		self.assertIn('ꘖ/♺/', HARNESS_GLOBAL_IGNORE_PATTERNS)
 		self.assertFalse(any((p.startswith('!') for p in HARNESS_GLOBAL_IGNORE_PATTERNS)))
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			repo = Path(tmp) / 'meta'
 			(repo / '.git').mkdir(parents=True)
 			res = GlobalIgnoreSyncer.sync_project_gitignore(repo)
@@ -118,7 +131,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp) / 'upw'
 			(root / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
 			(root / 'ꘖ/paths.json').write_text('{"version":1,"fs_version":2,"profile":"v2"}\n', encoding='utf-8')
@@ -143,7 +159,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp).resolve() / 'ro'
 			for d in (root / 'ꘖ/Ⰿ/♕', root / 'ꘖ/Ⰿ/♙', root / 'ꘖ/♺'):
 				d.mkdir(parents=True)
@@ -162,7 +181,10 @@ class T254(unittest.TestCase):
 		self.assertTrue({'v3', 'v3_software', 'v3_upwork'}.issubset(reg.resolved_profiles))
 		self.assertEqual(3, reg.resolved_profiles['v3']['fs_version'])
 		self.assertEqual(reg.resolved_profiles['v3']['paths']['tracked_dir'], dfh_v3_contour_paths(reg)['tracked_dir'])
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp).resolve() / 'v3prof'
 			(root / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
 			(root / 'ꘖ/Ⰿ/♕/paths.json').write_text('{"version":1,"fs_version":3}\n', encoding='utf-8')
@@ -174,7 +196,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t8(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			daily = Path(tmp).resolve() / 'daily'
 			proj_dir = daily / '2027/01/02/1 - demo.test'
 			proj_dir.mkdir(parents=True)
@@ -193,7 +218,10 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t9(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp).resolve() / 'idea-v3'
 			for rel in ('ꙮ/≻', 'ꙮ/≺', '🕮', 'Ⰿ', '.git', '.agents/rules', 'ꘖ/Ⰿ/♕/apps/magento'):
 				(root / rel).mkdir(parents=True, exist_ok=True)
@@ -216,13 +244,19 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp).resolve() / 'v3-no-upg'
 			for rel in ('ꙮ/≻', 'ꙮ/≺', 'ꘖ/Ⰿ/♕'):
 				(root / rel).mkdir(parents=True)
 			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"schema_version":1,"version":3}\n', encoding='utf-8')
 			nat = {'active_turn_id': None, 'conversation_id': '11111111-1111-1111-1111-111111111111', 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(root / 'tx.jsonl'), 'turns': [{'aborted': False, 'completed': False, 'owned': True, 'requests': [], 'start_step': 0, 'turn_id': 'ag-t0'}]}
-			with patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')), patch('agent_tools.metrics.native_requests', return_value=[]):
+			# 2027-01-02
+			# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+			# https://github.com/dmitry-ai/harness/issues/1705
+			with patch('agent_tools.metrics.native_requests', return_value=[]):
 				rec = JournalReconciler(root, nat['conversation_id'], journal_directory=root / 'ꙮ', preloaded_native=nat, _ops={'folder': lambda _r: root / 'ꘖ/Ⰿ/♕/turns'}).run()
 				with self.assertRaises(ValueError):
 					AnswerRecorder(root, 'See [bad](file:///C:/a%20b.md)', journal_directory=root / 'ꙮ').record()
@@ -235,12 +269,15 @@ class T254(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	# @used-by pytest
 	def t11(self) -> None:
-		with tempfile.TemporaryDirectory() as tmp:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp).resolve() / 'v3-stop-upg'
 			for rel in ('ꙮ/≻', 'ꙮ/≺', 'ꘖ/Ⰿ/♕'):
 				(root / rel).mkdir(parents=True)
 			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"schema_version":1,"version":3}\n', encoding='utf-8')
 			st = {'journal': str(root / 'ꙮ'), 'key': 'k1', 'status': 'open'}
-			with patch('Df.Harness.lib.completion_state.dfh_load_turn_state', return_value=(root / 's.json', st)), patch('Df.Harness.lib.hook_stop_ops._record_emergency_files', return_value=None), patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')):
+			with patch('Df.Harness.lib.completion_state.dfh_load_turn_state', return_value=(root / 's.json', st)), patch('Df.Harness.lib.hook_stop_ops._record_emergency_files', return_value=None):
 				out = dfh_record_emergency_locked(root, {'conversation_id': 'c1', 'platform': 'antigravity'}, {'turn_id': 't1'}, 'body', 'outage')
 			self.assertIsNone(out)
