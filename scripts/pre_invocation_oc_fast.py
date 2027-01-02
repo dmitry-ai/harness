@@ -25,6 +25,29 @@ _METER_STEP_KB = 128
 # @used-by :func:`write_handoff_marker_fast()`
 def _adv_safe_key(turn_key: str) -> str:
 	return _ADV_KEY_RE.sub('_', str(turn_key or '').strip()).strip('_') or 'turn'
+# 2027-01-02
+# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+# https://github.com/dmitry-ai/harness/issues/1708
+# @used-by :func:`_v3_stage_dir()`
+# @used-by :func:`atomic_write_json_fast()`
+def _atomic_replace_bytes(stage_d: Path | None, target: Path, payload: bytes) -> bool:
+	r = False
+	if not _fast_is_link(target):
+		try:
+			tmp = (_v3_stage_dir(target) if None is stage_d else stage_d) / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp'
+			fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600)
+			try:
+				with os.fdopen(fd, 'wb') as fh:
+					fh.write(payload)
+					fh.flush()
+					_fast_fsync_fd(fh.fileno(), target)
+				_fast_replace_retry(tmp, target)
+				r = True
+			finally:
+				tmp.unlink(missing_ok=True)
+		except OSError:
+			r = False
+	return r
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
@@ -44,7 +67,7 @@ def _consume_transcript_stream(fh, offset: int, steps: int, comps: int) -> tuple
 # 2026-12-31
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
-# @used-by :func:`atomic_write_json_fast()`
+# @used-by :func:`_atomic_replace_bytes()`
 def _fast_fsync_fd(fd: int, target: Path) -> None:
 	skip = False
 	if '1' == os.environ.get('HARNESS_TEST_NO_FSYNC'):
@@ -59,12 +82,13 @@ def _fast_fsync_fd(fd: int, target: Path) -> None:
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
+# @used-by :func:`_atomic_replace_bytes()`
 # @used-by :func:`_invalidate_handoff_index()`
 # @used-by :func:`_maybe_meter_line()`
 # @used-by :func:`_migrate_handoff_index()`
 # @used-by :func:`_read_json_dict_fast()`
 # @used-by :func:`_scan_transcript_delta()`
-# @used-by :func:`atomic_write_json_fast()`
+# @used-by :func:`_v3_stage_dir()`
 # @used-by :func:`drain_advisories_fast()`
 # @used-by :func:`has_handoff_fast()`
 # @used-by :func:`write_handoff_marker_fast()`
@@ -162,7 +186,7 @@ def _fast_oc_write_child(root: Path, db_pair: tuple[Path, Path], child: tuple[st
 # 2026-12-31
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
-# @used-by :func:`atomic_write_json_fast()`
+# @used-by :func:`_atomic_replace_bytes()`
 def _fast_replace_retry(src: Path, target: Path) -> None:
 	for attempt in range(10):
 		try:
@@ -202,7 +226,10 @@ def _is_checkpoint_jsonl_line(raw_line: bytes) -> bool:
 # @used-by :func:`format_covered_injection_fast()`
 def _maybe_meter_line(t_dir: Path, turn_key: str, t_path_raw: str) -> str:
 	r = ''
-	cur_p = t_dir / f'{_adv_safe_key(turn_key)}-advisories.cursor' if turn_key and t_dir.is_dir() else None
+	# 2027-01-02
+	# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+	# https://github.com/dmitry-ai/harness/issues/1708
+	cur_p = _v3_cursor_path(t_dir, _adv_safe_key(turn_key)) if turn_key and t_dir.is_dir() else None
 	if t_path_raw and None is not cur_p and (not _fast_is_link(cur_p)):
 		cur = _read_adv_cursor(cur_p)
 		same = t_path_raw == cur['t_path']
@@ -305,6 +332,26 @@ def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tup
 	except OSError:
 		r = (offset, steps, 0, comps)
 	return r
+# 2027-01-02
+# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+# https://github.com/dmitry-ai/harness/issues/1708
+# @used-by :func:`_maybe_meter_line()`
+# @used-by :func:`drain_advisories_fast()`
+def _v3_cursor_path(t_dir: Path, safe_key: str) -> Path:
+	return (t_dir.parents[2] / '♺/turns' / safe_key / 'advisories.cursor') if 3 <= len(t_dir.parents) and ('ꘖ', 'Ⰿ', '♕') == (t_dir.parents[2].name, t_dir.parents[1].name, t_dir.parent.name) and (t_dir.parent / '.v3-layout.json').is_file() else (t_dir / f'{safe_key}-advisories.cursor')
+# 2027-01-02
+# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+# https://github.com/dmitry-ai/harness/issues/1708
+# @used-by :func:`_atomic_replace_bytes()`
+def _v3_stage_dir(target: Path) -> Path:
+	target.parent.mkdir(parents=True, exist_ok=True)
+	r, p = (target.parent, target.parts)
+	if 0 <= (i := next((k for k in range(len(p) - 2) if 'ꘖ' == p[k]), -1)) and ('♺' == p[i + 1] or (i + 2 < len(p) and ('Ⰿ', '♕') == (p[i + 1], p[i + 2]) and (Path(*p[:i + 1]) / 'Ⰿ/♕/.v3-layout.json').is_file())):
+		tmp_d, gi = (Path(*p[:i + 1]) / '♺', Path(*p[:i + 1]) / '♺/.gitignore')
+		(r := tmp_d / 'atomic-tmp' if 'Ⰿ' == p[i + 1] else target.parent).mkdir(parents=True, exist_ok=True)
+		if (not _fast_is_link(gi)) and ((not gi.is_file()) or b'*\n' != gi.read_bytes()):
+			_atomic_replace_bytes(tmp_d, gi, b'*\n')
+	return r
 # 2026-12-31
 # "Harden check_pre_invocation fast context writes with stdlib fsync":
 # https://github.com/dmitry-ai/harness/issues/1444
@@ -315,36 +362,29 @@ def _scan_transcript_delta(tp: Path, offset: int, steps: int, comps: int) -> tup
 # @used-by :func:`write_handoff_marker_fast()`
 # @used-by tests/201–220/210.py::T210::t10
 # @used-by tests/201–220/210.py::T210::t11
+# @used-by tests/201–220/210.py::T210::t16
 def atomic_write_json_fast(target: Path, data: dict) -> bool:
 	# 2026-12-31
 	# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
 	# https://github.com/dmitry-ai/harness/issues/1537
-	r, tmp = (False, target.parent / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp')
-	if not _fast_is_link(target):
-		try:
-			fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600)
-			try:
-				with os.fdopen(fd, 'wb') as fh:
-					fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-					fh.flush()
-					_fast_fsync_fd(fh.fileno(), target)
-				_fast_replace_retry(tmp, target)
-				r = True
-			finally:
-				tmp.unlink(missing_ok=True)
-		except OSError:
-			r = False
-	return r
+	# 2027-01-02
+	# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+	# https://github.com/dmitry-ai/harness/issues/1708
+	return _atomic_replace_bytes(None, target, (json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 # 2026-12-31
 # "Implement AdvisoryBus with covered PreInvocation drain":
 # https://github.com/dmitry-ai/harness/issues/1494
 # @used-by :func:`format_covered_injection_fast()`
 # @used-by :meth:`Df.Harness.Hook.AdvisoryBus.AdvisoryBus.drain()`
+# @used-by tests/201–220/210.py::T210::t16
 def drain_advisories_fast(t_dir: Path, turn_key: str) -> list[dict]:
 	unseen: list[dict] = []
 	if turn_key and t_dir.is_dir():
 		safe = _adv_safe_key(turn_key)
-		adv_p, cur_p = (t_dir / f'{safe}-advisories.jsonl', t_dir / f'{safe}-advisories.cursor')
+		# 2027-01-02
+		# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+		# https://github.com/dmitry-ai/harness/issues/1708
+		adv_p, cur_p = (t_dir / f'{safe}-advisories.jsonl', _v3_cursor_path(t_dir, safe))
 		if adv_p.is_file() and (not _fast_is_link(adv_p)) and (not _fast_is_link(cur_p)):
 			try:
 				rows = [parsed for raw in adv_p.read_bytes().split(b'\n') if raw.strip() and isinstance((parsed := json.loads(raw.decode('utf-8'))), dict)]
@@ -423,6 +463,7 @@ def write_active_context_if_changed_fast(target: Path, data: dict) -> None:
 # https://github.com/dmitry-ai/harness/issues/1537
 # @used-by :func:`Df.Harness.lib.completion_recovery._handoff_single_turn()`
 # @used-by :func:`_migrate_handoff_index()`
+# @used-by tests/201–220/210.py::T210::t16
 def write_handoff_marker_fast(t_dir: Path, cid: str, target_root: str='') -> bool:
 	cid_low, idx_dir, r = (str(cid or '').strip().lower(), t_dir / _HANDOFF_DIR, False)
 	if cid_low and t_dir.is_dir() and (not _fast_is_link(t_dir)) and (not _fast_is_link(idx_dir)):

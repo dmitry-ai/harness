@@ -18,6 +18,10 @@ import atexit
 import check_pre_invocation
 import hashlib
 import json
+# 2027-01-02
+# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+# https://github.com/dmitry-ai/harness/issues/1708
+import os
 import pre_invocation_oc_fast
 import shutil
 import sqlite3
@@ -317,6 +321,34 @@ class T210(unittest.TestCase):
 		self.assertTrue(seen_kw[0].get('defer_foreign_reconcile'))
 		self.assertEqual(['begin', ('foreign', True, True)], events)
 		self.assertIn('adv15', json.dumps(out))
+	# 2027-01-02
+	# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+	# https://github.com/dmitry-ai/harness/issues/1708
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root = self._TMP / 't16_v3'
+		tdir = root / 'ꘖ/Ⰿ/♕/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+		ptr = root / 'ꘖ/♺/active-turns/cid16.json'
+		seen_tmp: list[Path] = []
+		orig_open = os.open
+		# @used-by :meth:`T210.t16()`
+		def _spy_open(path, *a, **k):
+			seen_tmp.append(Path(path).parent)
+			return orig_open(path, *a, **k)
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}), patch('os.open', side_effect=_spy_open):
+			self.assertTrue(pre_invocation_oc_fast.atomic_write_json_fast(ptr, {'role': 'primary'}))
+			self.assertTrue(pre_invocation_oc_fast.write_handoff_marker_fast(tdir, 'cid16'))
+		self.assertTrue(ptr.is_file() and b'*\n' == (root / 'ꘖ/♺/.gitignore').read_bytes())
+		self.assertIn(root / 'ꘖ/♺/atomic-tmp', seen_tmp)
+		self.assertNotIn(tdir / 'handoff-index', seen_tmp)
+		AdvisoryBus.publish_item(tdir, 'tk16', {'dedupe_key': 'd16', 'hint': 'adv16', 'rule_id': 'R16'})
+		with patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}):
+			rows = pre_invocation_oc_fast.drain_advisories_fast(tdir, 'tk16')
+		self.assertEqual(1, len(rows))
+		self.assertTrue((root / 'ꘖ/♺/turns/tk16/advisories.cursor').is_file())
+		self.assertFalse((tdir / 'tk16-advisories.cursor').exists())
 	# 2026-12-31
 	# "Implement AdvisoryBus with covered PreInvocation drain":
 	# https://github.com/dmitry-ai/harness/issues/1494
