@@ -88,6 +88,14 @@ class T237(unittest.TestCase):
 		proj = self._TMP / 'uw_proj'
 		(proj / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
 		self.assertIsNone(gate.check('run_command', {'CommandLine': f'python scripts/df_github_issue.py create --repo dmitry-ai/harness --project-root "{proj}"'}, {'cwd': str(proj)}))
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		v3_proj = self._TMP / 'uw_v3_proj'
+		(v3_proj / 'ꘖ/Ⰿ/♕/turns').mkdir(parents=True, exist_ok=True)
+		(v3_proj / 'ꘖ/Ⰿ/♕/project.json').write_text('{"fs_version":3}\n', encoding='utf-8')
+		with patch('agent_tools.path_registry.project_paths', side_effect=ValueError('fallback')):
+			self.assertEqual(v3_proj, ExternalWriteGate.upwork_project_root_for_command(f'echo "{v3_proj}"', payload={'cwd': str(v3_proj)}))
 	# 2026-12-31
 	# "Support read-only GraphQL and owned-repo soft-redirect in ExternalWriteGate":
 	# https://github.com/dmitry-ai/harness/issues/1587

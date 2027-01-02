@@ -316,21 +316,21 @@ class ExternalWriteGate:
 	# @used-by :meth:`ExternalWriteGate.__turn_dirs_for_cmd()`
 	# @used-by :meth:`ExternalWriteGate.upwork_project_root_for_command()`
 	@staticmethod
-	def __match_project_path(cand: Path, attr: str, rel_sub: str, *, is_file: bool=False) -> Path | None:
+	def __match_project_path(cand: Path, attr: str, rels: tuple[str, ...], *, is_file: bool=False) -> Path | None:
 		from agent_tools.path_registry import project_paths
-		chk = Path.is_file if is_file else Path.is_dir
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		chk, pick = (Path.is_file, lambda rt, _p: rt) if is_file else (Path.is_dir, lambda _rt, p: p.resolve())
 		r: Path | None = None
 		try:
 			pp = project_paths(cand)
 			tgt = getattr(pp, attr)
 			if chk(tgt):
-				r = pp.root if is_file else tgt.resolve()
+				r = pick(pp.root, tgt)
 		except (OSError, ValueError):
 			pass
-		if None is r:
-			hit = next((anc for anc in (cand, *cand.parents) if chk(anc / rel_sub)), None)
-			r = hit if None is hit or is_file else (hit / rel_sub).resolve()
-		return r
+		return r if None is not r else next((pick(anc, p) for anc in (cand, *cand.parents) for rel in rels if chk(p := anc / rel)), None)
 	# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
 	# @used-by :meth:`ExternalWriteGate.__check_facade_write()`
 	@staticmethod
@@ -381,8 +381,15 @@ class ExternalWriteGate:
 		cands = ExternalWriteGate.__cand_paths_from_cmd(cmd, extra_words=extra_words, payload=payload, include_cwd=False)
 		if not cands:
 			ExternalWriteGate.__append_resolved_path(cands, str(Path.cwd()))
-		return list(dict.fromkeys((td for cand in cands if None is not (td := ExternalWriteGate.__match_project_path(cand, 'turns_dir', 'ꘖ/data/turns')))))
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		return list(dict.fromkeys((td for cand in cands if None is not (td := ExternalWriteGate.__match_project_path(cand, 'turns_dir', ('ꘖ/Ⰿ/♕/turns', 'ꘖ/data/turns'))))))
 	# @used-by :func:`agent_tools.gates.external_write._upwork_project_root_for_command()`
+	# @used-by tests/221–240/237.py::T237::t3
 	@staticmethod
 	def upwork_project_root_for_command(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> Path | None:
-		return next((hit for cand in ExternalWriteGate.__cand_paths_from_cmd(cmd, extra_words=extra_words, payload=payload) if None is not (hit := ExternalWriteGate.__match_project_path(cand, 'project_json', 'ꘖ/project.json', is_file=True))), None)
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		return next((hit for cand in ExternalWriteGate.__cand_paths_from_cmd(cmd, extra_words=extra_words, payload=payload) if None is not (hit := ExternalWriteGate.__match_project_path(cand, 'project_json', ('ꘖ/Ⰿ/♕/project.json', 'ꘖ/project.json'), is_file=True))), None)
