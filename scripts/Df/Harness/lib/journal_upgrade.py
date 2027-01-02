@@ -229,7 +229,6 @@ def _unit_needs_upgrade(src_jdir: Path, dst_jdir: Path) -> bool:
 	readme = dst_jdir / 'README.md'
 	readme_old = readme.is_file() and ('{req,res}' in (txt := readme.read_text(encoding='utf-8', errors='replace')) or bool(re.search('\\((?:req|res|≻|≺)/\\d+\\.md\\)', txt)))
 	return src_jdir.resolve() != dst_jdir.resolve() or (dst_jdir / 'req').is_dir() or (dst_jdir / 'res').is_dir() or 3 > dfh_detect_journal_version(dst_jdir) or readme_old
-# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 # @used-by tests/141–160/155.py
 def dfh_ensure_project_journal_upgraded(root: str | Path, *, selected: str | Path | None=None, init: bool=False) -> dict:
 	pp = dfh_project_paths(Path(root).resolve(), exact_root=True)
@@ -250,7 +249,6 @@ def dfh_ensure_project_journal_upgraded(root: str | Path, *, selected: str | Pat
 		r = dfh_upgrade_journal(pp.journal_dir if pp.journal_glob else pp.journal_root_dir, project_root=pp.root, init=init)
 	return r
 # @used-by :func:`dfh_ensure_project_journal_upgraded()`
-# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 # @used-by tests/181–200/194.py::T194::t1
 # @used-by tests/181–200/194.py::T194::t3
 def dfh_upgrade_journal(journal_root: str | Path, *, project_root: str | Path | None=None, dry_run: bool=False, init: bool=False) -> dict:

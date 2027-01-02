@@ -35,19 +35,16 @@ class T194(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1434
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		p1, p2 = (self._seed_proj('cli_manual'), self._seed_proj('cli_default'))
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		p1 = self._seed_proj('cli_retired')
 		cfg = {'daily_root': 'proposals', 'platforms': {'antigravity': {}}, 'workspace_root': '.'}
-		buf = io.StringIO()
-		with mock.patch('sys.stdout', buf):
-			rc1 = CliRunner.main(['journal-upgrade', str(p1), '--journal', '🕮/ꙮM', '--init', '--dry-run'], settings_fn=lambda: cfg)
-			rc2 = CliRunner.main(['journal-upgrade', str(p1), '--journal', '🕮/ꙮM', '--init'], settings_fn=lambda: cfg)
-			rc3 = CliRunner.main(['journal-upgrade', str(p2), '--init', '--dry-run'], settings_fn=lambda: cfg)
-			rc4 = CliRunner.main(['journal-upgrade', str(p2), '--init'], settings_fn=lambda: cfg)
-		self.assertEqual((0, 0, 0, 0), (rc1, rc2, rc3, rc4))
-		self.assertTrue((p1 / '🕮/ꙮM/≻').is_dir() and (p1 / '🕮/ꙮM/≺').is_dir())
-		self.assertTrue((p2 / 'ꙮ/≻').is_dir() and (p2 / 'ꙮ/≺').is_dir())
-		self.assertEqual([], [p for p in (p1 / '🕮/ꙮM').rglob('*') if p.is_file()])
-		self.assertEqual([], [p for p in (p2 / 'ꙮ').rglob('*') if p.is_file()])
+		err = io.StringIO()
+		with mock.patch('sys.stderr', err), self.assertRaises(SystemExit) as cm:
+			CliRunner.main(['journal-upgrade', str(p1)], settings_fn=lambda: cfg)
+		self.assertEqual(2, cm.exception.code)
+		self.assertIn('invalid choice', err.getvalue())
 	# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
 	# https://github.com/dmitry-ai/harness/issues/1434
 	# @used-by :mod:`unittest`

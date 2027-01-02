@@ -9,7 +9,10 @@ import sys
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 class CliRunner:
-	__BUILTIN_COMMANDS = frozenset({'browser-anchor', 'build-native', 'cleanup', 'cleanup-report', 'configure', 'doctor', 'init', 'inspect', 'install-global', 'instances', 'intake-drain', 'journal-upgrade', 'paths', 'policy-instructions', 'register'})
+	# 2027-01-02
+	# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+	# https://github.com/dmitry-ai/harness/issues/1705
+	__BUILTIN_COMMANDS = frozenset({'browser-anchor', 'build-native', 'cleanup', 'cleanup-report', 'configure', 'doctor', 'init', 'inspect', 'install-global', 'instances', 'intake-drain', 'paths', 'policy-instructions', 'register'})
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :meth:`CliRunner.main()`
 	# @used-by tests/181–200/198.py::T198::t9
@@ -53,23 +56,6 @@ class CliRunner:
 		create_bytes(a.output, OnceFileWriter.json_bytes(captured))
 		return {'capture': str(a.output), 'job_id': captured['job_id'], 'coverage': captured['coverage']}
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
-	def __cmd_journal_upgrade(self) -> dict:
-		from agent_tools.journal import ensure_project_journal_upgraded, upgrade_journal
-		from agent_tools.path_registry import project_paths, resolve_project_root
-		a = self.__args
-		# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
-		# https://github.com/dmitry-ai/harness/issues/1434
-		proj_root, dry_f, init_f = (resolve_project_root(a.project), bool(getattr(a, 'dry_run', False)), bool(getattr(a, 'init', False)))
-		if getattr(a, 'journal', None):
-			j_target = a.journal if a.journal.is_absolute() else (proj_root / a.journal)
-			r = upgrade_journal(j_target, project_root=proj_root, dry_run=dry_f, init=init_f)
-		elif dry_f:
-			pp_u = project_paths(proj_root, exact_root=True)
-			r = upgrade_journal(pp_u.journal_dir if pp_u.journal_glob else pp_u.journal_root_dir, project_root=pp_u.root, dry_run=True, init=init_f)
-		else:
-			r = ensure_project_journal_upgraded(proj_root, init=init_f)
-		return r
-	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __cmd_register(self) -> dict:
 		from Df.Harness.Project.Registry import Registry
 		a = self.__args
@@ -99,7 +85,10 @@ class CliRunner:
 	# @used-by :meth:`CliRunner.__execute()`
 	def __dispatch_builtin(self) -> dict:
 		a = self.__args
-		handlers = {'doctor': self.__run_doctor, 'paths': self.__run_paths, 'journal-upgrade': self.__cmd_journal_upgrade, 'instances': self.__run_instances, 'build-native': self.__run_build_native, 'policy-instructions': self.__run_policy_instructions, 'install-global': self.__run_install_global, 'configure': self.__run_configure, 'register': self.__cmd_register, 'inspect': self.__cmd_inspect, 'browser-anchor': self.__run_browser_anchor, 'init': self.__cmd_init, 'intake-drain': self.__run_intake_drain, 'cleanup': self.__run_cleanup, 'cleanup-report': self.__run_cleanup_report}
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		handlers = {'doctor': self.__run_doctor, 'paths': self.__run_paths, 'instances': self.__run_instances, 'build-native': self.__run_build_native, 'policy-instructions': self.__run_policy_instructions, 'install-global': self.__run_install_global, 'configure': self.__run_configure, 'register': self.__cmd_register, 'inspect': self.__cmd_inspect, 'browser-anchor': self.__run_browser_anchor, 'init': self.__cmd_init, 'intake-drain': self.__run_intake_drain, 'cleanup': self.__run_cleanup, 'cleanup-report': self.__run_cleanup_report}
 		if a.command not in handlers:
 			raise ValueError(f'Unknown command: {a.command}')
 		return handlers[a.command]()
@@ -317,9 +306,6 @@ class CliRunner:
 			# https://github.com/dmitry-ai/harness/issues/1448
 			'doctor': ('Check discovery inputs, always_on rules, size and model settings', (('--repair', {'action': 'store_true', 'help': 'Restore NUL-corrupted tracked files from Git HEAD and fsync them'}),)),
 			'paths': ('Inspect global path registry R, project overlay R+, and template variable expansion', (('project', {'nargs': '?', 'type': Path, 'help': 'Optional project root or child path'}), ('--expand', {'help': 'Optional path template string to expand'}), ('--check', {'action': 'store_true', 'help': 'Validate registry R and discovered project overlays R+'}))),
-			# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
-			# https://github.com/dmitry-ai/harness/issues/1434
-			'journal-upgrade': ('Upgrade project journal structure to versioned 20-entry range buckets', (('project', {'type': Path}), ('--dry-run', {'action': 'store_true', 'help': 'Preview planned file moves without modifying disk'}), ('--init', {'action': 'store_true', 'help': 'Create empty ≻/≺ directories when the journal directory does not exist'}), ('--journal', {'type': Path, 'help': 'Optional explicit journal directory'}))),
 			'instances': ('Inspect configured environments, instances, enabled status, and system paths for handoff/audit', (('--conversation', {'help': 'Locate the instance owning this conversation UUID'}), ('--only-enabled', {'action': 'store_true', 'help': 'Show only enabled instances'}), ('--no-exists-check', {'action': 'store_true', 'help': 'Skip checking whether each system path currently exists on disk'}))),
 			'install-global': ('Connect selected Antigravity/Codex profiles to shared native Harness sources', (('--target-profile', {'action': 'append', 'choices': all_profiles, 'help': 'Profile to configure; repeat for a pilot, default: enabled profiles'}), ('--check', {'action': 'store_true', 'help': 'Verify shared sources, inherited manifests, directory links and role paths without writing'}))),
 			'build-native': ('Generate/check native projections from canonical policy and runtime', (('--root', {'type': Path}), ('--check', {'action': 'store_true'}))),

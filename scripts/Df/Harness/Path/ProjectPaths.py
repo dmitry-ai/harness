@@ -429,7 +429,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`ProjectPaths.to_dict()`
@@ -438,7 +437,6 @@ class ProjectPaths:
 		self.__ensure_journal_initialized()
 		return self.__raw_journal_dir()
 	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 	# @used-by :meth:`ProjectPaths.__raw_journal_dir()`
 	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
 	@property
@@ -447,7 +445,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_is_client_deliverable_path()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 	@property
 	def journal_root_dir(self) -> Path:
 		return Path(self.paths_str['journal_root_dir'])
