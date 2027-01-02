@@ -37,7 +37,10 @@ class AuditReportReceiptLedger:
 	__PKG_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
 	__RAW_HTML_HEAD_RE = re.compile(r'(?i)<h[1-6](?:\s|>|/)')
 	__SPACE_RE = re.compile(r'\s+')
-	__WORKTREE_PFX_RE = re.compile(r'^ꘖ/data/worktrees/[^/]+/')
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	__WORKTREE_PFX_RE = re.compile(r'^ꘖ/(?:♺|data)/worktrees/[^/]+/')
 	__WS_CODE_RE = re.compile(r'^(?:' + '|'.join((re.escape(f'{p}/') for p in ('code', *V2_CODE_RELS))) + ')')
 	# 2026-12-28
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
@@ -298,6 +301,7 @@ class AuditReportReceiptLedger:
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
 	# https://github.com/dmitry-ai/harness/issues/1159
 	# @used-by :meth:`AuditReportReceiptLedger.__normalize_candidate()`
+	# @used-by tests/241–260/255.py::T255::t10
 	@classmethod
 	def __strip_known_roots(cls, path_s: str, slug: str | None, by_rt: Sequence[tuple[str, str | None]]) -> tuple[str | None, str]:
 		low = path_s.casefold()

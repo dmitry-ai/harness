@@ -1,6 +1,10 @@
 # 2027-01-02 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2027-01-02
+# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+# https://github.com/dmitry-ai/harness/issues/1713
+from Df.Harness.Arch.AuditReportReceiptLedger import AuditReportReceiptLedger
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 # 2027-01-02
@@ -216,3 +220,10 @@ class T255(unittest.TestCase):
 			ev.mkdir(parents=True)
 			with mock.patch('agent_tools.path_registry.project_paths', side_effect=ValueError('fallback')):
 				self.assertEqual([ev.resolve()], IssueCloseVerifier._IssueCloseVerifier__evidence_dirs_for_root(v3, 'acme__repo'))
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		self.assertEqual((None, 'scripts/a.py'), AuditReportReceiptLedger._AuditReportReceiptLedger__strip_known_roots('ꘖ/♺/worktrees/w1/scripts/a.py', None, ()))
