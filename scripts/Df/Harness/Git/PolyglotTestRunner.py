@@ -16,6 +16,7 @@ class PolyglotTestRunner:
 	# @used-by :func:`agent_tools.polyglot_land.run_polyglot_land_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_tests_suite()`
 	# @used-by tests/1–20/19.py::T19::t1
+	# @used-by tests/241–260/257.py::T257::t10
 	def __init__(self, main_repo: Path, wt_path: Path, *, spec: dict[str, Any] | None=None, base_ref: str | None=None, run_fn=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -47,9 +48,16 @@ class PolyglotTestRunner:
 			shutil.rmtree(sandbox, ignore_errors=True)
 		return r
 	# @used-by :meth:`PolyglotTestRunner.__execute_spec()`
+	# @used-by tests/241–260/257.py::T257::t10
 	def __sandbox_root(self) -> Path:
 		r: Path | None = None
+		# 2027-01-02
+		# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+		# https://github.com/dmitry-ai/harness/issues/1712
 		for anc in (self.__main_repo, *self.__main_repo.parents[:4]):
+			if (anc / 'ꘖ/Ⰿ/♕').is_dir() or (anc / 'ꘖ/♺').is_dir():
+				r = anc / 'ꘖ/♺'
+				break
 			cand = anc / 'ꘖ/data'
 			if cand.is_dir():
 				r = cand

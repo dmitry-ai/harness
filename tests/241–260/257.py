@@ -30,6 +30,10 @@ from Df.Harness.Git.HookRunner import HookRunner
 from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.LandingQueue import LandingQueue
 # 2027-01-02
+# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+# https://github.com/dmitry-ai/harness/issues/1712
+from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
+# 2027-01-02
 # "Enforce V3 contour staging invariants via V3ContourStagedSpecification (Slice S4)":
 # https://github.com/dmitry-ai/harness/issues/1682
 from Df.Harness.Git.RepoGate import RepoGate
@@ -209,3 +213,17 @@ class T257(unittest.TestCase):
 			(custom / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
 			(custom / 'ꘖ/Ⰿ/♕/leak.md').write_text('x\n', encoding='utf-8')
 			self.assertEqual(1, len(V3ContourStagedSpecification.verify_staged(custom, ['ꘖ/Ⰿ/♕/leak.md'], use_index=False)))
+	# 2027-01-02
+	# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+	# https://github.com/dmitry-ai/harness/issues/1712
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			code, wt = (v3 / 'Ⰿ/≻/♕/⛯', v3 / 'ꘖ/♺/worktrees/w1')
+			(v3 / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			code.mkdir(parents=True)
+			wt.mkdir(parents=True)
+			self.assertEqual((v3 / 'ꘖ/♺').resolve(), PolyglotTestRunner(code, wt)._PolyglotTestRunner__sandbox_root().resolve())
