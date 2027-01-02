@@ -12,9 +12,13 @@ import sys
 import time
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 _OVERLAY_CANDIDATES = ('.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json')
-_REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'turns_dir'})
-_REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'TURNS_DIR'})
-_SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork'})
+# 2027-01-02
+# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+# https://github.com/dmitry-ai/harness/issues/1708
+_REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'temp_dir', 'tracked_dir', 'turns_dir'})
+_REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'ARTIFACTS_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'DELIVERABLES_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'RECYCLABLE_DIR_NAME', 'TEMP_DIR', 'TRACKED_DIR', 'TURNS_DIR'})
+_SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork', 'v3', 'v3_software', 'v3_upwork'})
+_SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 _UUID_RE = re.compile(r'[a-f0-9-]{36}')
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_is_binding_violation()`
@@ -66,13 +70,24 @@ def _fast_backend(t_path_raw: str, backend_override: Path | None) -> Path | None
 # @used-by :func:`_fast_primary_covered()`
 # @used-by :func:`_fast_write_child_context()`
 # @used-by :func:`_try_fast_exit()`
+# @used-by tests/81–100/81.py::T81::t7
 def _fast_default_turns_dir(root: Path) -> Path | None:
-	t_dir = root / 'ꘖ/data/turns'
 	r: Path | None = None
-	if not os.environ.get('HARNESS_PATHS_FILE', '').strip() and t_dir.is_dir() and (not _fast_is_dual_repo(root)) and (not any((_fast_is_link(seg) for seg in (root / 'ꘖ', root / 'ꘖ/data', t_dir)))):
-		ovs = [root / rel for rel in _OVERLAY_CANDIDATES if (root / rel).exists() or _fast_is_link(root / rel)]
-		if 0 == len(ovs) or (1 == len(ovs) and _fast_overlay_allows_default(ovs[0])):
-			r = t_dir
+	if not os.environ.get('HARNESS_PATHS_FILE', '').strip():
+		# 2027-01-02
+		# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+		# https://github.com/dmitry-ai/harness/issues/1708
+		sent, ov3, t3 = (root / 'ꘖ/Ⰿ/♕/.v3-layout.json', root / 'ꘖ/Ⰿ/♕/paths.json', root / 'ꘖ/Ⰿ/♕/turns')
+		if sent.exists() or _fast_is_link(sent):
+			ov_ok = ((not ov3.exists()) and (not _fast_is_link(ov3))) or _fast_overlay_allows_default(ov3)
+			if sent.is_file() and t3.is_dir() and ov_ok and (not any((_fast_is_link(seg) for seg in (root / 'ꘖ', root / 'ꘖ/Ⰿ', root / 'ꘖ/Ⰿ/♕', sent, t3)))):
+				r = t3
+		else:
+			t_dir = root / 'ꘖ/data/turns'
+			if t_dir.is_dir() and (not _fast_is_dual_repo(root)) and (not any((_fast_is_link(seg) for seg in (root / 'ꘖ', root / 'ꘖ/data', t_dir)))):
+				ovs = [root / rel for rel in _OVERLAY_CANDIDATES if (root / rel).exists() or _fast_is_link(root / rel)]
+				if 0 == len(ovs) or (1 == len(ovs) and _fast_overlay_allows_default(ovs[0])):
+					r = t_dir
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_handoff_target()`
@@ -240,18 +255,25 @@ def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> dict 
 # @used-by :func:`_try_fast_exit()`
 # @used-by tests/181–200/197.py::T197::t9
 # @used-by tests/201–220/210.py::T210::t10
+# @used-by tests/81–100/81.py::T81::t7
 def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
-	target = t_dir / f'{cid}-active-context.json'
-	if not _fast_is_link(target):
-		# 2026-12-31
-		# "Harden check_pre_invocation fast context writes with stdlib fsync":
-		# https://github.com/dmitry-ai/harness/issues/1444
-		_ensure_scripts_on_path()
-		import pre_invocation_oc_fast
-		# 2026-12-31
-		# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
-		# https://github.com/dmitry-ai/harness/issues/1537
-		pre_invocation_oc_fast.write_active_context_if_changed_fast(target, data)
+	# 2027-01-02
+	# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+	# https://github.com/dmitry-ai/harness/issues/1708
+	safe_cid = _SAFE_ID_RE.sub('_', str(cid or '').strip().lower()).strip('_')
+	if safe_cid and safe_cid not in ('.', '..'):
+		is_v3 = 3 <= len(t_dir.parents) and ('ꘖ', 'Ⰿ', '♕') == (t_dir.parents[2].name, t_dir.parents[1].name, t_dir.parent.name) and (t_dir.parent / '.v3-layout.json').is_file()
+		target = (t_dir.parents[2] / '♺/active-turns' / f'{safe_cid}.json') if is_v3 else (t_dir / f'{safe_cid}-active-context.json')
+		if not _fast_is_link(target):
+			# 2026-12-31
+			# "Harden check_pre_invocation fast context writes with stdlib fsync":
+			# https://github.com/dmitry-ai/harness/issues/1444
+			_ensure_scripts_on_path()
+			import pre_invocation_oc_fast
+			# 2026-12-31
+			# "Eliminate per-step turns_dir scans and redundant fsync writes in PreInvocation fast-exit":
+			# https://github.com/dmitry-ai/harness/issues/1537
+			pre_invocation_oc_fast.write_active_context_if_changed_fast(target, data)
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_ag_exit()`
 # @used-by tests/81–100/81.py::T81::t1

@@ -131,6 +131,26 @@ class T81(unittest.TestCase):
 		self.assertEqual(('ses_Parent2', 'child'), (p2['parent_cid'], p2['role']))
 		self.assertNotIn('agent', p2)
 		self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(self._WT, ['scripts/check_pre_invocation.py', 'scripts/pre_invocation_oc_fast.py']))
+	# 2027-01-02
+	# "Route check_pre_invocation fast-exit turns and pointers to V3 contours":
+	# https://github.com/dmitry-ai/harness/issues/1708
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		root = self._TMP_ROOT / 'c7_v3'
+		tdir = root / 'ꘖ/Ⰿ/♕/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+		for prof in ('v3', 'v3_software', 'v3_upwork'):
+			(root / 'ꘖ/Ⰿ/♕/paths.json').write_text(json.dumps({'fs_version': 3, 'profile': prof, 'version': 1}), encoding='utf-8')
+			self.assertEqual(tdir, check_pre_invocation._fast_default_turns_dir(root))
+		cid = '77777777-7777-4777-8777-777777777777'
+		with patch.dict('os.environ', {'HARNESS_TEST_NO_FSYNC': '1'}):
+			check_pre_invocation._fast_write_active_context(tdir, cid, {'conversation_id': cid, 'role': 'primary', 'turn_key': 'tk7'})
+		self.assertTrue((root / 'ꘖ/♺/active-turns' / f'{cid}.json').is_file())
+		self.assertEqual(b'*\n', (root / 'ꘖ/♺/.gitignore').read_bytes())
+		self.assertFalse((tdir / f'{cid}-active-context.json').exists())
+		(root / 'ꘖ/Ⰿ/♕/paths.json').write_text(json.dumps({'fs_version': 3, 'paths': {'turns_dir': 'custom'}, 'version': 1}), encoding='utf-8')
+		self.assertIsNone(check_pre_invocation._fast_default_turns_dir(root))
 	# 2026-12-30
 	# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
 	# https://github.com/dmitry-ai/harness/issues/1299

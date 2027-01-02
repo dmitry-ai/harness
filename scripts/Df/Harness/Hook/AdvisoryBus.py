@@ -202,6 +202,7 @@ class AdvisoryBus:
 	# https://github.com/dmitry-ai/harness/issues/1560
 	# @used-by tests/201–220/210.py::T210::t14
 	# @used-by tests/201–220/210.py::T210::t15
+	# @used-by tests/201–220/210.py::T210::t16
 	@classmethod
 	def publish_item(cls, turns_dir: Path, turn_key: str, item: Mapping[str, Any]) -> dict[str, Any]:
 		return cls.__record((Path(turns_dir), turn_key), str(item.get('rule_id') or ''), str(item.get('hint') or ''), (str(item.get('override_reason') or ''), str(item.get('dedupe_key') or '')))
