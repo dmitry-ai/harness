@@ -289,8 +289,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_lock()`
 	# @used-by :func:`Df.Harness.lib.completion_core.dfh_turns_folder()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
-	# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
-	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_resolve_journal_data_dir()`
 	# @used-by :func:`Df.Harness.lib.research.dfh_observed_use()`
 	# @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
@@ -396,7 +394,6 @@ class ProjectPaths:
 	def executors_json(self) -> Path:
 		return Path(self.paths_str['executors_json'])
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
-	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__build_project_report()`
 	def expand(self, template: str) -> str:
 		return self.__resolve_rel_to_root(template)
@@ -427,7 +424,6 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 	# @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
-	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 	# @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.__evaluate_explicit()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.default_context_config()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
@@ -436,15 +432,12 @@ class ProjectPaths:
 	def journal_dir(self) -> Path:
 		self.__ensure_journal_initialized()
 		return self.__raw_journal_dir()
-	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 	# @used-by :meth:`ProjectPaths.__raw_journal_dir()`
 	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
 	@property
 	def journal_glob(self) -> str | None:
 		return self.paths_str.get('journal_glob')
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_is_client_deliverable_path()`
-	# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
-	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 	@property
 	def journal_root_dir(self) -> Path:
 		return Path(self.paths_str['journal_root_dir'])

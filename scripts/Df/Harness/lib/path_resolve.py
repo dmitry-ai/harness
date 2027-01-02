@@ -134,8 +134,6 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.hook_addon_ops._registry_runtime_files()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._overlay_needs_sync()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.path_discovery.dfh_default_platform_paths()`
 # @used-by :func:`Df.Harness.lib.path_discovery.dfh_derive_platform_system_paths()`
 # @used-by :func:`Df.Harness.lib.path_schema.dfh_v3_contour_paths()`
@@ -250,10 +248,6 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_completion_project_id()`
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_fields()`
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_id()`

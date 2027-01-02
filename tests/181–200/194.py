@@ -2,9 +2,16 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest import mock
+# 2027-01-02
+# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+# https://github.com/dmitry-ai/harness/issues/1705
+from Df.Harness.Journal.JournalCoordinate import JournalCoordinate
+from Df.Harness.Journal.JournalCoordinateResolver import JournalCoordinateResolver
 from Df.Harness.Upwork.CliRunner import CliRunner
-from Df.Harness.lib import journal_upgrade, path_resolve
+from Df.Harness.lib import path_resolve
+from agent_tools import journal as at_journal
 import atexit
+import importlib.util
 import io
 import json
 import shutil
@@ -20,17 +27,13 @@ class T194(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1434
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		proj = self._seed_proj('init_lib')
-		jdir = proj / '🕮/ꙮM'
-		dry = journal_upgrade.dfh_upgrade_journal(jdir, project_root=proj, dry_run=True, init=True)
-		self.assertEqual((True, False, True, False, True, False), (dry['valid'], dry['exists'], dry['dry_run'], dry['initialized'], dry['would_initialize'], dry['upgraded']))
-		self.assertFalse(jdir.exists())
-		live = journal_upgrade.dfh_upgrade_journal(jdir, project_root=proj, init=True)
-		self.assertEqual((True, True, True, True), (live['valid'], live['exists'], live['initialized'], live['upgraded']))
-		self.assertEqual(['≺', '≻'], sorted((p.name for p in jdir.iterdir())))
-		self.assertEqual([], [p for p in jdir.rglob('*') if p.is_file()])
-		again = journal_upgrade.dfh_upgrade_journal(jdir, project_root=proj, init=True)
-		self.assertEqual((True, True, False), (again['valid'], again['exists'], again['upgraded']))
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		# RATCHET-OK: Issue #1705 retires Df.Harness.lib.journal_upgrade and agent_tools.journal upgrade aliases
+		self.assertIsNone(importlib.util.find_spec('Df.Harness.lib.journal_upgrade'))
+		self.assertFalse(hasattr(at_journal, 'ensure_project_journal_upgraded'))
+		self.assertFalse(hasattr(at_journal, 'upgrade_journal'))
 	# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
 	# https://github.com/dmitry-ai/harness/issues/1434
 	# @used-by :mod:`unittest`
@@ -49,24 +52,23 @@ class T194(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1434
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		# RATCHET-OK: Issue #1705 verifies link confinement via JournalCoordinateResolver after deleting journal_upgrade
 		proj = self._seed_proj('link_guard')
 		link_dir = proj / '🕮'
-		link_dir.mkdir(parents=True, exist_ok=True)
-		target = link_dir / 'ꙮM'
-		real_dir = self._TMP / 'real_target'
-		real_dir.mkdir(parents=True, exist_ok=True)
-		orig_resolve = Path.resolve
-		with mock.patch.object(Path, 'is_junction', autospec=True, side_effect=lambda s: s == link_dir), mock.patch.object(Path, 'resolve', autospec=True, side_effect=lambda s: (real_dir / 'ꙮM') if s == target else orig_resolve(s)):
-			with self.assertRaisesRegex(ValueError, 'Linked journal path refused'):
-				journal_upgrade.dfh_upgrade_journal(target, project_root=proj, init=True)
-			with self.assertRaisesRegex(ValueError, 'Linked journal path refused'):
-				journal_upgrade.dfh_upgrade_journal(target, project_root=proj, dry_run=True, init=True)
-			with self.assertRaisesRegex(ValueError, 'Linked journal path refused'):
-				journal_upgrade.dfh_upgrade_journal(target, project_root=proj, init=False)
-		self.assertFalse((real_dir / 'ꙮM').exists())
+		entry = link_dir / 'ꙮM/≺/1–20/1.md'
+		entry.parent.mkdir(parents=True, exist_ok=True)
+		entry.write_text('# 1. Ok\n', encoding='utf-8')
+		coord = JournalCoordinate(is_manual=True, project=None, raw='ꙮM.1', side='≺', step=1)
+		self.assertTrue(JournalCoordinateResolver.read_entry(coord, proj)['ok'])
+		with mock.patch('Df.Harness.Journal.JournalCoordinateResolver.HookWorkspaceLocator.is_link', side_effect=lambda p: Path(p) == link_dir):
+			res = JournalCoordinateResolver.read_entry(coord, proj)
+		self.assertFalse(res['ok'])
+		self.assertEqual('entry_not_found', res['error'])
 	# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
 	# https://github.com/dmitry-ai/harness/issues/1434
-	# @used-by :meth:`T194.t1()`
 	# @used-by :meth:`T194.t2()`
 	# @used-by :meth:`T194.t3()`
 	@classmethod

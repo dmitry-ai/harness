@@ -29,7 +29,10 @@ import shutil
 import tempfile
 import unittest
 # 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeBuilder', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Config.WorkspaceManifestSyncer', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.markdown', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry', 'markdown_it'):
+# 2027-01-02
+# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+# https://github.com/dmitry-ai/harness/issues/1705
+for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeBuilder', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Config.WorkspaceManifestSyncer', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.markdown', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry', 'markdown_it'):
 	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 importlib.import_module('Df.Harness.lib.markdown').dfh_markdown_it_parser()
@@ -143,9 +146,9 @@ class T8(unittest.TestCase):
 	def t4(self) -> None:
 		cfg_fn = lambda *_a: {'platforms': {}}
 		# 2027-01-02
-		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
-		# https://github.com/dmitry-ai/harness/issues/1704
-		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Upwork.ProjectConfigurator.settings', cfg_fn), patch('Df.Harness.Upwork.ConfigurationChecker.settings', cfg_fn), patch('Df.Harness.Upwork.ProjectConfigurator.DISCOVERY_KINDS', ('rules',)), patch('Df.Harness.Upwork.ConfigurationChecker.DISCOVERY_KINDS', ('rules',)), patch('agent_tools.path_registry.relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')):
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Upwork.ProjectConfigurator.settings', cfg_fn), patch('Df.Harness.Upwork.ConfigurationChecker.settings', cfg_fn), patch('Df.Harness.Upwork.ProjectConfigurator.DISCOVERY_KINDS', ('rules',)), patch('Df.Harness.Upwork.ConfigurationChecker.DISCOVERY_KINDS', ('rules',)), patch('agent_tools.path_registry.relocated_harness_code_dirs', return_value=[]):
 			base = Path(td).resolve()
 			prim = T8._seed_primary(base)
 			proj = T8._mk_git(base / 'proj')

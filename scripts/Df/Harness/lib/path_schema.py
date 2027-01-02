@@ -286,8 +286,6 @@ def dfh_canonicalize_root_dir(value: str | Path, reg: Any) -> Path:
 	elif path.name in (names['sw'], names['srv']) or (path / '.git').exists():
 		path = _unwrap_v2_nested_node(path, reg, names)
 	return _apply_relocations(path, reg.relocations)
-# @used-by :func:`Df.Harness.lib.journal_upgrade._overlay_needs_sync()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.path_discovery._scan_overlay_links()`
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 # @used-by :func:`Df.Harness.lib.path_resolve._find_overlay_ancestor()`

@@ -82,9 +82,6 @@ def dfh_canonicalize_journal_dir_identity(journal_path: str | Path) -> Path:
 				except (OSError, ValueError):
 					r = p
 	return r
-# @used-by :func:`Df.Harness.lib.journal_upgrade._execute_upgrade()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._unit_needs_upgrade()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 # @used-by :func:`dfh_step_file()`
 def dfh_detect_journal_version(directory: Path) -> int:
 	d = Path(directory)
@@ -131,10 +128,6 @@ def dfh_find_step_file(side_dir: Path, step: int) -> Path | None:
 					r = child / target_name
 					break
 	return r
-# @used-by :func:`Df.Harness.lib.journal_upgrade._collect_one_side_dir()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._discover_upgrade_units()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._prune_legacy_side_dirs()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._summarize_v2_buckets()`
 # @used-by :func:`Df.Harness.lib.text_sections.dfh_detect_kind()`
 # @used-by :func:`_side_needs_bucketing()`
 # @used-by :func:`dfh_find_step_file()`
@@ -143,7 +136,6 @@ def dfh_find_step_file(side_dir: Path, step: int) -> Path | None:
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_duplicates()`
 def dfh_is_bucket_dir_name(name: str) -> bool:
 	return bool(_BUCKET_DIR_RE.fullmatch(str(name or '')))
-# @used-by :func:`Df.Harness.lib.journal_upgrade._collect_one_side_dir()`
 # @used-by :func:`_collect_bucket_steps()`
 # @used-by :func:`_side_needs_bucketing()`
 # @used-by :func:`dfh_iter_side_step_files()`
@@ -152,7 +144,6 @@ def dfh_is_step_md(path: Path) -> bool:
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops.dfh_journal_pair_activity()`
 # @used-by :func:`Df.Harness.lib.journal_records._scan_orphan_candidates()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_get_existing_step_ids()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._summarize_v2_buckets()`
 # @used-by :func:`_resolve_dual_pair_names()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_duplicates()`
@@ -172,9 +163,6 @@ def dfh_journal_bucket_bounds(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -
 		raise ValueError('Step must be a positive integer')
 	start = ((step - 1) // bucket_size) * bucket_size + 1
 	return (start, start + bucket_size - 1)
-# @used-by :func:`Df.Harness.lib.journal_upgrade._build_upgrade_plans()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._execute_upgrade()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._rewrite_journal_readme()`
 # @used-by :func:`_collect_bucket_steps()`
 # @used-by :func:`_side_needs_bucketing()`
 # @used-by :func:`dfh_find_step_file()`
@@ -290,7 +278,6 @@ def dfh_parse_step_file_path(path: str | Path) -> tuple[Path, str, int] | None:
 		elif dfh_is_bucket_dir_name(parent.name) and parent.parent.name in (*V1_PAIR, *V2_PAIR):
 			r = (parent.parent.parent, parent.parent.name, step)
 	return r
-# @used-by :func:`Df.Harness.lib.journal_upgrade._migrate_journal_state_dir()`
 # @used-by :func:`dfh_state_dir()`
 # @used-by :meth:`Df.Harness.Project.Rename.StateRewriter.StateRewriter.migrate_journal_state()`
 def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:

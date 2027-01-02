@@ -290,6 +290,7 @@ class JournalCoordinateResolver:
 	# @used-by :meth:`JournalCoordinateResolver.__attach_request()`
 	# @used-by tests/181–200/184.py::T184::t3
 	# @used-by tests/181–200/184.py::T184::t4
+	# @used-by tests/181–200/194.py::T194::t3
 	@classmethod
 	def read_entry(cls, coord: JournalCoordinate, project_root: Path | str | None, *, options: Mapping[str, Any] | None = None) -> dict[str, Any]:
 		opts = options or {}

@@ -28,7 +28,10 @@ from Df.Harness.Perf.TelemetryBackfillCli import TelemetryBackfillCli
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
 from Df.Harness.Runtime import SettingsLoader as _warm_sl
 from Df.Harness.Text import IntegrityVerifier as _warm_iv, Workspace as _warm_ws
-from Df.Harness.lib import admission_ops as _warm_ao, completion_core as _warm_cc, completion_record as _warm_cr, completion_state as _warm_cs, hook_opencode_ops as _warm_oc, journal_core as _warm_jc, journal_integrity_ops as _warm_jio, journal_records as _warm_jrec, journal_upgrade as _warm_ju, path_resolve as _warm_pr2, text_workflow as _warm_twl
+# 2027-01-02
+# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+# https://github.com/dmitry-ai/harness/issues/1705
+from Df.Harness.lib import admission_ops as _warm_ao, completion_core as _warm_cc, completion_record as _warm_cr, completion_state as _warm_cs, hook_opencode_ops as _warm_oc, journal_core as _warm_jc, journal_integrity_ops as _warm_jio, journal_records as _warm_jrec, path_resolve as _warm_pr2, text_workflow as _warm_twl
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations
 from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
 from agent_tools import completion as _warm_comp, gates as _warm_gates, journal as _warm_j, metadata as _warm_md, path_registry as _warm_pr, text_workflow as _warm_tw
@@ -46,10 +49,12 @@ TelemetryDigestWriter.build_digest_from_rows([], turn_key='warm', conversation_i
 _PP_CACHE: dict[Path, object] = {}
 for _nm in ('cap_deliver', 'cap_rollback', 'cap_artifact', 'reconcile_rt', 'backfill_fs'):
 	_r = _TD_ROOT / _nm
-	for _sub in ('ꘖ/data/turns', 'ꘖ/data/telemetry/timelines', 'ꘖ/data/answer-groups', 'ꙮ/≻/1–20', 'ꙮ/≺/1–20'):
+	# 2027-01-02
+	# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+	# https://github.com/dmitry-ai/harness/issues/1705
+	for _sub in ('ꘖ/data/turns', 'ꘖ/data/telemetry/timelines', 'ꘖ/data/answer-groups', 'ꙮ/≻', 'ꙮ/≺'):
 		(_r / _sub).mkdir(parents=True, exist_ok=True)
 	(_r / 'ꘖ/project.json').write_text(json.dumps({'fs_version': 2, 'name': _nm}), encoding='utf-8')
-	_warm_ju.dfh_ensure_project_journal_upgraded(_r, selected=_r / 'ꙮ')
 	_pp = _warm_pr2.dfh_project_paths(_r, registry=_WARM_REG, exact_root=True)
 	_PP_CACHE[_r] = _pp
 	_PP_CACHE[_r / 'ꙮ'] = _pp
@@ -75,9 +80,9 @@ class T155(unittest.TestCase):
 		# 2026-12-30 "Eliminate file-lock I/O latency in T155 capturer tests":
 		# https://github.com/dmitry-ai/harness/issues/1322
 		# 2027-01-02
-		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
-		# https://github.com/dmitry-ai/harness/issues/1704
-		with self._fast_io(), patch.object(_warm_cc, 'dfh_native_scan', return_value=nat), patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=fast_hit), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_ju, 'dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')), patch.object(_warm_pi.ProjectIdentity, 'resolve', return_value={'Name': 'Demo', 'Path': str(root)}), patch.object(_warm_blk.Blocks, 'build_issues', return_value=None), patch.object(_warm_sl.SettingsLoader, 'run', return_value={}):
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
+		with self._fast_io(), patch.object(_warm_cc, 'dfh_native_scan', return_value=nat), patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=fast_hit), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_pi.ProjectIdentity, 'resolve', return_value={'Name': 'Demo', 'Path': str(root)}), patch.object(_warm_blk.Blocks, 'build_issues', return_value=None), patch.object(_warm_sl.SettingsLoader, 'run', return_value={}):
 			return cls(root, cid, 1, ctx).run()
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":

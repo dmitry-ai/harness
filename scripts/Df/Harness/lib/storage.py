@@ -126,8 +126,6 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 # @used-by :func:`Df.Harness.lib.cli_input._check_parallel_answer_md_guard()`
 # @used-by :func:`Df.Harness.lib.cli_input.dfh_verify_scratch_input_path()`
 # @used-by :func:`Df.Harness.lib.config_blocks.dfh_load_project_receipt()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
@@ -201,8 +199,6 @@ def dfh_local_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps_with_prior()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_trim_turn_reservation()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
@@ -307,8 +303,6 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_persist_turn_state()`
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_write_index_doc()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._rewrite_journal_readme()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.project.dfh_rewrite_json_file()`
 # @used-by :func:`Df.Harness.lib.rule_splitter._rollback_split()`
 # @used-by :func:`Df.Harness.lib.rule_splitter._write_split_modules()`

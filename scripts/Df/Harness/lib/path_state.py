@@ -63,8 +63,6 @@ def dfh_clear_path_cache() -> None:
 			dfh_clear_runtime_cache()
 		except Exception:
 			pass
-# @used-by :func:`Df.Harness.lib.journal_upgrade._execute_upgrade()`
-# @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.path_resolve._load_uncached_registry()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_shadow_isolation_context()`
 # @used-by :func:`agent_tools.path_registry.clear_registry_cache()`
