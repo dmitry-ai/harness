@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 import subprocess
-import time
 # 2026-12-28
 # "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 # https://github.com/dmitry-ai/harness/issues/1156
@@ -17,7 +16,6 @@ class IssueFirstPostToolReceipt:
 	MAX_SNAPSHOT_ENTRIES = 512
 	RECEIPT_KIND = 'issue_first_posttool'
 	SNAPSHOT_DIR = 'posttool-snapshots'
-	STALE_SECONDS = 3600.0
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
@@ -173,20 +171,6 @@ class IssueFirstPostToolReceipt:
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
-	# @used-by :meth:`IssueFirstPostToolReceipt.capture_pre_call_snapshot()`
-	@staticmethod
-	def __prune_stale(snap_dir: Path) -> None:
-		cutoff = time.time() - IssueFirstPostToolReceipt.STALE_SECONDS
-		if snap_dir.is_dir():
-			for fp in snap_dir.glob('*.json'):
-				try:
-					if cutoff > fp.stat().st_mtime:
-						fp.unlink(missing_ok=True)
-				except OSError:
-					pass
-	# 2026-12-28
-	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
-	# https://github.com/dmitry-ai/harness/issues/1156
 	# @used-by :meth:`IssueFirstPostToolReceipt.__snapshot_repo()`
 	# @used-by tests/101–120/109.py::T109::t15
 	@staticmethod
@@ -216,11 +200,17 @@ class IssueFirstPostToolReceipt:
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
+	# 2027-01-02
+	# "Remove STALE_SECONDS TTL from IssueFirstPostToolReceipt and route V3 snapshots (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1686
 	# @used-by :meth:`IssueFirstPostToolReceipt.capture_pre_call_snapshot()`
 	# @used-by :meth:`IssueFirstPostToolReceipt.record_post_tool_delta()`
 	@staticmethod
-	def __snapshot_path(turns_dir: Path, key_str: str) -> Path:
-		return turns_dir / IssueFirstPostToolReceipt.SNAPSHOT_DIR / f"{hashlib.sha256(key_str.encode('utf-8')).hexdigest()[:24]}.json"
+	def __snapshot_path(turns_dir: Path, key_str: str, turn_key: str='') -> Path:
+		fname = f"{hashlib.sha256(key_str.encode('utf-8')).hexdigest()[:24]}.json"
+		is_v3 = 4 <= len(turns_dir.parts) and ('ꘖ', 'Ⰿ'.casefold(), '♕', 'turns') == tuple((p.casefold() for p in turns_dir.parts[-4:])) and (turns_dir.parent / '.v3-layout.json').is_file()
+		base = turns_dir.parents[2] / '♺/turns' / (str(turn_key or '').strip() or '_unscoped') if is_v3 else turns_dir
+		return base / IssueFirstPostToolReceipt.SNAPSHOT_DIR / fname
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
@@ -272,15 +262,15 @@ class IssueFirstPostToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t4
 	# @used-by tests/101–120/109.py::T109::t9
 	# @used-by tests/121–140/138.py::T138::t2
+	# @used-by tests/241–260/259.py::T259::t3
 	@staticmethod
 	def capture_pre_call_snapshot(args: Mapping[str, Any], payload: Mapping[str, Any], ctx: Mapping[str, Any], status_fn: Any=None) -> Path | None:
 		from Df.Harness.lib.storage import dfh_replace_bytes
 		tcid, step_idx, sha, key = IssueFirstPostToolReceipt.__snapshot_key(args, payload, ctx)
 		tdir, r = (ctx.get('turns_dir'), None)
 		if key and isinstance(tdir, Path) and tdir.is_dir():
-			snap_p = IssueFirstPostToolReceipt.__snapshot_path(tdir, key)
+			snap_p = IssueFirstPostToolReceipt.__snapshot_path(tdir, key, str(ctx.get('turn_key') or '').strip())
 			snap_p.parent.mkdir(parents=True, exist_ok=True)
-			IssueFirstPostToolReceipt.__prune_stale(snap_p.parent)
 			cwds, cwd_tainted = IssueFirstPostToolReceipt.__visited_cmd_cwds(args, ctx.get('exec_cwd'))
 			eff_ctx = {**ctx, 'extra_roots': [*(ctx.get('extra_roots') or ()), *cwds]}
 			found_repos, repos_trunc = IssueFirstPostToolReceipt.__discover_repos(payload, eff_ctx)
@@ -332,13 +322,14 @@ class IssueFirstPostToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t3
 	# @used-by tests/101–120/109.py::T109::t4
 	# @used-by tests/121–140/138.py::T138::t2
+	# @used-by tests/241–260/259.py::T259::t3
 	@staticmethod
 	def record_post_tool_delta(args: Mapping[str, Any], payload: Mapping[str, Any], ctx: Mapping[str, Any], status_fn: Any=None) -> dict[str, Any] | None:
 		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 		tcid, step_idx, sha, key = IssueFirstPostToolReceipt.__snapshot_key(args, payload, ctx)
 		tdir, r = (ctx.get('turns_dir'), None)
 		if key and isinstance(tdir, Path) and tdir.is_dir():
-			base = IssueFirstPostToolReceipt.__load_and_consume(IssueFirstPostToolReceipt.__snapshot_path(tdir, key))
+			base = IssueFirstPostToolReceipt.__load_and_consume(IssueFirstPostToolReceipt.__snapshot_path(tdir, key, str(ctx.get('turn_key') or '').strip()))
 			ok, targets, cap_repos = (None is not base and (not base.get('repos_truncated')), [], [])
 			for rr_s, b_info in (base['repos'].items() if None is not base else ()):
 				if not (isinstance(b_info, Mapping) and b_info.get('ok') and (not b_info.get('truncated'))):

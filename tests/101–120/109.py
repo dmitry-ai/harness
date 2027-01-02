@@ -205,14 +205,17 @@ class T109(unittest.TestCase):
 		sdir.mkdir(parents=True, exist_ok=True)
 		old_f = sdir / 'stale.json'
 		old_f.write_text('{}', encoding='utf-8')
-		old_t = time.time() - IssueFirstPostToolReceipt.STALE_SECONDS - 60.0
+		# 2027-01-02
+		# "Remove STALE_SECONDS TTL from IssueFirstPostToolReceipt and route V3 snapshots (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1686
+		old_t = time.time() - 7200.0
 		os.utime(old_f, (old_t, old_t))
 		pay = self._pay(root, cid, 'tk-9', ('tc-p', 2))
 		pay['cwd'] = str(repo)
 		ctx = {'actor_cid': cid, 'cmd_sha': sha, 'exec_cwd': repo, 'platform': 'antigravity', 'primary_cid': cid, 'tool': 'run_command', 'turn_key': 'tk-9', 'turns_dir': turns}
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}):
 			IssueFirstPostToolReceipt.capture_pre_call_snapshot({'CommandLine': 'same'}, pay, ctx, status_fn=lambda _: (True, b''))
-			self.assertFalse(old_f.exists())
+			self.assertTrue(old_f.exists())
 			recs = [{'actor_conversation_id': cid, 'command_sha256': sha, 'conversation_id': cid, 'delta_captured': True, 'kind': 'issue_first_posttool', 'resolved_targets': [], 'step_idx': 5, 'tool': 'run_command', 'ts': '2026-12-28T01:00:01+00:00', 'turn_key': 'tk-9'}]
 			(turns / 'execution-receipts.jsonl').write_text(json.dumps(recs[0]) + '\n', encoding='utf-8')
 			evs = [{'cmd_sha256': sha, 'kind': 'code_write', 'path': str(repo / 'step8.py'), 'rel_path': 'step8.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2', 'step': 8}, {'cmd_sha256': sha, 'kind': 'code_write', 'path': str(repo / 'sub5.py'), 'rel_path': 'sub5.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2', 'step': 5, 'subagent_id': sub}]

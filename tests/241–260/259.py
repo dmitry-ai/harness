@@ -3,8 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 import importlib.util
 import json
 import os
@@ -43,3 +45,26 @@ class T259(unittest.TestCase):
 	# @used-by pytest
 	def t2(self) -> None:
 		self.assertIsNone(importlib.util.find_spec('Df.Harness.Completion.TurnSidecarCleaner'))
+	# 2027-01-02
+	# "Remove STALE_SECONDS TTL from IssueFirstPostToolReceipt and route V3 snapshots (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1686
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t3(self) -> None:
+		self.assertFalse(hasattr(IssueFirstPostToolReceipt, 'STALE_SECONDS'))
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'p2'
+			tdir, snap_dir = (root / 'ꘖ/Ⰿ/♕/turns', root / 'ꘖ/♺/turns/tk-snap/posttool-snapshots')
+			tdir.mkdir(parents=True, exist_ok=True)
+			snap_dir.mkdir(parents=True, exist_ok=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			old_f = snap_dir / 'keep-old.json'
+			old_f.write_text('{}\n', encoding='utf-8')
+			os.utime(old_f, (1000.0, 1000.0))
+			ctx = {'actor_cid': 'c-1', 'exec_cwd': root, 'platform': 'antigravity', 'primary_cid': 'c-1', 'turn_key': 'tk-snap', 'turns_dir': tdir}
+			pay = {'cwd': str(root), 'tool_call_id': 'tc-1'}
+			snap_p = IssueFirstPostToolReceipt.capture_pre_call_snapshot({'CommandLine': 'echo hi'}, pay, ctx)
+			self.assertTrue(None is not snap_p and snap_dir == snap_p.parent and snap_p.is_file() and old_f.is_file())
+			with patch.object(ExecutionReceiptRepository, 'record', return_value={'ok': True}):
+				IssueFirstPostToolReceipt.record_post_tool_delta({'CommandLine': 'echo hi'}, pay, ctx)
+			self.assertFalse(snap_p.exists())
