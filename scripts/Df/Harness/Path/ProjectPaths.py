@@ -680,6 +680,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__sweep()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
+	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_active_contexts()`
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
 	# @used-by tests/241–260/254.py::T254::t1
 	@property

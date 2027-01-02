@@ -414,6 +414,7 @@ class RecyclableGcService:
 	# https://github.com/dmitry-ai/harness/issues/1683
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.on_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
+	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 	# @used-by tests/241–260/258.py::T258::t3
 	@classmethod
 	def on_turn_abandoned(cls, turns_dir: Path, cid: str, turn_key: str) -> dict[str, int]:

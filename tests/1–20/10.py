@@ -81,7 +81,11 @@ class T10(unittest.TestCase):
 		p_dead = T10._write_ctx(tdir, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', {'role': 'primary', 'turn_key': 'k-gone'})
 		p_child_old = T10._write_ctx(tdir, 'cccccccc-cccc-cccc-cccc-cccccccccccc', {'role': 'child'}, now_ts - 7200.0)
 		p_child_new = T10._write_ctx(tdir, 'dddddddd-dddd-dddd-dddd-dddddddddddd', {'role': 'child'}, now_ts - 60.0)
-		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_NO_COMPLETED):
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
+		lv_fn = lambda _s, c: LivenessProbe.STATE_RUNNING_LIVE if 'dddddddd-dddd-dddd-dddd-dddddddddddd' == c else LivenessProbe.STATE_IDLE_NO_COMPLETED
+		with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lv_fn):
 			rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, now_ts=now_ts).run()
 		self.assertTrue(p_keep.is_file() and p_child_new.is_file())
 		self.assertFalse(p_dead.exists() or p_child_old.exists())
@@ -121,8 +125,12 @@ class T10(unittest.TestCase):
 		old_chk.write_text('{}', encoding='utf-8')
 		os.utime(fresh_tmp, (now_ts - 10.0, now_ts - 10.0))
 		os.utime(old_chk, (now_ts - 90000.0, now_ts - 90000.0))
-		dry = TurnSanitizer(root, min_age_hours=24.0, apply=False, now_ts=now_ts).run()
-		rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, now_ts=now_ts).run()
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
+		with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_RUNNING_LIVE):
+			dry = TurnSanitizer(root, min_age_hours=24.0, apply=False, now_ts=now_ts).run()
+			rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, now_ts=now_ts).run()
 		self.assertEqual(['k-dead-checkpoint-recovery.json'], dry['expired_sidecars'])
 		self.assertEqual(dry['expired_sidecars'], rep['expired_sidecars'])
 		self.assertTrue(fresh_tmp.is_file() and (sc / 'quota-cache.json').is_file() and (not old_chk.exists()))

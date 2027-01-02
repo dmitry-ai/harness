@@ -371,6 +371,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/155.py::T155::t1
 	# @used-by tests/241–260/255.py::T255::t1
 	# @used-by tests/241–260/258.py::T258::t3
+	# @used-by tests/241–260/259.py::T259::t1
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
@@ -504,6 +505,7 @@ class ActiveTurnPointer:
 	# @used-by tests/241–260/255.py::T255::t3
 	# @used-by tests/241–260/257.py::T257::t5
 	# @used-by tests/241–260/258.py::T258::t3
+	# @used-by tests/241–260/259.py::T259::t1
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t5

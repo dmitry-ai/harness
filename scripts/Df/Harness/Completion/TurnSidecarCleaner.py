@@ -14,7 +14,7 @@ class TurnSidecarCleaner:
 		# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 		# https://github.com/dmitry-ai/harness/issues/1683
 		return RecyclableGcService.dispose_delivered_turn(turns_dir, turn_key)
-	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
+	# @used-by unused
 	@classmethod
 	def on_turn_abandoned(cls, turns_dir: Path, cid: str, turn_key: str) -> None:
 		# 2027-01-02

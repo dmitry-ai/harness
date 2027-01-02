@@ -6,7 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.json_io import df_json_dict_load
-from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
+# 2027-01-02
+# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+# https://github.com/dmitry-ai/harness/issues/1684
+from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
 # 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
@@ -30,7 +33,6 @@ import shutil
 import time
 # 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 class TurnSanitizer:
-	CHILD_SIDECAR_MAX_AGE_SECONDS = 3600.0
 	MIN_TMP_AGE_SECONDS = 300.0
 	__DEAD_CONFLICT_STATES = frozenset({LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_IDLE_NO_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED})
 	# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
@@ -50,6 +52,7 @@ class TurnSanitizer:
 	# @used-by tests/221–240/236.py::T236::t11
 	# @used-by tests/221–240/236.py::T236::t4
 	# @used-by tests/221–240/236.py::T236::t9
+	# @used-by tests/241–260/259.py::T259::t1
 	def __init__(self, project_root: str | Path, *, min_age_hours: float=24.0, apply: bool=False, exclude_cids: Sequence[str]=(), journal_directory: Any=None, now_ts: float | None=None) -> None:
 		self.__root = dfh_canonicalize_root_dir(Path(project_root), dfh_load_registry())
 		self.__min_age_s = max(0.0, float(min_age_hours) * 3600.0)
@@ -71,7 +74,10 @@ class TurnSanitizer:
 			with dfh_locked(turns_dir / f'turn-{tk}.lock'):
 				cur = df_json_dict_load(fp)
 				# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-				reason = self.__stale_turn_reason(fp, cur) if isinstance(cur, dict) else None
+				# 2027-01-02
+				# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+				# https://github.com/dmitry-ai/harness/issues/1684
+				reason = self.__stale_turn_reason(cur) if isinstance(cur, dict) else None
 				if None is not reason:
 					t_jdir = dfh_resolve_journal_dir(self.__root, cur.get('journal')) if cur.get('journal') else None
 					cur.update({'abandoned_at': datetime.fromtimestamp(self.__now, tz=timezone.utc).isoformat(), 'abandoned_reason': reason, 'status': 'abandoned'})
@@ -81,7 +87,7 @@ class TurnSanitizer:
 					res_entry = dfh_iter_turn_reservations(t_jdir, include_released=True).get(tk) if None is not t_jdir else None
 					ReservationPreservationPolicy.preserve_on_abandon(cur, res_entry)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
-					TurnSidecarCleaner.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
+					RecyclableGcService.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
 					r = (True, t_jdir)
 		return r
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
@@ -100,21 +106,17 @@ class TurnSanitizer:
 		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__sidecar_is_stale()`
-	def __child_sidecar_stale(self, fp: Path, obj: dict[str, Any], raw_cid: str, child_cutoff: float) -> bool:
-		try:
-			aged = fp.stat().st_mtime <= child_cutoff
-		except OSError:
-			aged = False
-		if not aged:
-			r = False
+	def __child_sidecar_stale(self, obj: dict[str, Any], raw_cid: str) -> bool:
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
+		raw_plat = obj.get('platform')
+		plat = dfh_platform_adapter_name(raw_plat) if raw_plat else ('opencode' if raw_cid.startswith('ses_') else 'antigravity')
+		if raw_cid and plat in self.__LIVENESS_PLATFORMS:
+			probe_st = {'native_backend': obj.get('native_backend') or obj.get('backend'), 'platform': plat}
+			r = LivenessProbe.classify_platform_liveness(probe_st, raw_cid) in self.__DEAD_CONFLICT_STATES
 		else:
-			raw_plat = obj.get('platform')
-			plat = dfh_platform_adapter_name(raw_plat) if raw_plat else ('opencode' if raw_cid.startswith('ses_') else 'antigravity')
-			if raw_cid and plat in self.__LIVENESS_PLATFORMS:
-				probe_st = {'native_backend': obj.get('native_backend') or obj.get('backend'), 'platform': plat}
-				r = LivenessProbe.classify_platform_liveness(probe_st, raw_cid) in self.__DEAD_CONFLICT_STATES
-			else:
-				r = True
+			r = True
 		return r
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
@@ -136,12 +138,17 @@ class TurnSanitizer:
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.run()`
 	def __process_active_contexts(self, turns_dir: Path, live_keys: set[str], live_cids: set[str]) -> list[str]:
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
 		removed: list[str] = []
-		child_cutoff = self.__now - max(self.MIN_TMP_AGE_SECONDS, min(self.CHILD_SIDECAR_MAX_AGE_SECONDS, self.__min_age_s))
-		for fp in sorted(turns_dir.glob('*-active-context.json')):
+		pp = dfh_project_paths(self.__root, exact_root=True)
+		v3_at = pp.temp_dir / 'active-turns' if getattr(pp, 'is_v3', False) else None
+		cands = [*sorted(turns_dir.glob('*-active-context.json')), *(sorted(v3_at.glob('*.json')) if None is not v3_at and v3_at.is_dir() else ())]
+		for fp in cands:
 			if os.path.islink(fp) or (not fp.is_file()):
 				continue
-			if self.__sidecar_is_stale(fp, live_keys, live_cids, child_cutoff):
+			if self.__sidecar_is_stale(fp, live_keys, live_cids):
 				removed.append(fp.name)
 				if self.__apply:
 					fp.unlink(missing_ok=True)
@@ -224,14 +231,17 @@ class TurnSanitizer:
 		return (abandoned, live_keys, live_cids, extra_jdirs)
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__process_active_contexts()`
-	def __sidecar_is_stale(self, fp: Path, live_keys: set[str], live_cids: set[str], child_cutoff: float) -> bool:
+	def __sidecar_is_stale(self, fp: Path, live_keys: set[str], live_cids: set[str]) -> bool:
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
 		obj = df_json_dict_load(fp)
-		raw_cid = str((obj or {}).get('conversation_id') or fp.name[:-len('-active-context.json')]).strip()
+		raw_cid = str((obj or {}).get('conversation_id') or (fp.name[:-len('-active-context.json')] if fp.name.endswith('-active-context.json') else fp.stem)).strip()
 		cid = raw_cid.lower()
 		if cid in self.__excl or cid in live_cids:
 			r = False
 		elif isinstance(obj, dict) and 'child' == str(obj.get('role') or '').strip().lower():
-			r = self.__child_sidecar_stale(fp, obj, raw_cid, child_cutoff)
+			r = self.__child_sidecar_stale(obj, raw_cid)
 		elif isinstance(obj, dict) and self.__handoff_target_live(obj):
 			r = False
 		else:
@@ -241,12 +251,15 @@ class TurnSanitizer:
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 	# @used-by :meth:`TurnSanitizer.__abandon_turn()`
 	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
-	def __stale_turn_reason(self, fp: Path, st: dict[str, Any]) -> str | None:
+	def __stale_turn_reason(self, st: dict[str, Any]) -> str | None:
 		status, cid = (str(st.get('status') or ''), str(st.get('conversation_id') or '').strip())
 		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
 		# https://github.com/dmitry-ai/harness/issues/1602
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
 		plat = dfh_platform_adapter_name(st.get('platform'))
-		if status not in ('conflict', 'open') or cid.lower() in self.__excl or self.__now - self.__turn_timestamp(fp, st) < self.__min_age_s:
+		if status not in ('conflict', 'open') or cid.lower() in self.__excl:
 			r: str | None = None
 		elif cid and plat in self.__LIVENESS_PLATFORMS:
 			r = self.__liveness_stale_reason(status, st, cid)
@@ -261,7 +274,10 @@ class TurnSanitizer:
 	def __step_one_turn(self, turns_dir: Path, fp: Path, st: dict[str, Any], abandoned: list[str], live_keys: set[str], live_cids: set[str], extra_jdirs: list[Path]) -> None:
 		tk, cid = (str(st.get('key') or fp.stem).strip(), str(st.get('conversation_id') or '').strip().lower())
 		# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-		if None is not self.__stale_turn_reason(fp, st):
+		# 2027-01-02
+		# "Remove rogue TTLs from TurnSanitizer and delegate cleanup to RecyclableGcService (Slice S6)":
+		# https://github.com/dmitry-ai/harness/issues/1684
+		if None is not self.__stale_turn_reason(st):
 			ok, t_jdir = self.__abandon_turn(turns_dir, tk) if self.__apply else (True, dfh_resolve_journal_dir(self.__root, st.get('journal')) if st.get('journal') else None)
 			if not ok:
 				self.__record_live(tk, cid, live_keys, live_cids)
@@ -284,6 +300,7 @@ class TurnSanitizer:
 	# @used-by tests/221–240/236.py::T236::t11
 	# @used-by tests/221–240/236.py::T236::t4
 	# @used-by tests/221–240/236.py::T236::t9
+	# @used-by tests/241–260/259.py::T259::t1
 	def run(self, *, prune_idle: bool=False) -> dict[str, Any]:
 		# 2027-01-01 "Preserve idle conversation reservations until terminal session deletion":
 		# https://github.com/dmitry-ai/harness/issues/1602
@@ -368,17 +385,3 @@ class TurnSanitizer:
 				ctx.append((dfh_get_existing_step_ids(jdir), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir)))
 			r = _is_stale_released_conflict(st, entry, ctx[0][0], ctx[0][1], ctx[0][2])
 		return r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
-	@staticmethod
-	def __turn_timestamp(fp: Path, st: dict[str, Any]) -> float:
-		r: float | None = None
-		for key in ('updated_at', 'started_at', 'created_at'):
-			raw = str(st.get(key) or '').strip()
-			if raw:
-				try:
-					r = datetime.fromisoformat(raw.replace('Z', '+00:00')).timestamp()
-					break
-				except ValueError:
-					continue
-		return fp.stat().st_mtime if None is r else r
