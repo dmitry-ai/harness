@@ -108,6 +108,14 @@ class T241(unittest.TestCase):
 		doc['entries']['cmd:exe:101:x'] = {'denied_at': '2027-01-01T00:00:00+00:00', 'gate_name': 'EXEC-5-GATE', 'repo_root': '', 'resolved': False, 'target_display': '101', 'target_key': 'cmd:exe:101:x'}
 		lp.write_text(json.dumps(doc), encoding='utf-8')
 		self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk4')))
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		entries = {'cmd:git:repo:worktree': {'denied_at': '2027-01-02T00:00:00+00:00', 'gate_name': 'EXEC-5-GIT-GATE', 'repo_root': '', 'resolved': False, 'target_display': 'git worktree remove C:/proj/ꘖ/♺/worktrees/w_v3', 'target_key': 'cmd:git:repo:worktree'}}
+		ok = RedirectedActionResolver.resolve_redirected_entries(entries, {'target_key': 'cmd:harness:worktree-cleanup'}, {'command': 'python harness.py worktree-cleanup C:/proj/ꘖ/♺/worktrees/w_v3'}, '2027-01-02T00:01:00+00:00')
+		self.assertTrue(ok and entries['cmd:git:repo:worktree']['resolved'])
 	# 2027-01-01
 	# "Resolve redirected CLI denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1592

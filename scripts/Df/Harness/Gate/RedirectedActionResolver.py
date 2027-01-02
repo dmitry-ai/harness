@@ -17,7 +17,10 @@ class RedirectedActionResolver:
 	__SHELL_ONLY_SKIP_GATES = frozenset({'SUBPROCESS-HYGIENE-GATE'})
 	__SHELL_WRAPPERS = frozenset({'bash', 'bash.exe', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', 'sh'})
 	__WORKTREE_CANONICAL_KEYS = frozenset({'cmd:harness:worktree-cleanup', 'cmd:harness:worktree-land'})
-	__WT_SEG = 'ꘖ/data/worktrees/'
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	__WT_SEGS = ('ꘖ/♺/worktrees/', 'ꘖ/data/worktrees/')
 	# 2027-01-01
 	# "Resolve redirected CLI denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1592
@@ -70,11 +73,16 @@ class RedirectedActionResolver:
 	# @used-by :meth:`RedirectedActionResolver.__matches_git_redirect()`
 	@classmethod
 	def __wt_slugs(cls, text_norm: str) -> frozenset[str]:
-		slugs, idx, seg_len = (set(), 0, len(cls.__WT_SEG))
-		while -1 != (pos := text_norm.find(cls.__WT_SEG, idx)):
-			if (0 == pos or text_norm[pos - 1] in '/ "\'=') and (slug := text_norm[pos + seg_len:].split('/', 1)[0].split(' ', 1)[0].strip('"\'')):
-				slugs.add(slug)
-			idx = pos + seg_len
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		slugs: set[str] = set()
+		for seg in cls.__WT_SEGS:
+			idx, seg_len = (0, len(seg))
+			while -1 != (pos := text_norm.find(seg, idx)):
+				if (0 == pos or text_norm[pos - 1] in '/ "\'=') and (slug := text_norm[pos + seg_len:].split('/', 1)[0].split(' ', 1)[0].strip('"\'')):
+					slugs.add(slug)
+				idx = pos + seg_len
 		return frozenset(slugs)
 	# 2027-01-01
 	# "Resolve redirected CLI denials in UnresolvedActionLedger":
@@ -116,6 +124,7 @@ class RedirectedActionResolver:
 	# "Resolve redirected CLI denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1592
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__update_locked()`
+	# @used-by tests/241–260/241.py::T241::t5
 	@classmethod
 	def resolve_redirected_entries(cls, entries: dict[str, Any], target: Mapping[str, str], outcome: Mapping[str, Any], now: str) -> bool:
 		allowed_key, changed = (str(target.get('target_key') or ''), False)
