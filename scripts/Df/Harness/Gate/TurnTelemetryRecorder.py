@@ -95,7 +95,10 @@ class TurnTelemetryRecorder:
 		elif 'ꘖ' in parts:
 			idx = next((i for i in range(len(parts) - 1, -1, -1) if 'ꘖ' == parts[i]), -1)
 			tail = parts[idx + 1:]
-			r = not (3 < len(tail) and ('data', 'worktrees') == tail[:2])
+			# 2027-01-02
+			# "Recognize V3 recyclable worktrees in TurnTelemetryRecorder.__is_meta_write_path":
+			# https://github.com/dmitry-ai/harness/issues/1695
+			r = not (3 < len(tail) and tail[:2] in (('data', 'worktrees'), ('♺', 'worktrees')))
 		else:
 			r = False
 		return r
@@ -169,6 +172,7 @@ class TurnTelemetryRecorder:
 		return step_info
 	# @used-by :meth:`TurnTelemetryRecorder.record_allowed_telemetry()`
 	# @used-by tests/201–220/209.py::T209::t5
+	# @used-by tests/201–220/209.py::T209::t9
 	@classmethod
 	def record_allowed_write_telemetry(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None, *, backend_override: Path | None=None, settings_fn: Any=None) -> None:
 		if name in cls.WRITE_TOOLS and isinstance(payload, Mapping) and payload:

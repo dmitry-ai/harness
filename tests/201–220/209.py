@@ -171,3 +171,19 @@ class T209(unittest.TestCase):
 			ok = RulesServerGate(pay).run()
 			self.assertEqual('allow', ok['decision'])
 			self.assertIsNone(StallCircuitGate().check('run_command', {'CommandLine': 'echo ok'}, pay))
+	# 2027-01-02
+	# "Recognize V3 recyclable worktrees in TurnTelemetryRecorder.__is_meta_write_path":
+	# https://github.com/dmitry-ai/harness/issues/1695
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		tdir = self._TMP / 't9_turns'
+		tdir.mkdir(exist_ok=True)
+		wt_file = self._TMP / 'ꘖ/♺/worktrees/demo/scripts/a.py'
+		meta_file = self._TMP / 'ꘖ/♺/scratch/x.py'
+		bind = {'canon_root': self._TMP, 'log_file': None, 'rows': [], 'session_id': 'cid', 'turn_id': 'ag-cid-9', 'turn_key': 'tk9', 'turns_dir': tdir}
+		with patch('Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.resolve_payload_workspace', return_value=('cid', self._TMP, None, None)), patch('Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context', return_value=bind) as m_ctx, patch('Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.record_write_telemetry') as m_rec:
+			TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Path': str(meta_file)}, {'cwd': str(self._TMP)})
+			TurnTelemetryRecorder.record_allowed_write_telemetry('write_file', {'Path': str(wt_file)}, {'cwd': str(self._TMP)})
+		self.assertEqual(1, m_ctx.call_count)
+		self.assertTrue(m_rec.called and str(m_rec.call_args[0][0]).endswith('a.py'))
