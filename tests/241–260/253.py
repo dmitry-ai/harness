@@ -12,9 +12,14 @@ from Df.Harness.Research.BrowserCollector import BrowserCollector
 from Df.Harness.Research.Collector import Collector
 from Df.Harness.Research.HttpCollector import HttpCollector
 from Df.Harness.Text.SourceEvaluator import SourceEvaluator
+# 2027-01-02
+# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+# https://github.com/dmitry-ai/harness/issues/1713
+from Df.Harness.lib import completion_compaction
 from Df.Harness.lib.text_sources import SOURCE_MAX_AGE
 from agent_tools import research
 import inspect
+import json
 import tempfile
 import unittest
 # 2027-01-01 "Set external source freshness SOURCE_MAX_AGE to 7 days across collectors and evaluator":
@@ -62,3 +67,21 @@ class T253(unittest.TestCase):
 			v3.mkdir(parents=True)
 			self.assertEqual(v3, ReviewStorageRouter.extract_root_from_package_ref(f'{v3.as_posix()}/ꘖ/♺/arch-reviews/packages/p.json'))
 			self.assertEqual(v3, ReviewStorageRouter.extract_root_from_package_ref(f'{v3.as_posix()}/ꘖ/Ⰿ/♕/arch-reviews/packages/p.json'))
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			v3 = Path(td).resolve() / 'v3'
+			tdir = v3 / 'ꘖ/Ⰿ/♕/turns'
+			tdir.mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			rel_idx = completion_compaction.dfh_write_compaction_index_file(v3, 'tk2', {'compaction': {'occurred': True}}, {'occurred': True}, folder_fn=lambda r: r / 'ꘖ/Ⰿ/♕/turns', now_fn=lambda: 'now', json_fn=lambda d: json.dumps(d).encode('utf-8'))
+			self.assertEqual('ꘖ/♺/turns/tk2/recovery/index.json', rel_idx)
+			(v3 / 'ꘖ/♺/turns/tk2/checkpoint-recovery.json').write_text(json.dumps({'covered_checkpoint_step': 5, 'file_hashes': {}}), encoding='utf-8')
+			st = completion_compaction.dfh_compaction_status(v3, 'tk2', {'compaction': {'checkpoint_steps': [5], 'last_checkpoint_step': 5, 'occurred': True, 'pre_checkpoint_tool_steps': [1], 'recovered_in_trace': False}}, folder_fn=lambda r: r / 'ꘖ/Ⰿ/♕/turns', read_fn=lambda p: json.loads(Path(p).read_text(encoding='utf-8')), is_deliv_fn=lambda _w, _r: False)
+			self.assertTrue(st['verified'] and st['recovered_via_receipt'] and 'ꘖ/♺/turns/tk2/recovery/index.json' == st['index_file'])
+			ev_path = (v3 / 'ꘖ/Ⰿ/♕/KB/Evidence/a.json').as_posix()
+			self.assertEqual([ev_path], completion_compaction._collect_unreread_analysis_sources(['draft.md'], {ev_path.lower(): ev_path}, 'x/', v3, lambda _w, _r: True))

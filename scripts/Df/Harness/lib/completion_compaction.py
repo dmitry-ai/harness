@@ -46,6 +46,7 @@ def _build_file_index_entry(root: Path, raw_p: str, ev_set: set[str], post_set: 
 	rel_p = p_obj.relative_to(root).as_posix() if p_obj.is_relative_to(root) else p_obj.as_posix()
 	return {'path': rel_p, 'exists': exists, 'sha256': sha, 'bytes': byte_len, 'lines': line_cnt, 'evicted_unreread': is_ev, 'reread_after_checkpoint': pk in post_set, 'reread_required_if_cited': reread_req}
 # @used-by :func:`dfh_compaction_status()`
+# @used-by tests/241–260/253.py::T253::t5
 def _collect_unreread_analysis_sources(post_writes: list[str], evicted_lower: dict[str, str], ev_prefix: str, root: Path, is_deliv_fn) -> list[str]:
 	unreread: list[str] = []
 	writes_deliv = False
@@ -60,7 +61,10 @@ def _collect_unreread_analysis_sources(post_writes: list[str], evicted_lower: di
 			writes_deliv = True
 	if writes_deliv:
 		for ev_l, ev_orig in evicted_lower.items():
-			if ('/.system_generated/steps/' in ev_l or ev_l.endswith('/kb/source.md') or '/source/' in ev_l or '/ꘖ/kb/evidence/' in ev_l or ev_l.startswith(ev_prefix)) and ev_orig not in unreread:
+			# 2027-01-02
+			# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+			# https://github.com/dmitry-ai/harness/issues/1713
+			if ('/.system_generated/steps/' in ev_l or ev_l.endswith('/kb/source.md') or '/source/' in ev_l or '/ꘖ/ⰿ/♕/kb/evidence/' in ev_l or '/ꘖ/kb/evidence/' in ev_l or ev_l.startswith(ev_prefix)) and ev_orig not in unreread:
 				unreread.append(ev_orig)
 	return unreread
 # 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
@@ -97,7 +101,7 @@ def _is_pre_checkpoint_authored(pp: Any, turn_key: str | None, comp_check: dict,
 				r = False
 	return r
 # 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
-# @used-by :func:`dfh_compaction_status()`
+# @used-by :func:`_read_recovery_artifacts()`
 def _read_json_if_file(path: Path | None, read_fn) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
 	if None is not path and path.is_file():
@@ -106,6 +110,20 @@ def _read_json_if_file(path: Path | None, read_fn) -> dict[str, Any] | None:
 			r = loaded if isinstance(loaded, dict) else None
 		except (OSError, ValueError):
 			r = None
+	return r
+# 2027-01-02
+# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+# https://github.com/dmitry-ai/harness/issues/1713
+# @used-by :func:`dfh_compaction_status()`
+def _read_recovery_artifacts(t_dir: Path, key: str | None, read_fn) -> tuple[dict[str, Any] | None, Path | None, dict[str, Any] | None]:
+	r: tuple[dict[str, Any] | None, Path | None, dict[str, Any] | None] = (None, None, None)
+	if key:
+		rec_dir, rec_f = CompactionHashVerifier.recovery_paths(t_dir, key)
+		receipt = _read_json_if_file(rec_f, read_fn) or _read_json_if_file(t_dir / f'{key}-checkpoint-recovery.json', read_fn)
+		idx_p = rec_dir / 'index.json'
+		if not idx_p.is_file():
+			idx_p = t_dir / f'{key}-recovery/index.json'
+		r = (receipt, idx_p, _read_json_if_file(idx_p, read_fn))
 	return r
 # @used-by :func:`_build_file_index_entry()`
 def _stat_and_hash_file(p_obj: Path, hash_fn) -> tuple[bool, str | None, int | None, int | None]:
@@ -181,6 +199,7 @@ def dfh_compact_compaction_check(comp_check: dict, *, index_file: str | None=Non
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._compaction_status()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
+# @used-by tests/241–260/253.py::T253::t5
 def dfh_compaction_status(root: Path, key: str | None, turn: dict, *, folder_fn, read_fn, is_deliv_fn) -> dict:
 	pp = dfh_project_paths(root, exact_root=True)
 	ev_prefix = pp.evidence_dir.as_posix().lower().rstrip('/') + '/'
@@ -190,9 +209,10 @@ def dfh_compaction_status(root: Path, key: str | None, turn: dict, *, folder_fn,
 	pre_reads, post_reads, post_writes = (list(comp.get('pre_checkpoint_read_files') or []), list(comp.get('post_checkpoint_read_files') or []), list(comp.get('post_checkpoint_written_files') or []))
 	raw_evicted = list(comp.get('evicted_unreread_files') or [])
 	t_dir = folder_fn(root)
-	receipt = _read_json_if_file(t_dir / f'{key}-checkpoint-recovery.json' if key else None, read_fn)
-	idx_path = (t_dir / f'{key}-recovery/index.json') if key else None
-	idx_payload = _read_json_if_file(idx_path, read_fn)
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	receipt, idx_path, idx_payload = _read_recovery_artifacts(t_dir, key, read_fn)
 	evicted_unreread, unchanged_verified = CompactionHashVerifier.verify_evicted_files(root, raw_evicted, post_writes=post_writes, receipt=receipt, index_payload=idx_payload, last_checkpoint_step=last_cp)
 	unreread_src = _collect_unreread_analysis_sources(post_writes, {p.replace('\\', '/').lower(): p for p in evicted_unreread}, ev_prefix, root, is_deliv_fn)
 	recovered_in_trace = bool(comp.get('recovered_in_trace', True))
@@ -220,8 +240,12 @@ def dfh_find_evicted_cited_files(root: Path, pp: Any, turn_key: str | None, comp
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :func:`agent_tools.completion._write_compaction_index_file()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
+# @used-by tests/241–260/253.py::T253::t5
 def dfh_write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: dict, *, folder_fn, now_fn, json_fn, hash_fn=None, step_records: list[dict] | None=None) -> str:
-	rec_dir = folder_fn(root) / f'{key}-recovery'
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	rec_dir, _ = CompactionHashVerifier.recovery_paths(folder_fn(root), key, ensure_gitignore=True)
 	rec_dir.mkdir(parents=True, exist_ok=True)
 	idx_path = rec_dir / 'index.json'
 	raw_recs = step_records if None is not step_records else _summarize_pre_checkpoint_records(root, rec_dir, turn)

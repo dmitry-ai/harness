@@ -235,6 +235,8 @@ class CompactionHashVerifier:
 	# 2027-01-02
 	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
 	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by :func:`Df.Harness.lib.completion_compaction._read_recovery_artifacts()`
+	# @used-by :func:`Df.Harness.lib.completion_compaction.dfh_write_compaction_index_file()`
 	# @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 	# @used-by tests/241–260/252.py::T252::t3
 	@classmethod
