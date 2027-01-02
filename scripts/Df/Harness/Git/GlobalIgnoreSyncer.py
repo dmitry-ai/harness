@@ -242,6 +242,7 @@ class GlobalIgnoreSyncer:
 				issues.extend(res.get('issues') or [])
 		return {'valid': not issues, 'checked_count': len(targets), 'changed_count': changed, 'projects': projects, 'written': written, 'issues': issues}
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`Df.Harness.Migrate.V3ProjectMigrator.V3ProjectMigrator.__sync_gitignore_if_git()`
 	# @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.check()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.configure()`
 	# @used-by :meth:`GlobalIgnoreSyncer.sync_meta_projects()`

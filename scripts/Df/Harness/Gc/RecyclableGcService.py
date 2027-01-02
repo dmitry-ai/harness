@@ -441,7 +441,7 @@ class RecyclableGcService:
 	# 2027-01-02
 	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 	# https://github.com/dmitry-ai/harness/issues/1683
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_v3_group()`
 	@classmethod
 	def register_commands(cls, register_fn: Any) -> None:
 		register_fn('gc', 'Sweep expired unpinned V3 recyclable artifacts with 10-day retention and dirty worktree backup', (('project', {'type': Path}), ('--status', {'action': 'store_true', 'help': 'Preview expired recyclable candidates and pinned items without deleting'})), cls.exec_cli, exit_code_fn=lambda res: 0 if res.get('valid') else 2)

@@ -69,6 +69,7 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__run_git()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__init__()`
+# @used-by :meth:`Df.Harness.Migrate.V3ProjectMigrator.V3ProjectMigrator.__init__()`
 # @used-by tests/61–80/78.py::T78::t7
 # @used-by tests/61–80/78.py::T78::t8
 def dfh_git_exec(repo: Path, *args: str, timeout: int=300) -> subprocess.CompletedProcess:

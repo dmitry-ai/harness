@@ -171,6 +171,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__init__()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__init__()`
+# @used-by :meth:`Df.Harness.Migrate.V3ProjectAuditor.V3ProjectAuditor.discover_projects()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`

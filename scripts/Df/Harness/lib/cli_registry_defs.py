@@ -50,6 +50,10 @@ LITERAL_UNICODE_COMMANDS = frozenset({'unicode-literal-fix'})
 # "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 # https://github.com/dmitry-ai/harness/issues/1247
 MEMBER_ORDER_COMMANDS = frozenset({'member-order-fix'})
+# 2027-01-02
+# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
+# https://github.com/dmitry-ai/harness/issues/1691
+MIGRATE_COMMANDS = frozenset({'audit-v3', 'migrate-v3'})
 REGISTRY: dict[str, dict] = {}
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 WAF_COMMANDS = frozenset({'sucuri-waf'})
@@ -77,7 +81,10 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2027-01-02
 # "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 # https://github.com/dmitry-ai/harness/issues/1683
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('gc', GC_COMMANDS), ('git_blame', GIT_BLAME_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2027-01-02
+# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
+# https://github.com/dmitry-ai/harness/issues/1691
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('atomicity', ATOMICITY_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('gc', GC_COMMANDS), ('git_blame', GIT_BLAME_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('literal_unicode', LITERAL_UNICODE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('migrate', MIGRATE_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -197,7 +204,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2027-01-02
 	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 	# https://github.com/dmitry-ai/harness/issues/1683
-	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'gc', 'git_blame', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'waf') if None is group else (group,)
+	# 2027-01-02
+	# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
+	# https://github.com/dmitry-ai/harness/issues/1691
+	groups = ('core', 'arch', 'atomicity', 'browser_interact', 'emergency', 'freestyle', 'gc', 'git_blame', 'idea', 'journal', 'lite', 'literal_unicode', 'member_order', 'migrate', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -218,9 +228,10 @@ def _register_cli_group(g: str) -> None:
 	# 2027-01-02
 	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 	# https://github.com/dmitry-ai/harness/issues/1683
-	elif 'gc' == g:
-		from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
-		RecyclableGcService.register_commands(dfh_register_command)
+	# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
+	# https://github.com/dmitry-ai/harness/issues/1691
+	elif g in ('gc', 'migrate'):
+		_register_v3_group(g)
 	elif 'idea' == g:
 		from Df.Harness.Idea.IdeaCli import IdeaCli
 		IdeaCli().register(dfh_register_command)
@@ -289,6 +300,17 @@ def _register_tool_group(g: str) -> None:
 	else:
 		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
 		SucuriWafClient.register_commands(dfh_register_command)
+# 2027-01-02
+# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
+# https://github.com/dmitry-ai/harness/issues/1691
+# @used-by :func:`_register_cli_group()`
+def _register_v3_group(g: str) -> None:
+	if 'gc' == g:
+		from Df.Harness.Gc.RecyclableGcService import RecyclableGcService
+		RecyclableGcService.register_commands(dfh_register_command)
+	else:
+		from Df.Harness.Migrate.V3ProjectMigrator import V3ProjectMigrator
+		V3ProjectMigrator.register_commands(dfh_register_command)
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 # @used-by :func:`_register_builtins()`
 def _register_lazy_group(g: str) -> None:
@@ -466,6 +488,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/241–260/243.py
 # @used-by tests/241–260/243.py::T243::t5
 # @used-by tests/241–260/258.py::T258::t7
+# @used-by tests/241–260/260.py::T260::t6
 # @used-by tests/41–60/59.py::T59::t6
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8
@@ -491,6 +514,7 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 # @used-by :func:`_register_override_group()`
 # @used-by :func:`_register_runtime_builtins()`
 # @used-by :func:`_register_tool_group()`
+# @used-by :func:`_register_v3_group()`
 def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler: Callable, *, exit_code_fn: Callable | None=None, text_fn: Callable | None=None) -> None:
 	REGISTRY[name] = {'help': help_text, 'specs': specs, 'handler': handler, 'exit_code_fn': exit_code_fn, 'text_fn': text_fn}
 # @used-by :func:`_exec_cli_docs()`

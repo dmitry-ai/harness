@@ -19,5 +19,6 @@ def dfh_extract_resource_uri(res: Any) -> str | None:
 	return r
 # 2026-12-08 "Introduce PathUriCodec and migrate primary Harness path/URI consumers": https://github.com/dmitry-ai/harness/issues/623
 # @used-by :func:`Df.Harness.lib.path_discovery._project_file_matches_root()`
+# @used-by :meth:`Df.Harness.Migrate.V3ProjectAuditor.V3ProjectAuditor.__extract_project_file_paths()`
 def dfh_local_uri_to_path(value: Any, *, require_absolute: bool=False) -> Path:
 	return PathUriCodec.local_uri_to_path(value, require_absolute=require_absolute)

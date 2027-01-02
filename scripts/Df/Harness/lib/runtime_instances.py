@@ -294,6 +294,7 @@ def dfh_platform_homes(platform: str, *, config: dict | None=None, include_disab
 # @used-by :func:`dfh_instance_entry()`
 # @used-by :meth:`Df.Harness.Cleanup.StoreResolver.StoreResolver.__resolve_ag_multi()`
 # @used-by :meth:`Df.Harness.Cleanup.StoreResolver.StoreResolver.__resolve_codex_homes()`
+# @used-by :meth:`Df.Harness.Migrate.V3ProjectAuditor.V3ProjectAuditor.__collect_antigravity_roots()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_multi()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.__resolve_paths()`
 def dfh_platform_instances(platform: str, *, config: dict | None=None, include_disabled: bool=False, settings_fn: Any=None) -> dict[str, dict]:

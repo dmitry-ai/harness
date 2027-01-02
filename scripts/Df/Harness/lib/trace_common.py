@@ -24,6 +24,7 @@ def _strip_win_extended_prefix(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_project_roots()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._match_ag_project_file()`
 # @used-by :func:`Df.Harness.lib.cleanup_store_ops._parse_pending_ag_entry()`
+# @used-by :meth:`Df.Harness.Migrate.V3ProjectAuditor.V3ProjectAuditor.__extract_project_file_paths()`
 # @used-by :meth:`Df.Harness.Project.RegistrationValidator.RegistrationValidator.__check_antigravity()`
 def dfh_extract_resource_uri(res) -> str | None:
 	r = None
