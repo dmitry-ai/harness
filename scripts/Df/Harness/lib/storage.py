@@ -131,7 +131,6 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 # @used-by :func:`Df.Harness.lib.native_codex_roles._collect_role_backup_originals()`
 # @used-by :func:`Df.Harness.lib.native_links.dfh_backup()`
 # @used-by :func:`Df.Harness.lib.native_links.dfh_state_path()`
-# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_runtime_store_dir()`
 # @used-by :func:`agent_tools.storage.data_dir_for()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
@@ -140,8 +139,6 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
 # @used-by :meth:`Df.Harness.Journal.JournalSplitReuniter.JournalSplitReuniter.__capture_admission()`
-# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
-# @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
 def dfh_data_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
@@ -172,7 +169,10 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
+# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_runtime_store_dir()`
 # @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__write_worktree_backup()`
+# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
+# @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
 # @used-by tests/241–260/254.py::T254::t2
 def dfh_local_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
@@ -399,6 +399,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
+# @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__sync_legacy_pointer()`
 # @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__save_checkpoint()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
 # @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.sync()`

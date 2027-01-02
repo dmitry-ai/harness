@@ -18,6 +18,7 @@ class SnapshotPromoter:
 	# @used-by :func:`agent_tools.runtime_snapshot.promote_runtime_snapshot()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__make_promoter()`
 	# @used-by tests/1–20/6.py::T6::t7
+	# @used-by tests/241–260/260.py::T260::t11
 	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, keep: int=DEFAULT_KEEP_RELEASES, entrypoints: tuple[str, ...]=(), configure_repo_hooks: bool=True, fail_on_fallback_spike: bool=False, base_ref: str | None=None, canary_fn: Any=None, diff_info: dict | None=None) -> None:
 		self.__primary = Path(primary).resolve()
 		self.__store_dir = store_dir
@@ -40,7 +41,12 @@ class SnapshotPromoter:
 		old_cur, old_prev = (str(prior.get('current') or '').strip() or None, str(prior.get('previous') or '').strip() or None)
 		new_prev = old_cur if old_cur and old_cur != sha else old_prev
 		ptr = {'canonical_primary': self.__primary.as_posix(), 'current': sha, 'previous': new_prev, 'updated_at': datetime.now(timezone.utc).isoformat(), 'version': 1}
-		dfh_replace_bytes(store / 'current.json', (json.dumps(ptr, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+		# 2027-01-02
+		# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+		# https://github.com/dmitry-ai/harness/issues/1692
+		ptr_bytes = (json.dumps(ptr, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8')
+		dfh_replace_bytes(store / 'current.json', ptr_bytes)
+		self.__sync_legacy_pointer(store, ptr_bytes)
 		gh_dir = dfh_deploy_git_hooks(store, self.__primary)
 		if self.__configure_repo_hooks:
 			dfh_set_local_hooks_path(self.__primary, gh_dir)
@@ -90,8 +96,18 @@ class SnapshotPromoter:
 			if not keep_staging:
 				shutil.rmtree(staging, ignore_errors=True)
 		return r
+	# 2027-01-02
+	# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+	# https://github.com/dmitry-ai/harness/issues/1692
+	# @used-by :meth:`SnapshotPromoter.__activate_release()`
+	def __sync_legacy_pointer(self, store: Path, ptr_bytes: bytes) -> None:
+		if 4 <= len(self.__primary.parents):
+			leg = (self.__primary.parents[3] / 'ꘖ/data/runtime-snapshots').resolve()
+			if leg.is_dir() and leg != store.resolve():
+				dfh_replace_bytes(leg / 'current.json', ptr_bytes)
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__activate_staged_snapshot()`
+	# @used-by tests/241–260/260.py::T260::t11
 	def activate_staged(self, staged: dict) -> dict:
 		store = Path(str(staged['store_dir'])).resolve()
 		staging = Path(str(staged['staging_dir'])).resolve()

@@ -8,7 +8,10 @@ from Df.Harness.Runtime.CanaryWorkspaceBuilder import CanaryWorkspaceBuilder
 from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
 from Df.Harness.lib.path_resolve import dfh_tool_path, dfh_var_value
 from Df.Harness.lib.runtime_launcher_templates import dfh_git_hook_shell_wrapper
-from Df.Harness.lib.storage import dfh_data_dir_for, dfh_replace_bytes
+# 2027-01-02
+# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+# https://github.com/dmitry-ai/harness/issues/1692
+from Df.Harness.lib.storage import dfh_local_dir_for, dfh_replace_bytes
 import io
 import json
 import os
@@ -206,12 +209,16 @@ def dfh_rotate_releases(releases_dir: Path, keep: int, protected: set[str]) -> l
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.stage_and_validate()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
+# @used-by tests/241–260/260.py::T260::t11
 def dfh_runtime_store_dir(primary: str | Path | None=None, *, store_dir: str | Path | None=None) -> Path:
 	if None is not store_dir:
 		r = Path(store_dir).resolve()
 	else:
 		prim_p = Path(primary).resolve() if None is not primary else Path(dfh_var_value('HARNESS_CODE')).resolve()
-		r = (dfh_data_dir_for(prim_p) / 'runtime-snapshots').resolve()
+		# 2027-01-02
+		# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+		# https://github.com/dmitry-ai/harness/issues/1692
+		r = (dfh_local_dir_for(prim_p) / 'runtime-snapshots').resolve()
 	return r
 # @used-by :func:`dfh_export_git_archive()`
 # @used-by tests/181–200/192.py::T192::t12

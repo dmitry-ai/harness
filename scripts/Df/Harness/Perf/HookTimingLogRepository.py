@@ -12,7 +12,10 @@ from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
 # "Truncate NUL tails and fsync durable JSONL appenders": https://github.com/dmitry-ai/harness/issues/1436
 from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
 from Df.Harness.lib.path_resolve import dfh_var_value
-from Df.Harness.lib.storage import dfh_data_dir_for
+# 2027-01-02
+# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+# https://github.com/dmitry-ai/harness/issues/1692
+from Df.Harness.lib.storage import dfh_local_dir_for
 import json
 import os
 # 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
@@ -37,6 +40,7 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
 	# @used-by tests/181–200/197.py::T197::t2
 	# @used-by tests/181–200/197.py::T197::t5
+	# @used-by tests/241–260/260.py::T260::t11
 	# @used-by tests/81–100/99.py::T99::t10
 	# @used-by tests/81–100/99.py::T99::t14
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
@@ -69,6 +73,7 @@ class HookTimingLogRepository:
 	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
 	# @used-by tests/181–200/197.py::T197::t2
 	# @used-by tests/181–200/197.py::T197::t5
+	# @used-by tests/241–260/260.py::T260::t11
 	def log_path(self) -> Path:
 		return self.__store_dir / self.LOG_FILENAME
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_timeout_denial()`
@@ -137,7 +142,10 @@ class HookTimingLogRepository:
 		elif env_store:
 			r = Path(env_store).resolve()
 		else:
-			r = (dfh_data_dir_for(Path(dfh_var_value('HARNESS_CODE')).resolve()) / 'runtime-snapshots').resolve()
+			# 2027-01-02
+			# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+			# https://github.com/dmitry-ai/harness/issues/1692
+			r = (dfh_local_dir_for(Path(dfh_var_value('HARNESS_CODE')).resolve()) / 'runtime-snapshots').resolve()
 		return r
 	# @used-by :meth:`HookTimingLogRepository.summarize()`
 	@staticmethod

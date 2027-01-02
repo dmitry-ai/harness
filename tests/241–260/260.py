@@ -8,8 +8,14 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Migrate import V3ProjectAuditor as _aud_mod
 from Df.Harness.Migrate.V3ProjectAuditor import V3ProjectAuditor
 from Df.Harness.Migrate.V3ProjectMigrator import V3ProjectMigrator
+from Df.Harness.Perf import HookTimingLogRepository as _htl_mod
+from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
+from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
+from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
+from Df.Harness.lib.runtime_snapshot_ops import dfh_runtime_store_dir
 import json
+import os
 import tempfile
 import unittest
 # 2027-01-02
@@ -191,3 +197,22 @@ class T260(unittest.TestCase):
 			with patch.object(V3ProjectAuditor, 'discover_projects', return_value=[p]):
 				a_all = V3ProjectAuditor.exec_cli(SimpleNamespace(all=True, project=p))
 		self.assertTrue(m_res['valid'] and a_one['valid'] and a_all['valid'] and 1 == a_all['v3_count'])
+	# 2027-01-02
+	# "Route runtime-snapshots and hook timings to dfh_local_dir_for with legacy current.json bridge (Slice S7)":
+	# https://github.com/dmitry-ai/harness/issues/1692
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'hm'
+			prim, stg, leg = (root / 'Ⰿ/≻/♕/⛯', root / 'ꘖ/Ⰿ/♙/runtime-snapshots/.staging-1', root / 'ꘖ/data/runtime-snapshots')
+			for d in (prim, root / 'ꘖ/Ⰿ/♕', stg / 'scripts', leg):
+				d.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			want = (root / 'ꘖ/Ⰿ/♙/runtime-snapshots').resolve()
+			self.assertEqual(want, dfh_runtime_store_dir(prim))
+			self.assertIn(want.as_posix(), LauncherRenderer(prim).run())
+			with patch.dict(os.environ, {'HARNESS_RUNTIME_STORE': ''}), patch.object(_htl_mod, 'dfh_var_value', return_value=prim.as_posix()):
+				self.assertEqual(want, HookTimingLogRepository().log_path().parent)
+			res = SnapshotPromoter(prim, configure_repo_hooks=False).activate_staged({'commit_sha': 'abc123', 'staging_dir': stg.as_posix(), 'store_dir': want.as_posix()})
+			self.assertTrue(res['valid'] and 'abc123' == json.loads((want / 'current.json').read_text(encoding='utf-8'))['current'] and 'abc123' == json.loads((leg / 'current.json').read_text(encoding='utf-8'))['current'])
