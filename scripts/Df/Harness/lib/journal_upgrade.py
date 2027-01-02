@@ -231,7 +231,6 @@ def _unit_needs_upgrade(src_jdir: Path, dst_jdir: Path) -> bool:
 	return src_jdir.resolve() != dst_jdir.resolve() or (dst_jdir / 'req').is_dir() or (dst_jdir / 'res').is_dir() or 3 > dfh_detect_journal_version(dst_jdir) or readme_old
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_record_emergency_locked()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
-# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.record()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.adopt()`
 # @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.resume()`
 # @used-by tests/141–160/155.py

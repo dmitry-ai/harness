@@ -9,6 +9,7 @@ import re
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class AnswerRecorder:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.record_current_answer()`
+	# @used-by tests/241–260/254.py::T254::t10
 	def __init__(self, root, response: str, *, journal_directory=None, request_ids=None, preauthorized=None, recorded_steps=None, turn_token=None, engine=None, authorize_fn=None, update_fn=None) -> None:
 		self.__root = root
 		self.__response = response
@@ -69,11 +70,14 @@ class AnswerRecorder:
 			steps = record_answer(directory, [x['text'] for x in unanswered], self.__response, turn, [x['id'] for x in unanswered], admission_roots=[root_p, directory])
 		return (turn, steps)
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.record_current_answer()`
+	# @used-by tests/241–260/254.py::T254::t10
 	def record(self) -> dict:
-		from agent_tools.journal import ensure_project_journal_upgraded, resolve_journal_dir
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		from agent_tools.journal import resolve_journal_dir
 		from agent_tools.links import chat_reply_link_issues
 		from agent_tools.path_registry import project_paths
-		ensure_project_journal_upgraded(self.__root, selected=self.__journal_directory)
 		pp = project_paths(self.__root, exact_root=True)
 		if None is not self.__engine:
 			self.__engine.pp = pp
