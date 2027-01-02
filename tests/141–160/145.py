@@ -275,6 +275,19 @@ class T145(unittest.TestCase):
 		stripped = FreestyleOverrideStore.overlay_policy(base.with_freestyle(True, intrinsic=True), tdir, r_cid)
 		self.assertTrue(demoted.is_intrinsic_freestyle() and promoted.is_freestyle() and (not promoted.is_intrinsic_freestyle()))
 		self.assertFalse(stripped.is_freestyle() or stripped.is_intrinsic_freestyle())
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, _ = self._tmp_project('v3_fos_fb')
+		tdir = root / 'ꘖ/Ⰿ/♕/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+		(root / 'ꘖ/Ⰿ/♕/paths.json').write_text('{"fs_version":3,"paths":{"turns_dir":"custom"},"version":1}\n', encoding='utf-8')
+		cid = '15151515-1711-4151-8151-000000000015'
+		FreestyleOverrideStore.enable(tdir, cid, reason='V3 fallback', options={'activated_step': 1, 'trigger_source': 'slash_command'})
+		self.assertTrue(FreestyleOverrideStore.is_freestyle_payload({'conversationId': cid, 'cwd': str(root)}))
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -284,6 +297,7 @@ class T145(unittest.TestCase):
 	# @used-by :meth:`T145.t12()`
 	# @used-by :meth:`T145.t13()`
 	# @used-by :meth:`T145.t14()`
+	# @used-by :meth:`T145.t15()`
 	# @used-by :meth:`T145.t3()`
 	# @used-by :meth:`T145.t4()`
 	# @used-by :meth:`T145.t5()`

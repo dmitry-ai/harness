@@ -41,7 +41,10 @@ class FreestyleOverrideStore:
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			cid, raw_root, _, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
 			eff_cid = str(cid or norm.get('conversationId') or norm.get('sessionId') or '').strip().lower()
-			tdir = found[1] if None is not found else (raw_root / 'ꘖ/data/turns' if None is not raw_root and (raw_root / 'ꘖ/data/turns').is_dir() else None)
+			# 2027-01-02
+			# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+			# https://github.com/dmitry-ai/harness/issues/1711
+			tdir = found[1] if None is not found else (fb if None is not raw_root and (fb := raw_root / ('ꘖ/Ⰿ/♕/turns' if HookWorkspaceLocator.is_v3_root(raw_root) else 'ꘖ/data/turns')).is_dir() else None)
 			r = (tdir, eff_cid)
 		return r
 	# 2026-12-29
@@ -155,6 +158,7 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/145.py::T145::t12
 	# @used-by tests/141–160/145.py::T145::t13
 	# @used-by tests/141–160/145.py::T145::t14
+	# @used-by tests/141–160/145.py::T145::t15
 	# @used-by tests/141–160/145.py::T145::t3
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/151.py
@@ -251,6 +255,7 @@ class FreestyleOverrideStore:
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t15
 	# @used-by tests/141–160/145.py::T145::t3
 	# @used-by tests/141–160/151.py::T151::t9
 	@classmethod
