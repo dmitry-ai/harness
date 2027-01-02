@@ -31,6 +31,7 @@ class CompactionHashVerifier:
 	# "Route V3 compaction and rule read-digests to ꘖ/♺/turns/read-digests (Slice R2)":
 	# https://github.com/dmitry-ai/harness/issues/1698
 	# @used-by :meth:`CompactionHashVerifier.read_digests_dir()`
+	# @used-by :meth:`CompactionHashVerifier.recovery_paths()`
 	@staticmethod
 	def __ensure_temp_gitignore(temp_dir: Path) -> None:
 		if not dfh_is_linked(temp_dir):
@@ -74,6 +75,7 @@ class CompactionHashVerifier:
 	# https://github.com/dmitry-ai/harness/issues/1698
 	# @used-by :meth:`CompactionHashVerifier.__find_turns_dir()`
 	# @used-by :meth:`CompactionHashVerifier.read_digests_dir()`
+	# @used-by :meth:`CompactionHashVerifier.recovery_paths()`
 	@staticmethod
 	def __is_v3_root(anc: Path) -> bool:
 		s = anc / 'ꘖ/Ⰿ/♕/.v3-layout.json'
@@ -229,6 +231,22 @@ class CompactionHashVerifier:
 				sha = cls.hash_file(disk_p)
 				if None is not sha:
 					r = cls.__persist_read_digest(tdir, cid, rel, sha)
+		return r
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by tests/241–260/252.py::T252::t3
+	@classmethod
+	def recovery_paths(cls, turns_dir: Path, key: str, *, ensure_gitignore: bool=False) -> tuple[Path, Path]:
+		td = Path(turns_dir).resolve()
+		if not (4 <= len(td.parts) and ('ꘖ', 'Ⰿ', '♕', 'turns') == td.parts[-4:] and cls.__is_v3_root(td.parents[3])):
+			r = (td / f'{key}-recovery', td / f'{key}-checkpoint-recovery.json')
+		else:
+			temp_dir = td.parents[3] / 'ꘖ/♺'
+			if ensure_gitignore:
+				cls.__ensure_temp_gitignore(temp_dir)
+			base = temp_dir / 'turns' / key
+			r = (base / 'recovery', base / 'checkpoint-recovery.json')
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_compaction.dfh_compaction_status()`
 	@classmethod

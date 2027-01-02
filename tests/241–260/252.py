@@ -1,6 +1,12 @@
 # 2027-01-01 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from pathlib import Path
+# 2027-01-02
+# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+# https://github.com/dmitry-ai/harness/issues/1713
+from Df.Harness.Completion.CompactionHashVerifier import CompactionHashVerifier
 from Df.Harness.lib.cleanup_mutation_ops import dfh_prune_folders
+import tempfile
 import unittest
 # 2027-01-01 "Prune all empty UI folders bottom-up in cleanup_mutation_ops":
 # https://github.com/dmitry-ai/harness/issues/1661
@@ -25,3 +31,19 @@ class T252(unittest.TestCase):
 		self.assertEqual({'ghost-day', 'ghost-root'}, set(removed))
 		self.assertEqual(['live-f'], [f['id'] for f in value['folders']])
 		self.assertEqual({'live-1': 'live-f'}, value['projectFolderMap'])
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3, v2 = (Path(tmp).resolve() / 'v3', Path(tmp).resolve() / 'v2')
+			v3_t, v2_t = (v3 / 'ꘖ/Ⰿ/♕/turns', v2 / 'ꘖ/data/turns')
+			v3_t.mkdir(parents=True)
+			v2_t.mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			r_dir, r_file = CompactionHashVerifier.recovery_paths(v3_t, 'tk1', ensure_gitignore=True)
+			self.assertEqual((v3 / 'ꘖ/♺/turns/tk1/recovery', v3 / 'ꘖ/♺/turns/tk1/checkpoint-recovery.json'), (r_dir, r_file))
+			self.assertEqual(b'*\n', (v3 / 'ꘖ/♺/.gitignore').read_bytes())
+			self.assertEqual((v2_t / 'tk1-recovery', v2_t / 'tk1-checkpoint-recovery.json'), CompactionHashVerifier.recovery_paths(v2_t, 'tk1'))
