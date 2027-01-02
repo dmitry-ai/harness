@@ -46,9 +46,12 @@ def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 # @used-by :func:`dfh_local_dir_for()`
 # @used-by :func:`dfh_temp_dir_for()`
 def _ensure_v3_gitignore(contour_dir: Path) -> None:
-	contour_dir.mkdir(parents=True, exist_ok=True)
 	gi = contour_dir / '.gitignore'
 	if (not gi.is_file()) or b'*\n' != gi.read_bytes():
+		# 2027-01-02
+		# "Skip mkdir in _ensure_v3_gitignore when contour .gitignore is already valid":
+		# https://github.com/dmitry-ai/harness/issues/1694
+		contour_dir.mkdir(parents=True, exist_ok=True)
 		dfh_replace_bytes(gi, b'*\n')
 # @used-by :func:`dfh_iter_embedded_json_objects()`
 def _iter_str_json_objects(value: str, *, parse_root: bool, recursive: bool):
@@ -174,6 +177,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
 # @used-by tests/241–260/254.py::T254::t2
+# @used-by tests/241–260/254.py::T254::t6
 def dfh_local_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
 	pp = dfh_project_paths(Path(path), exact_root=exact_root)
@@ -429,6 +433,7 @@ def dfh_replace_stream(path: Path, src: Any, *, on_chunk: Callable[[bytes], Any]
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.shadow_replay_base()`
 # @used-by tests/241–260/254.py::T254::t2
+# @used-by tests/241–260/254.py::T254::t6
 def dfh_temp_dir_for(path: Path, *, exact_root: bool=False) -> Path:
 	from Df.Harness.lib.path_resolve import dfh_project_paths
 	pp = dfh_project_paths(Path(path), exact_root=exact_root)

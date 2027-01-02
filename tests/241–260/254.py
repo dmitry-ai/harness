@@ -122,3 +122,18 @@ class T254(unittest.TestCase):
 			dir_sentinel.write_text('{"version":3}\n', encoding='utf-8')
 			pp_v3 = dfh_project_paths(root, exact_root=True)
 			self.assertEqual((True, 3, 'v2_upwork', root / 'ꘖ/Ⰿ/♕/paths.json'), (pp_v3.is_v3, pp_v3.fs_version, pp_v3.profile, pp_v3.overlay_file))
+	# 2027-01-02
+	# "Skip mkdir in _ensure_v3_gitignore when contour .gitignore is already valid":
+	# https://github.com/dmitry-ai/harness/issues/1694
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'ro'
+			for d in (root / 'ꘖ/Ⰿ/♕', root / 'ꘖ/Ⰿ/♙', root / 'ꘖ/♺'):
+				d.mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(root / 'ꘖ/Ⰿ/♙/.gitignore').write_bytes(b'*\n')
+			(root / 'ꘖ/♺/.gitignore').write_bytes(b'*\n')
+			with patch.object(Path, 'mkdir', side_effect=AssertionError('unexpected mkdir')):
+				self.assertEqual((root / 'ꘖ/Ⰿ/♙', root / 'ꘖ/♺'), (dfh_local_dir_for(root), dfh_temp_dir_for(root)))
