@@ -111,12 +111,16 @@ class StrategicPivotPackager:
 		write_immutable_bytes(pkg_path, raw, diff_error='Immutable pivot package differs')
 		return (pkg_path, pkg_path.resolve().relative_to(root_p).as_posix(), pkg_sha)
 	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
+	# @used-by tests/241–260/259.py::T259::t9
 	@staticmethod
 	def __load_issue_body(issue_url: str | None, roots: tuple[Path, Path], repo_p: Path | None) -> str:
 		r = str(IssueSpecHydrator.hydrate(issue_url, roots, repo_p) or '') if issue_url else ''
 		if (not r) and issue_url and (m := StrategicPivotPackager.__ISSUE_URL_RE.search(issue_url)):
 			slug, num = (m.group(1).replace('/', '__'), int(m.group(2)))
-			cands = [(rt.resolve(), rel) for rt in dict.fromkeys(roots) for rel in (f'ꘖ/KB/Evidence/GitHub/{slug}/issue-{num}.json', f'_/ꘖ/KB/Evidence/GitHub/{slug}/issue-{num}.json')]
+			# 2027-01-02
+			# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+			# https://github.com/dmitry-ai/harness/issues/1713
+			cands = [(rt.resolve(), rel) for rt in dict.fromkeys(roots) for rel in (f'ꘖ/Ⰿ/♕/KB/Evidence/GitHub/{slug}/issue-{num}.json', f'ꘖ/KB/Evidence/GitHub/{slug}/issue-{num}.json', f'_/ꘖ/KB/Evidence/GitHub/{slug}/issue-{num}.json')]
 			for root_p, rel in cands:
 				data = StrategicPivotPackager.__read_safe_json(root_p, rel)
 				nested = data.get('issue') if isinstance(data, Mapping) and isinstance(data.get('issue'), Mapping) else data

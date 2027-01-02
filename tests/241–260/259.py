@@ -4,6 +4,10 @@ from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+# 2027-01-02
+# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+# https://github.com/dmitry-ai/harness/issues/1713
+from Df.Harness.Arch.StrategicPivotPackager import StrategicPivotPackager
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.WorktreeIsolationGate import WorktreeIsolationGate
 from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
@@ -178,3 +182,16 @@ class T259(unittest.TestCase):
 			(wt / '.git').write_text(f'gitdir: {gd}\n', encoding='utf-8')
 			found = ActiveWorktreeLocator.list_active_worktrees(v3)
 			self.assertEqual([{'branch': 'task/v3', 'name': 'wt-v3', 'path': wt.resolve().as_posix()}], found)
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			v3 = Path(tmp).resolve() / 'v3'
+			ev = v3 / 'ꘖ/Ⰿ/♕/KB/Evidence/GitHub/acme__repo/issue-42.json'
+			ev.parent.mkdir(parents=True)
+			ev.write_text(json.dumps({'body': 'V3 issue body'}), encoding='utf-8')
+			with patch('Df.Harness.Arch.StrategicPivotPackager.IssueSpecHydrator.hydrate', return_value=''):
+				self.assertEqual('V3 issue body', StrategicPivotPackager._StrategicPivotPackager__load_issue_body('https://github.com/acme/repo/issues/42', (v3, v3), None))
