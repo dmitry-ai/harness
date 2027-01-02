@@ -22,7 +22,6 @@ from Df.Harness.lib.hook_stop_ops import dfh_find_target_turn
 from Df.Harness.lib.journal_core import dfh_state_dir
 from Df.Harness.lib.journal_reservations import dfh_release_turn_steps
 from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
-from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.storage import dfh_locked
 import sqlite3
 # 2026-12-30
@@ -69,8 +68,10 @@ class FreestyleCapturer:
 		r: dict[str, Any] | None = None
 		path, value = completion_state.dfh_load_turn_state(self.__root, native, turn, recovered=True, allow_extended=True)
 		if None is completion_core.dfh_recorded(value) and 'handed_off' != value.get('status'):
+			# 2027-01-02
+			# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+			# https://github.com/dmitry-ai/harness/issues/1704
 			jdir = completion_core.dfh_journal_dir(self.__root, value['journal'])
-			dfh_ensure_project_journal_upgraded(self.__root, selected=jdir)
 			written = self.__publish_files(native, turn, raw_text, {'jdir': jdir, 'state_path': path, 'turn_key': value['key']})
 			if None is not written:
 				r = self.__complete_delivered({'jdir': jdir, 'native': native, 'path': path, 'raw_text': raw_text, 'recorded': written[0], 'request_ids': written[1], 'turn': turn, 'value': value})

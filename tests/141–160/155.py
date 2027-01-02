@@ -74,7 +74,10 @@ class T155(unittest.TestCase):
 		fast_hit = lambda k, *_a: _PP_CACHE.get(Path(k[1]), pp)
 		# 2026-12-30 "Eliminate file-lock I/O latency in T155 capturer tests":
 		# https://github.com/dmitry-ai/harness/issues/1322
-		with self._fast_io(), patch.object(_warm_cc, 'dfh_native_scan', return_value=nat), patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=fast_hit), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_fc, 'dfh_ensure_project_journal_upgraded', return_value=None), patch.object(_warm_pi.ProjectIdentity, 'resolve', return_value={'Name': 'Demo', 'Path': str(root)}), patch.object(_warm_blk.Blocks, 'build_issues', return_value=None), patch.object(_warm_sl.SettingsLoader, 'run', return_value={}):
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		with self._fast_io(), patch.object(_warm_cc, 'dfh_native_scan', return_value=nat), patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=fast_hit), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_ju, 'dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')), patch.object(_warm_pi.ProjectIdentity, 'resolve', return_value={'Name': 'Demo', 'Path': str(root)}), patch.object(_warm_blk.Blocks, 'build_issues', return_value=None), patch.object(_warm_sl.SettingsLoader, 'run', return_value={}):
 			return cls(root, cid, 1, ctx).run()
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
