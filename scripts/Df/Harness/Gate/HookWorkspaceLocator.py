@@ -17,7 +17,10 @@ _OVERLAY_CANDIDATES = ('.agents/paths.json', '_/ꘖ/paths.json', 'ꘖ/paths.json
 # https://github.com/dmitry-ai/harness/issues/1665
 _REDIRECTING_PATH_KEYS = frozenset({'agent_dir', 'data_dir', 'meta_dir', 'temp_dir', 'tracked_dir', 'turns_dir'})
 _REDIRECTING_VAR_KEYS = frozenset({'AGENT_DIR', 'AGENT_DIR_NAME', 'ARTIFACTS_DIR_NAME', 'DATA_DIR', 'DATA_DIR_NAME', 'DELIVERABLES_DIR_NAME', 'META_DIR_NAME', 'PROJECT_META_ROOT', 'RECYCLABLE_DIR_NAME', 'TEMP_DIR', 'TRACKED_DIR', 'TURNS_DIR'})
-_SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork'})
+# 2027-01-02
+# "Add V3 profile names to HookWorkspaceLocator safe default profiles":
+# https://github.com/dmitry-ai/harness/issues/1707
+_SAFE_DEFAULT_PROFILES = frozenset({'default', 'server', 'upwork', 'v2', 'v2_software', 'v2_upwork', 'v3', 'v3_software', 'v3_upwork'})
 _SAFE_DUAL_PROFILES = frozenset({'dual_repo'})
 # 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 _OPENCODE_SID_RE = re.compile(r'^ses_[A-Za-z0-9_-]+$')

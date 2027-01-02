@@ -67,6 +67,12 @@ class T255(unittest.TestCase):
 			wt.mkdir(parents=True)
 			self.assertEqual(root, HookWorkspaceLocator.unwrap_project_root(wt))
 			self.assertEqual((root, root / 'ꘖ/Ⰿ/♕/turns'), HookWorkspaceLocator.fast_turns_dir(wt))
+			# 2027-01-02
+			# "Add V3 profile names to HookWorkspaceLocator safe default profiles":
+			# https://github.com/dmitry-ai/harness/issues/1707
+			for prof in ('v3', 'v3_software', 'v3_upwork'):
+				(root / 'ꘖ/Ⰿ/♕/paths.json').write_text(json.dumps({'fs_version': 3, 'profile': prof, 'version': 1}), encoding='utf-8')
+				self.assertEqual((root, root / 'ꘖ/Ⰿ/♕/turns'), HookWorkspaceLocator.fast_turns_dir(root))
 	# 2027-01-02
 	# "Route ActiveTurnPointer and HookWorkspaceLocator to V3 contours (Slice S2a)":
 	# https://github.com/dmitry-ai/harness/issues/1665
