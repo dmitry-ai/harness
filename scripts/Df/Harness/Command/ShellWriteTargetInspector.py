@@ -291,9 +291,13 @@ class ShellWriteTargetInspector:
 		return nxt
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.resolve_project_store()`
+	# @used-by tests/201–220/218.py::T218::t6
 	@staticmethod
 	def __store_from_env_json(proj: Path) -> Path | None:
-		env_f = next((p for p in (proj / 'ꘖ/environments.json', proj / '_/ꘖ/environments.json') if p.is_file()), None)
+		# 2027-01-02
+		# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+		# https://github.com/dmitry-ai/harness/issues/1712
+		env_f = next((p for p in (proj / 'ꘖ/Ⰿ/♕/environments.json', proj / 'ꘖ/environments.json', proj / '_/ꘖ/environments.json') if p.is_file()), None)
 		r: Path | None = None
 		if None is not env_f:
 			try:

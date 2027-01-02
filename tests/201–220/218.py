@@ -94,5 +94,18 @@ class T218(unittest.TestCase):
 			self.assertEqual([root / '@literal.py'], ShellWriteTargetInspector.concrete_write_targets("Set-Content -Path '@literal.py' -Value x", cwd=root))
 			for cmd in ("Set-Content @('ꘖ/data/scratch/ok.txt', 'scripts/evil.py') 'hi'", "Set-Content -Path @('ꘖ/data/scratch/ok.txt', 'scripts/evil.py') -Value 'hi'", "Set-Content -Path:@('ꘖ/data/scratch/ok.txt', 'scripts/evil.py') -Value 'hi'"):
 				self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write(cmd, cwd=root), cmd)
+	# 2027-01-02
+	# "Route worktree and parity runtime lookups to V3 contours (Slice B3)":
+	# https://github.com/dmitry-ai/harness/issues/1712
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			v3 = Path(td).resolve() / 'v3'
+			store = Path(td).resolve() / 'store'
+			(v3 / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			store.mkdir(parents=True)
+			(v3 / 'ꘖ/Ⰿ/♕/environments.json').write_text('{"environments":{"local":{"root_dir":"' + store.as_posix() + '"}}}\n', encoding='utf-8')
+			self.assertEqual(store.resolve(), ShellWriteTargetInspector._ShellWriteTargetInspector__store_from_env_json(v3))
 if '__main__' == __name__:
 	unittest.main()
