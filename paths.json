@@ -95,8 +95,11 @@
     "CHROME_EXT_DF_DIR": "${CHROME_EXTENSIONS_DIR}/Df",
     "CHROME_EXT_HARNESS_DIR": "${CHROME_EXTENSIONS_DIR}/Harness",
     "HARNESS_AGENT_DIR": "${HARNESS_META}/${AGENT_DIR_NAME}",
-    "HARNESS_DATA_DIR": "${HARNESS_AGENT_DIR}/data",
-    "HARNESS_KB_DIR": "${HARNESS_AGENT_DIR}/KB",
+    "HARNESS_TRACKED_DIR": "${HARNESS_AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${DELIVERABLES_DIR_NAME}",
+    "HARNESS_LOCAL_DIR": "${HARNESS_AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${INTERMEDIARY_DIR_NAME}",
+    "HARNESS_TEMP_DIR": "${HARNESS_AGENT_DIR}/${RECYCLABLE_DIR_NAME}",
+    "HARNESS_DATA_DIR": "${HARNESS_TRACKED_DIR}",
+    "HARNESS_KB_DIR": "${HARNESS_TRACKED_DIR}/KB",
     "HARNESS_EVIDENCE_DIR": "${HARNESS_KB_DIR}/Evidence",
     "HARNESS_JOURNAL_DIR": "${HARNESS_META}/${JOURNAL_DIR_NAME}"
   },
@@ -150,8 +153,8 @@
     "incoming_dir": "${HARNESS_DATA_DIR}/incoming",
     "upwork_projects_dir": "${HARNESS_DATA_DIR}/upwork-projects",
     "upwork_projects_index": "${HARNESS_DATA_DIR}/upwork-projects/projects.json",
-    "browser_locks_dir": "${HARNESS_DATA_DIR}/browser-locks",
-    "cleanup_lock": "${HARNESS_DATA_DIR}/cleanup.lock",
+    "browser_locks_dir": "${HARNESS_TEMP_DIR}/locks/browser",
+    "cleanup_lock": "${HARNESS_TEMP_DIR}/locks/cleanup.lock",
     "cleanup_log_dir": "${HARNESS_CLEANUP_LOG_DIR}",
     "workspace_cleanup_log_rel": "AI/log/cleanup",
     "github_evidence_dir": "${HARNESS_EVIDENCE_DIR}/GitHub",
@@ -183,7 +186,7 @@
     "${UPWORK_ROOT}": {
       "data_dir": "${HARNESS_DATA_DIR}/workspaces/upwork",
       "cleanup_log_dir": "${HARNESS_CLEANUP_LOG_DIR}",
-      "browser_locks_dir": "${HARNESS_DATA_DIR}/browser-locks"
+      "browser_locks_dir": "${HARNESS_TEMP_DIR}/locks/browser"
     }
   },
   "relocations": {

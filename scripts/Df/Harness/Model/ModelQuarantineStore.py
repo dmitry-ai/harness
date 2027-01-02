@@ -22,6 +22,7 @@ class ModelQuarantineStore:
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.__init__()`
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_quarantine()`
 	# @used-by tests/141–160/144.py::T144::t10
+	# @used-by tests/141–160/144.py::T144::t11
 	# @used-by tests/141–160/144.py::T144::t2
 	# @used-by tests/141–160/144.py::T144::t3
 	# @used-by tests/141–160/144.py::T144::t7
@@ -126,6 +127,7 @@ class ModelQuarantineStore:
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_quarantine()`
 	# @used-by tests/141–160/144.py::T144::t10
+	# @used-by tests/141–160/144.py::T144::t11
 	# @used-by tests/141–160/144.py::T144::t8
 	def snapshot(self, *, now: float | None=None) -> dict[str, Any]:
 		ts = time.time() if None is now else float(now)
@@ -138,11 +140,17 @@ class ModelQuarantineStore:
 	# @used-by :meth:`ModelQuarantineStore.__init__()`
 	@classmethod
 	def __default_store_path(cls) -> Path:
-		try:
-			base = Path(dfh_var_value('HARNESS_DATA_DIR')).resolve()
-		except (KeyError, OSError, ValueError):
-			base = Path(__file__).resolve().parents[4] / 'data'
-		return base / cls.FILENAME
+		# 2027-01-02
+		# "Route Harness store paths and ModelQuarantineStore to V3 contours (Slice R1)":
+		# https://github.com/dmitry-ai/harness/issues/1697
+		base: Path | None = None
+		for key in ('HARNESS_TEMP_DIR', 'HARNESS_DATA_DIR'):
+			try:
+				base = Path(dfh_var_value(key)).resolve()
+				break
+			except (KeyError, OSError, ValueError):
+				continue
+		return (base if None is not base else Path(__file__).resolve().parents[4] / 'data') / cls.FILENAME
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286

@@ -199,6 +199,21 @@ class T144(unittest.TestCase):
 			prof, ranked = gw.resolve_candidates(cat, 'semantic_compiler', 'pid:7', config=self._runtime_cfg())
 			self.assertEqual(('semantic_compiler', 'MODEL_LITHIUM_HIGH'), (prof.name, ranked[0].model_id))
 			self.assertEqual([e.model_id for e in ranked], store.load_candidates(store.build_key('pid:7', cat.catalog_sha256, 'semantic_compiler')))
+	# 2027-01-02
+	# "Route Harness store paths and ModelQuarantineStore to V3 contours (Slice R1)":
+	# https://github.com/dmitry-ai/harness/issues/1697
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t11(self) -> None:
+		from Df.Harness.Model.ModelQuarantineStore import ModelQuarantineStore
+		from Df.Harness.lib.path_resolve import dfh_load_registry
+		reg = dfh_load_registry(Path(__file__).resolve().parents[2] / 'paths.json')
+		rv, hs = (reg.resolved_variables, reg.harness_stores)
+		upw = next(iter(reg.workspace_overrides.values()))
+		self.assertTrue(rv['HARNESS_DATA_DIR'].endswith('/ꘖ/Ⰿ/♕') and rv['HARNESS_KB_DIR'].endswith('/ꘖ/Ⰿ/♕/KB') and rv['HARNESS_EVIDENCE_DIR'].endswith('/ꘖ/Ⰿ/♕/KB/Evidence') and rv['HARNESS_TEMP_DIR'].endswith('/ꘖ/♺'))
+		self.assertTrue(hs['browser_locks_dir'].endswith('/ꘖ/♺/locks/browser') and upw['browser_locks_dir'].endswith('/ꘖ/♺/locks/browser') and hs['cleanup_lock'].endswith('/ꘖ/♺/locks/cleanup.lock'))
+		with patch('Df.Harness.Model.ModelQuarantineStore.dfh_var_value', side_effect=lambda k: rv[k]):
+			self.assertTrue(ModelQuarantineStore().snapshot()['store_path'].endswith('/ꘖ/♺/' + ModelQuarantineStore.FILENAME))
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
