@@ -146,7 +146,6 @@ class SelfRepairContextSpecification:
 	# "Expand Harness self-repair pacing bypass to active gate blockers":
 	# https://github.com/dmitry-ai/harness/issues/1108
 	# @used-by :meth:`SelfRepairContextSpecification.__append_harness_turns()`
-	# @used-by tests/1–20/11.py::T11::t15
 	# @used-by tests/241–260/256.py::T256::t6
 	@classmethod
 	def harness_turns_dir(cls) -> Path | None:
@@ -166,7 +165,6 @@ class SelfRepairContextSpecification:
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__evaluate_quota_payload()`
 	# @used-by tests/1–20/11.py::T11::t13
 	# @used-by tests/1–20/11.py::T11::t14
-	# @used-by tests/1–20/11.py::T11::t15
 	@classmethod
 	def has_self_repair_context(cls, cid: str, turns_dir: Path | None, policy: Mapping[str, Any]) -> bool:
 		r = False

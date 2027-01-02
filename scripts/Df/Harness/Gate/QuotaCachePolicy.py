@@ -184,7 +184,10 @@ class QuotaCachePolicy:
 	# @used-by :meth:`QuotaCachePolicy.verify_pivot_parent_fallback()`
 	@staticmethod
 	def __turns_dirs(roots: Sequence[Path]) -> list[Path]:
-		return list(dict.fromkeys((Path(rt) / rel for rt in dict.fromkeys(roots) for rel in ('ꘖ/data/turns', '_/ꘖ/data/turns') if (Path(rt) / rel).is_dir())))
+		# 2027-01-02
+		# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+		# https://github.com/dmitry-ai/harness/issues/1711
+		return list(dict.fromkeys((Path(rt) / rel for rt in dict.fromkeys(roots) for rel in ('ꘖ/Ⰿ/♕/turns', 'ꘖ/data/turns', '_/ꘖ/data/turns') if (Path(rt) / rel).is_dir())))
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`QuotaCachePolicy.verify_pivot_parent_fallback()`
 	@classmethod
@@ -381,6 +384,7 @@ class QuotaCachePolicy:
 		return cls.classify_model_family(p_map.get('model') or p_map.get('activeModel')) or cls.classify_model_family(cls.__read_tail_model(t_path))
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.verify_pivot_builder()`
+	# @used-by tests/1–20/11.py::T11::t15
 	@classmethod
 	def verify_pivot_parent_fallback(cls, roots: Sequence[Path], parent_id: str, native_ctx: Mapping[str, Any] | None, *, now_ts: float | None=None, pivot_recorded_at: str | None=None) -> str | None:
 		turns_dirs = cls.__turns_dirs(roots)

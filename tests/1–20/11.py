@@ -289,6 +289,18 @@ class T11(unittest.TestCase):
 			with patch('Df.Harness.Gate.SelfRepairContextSpecification.__file__', str(base / 'relocated/spec.py')), patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(h_meta)):
 				self.assertEqual(h_t.resolve(), SelfRepairContextSpecification.harness_turns_dir())
 				self.assertTrue(SelfRepairContextSpecification.has_self_repair_context(cid, l_t, {'self_repair_repo': 'dmitry-ai/harness'}))
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			now_ts = 1798329600.0
+			fp = root / 'ꘖ/Ⰿ/♕/turns/subagent-concurrency/quota-cache-A7.json'
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(json.dumps({'data': T11._groups_quota(0.05, 0.80), 'fetched_at': now_ts}), encoding='utf-8')
+			self.assertIsNone(QuotaCachePolicy.verify_pivot_parent_fallback([root], '15151515-1711-4151-8151-000000000015', {'instance': 'A7', 'model': 'gemini-4-neon'}, now_ts=now_ts))
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`T11.t1()`
 	# @used-by :meth:`T11.t11()`
@@ -312,6 +324,7 @@ class T11(unittest.TestCase):
 	# @used-by :meth:`T11.t11()`
 	# @used-by :meth:`T11.t13()`
 	# @used-by :meth:`T11.t14()`
+	# @used-by :meth:`T11.t15()`
 	# @used-by :meth:`T11.t2()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t4()`
