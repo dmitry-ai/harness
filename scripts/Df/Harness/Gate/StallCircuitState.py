@@ -105,7 +105,10 @@ class StallCircuitState:
 				# 2026-12-28
 				# "Mention emergency-enable on gate deadlock":
 				# https://github.com/dmitry-ai/harness/issues/1196
-				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Fix the underlying gate violation or, if trapped in an acute Harness gate deadlock, proactively activate Emergency Mode via harness.py emergency-enable "<project>" --reason "<deadlock>" (SCOPE-0). Otherwise persist verified state to ꘖ/data/continuation.md, write the draft to ꘖ/data/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
+				# 2027-01-02
+				# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+				# https://github.com/dmitry-ai/harness/issues/1711
+				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Fix the underlying gate violation or, if trapped in an acute Harness gate deadlock, proactively activate Emergency Mode via harness.py emergency-enable "<project>" --reason "<deadlock>" (SCOPE-0). Otherwise persist verified state to ꘖ/♺/continuation.md, write the draft to ꘖ/♺/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.record_outcome()`
 	# @used-by tests/101–120/120.py::T120::t2

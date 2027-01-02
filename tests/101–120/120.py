@@ -25,4 +25,8 @@ class T120(unittest.TestCase):
 			msg = str(st.check_allowed() or '')
 			self.assertIn('emergency-enable', msg)
 			self.assertIn('SCOPE-0', msg)
+			# 2027-01-02
+			# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+			# https://github.com/dmitry-ai/harness/issues/1711
+			self.assertIn('ꘖ/♺/scratch/answer-tk-120.md', msg)
 			self.assertIsNone(StallCircuitGate(max_consecutive_denials=1).check('run_command', {'CommandLine': 'python "C:/repo/scripts/harness.py" recover-turn-violation "C:/proj" --conversation abc --reason "ok"'}, {'cwd': td}))
