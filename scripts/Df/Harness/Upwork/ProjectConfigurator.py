@@ -57,10 +57,11 @@ class ProjectConfigurator:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
 	# @used-by tests/1–20/8.py::T8::t4
 	def configure(self) -> Path:
-		from agent_tools.journal import ensure_project_journal_upgraded
 		from agent_tools.path_registry import project_paths, relocated_harness_code_dirs
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
 		from Df.Harness.Project.OnceFileWriter import OnceFileWriter
-		ensure_project_journal_upgraded(self.__root)
 		pp = project_paths(self.__root, exact_root=True)
 		agents, rules = self.__prepare_agents_dirs(pp)
 		self.__sync_manifests(agents, relocated_harness_code_dirs(primary=self.__primary))

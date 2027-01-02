@@ -142,7 +142,10 @@ class T8(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		cfg_fn = lambda *_a: {'platforms': {}}
-		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Upwork.ProjectConfigurator.settings', cfg_fn), patch('Df.Harness.Upwork.ConfigurationChecker.settings', cfg_fn), patch('Df.Harness.Upwork.ProjectConfigurator.DISCOVERY_KINDS', ('rules',)), patch('Df.Harness.Upwork.ConfigurationChecker.DISCOVERY_KINDS', ('rules',)), patch('agent_tools.path_registry.relocated_harness_code_dirs', return_value=[]):
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Upwork.ProjectConfigurator.settings', cfg_fn), patch('Df.Harness.Upwork.ConfigurationChecker.settings', cfg_fn), patch('Df.Harness.Upwork.ProjectConfigurator.DISCOVERY_KINDS', ('rules',)), patch('Df.Harness.Upwork.ConfigurationChecker.DISCOVERY_KINDS', ('rules',)), patch('agent_tools.path_registry.relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')):
 			base = Path(td).resolve()
 			prim = T8._seed_primary(base)
 			proj = T8._mk_git(base / 'proj')
