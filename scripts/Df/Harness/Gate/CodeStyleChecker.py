@@ -19,6 +19,8 @@ class CodeStyleChecker:
 	# @used-by tests/1–20/20.py::T20::t1
 	# @used-by tests/1–20/20.py::T20::t2
 	# @used-by tests/201–220/213.py::T213::t1
+	# @used-by tests/261–280/263.py
+	# @used-by tests/261–280/263.py::T263::t5
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None, policy: Any=None, stage: Stage | None=None, tool_name: str | None=None) -> None:
 		self.__path = path
 		self.__source = source
@@ -36,6 +38,8 @@ class CodeStyleChecker:
 	# @used-by tests/1–20/20.py::T20::t1
 	# @used-by tests/1–20/20.py::T20::t2
 	# @used-by tests/201–220/213.py::T213::t1
+	# @used-by tests/261–280/263.py
+	# @used-by tests/261–280/263.py::T263::t5
 	def check(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine

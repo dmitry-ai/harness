@@ -42,7 +42,10 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1470
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code.operational_atomicity', 'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# 2027-01-02
+	# "Enforce polyglot hardcoded path and URL literal ban":
+	# https://github.com/dmitry-ai/harness/issues/1718
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code.operational_atomicity', 'code1.canonical_term_casing', 'code1.hardcoded_path_literal', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'})
@@ -71,7 +74,10 @@ class AspectCatalog:
 	# 2026-12-31
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
-	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
+	# 2027-01-02
+	# "Enforce polyglot hardcoded path and URL literal ban":
+	# https://github.com/dmitry-ai/harness/issues/1718
+	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.hardcoded_path_literal', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
@@ -88,7 +94,10 @@ class AspectCatalog:
 	# 2026-12-31
 	# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 	# https://github.com/dmitry-ai/harness/issues/1499
-	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
+	# 2027-01-02
+	# "Enforce polyglot hardcoded path and URL literal ban":
+	# https://github.com/dmitry-ai/harness/issues/1718
+	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.hardcoded_path_literal', 'code1.literal_unicode', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	REFUSAL_BANNER_ASPECT_IDS: frozenset[str] = frozenset({'file6.refusal_banner'})
 	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
@@ -182,6 +191,7 @@ class AspectCatalog:
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck.Code1HardcodedPathLiteralCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
@@ -219,6 +229,10 @@ class AspectCatalog:
 			# "Enforce universal polyglot Stringified Code Blob ban":
 			# https://github.com/dmitry-ai/harness/issues/1347
 			AspectSpec(id='code1.stringified_code_blob', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=249, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck', class_name='Code1StringifiedCodeBlobCheck', description='CODE-1 universal polyglot ban on Stringified Code Blobs (inline php -r, node -e, python -c, pwsh -Command, eval/exec, embedded code strings) / Универсальный запрет строковых блоков кода во всех языках CODE-1'),
+			# 2027-01-02
+			# "Enforce polyglot hardcoded path and URL literal ban":
+			# https://github.com/dmitry-ai/harness/issues/1718
+			AspectSpec(id='code1.hardcoded_path_literal', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=251, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck', class_name='Code1HardcodedPathLiteralCheck', description='CODE-1 polyglot ban on hardcoded directory/file path literals, inline slashes, and hardcoded URL literals / Универсальный запрет захардкоженных путей и URL в строковых литералах CODE-1'),
 			AspectSpec(id='code1.magento_eof_newline', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=250, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck', class_name='Code1MagentoEofNewlineCheck', description='Forbid trailing blank lines or trailing newlines at EOF in Magento repository files / Запрет пустой строки или перевода строки в конце файлов Magento CODE-1'),
 			# 2026-12-30
 			# "Ban DIRECTORY_SEPARATOR in owned Magento PHP code via Code2PhpDirectorySeparatorCheck":
@@ -369,6 +383,7 @@ class AspectCatalog:
 	# @used-by tests/221–240/230.py
 	# @used-by tests/221–240/231.py
 	# @used-by tests/221–240/236.py::T236::_run_begin_case
+	# @used-by tests/261–280/263.py
 	# @used-by tests/41–60/42.py
 	# @used-by tests/41–60/42.py::T42::t10
 	# @used-by tests/41–60/42.py::T42::t12
@@ -477,6 +492,7 @@ class AspectCatalog:
 	# @used-by tests/21–40/31.py
 	# @used-by tests/21–40/37.py
 	# @used-by tests/221–240/221.py
+	# @used-by tests/261–280/263.py::T263::t5
 	# @used-by tests/41–60/45.py
 	# @used-by tests/41–60/50.py
 	# @used-by tests/61–80/63.py::T63::t6

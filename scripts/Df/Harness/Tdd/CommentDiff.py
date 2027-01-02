@@ -159,6 +159,7 @@ class CommentDiff:
 	# @used-by :meth:`CommentDiff.classify()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck.Code1HardcodedPathLiteralCheck.__extract_lexed()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__extract_lexed_strings()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck.Code1StringifiedCodeBlobCheck.__scan_lexed()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.is_target_rel()`
@@ -200,6 +201,7 @@ class CommentDiff:
 	# @used-by :func:`agent_tools.tdd.comment_diff.lex_language()`
 	# @used-by :meth:`CommentDiff.classify()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck.Code1HardcodedPathLiteralCheck.__extract_lexed()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__extract_lexed_strings()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck.Code1StringifiedCodeBlobCheck.__scan_lexed()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpDirectorySeparatorCheck.Code2PhpDirectorySeparatorCheck.__eval_raw()`

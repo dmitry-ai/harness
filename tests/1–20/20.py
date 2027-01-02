@@ -158,11 +158,15 @@ class T20(unittest.TestCase):
 		# 2026-12-31
 		# "Enforce literal UTF-8 Unicode via code1.literal_unicode gate":
 		# https://github.com/dmitry-ai/harness/issues/1499
-		# RATCHET-OK: Issue #1499 adds code1.literal_unicode to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
-		expected = frozenset({'code1.canonical_term_casing', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
+		# 2027-01-02
+		# "Enforce polyglot hardcoded path and URL literal ban":
+		# https://github.com/dmitry-ai/harness/issues/1718
+		# RATCHET-OK: Issue #1718 adds code1.hardcoded_path_literal to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
+		expected = frozenset({'code1.canonical_term_casing', 'code1.hardcoded_path_literal', 'code1.literal_unicode', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
 			'Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck',
+			'Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck',
 			'Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck',
 			'Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck',
 			'Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck',

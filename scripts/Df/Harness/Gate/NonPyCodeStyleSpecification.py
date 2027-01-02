@@ -40,6 +40,9 @@ class NonPyCodeStyleSpecification:
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/201–220/213.py
 	# @used-by tests/201–220/213.py::T213::t6
+	# @used-by tests/261–280/263.py
+	# @used-by tests/261–280/263.py::T263::t4
+	# @used-by tests/261–280/263.py::T263::t5
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py
 	# @used-by tests/61–80/71.py::T71::t11
@@ -79,6 +82,9 @@ class NonPyCodeStyleSpecification:
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/201–220/213.py
 	# @used-by tests/201–220/213.py::T213::t6
+	# @used-by tests/261–280/263.py
+	# @used-by tests/261–280/263.py::T263::t4
+	# @used-by tests/261–280/263.py::T263::t5
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py
 	# @used-by tests/61–80/71.py::T71::t11
@@ -130,6 +136,7 @@ class NonPyCodeStyleSpecification:
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.__is_candidate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck.Code1HardcodedPathLiteralCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__is_candidate()`
@@ -201,6 +208,7 @@ class NonPyCodeStyleSpecification:
 	def is_supported_rel(rel: str) -> bool:
 		return (not rel.casefold().startswith(('ꘖ/', 'ꙮ/', '.git/'))) and df_path_suffix(rel) in NonPyCodeStyleSpecification.EXTS
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1HardcodedPathLiteralCheck.Code1HardcodedPathLiteralCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1LiteralUnicodeCheck.Code1LiteralUnicodeCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`

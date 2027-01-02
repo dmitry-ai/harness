@@ -50,6 +50,7 @@ class GateEngine:
 	# @used-by tests/1–20/3.py::T3::t5
 	# @used-by tests/201–220/203.py::T203::t4
 	# @used-by tests/21–40/25.py::T25::t2
+	# @used-by tests/261–280/263.py::T263::t5
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/57.py::T57::t7
 	# @used-by tests/41–60/57.py::T57::t8
@@ -142,6 +143,7 @@ class GateEngine:
 	# @used-by tests/1–20/3.py::T3::t5
 	# @used-by tests/201–220/203.py::T203::t4
 	# @used-by tests/21–40/25.py::T25::t2
+	# @used-by tests/261–280/263.py::T263::t5
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/57.py::T57::t7
 	# @used-by tests/41–60/57.py::T57::t8
