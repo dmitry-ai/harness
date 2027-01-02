@@ -60,11 +60,16 @@ def _build_dry_run_checkpoint(root_p: Path, key: str, turn: dict[str, Any], ops:
 	return {'turn_key': key, 'dry_run': True, 'covered_checkpoint_step': comp.get('last_checkpoint_step'), 'checkpoint_steps': list(comp.get('checkpoint_steps') or []), 'file_index_count': len(file_index), 'file_index': file_index[:30], 'file_index_truncated': 30 < len(file_index), 'pre_checkpoint_record_count': len(raw_records), 'tool_counts': tool_counts, 'step_summary': step_summary, 'step_summary_truncated': 10 < len(raw_records), 'active_worktrees': ActiveWorktreeLocator.list_active_worktrees(root_p), 'compaction_check': dfh_compact_compaction_check(comp_check)}
 # 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 # @used-by :func:`dfh_recover_checkpoint()`
+# @used-by tests/241–260/252.py::T252::t4
 def _execute_checkpoint_recovery(root_p: Path, native: dict[str, Any], turn: dict[str, Any], key: str, ops: dict[str, Any]) -> dict[str, Any]:
 	comp = dict(turn.get('compaction') or {})
 	raw_records = list(comp.get('pre_checkpoint_records') or [])
 	folder_fn, now_fn, json_fn = (ops.get('folder') or dfh_turns_folder, ops.get('now') or dfh_now, ops.get('json') or dfh_json)
-	rec_dir, receipt_path, compact_mode = (folder_fn(root_p) / f'{key}-recovery', folder_fn(root_p) / f'{key}-checkpoint-recovery.json', 5 < len(raw_records))
+	# 2027-01-02
+	# "Route compaction recovery and arch review lookups to V3 contours (Slice B4)":
+	# https://github.com/dmitry-ai/harness/issues/1713
+	rec_dir, receipt_path = CompactionHashVerifier.recovery_paths(folder_fn(root_p), key, ensure_gitignore=True)
+	compact_mode = 5 < len(raw_records)
 	rel_dir = rec_dir.relative_to(root_p).as_posix() if rec_dir.is_relative_to(root_p) else str(rec_dir)
 	with (ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, key, ops=ops)):
 		rec_dir.mkdir(parents=True, exist_ok=True)
