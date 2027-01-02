@@ -176,3 +176,18 @@ class T260(unittest.TestCase):
 			with patch.object(RepoGate, 'run_read', side_effect=rr), patch.object(GlobalIgnoreSyncer, 'sync_project_gitignore', side_effect=lambda r: (r / '.gitignore').write_text('mut\n', encoding='utf-8') and {'valid': True}):
 				rb = V3ProjectMigrator(p, git_exec_fn=gx, write_bytes_fn=wb).run()
 			self.assertTrue((not rb['valid']) and rb.get('rolled_back') and 'orig\n' == (p / '.gitignore').read_text(encoding='utf-8') and any((['reset', 'HEAD', '--', 'ꘖ/data/phpstan-cache'] == c for c in calls)))
+	# 2027-01-02
+	# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
+	# https://github.com/dmitry-ai/harness/issues/1691
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			p = Path(tmp).resolve() / 'cli_p'
+			(p / 'ꘖ/KB').mkdir(parents=True)
+			(p / 'ꘖ/KB/Project.md').write_text('# C\n', encoding='utf-8')
+			m_res = V3ProjectMigrator.exec_cli(SimpleNamespace(project=p))
+			a_one = V3ProjectAuditor.exec_cli(SimpleNamespace(all=False, project=p))
+			with patch.object(V3ProjectAuditor, 'discover_projects', return_value=[p]):
+				a_all = V3ProjectAuditor.exec_cli(SimpleNamespace(all=True, project=p))
+		self.assertTrue(m_res['valid'] and a_one['valid'] and a_all['valid'] and 1 == a_all['v3_count'])

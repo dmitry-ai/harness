@@ -179,6 +179,7 @@ class V3ProjectAuditor:
 	# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
 	# https://github.com/dmitry-ai/harness/issues/1691
 	# @used-by :meth:`Df.Harness.Migrate.V3ProjectMigrator.V3ProjectMigrator.register_commands()`
+	# @used-by tests/241–260/260.py::T260::t10
 	@classmethod
 	def exec_cli(cls, args: Any) -> dict[str, Any]:
 		return cls.audit_all() if bool(getattr(args, 'all', False)) else cls(getattr(args, 'project', Path('.'))).audit()

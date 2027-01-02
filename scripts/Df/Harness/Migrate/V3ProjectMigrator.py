@@ -391,6 +391,7 @@ class V3ProjectMigrator:
 	# "Implement V3ProjectMigrator and V3ProjectAuditor CLIs (Slice S7)":
 	# https://github.com/dmitry-ai/harness/issues/1691
 	# @used-by :meth:`V3ProjectMigrator.register_commands()`
+	# @used-by tests/241–260/260.py::T260::t10
 	@classmethod
 	def exec_cli(cls, args: Any) -> dict[str, Any]:
 		return cls(args.project).run()
