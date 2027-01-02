@@ -384,7 +384,6 @@ class RecyclableGcService:
 	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 	# https://github.com/dmitry-ai/harness/issues/1683
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
-	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.cleanup_turn_sidecars()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__run_post_allow_gc()`
 	# @used-by tests/241–260/258.py::T258::t3
 	@classmethod
@@ -412,7 +411,6 @@ class RecyclableGcService:
 	# 2027-01-02
 	# "Implement RecyclableGcService for V3 recyclable contour retention (Slice S5)":
 	# https://github.com/dmitry-ai/harness/issues/1683
-	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.on_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 	# @used-by tests/241–260/258.py::T258::t3

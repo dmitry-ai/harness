@@ -5,6 +5,7 @@ from unittest.mock import patch
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
+import importlib.util
 import json
 import os
 import tempfile
@@ -35,3 +36,10 @@ class T259(unittest.TestCase):
 				rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, now_ts=now_ts).run()
 			self.assertEqual(['tk-new'], rep['abandoned_turns'])
 			self.assertTrue((root / 'ꘖ/♺/turns/tk-new').is_dir() and (not c_child.exists()) and None is ActiveTurnPointer.read(tdir, 'c-dead'))
+	# 2027-01-02
+	# "Delete retired TurnSidecarCleaner module and warm-import references (Slice S5)":
+	# https://github.com/dmitry-ai/harness/issues/1685
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t2(self) -> None:
+		self.assertIsNone(importlib.util.find_spec('Df.Harness.Completion.TurnSidecarCleaner'))
