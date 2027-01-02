@@ -12,6 +12,7 @@ from Df.Harness.Upwork.ProjectInitializer import ProjectInitializer
 from Df.Harness.Workflow.AnswerRecorder import AnswerRecorder
 from Df.Harness.Workflow.RequestAdopter import RequestAdopter
 from Df.Harness.Workflow.WorkflowResumer import WorkflowResumer
+from Df.Harness.lib.hook_stop_ops import dfh_record_emergency_locked
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_has_v3_sentinel, dfh_v3_contour_paths, dfh_v3_sentinel_path, dfh_v3_sentinel_sig, dfh_validate_overlay
 from Df.Harness.lib.storage import dfh_local_dir_for, dfh_locked, dfh_replace_bytes, dfh_temp_dir_for, dfh_tracked_dir_for
@@ -228,3 +229,18 @@ class T254(unittest.TestCase):
 				adp = RequestAdopter(root, nat['conversation_id'], engine=type('E', (), {'load': lambda _s: {'requests': [], 'stages': {}}})(), update_fn=lambda _r, _ev, _fn: {'adopted': True}).adopt()
 				res = WorkflowResumer(root, reason='continue', update_fn=lambda _r, _ev, _fn: {'resumed': True}).resume()
 			self.assertEqual((True, True, True), (rec['valid'], adp['adopted'], res['resumed']))
+	# 2027-01-02
+	# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+	# https://github.com/dmitry-ai/harness/issues/1705
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'v3-stop-upg'
+			for rel in ('ꙮ/≻', 'ꙮ/≺', 'ꘖ/Ⰿ/♕'):
+				(root / rel).mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"schema_version":1,"version":3}\n', encoding='utf-8')
+			st = {'journal': str(root / 'ꙮ'), 'key': 'k1', 'status': 'open'}
+			with patch('Df.Harness.lib.completion_state.dfh_load_turn_state', return_value=(root / 's.json', st)), patch('Df.Harness.lib.hook_stop_ops._record_emergency_files', return_value=None), patch('Df.Harness.lib.journal_upgrade.dfh_upgrade_journal', side_effect=AssertionError('retired auto-upgrade')):
+				out = dfh_record_emergency_locked(root, {'conversation_id': 'c1', 'platform': 'antigravity'}, {'turn_id': 't1'}, 'body', 'outage')
+			self.assertIsNone(out)

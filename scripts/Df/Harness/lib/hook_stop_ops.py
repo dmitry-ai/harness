@@ -13,7 +13,6 @@ from Df.Harness.lib import journal as dfh_journal
 from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_capture_admission
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_norm_journal_text, dfh_state_dir, dfh_step_file
 from Df.Harness.lib.journal_reservations import dfh_release_turn_steps
-from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_discovery import dfh_default_platform_paths
 from Df.Harness.lib.path_resolve import dfh_is_tracked_workspace
 from Df.Harness.lib.runtime_instances import dfh_platform_instances
@@ -315,6 +314,7 @@ def dfh_max_segment_step(segment: list[dict] | None, last_user_step: int) -> int
 	return r
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :mod:`agent_tools.stop_emergency_capture`
+# @used-by tests/241–260/254.py::T254::t11
 def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[str, Any], raw_text: str, reason: str) -> dict[str, Any] | None:
 	from Df.Harness.lib.completion_core import dfh_journal_dir, dfh_recorded
 	from Df.Harness.lib.completion_state import dfh_load_turn_state
@@ -325,8 +325,10 @@ def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[s
 		# "Implement Emergency Mode accountability gate across completion and stop planes":
 		# https://github.com/dmitry-ai/harness/issues/1166
 		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+		# 2027-01-02
+		# "Delete journal_upgrade module, CLI subcommand, and legacy-v1-compatibility doc (Slice A3)":
+		# https://github.com/dmitry-ai/harness/issues/1705
 		jdir = dfh_journal_dir(root, value['journal'])
-		dfh_ensure_project_journal_upgraded(root, selected=jdir)
 		with EmergencyReportSpecification.resolved_capture_scope(root, native):
 			written = _record_emergency_files(root, native, turn, raw_text, reason, jdir=jdir, turn_key=value['key'], state_path=path)
 			if None is not written:
