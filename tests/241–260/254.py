@@ -11,6 +11,7 @@ from Df.Harness.Migrate.V3ProjectAuditor import V3ProjectAuditor
 from Df.Harness.Upwork.ProjectInitializer import ProjectInitializer
 from Df.Harness.Workflow.AnswerRecorder import AnswerRecorder
 from Df.Harness.Workflow.RequestAdopter import RequestAdopter
+from Df.Harness.Workflow.WorkflowResumer import WorkflowResumer
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_has_v3_sentinel, dfh_v3_contour_paths, dfh_v3_sentinel_path, dfh_v3_sentinel_sig, dfh_validate_overlay
 from Df.Harness.lib.storage import dfh_local_dir_for, dfh_locked, dfh_replace_bytes, dfh_temp_dir_for, dfh_tracked_dir_for
@@ -225,4 +226,5 @@ class T254(unittest.TestCase):
 				with self.assertRaises(ValueError):
 					AnswerRecorder(root, 'See [bad](file:///C:/a%20b.md)', journal_directory=root / 'ꙮ').record()
 				adp = RequestAdopter(root, nat['conversation_id'], engine=type('E', (), {'load': lambda _s: {'requests': [], 'stages': {}}})(), update_fn=lambda _r, _ev, _fn: {'adopted': True}).adopt()
-			self.assertEqual((True, True), (rec['valid'], adp['adopted']))
+				res = WorkflowResumer(root, reason='continue', update_fn=lambda _r, _ev, _fn: {'resumed': True}).resume()
+			self.assertEqual((True, True, True), (rec['valid'], adp['adopted'], res['resumed']))

@@ -9,6 +9,7 @@ import uuid
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class WorkflowResumer:
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.resume()`
+	# @used-by tests/241–260/254.py::T254::t10
 	def __init__(self, root, reason: str, request=None, *, engine=None, update_fn=None) -> None:
 		self.__root = root
 		self.__reason = reason
@@ -30,14 +31,16 @@ class WorkflowResumer:
 			raise ValueError('Immutable capture hash differs')
 		state['stages']['capture'] = {'status': 'complete', 'time': HashCollector.utc_now(), 'inputs': {}, 'outputs': HashCollector(pp.root, [pj['snapshot']]).collect(), 'method': 'verified saved capture'}
 	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.resume()`
+	# @used-by tests/241–260/254.py::T254::t10
 	def resume(self) -> dict:
-		from agent_tools.journal import ensure_project_journal_upgraded
 		from agent_tools.path_registry import project_paths
 		if not isinstance(self.__reason, str) or not self.__reason.strip():
 			raise ValueError('Record why the current analysis is being continued')
+		# 2027-01-02
+		# "Remove dfh_ensure_project_journal_upgraded call sites across completion and workflow modules (Slice A2)":
+		# https://github.com/dmitry-ai/harness/issues/1704
 		if None is not self.__request and (not isinstance(self.__request, str) or not self.__request.strip()):
 			raise ValueError('Continuation request must preserve exact nonempty user text')
-		ensure_project_journal_upgraded(self.__root)
 		pp = project_paths(self.__root, exact_root=True)
 		if None is not self.__engine:
 			self.__engine.pp = pp
