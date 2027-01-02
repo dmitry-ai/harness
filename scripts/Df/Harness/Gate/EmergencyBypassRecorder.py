@@ -69,7 +69,10 @@ class EmergencyBypassRecorder:
 			except OSError:
 				res = None
 			if None is not res:
-				direct = next((c for c in (res / 'ꘖ/data/turns', res / '_/ꘖ/data/turns') if c.is_dir() and (not c.is_symlink())), None)
+				# 2027-01-02
+				# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+				# https://github.com/dmitry-ai/harness/issues/1711
+				direct = next((c for c in (res / 'ꘖ/Ⰿ/♕/turns', res / 'ꘖ/data/turns', res / '_/ꘖ/data/turns') if c.is_dir() and (not c.is_symlink())), None)
 				if None is not direct:
 					r = direct
 				else:
@@ -94,6 +97,7 @@ class EmergencyBypassRecorder:
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_pre_push()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__probe_emergency_bypass()`
 	# @used-by tests/241–260/251.py::T251::t6
+	# @used-by tests/241–260/251.py::T251::t7
 	@classmethod
 	def probe_bypass(cls, repo_or_root: Path | str | None, probe_fn: Callable[[], Any], gate_name: str, *, conversation_id: str | None=None) -> None:
 		clean = str(gate_name or '').strip()

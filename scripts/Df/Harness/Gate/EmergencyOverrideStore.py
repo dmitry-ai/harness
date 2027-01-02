@@ -273,6 +273,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/221–240/230.py::T230::t4
 	# @used-by tests/221–240/230.py::T230::t5
 	# @used-by tests/241–260/251.py::T251::_seed_em
+	# @used-by tests/241–260/251.py::T251::t7
 	# @used-by tests/241–260/257.py::T257::t5
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
@@ -390,6 +391,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/241–260/251.py::T251::t4
 	# @used-by tests/241–260/251.py::T251::t5
 	# @used-by tests/241–260/251.py::T251::t6
+	# @used-by tests/241–260/251.py::T251::t7
 	# @used-by tests/241–260/257.py::T257::t5
 	@classmethod
 	def load(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:

@@ -138,12 +138,28 @@ class T251(unittest.TestCase):
 			with patch('Df.Harness.Cli.GitShim.is_agent_git_context', return_value=True), patch.object(MainCheckoutMutationSpecification, 'verify_or_raise', side_effect=ValueError('MAIN')):
 				GitShim(['merge', 'other'], cwd=root).run()
 				self.assertEqual([EmergencyBypassRecorder.GATE_HOOK_BYPASS, EmergencyBypassRecorder.GATE_MAIN_MUTATION], EmergencyOverrideStore.load(tdir, cid_em)['bypassed_gates'])
+	# 2027-01-02
+	# "Route Gate and TurnStatePerimeterCheck runtime lookups to V3 contours (Slice B2)":
+	# https://github.com/dmitry-ai/harness/issues/1711
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		root = self._base_dir() / 'v3_ebr_t7'
+		tdir = root / 'ꘖ/Ⰿ/♕/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+		cid = '77777777-1711-4777-8777-000000000007'
+		with patch.dict(os.environ, self._env(cid), clear=False), patch('os.fsync'):
+			EmergencyOverrideStore.enable(tdir, cid, reason='outage', options={'trigger_source': 'slash_command'})
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.turns_dir_for_root', side_effect=AssertionError('direct V3 lookup expected')):
+				EmergencyBypassRecorder.probe_bypass(root, lambda: (_ for _ in ()).throw(ValueError('VIOLATION')), EmergencyBypassRecorder.GATE_HOOK_BYPASS)
+			self.assertEqual([EmergencyBypassRecorder.GATE_HOOK_BYPASS], EmergencyOverrideStore.load(tdir, cid)['bypassed_gates'])
 	# 2027-01-01
 	# "Record concrete Emergency bypassed gates via EmergencyBypassRecorder":
 	# https://github.com/dmitry-ai/harness/issues/1646
 	# @used-by :meth:`T251._seed_em()`
 	# @used-by :meth:`T251.t5()`
 	# @used-by :meth:`T251.t6()`
+	# @used-by :meth:`T251.t7()`
 	@classmethod
 	def _base_dir(cls) -> Path:
 		if None is cls._td:
@@ -159,6 +175,7 @@ class T251(unittest.TestCase):
 	# @used-by :meth:`T251.t4()`
 	# @used-by :meth:`T251.t5()`
 	# @used-by :meth:`T251.t6()`
+	# @used-by :meth:`T251.t7()`
 	@staticmethod
 	def _env(cid: str) -> dict[str, str]:
 		return {'ANTIGRAVITY_CONVERSATION_ID': cid, 'ANTIGRAVITY_TRAJECTORY_ID': '', 'CODEX_THREAD_ID': '', 'DF_HARNESS_POLICY_ROOT': '', 'HARNESS_TEST_NO_FSYNC': '1', 'OPENCODE_SESSION_ID': ''}
