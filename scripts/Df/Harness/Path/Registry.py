@@ -146,8 +146,11 @@ class Registry:
 	@staticmethod
 	def __validate_profile_versions(name: str, cfg: dict[str, Any], base: dict[str, Any]) -> tuple[int, int]:
 		raw_fs_ver = cfg.get('fs_version', base['fs_version'])
-		if int is not type(raw_fs_ver) or raw_fs_ver not in (1, 2):
-			raise ValueError(f'project_profiles.{name}.fs_version must be 1 or 2')
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
+		if int is not type(raw_fs_ver) or raw_fs_ver not in (1, 2, 3):
+			raise ValueError(f'project_profiles.{name}.fs_version must be 1, 2, or 3')
 		raw_j_ver = cfg.get('journal_version', base['journal_version'])
 		if int is not type(raw_j_ver) or raw_j_ver not in (1, 2, 3):
 			raise ValueError(f'project_profiles.{name}.journal_version must be 1, 2, or 3')

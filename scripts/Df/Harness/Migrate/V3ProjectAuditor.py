@@ -19,6 +19,7 @@ class V3ProjectAuditor:
 	# https://github.com/dmitry-ai/harness/issues/1691
 	# @used-by :meth:`V3ProjectAuditor.audit_all()`
 	# @used-by :meth:`V3ProjectAuditor.exec_cli()`
+	# @used-by tests/241–260/254.py::T254::t8
 	# @used-by tests/241–260/260.py::T260::t2
 	# @used-by tests/241–260/260.py::T260::t6
 	def __init__(self, project_root: str | Path) -> None:
@@ -73,6 +74,7 @@ class V3ProjectAuditor:
 	# https://github.com/dmitry-ai/harness/issues/1691
 	# @used-by :meth:`V3ProjectAuditor.audit_all()`
 	# @used-by :meth:`V3ProjectAuditor.exec_cli()`
+	# @used-by tests/241–260/254.py::T254::t8
 	# @used-by tests/241–260/260.py::T260::t2
 	# @used-by tests/241–260/260.py::T260::t6
 	def audit(self) -> dict[str, Any]:

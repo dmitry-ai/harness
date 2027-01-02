@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
 from Df.Harness.Path.ProjectPaths import ProjectPaths
 from Df.Harness.lib.path_resolve import dfh_load_registry
+from Df.Harness.lib.path_schema import dfh_discover_overlay_file
 import json
 import os
 import re
@@ -32,6 +33,7 @@ class ProjectContext:
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.__json_schema_paths()`
 	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.audit_v2_layout()`
+	# @used-by tests/241–260/254.py::T254::t9
 	# @used-by tests/41–60/48.py::T48::t3
 	def app_config(self, app_id: str) -> dict[str, Any]:
 		return self.app_configs.get(app_id, {})
@@ -131,7 +133,11 @@ class ProjectContext:
 	# @used-by :meth:`ProjectContext.scan()`
 	@staticmethod
 	def __load_app_configs(root: Path) -> dict[str, dict[str, Any]]:
-		apps_dir = root / 'ꘖ/apps'
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
+		v3_apps = root / 'ꘖ/Ⰿ/♕/apps'
+		apps_dir = v3_apps if v3_apps.is_dir() else (root / 'ꘖ/apps')
 		out: dict[str, dict[str, Any]] = {}
 		if apps_dir.is_dir():
 			for child in sorted(apps_dir.iterdir()):
@@ -174,12 +180,14 @@ class ProjectContext:
 	# @used-by :meth:`ProjectContext.scan()`
 	@staticmethod
 	def __load_project_paths(root: Path) -> ProjectPaths | None:
-		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-		ov_file = next((root / rel for rel in ('ꘖ/paths.json', '.agents/paths.json', '_/ꘖ/paths.json') if (root / rel).is_file()), None)
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
 		r: ProjectPaths | None = None
-		if None is not ov_file:
-			try:
-				reg = dfh_load_registry()
+		try:
+			reg = dfh_load_registry()
+			ov_file = dfh_discover_overlay_file(root, reg, _resolved_root=True)
+			if None is not ov_file:
 				st = ov_file.stat()
 				key = (id(reg), root.as_posix(), ov_file.as_posix(), st.st_mtime_ns, st.st_size)
 				r = ProjectContext.__PATHS_CACHE.get(key)
@@ -188,8 +196,8 @@ class ProjectContext:
 					if 64 <= len(ProjectContext.__PATHS_CACHE):
 						ProjectContext.__PATHS_CACHE.clear()
 					ProjectContext.__PATHS_CACHE[key] = r
-			except (OSError, ValueError):
-				r = None
+		except (OSError, ValueError):
+			r = None
 		return r
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`ProjectContext.__declared_website_roots()`
@@ -206,6 +214,7 @@ class ProjectContext:
 		return cands
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_context()`
+	# @used-by tests/241–260/254.py::T254::t9
 	# @used-by tests/41–60/48.py::T48::t10
 	# @used-by tests/41–60/48.py::T48::t3
 	# @used-by tests/41–60/48.py::T48::t4
@@ -230,11 +239,14 @@ class ProjectContext:
 		soft_dir = root_p / 'Ⰿ/≻/♕/⛯'
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		ppaths = cls.__load_project_paths(root_p)
-		overlay = dict(ppaths.overlay) if None is not ppaths and ppaths.overlay else cls.__load_json_first(root_p, ('ꘖ/paths.json', '.agents/paths.json', '_/ꘖ/paths.json'))
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
+		overlay = dict(ppaths.overlay) if None is not ppaths and ppaths.overlay else cls.__load_json_first(root_p, ('ꘖ/Ⰿ/♕/paths.json', 'ꘖ/paths.json', '.agents/paths.json', '_/ꘖ/paths.json'))
 		instances, names = cls.__find_instances(root_p / '.idea')
 		sw_repo = soft_dir if (soft_dir / '.git').exists() else None
 		code_repos = ppaths.code_repos if None is not ppaths else ()
 		res_paths = dict(ppaths.paths_str) if None is not ppaths else {}
-		envs = cls.__load_json_first(root_p, ('ꘖ/environments.json',))
-		proj_cfg = cls.__load_json_first(root_p, ('ꘖ/project.json',))
+		envs = cls.__load_json_first(root_p, ('ꘖ/Ⰿ/♕/environments.json', 'ꘖ/environments.json'))
+		proj_cfg = cls.__load_json_first(root_p, ('ꘖ/Ⰿ/♕/project.json', 'ꘖ/project.json'))
 		return cls(root=root_p, app_configs=cls.__load_app_configs(root_p), code_repos=code_repos, environments=envs, existing_instances=instances, idea_macros=cls.__load_idea_properties(root_p), instance_names=names, paths_overlay=overlay, project_config=proj_cfg, resolved_paths=res_paths, server_roots=cls.__find_server_roots(soft_dir / '𝐒'), software_repo=sw_repo, website_roots=cls.__find_website_roots(root_p, soft_dir / '𝐖', ppaths))

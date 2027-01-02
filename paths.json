@@ -517,6 +517,61 @@
       "paths": {
         "overview_md": "${PROJECT_ROOT}/.md"
       }
+    },
+    "v3": {
+      "extends": "v2",
+      "fs_version": 3,
+      "journal_version": 3,
+      "paths": {
+        "tracked_dir": "${AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${DELIVERABLES_DIR_NAME}",
+        "local_dir": "${AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${INTERMEDIARY_DIR_NAME}",
+        "temp_dir": "${AGENT_DIR}/${RECYCLABLE_DIR_NAME}",
+        "data_dir": "${TRACKED_DIR}",
+        "kb_dir": "${TRACKED_DIR}/KB",
+        "evidence_dir": "${KB_DIR}/Evidence",
+        "scratch_dir": "${TEMP_DIR}/scratch",
+        "turns_dir": "${TRACKED_DIR}/turns",
+        "worktrees_dir": "${TEMP_DIR}/worktrees",
+        "project_json": "${TRACKED_DIR}/project.json",
+        "text_project_json": "${TRACKED_DIR}/text-project.json",
+        "workflow_json": "${TRACKED_DIR}/workflow.json",
+        "continuation_md": "${TRACKED_DIR}/continuation.md",
+        "registrations_json": "${TRACKED_DIR}/registrations.json",
+        "verified_claims_json": "${TRACKED_DIR}/verified-claims.json",
+        "facts_json": "${TRACKED_DIR}/facts.json",
+        "grounding_cache_json": "${LOCAL_DIR}/grounding-cache.json",
+        "metrics_json": "${TRACKED_DIR}/research-metrics.json",
+        "executors_json": "${TRACKED_DIR}/executors.json",
+        "rendered_json": "${TRACKED_DIR}/rendered.json",
+        "http_index_json": "${LOCAL_DIR}/http-index.json"
+      }
+    },
+    "v3_software": {
+      "extends": "v3",
+      "fs_version": 3,
+      "journal_version": 3,
+      "variables": {
+        "PROJECT_CODE_ROOT": "${ARTIFACTS_OUT_DIR}/${DELIVERABLES_DIR_NAME}/${SOFTWARE_DIR_NAME}",
+        "PROJECT_META_ROOT": "${PROJECT_ROOT}"
+      },
+      "paths": {
+        "code_dir": "${PROJECT_CODE_ROOT}",
+        "meta_dir": "${PROJECT_META_ROOT}"
+      },
+      "code_repos": [
+        "${PROJECT_CODE_ROOT}"
+      ],
+      "auxiliary_repos": {
+        "meta": "${PROJECT_META_ROOT}"
+      }
+    },
+    "v3_upwork": {
+      "extends": "v3",
+      "fs_version": 3,
+      "journal_version": 3,
+      "paths": {
+        "overview_md": "${PROJECT_ROOT}/.md"
+      }
     }
   },
   "repo_verification": {

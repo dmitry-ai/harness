@@ -10,6 +10,10 @@ import stat
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
+# 2027-01-02
+# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+# https://github.com/dmitry-ai/harness/issues/1703
+V3_CONTOUR_KEYS = ('continuation_md', 'data_dir', 'evidence_dir', 'executors_json', 'facts_json', 'grounding_cache_json', 'http_index_json', 'kb_dir', 'local_dir', 'metrics_json', 'project_json', 'registrations_json', 'rendered_json', 'scratch_dir', 'temp_dir', 'text_project_json', 'tracked_dir', 'turns_dir', 'verified_claims_json', 'workflow_json', 'worktrees_dir')
 V3_SENTINEL_NAME = '.v3-layout.json'
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`dfh_canonicalize_root_dir()`
@@ -137,18 +141,20 @@ def _parse_similar_member(item: Any, gid: str, m_idx: int) -> tuple[str, list[st
 # @used-by :func:`dfh_infer_default_profile()`
 def _project_json_fs_profile(root: Path, agent_name: str, reg: Any, explicit_fs_version: int | None) -> str | None:
 	# 2027-01-02
-	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
-	# https://github.com/dmitry-ai/harness/issues/1664
-	pjson = _project_json_path(root, agent_name, reg)
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	pjson = _project_json_path(root, agent_name, reg, explicit_fs_version=explicit_fs_version)
 	r: str | None = None
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	if pjson.is_file() and (not dfh_is_app_only_project_json(pjson)):
 		r = 'upwork'
-		if 1 != explicit_fs_version and ('v2_upwork' in reg.project_profiles or 'v2' in reg.project_profiles):
+		if 1 != explicit_fs_version and any((p in reg.project_profiles for p in ('v3_upwork', 'v3', 'v2_upwork', 'v2'))):
 			try:
 				pdata = json.loads(pjson.read_text(encoding='utf-8-sig'))
-				if isinstance(pdata, dict) and pdata.get('fs_version') in (2, 3):
-					r = 'v2_upwork' if 'v2_upwork' in reg.project_profiles else 'v2'
+				pfs = pdata.get('fs_version') if isinstance(pdata, dict) else None
+				if pfs in (2, 3):
+					pfx = 'v3' if 3 == pfs and 'v3' in reg.project_profiles else 'v2'
+					r = f'{pfx}_upwork' if f'{pfx}_upwork' in reg.project_profiles else pfx
 			except (OSError, ValueError):
 				pass
 	return r
@@ -157,9 +163,12 @@ def _project_json_fs_profile(root: Path, agent_name: str, reg: Any, explicit_fs_
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :func:`_project_json_fs_profile()`
 # @used-by :func:`_v2_default_profile()`
-def _project_json_path(root: Path, agent_name: str, reg: Any) -> Path:
+def _project_json_path(root: Path, agent_name: str, reg: Any, *, explicit_fs_version: int | None=None) -> Path:
 	v3_pj = dfh_v3_sentinel_path(root, reg).parent / 'project.json'
-	return v3_pj if dfh_has_v3_sentinel(root, reg) and v3_pj.is_file() else (root / agent_name / 'project.json')
+	# 2027-01-02
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	return v3_pj if (3 == explicit_fs_version or dfh_has_v3_sentinel(root, reg)) and v3_pj.is_file() else (root / agent_name / 'project.json')
 # @used-by :func:`dfh_canonicalize_root_dir()`
 def _unwrap_v2_nested_node(path: Path, reg: Any, names: dict[str, str]) -> Path:
 	r = path
@@ -174,18 +183,19 @@ def _unwrap_v2_nested_node(path: Path, reg: Any, names: dict[str, str]) -> Path:
 	return r
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`dfh_infer_default_profile()`
-def _v2_default_profile(root: Path, agent: str, reg: Any, has_v2_sw: bool, fallback: str) -> str:
+def _v2_default_profile(root: Path, reg: Any, fallback: str, explicit_fs_version: int | None=None) -> str:
 	# 2027-01-02
-	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
-	# https://github.com/dmitry-ai/harness/issues/1664
-	pjson = _project_json_path(root, agent, reg)
-	if has_v2_sw:
-		r = 'v2_software'
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	pjson = _project_json_path(root, reg.resolved_variables.get('AGENT_DIR_NAME', 'ꘖ'), reg, explicit_fs_version=explicit_fs_version)
+	pfx = 'v3' if (3 == explicit_fs_version or dfh_has_v3_sentinel(root, reg)) and 'v3' in reg.project_profiles else 'v2'
+	if (dfh_v2_software_deliverable_dir(root, reg) / '.git').exists() and f'{pfx}_software' in reg.project_profiles:
+		r = f'{pfx}_software'
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	elif pjson.is_file() and (not dfh_is_app_only_project_json(pjson)) and 'v2_upwork' in reg.project_profiles:
-		r = 'v2_upwork'
+	elif pjson.is_file() and (not dfh_is_app_only_project_json(pjson)) and f'{pfx}_upwork' in reg.project_profiles:
+		r = f'{pfx}_upwork'
 	else:
-		r = 'v2' if 'v2' in reg.project_profiles else fallback
+		r = pfx if pfx in reg.project_profiles else fallback
 	return r
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
@@ -283,6 +293,7 @@ def dfh_canonicalize_root_dir(value: str | Path, reg: Any) -> Path:
 # @used-by :func:`Df.Harness.lib.path_resolve._find_overlay_ancestor()`
 # @used-by :func:`agent_tools.path_registry.discover_overlay_file()`
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__discover_meta_roots()`
+# @used-by :meth:`Df.Harness.Idea.ProjectContext.ProjectContext.__load_project_paths()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_overlay_and_profile()`
@@ -295,8 +306,12 @@ def dfh_discover_overlay_file(root: str | Path, reg: Any, *, _resolved_root: boo
 		# https://github.com/dmitry-ai/harness/issues/1664
 		v3_rel = _v3_overlay_rel(reg)
 		v3_cands = [c for c in reg.overlay_candidates if c.replace('\\', '/').casefold() == v3_rel]
-		v3_found = _collect_overlay_files(root_p, v3_cands) if dfh_has_v3_sentinel(root_p, reg) else []
-		r = v3_found[0] if v3_found else _discover_legacy_overlay(root_p, [c for c in reg.overlay_candidates if c.replace('\\', '/').casefold() != v3_rel])
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
+		v3_found = _collect_overlay_files(root_p, v3_cands)
+		leg = None if dfh_has_v3_sentinel(root_p, reg) and v3_found else _discover_legacy_overlay(root_p, [c for c in reg.overlay_candidates if c.replace('\\', '/').casefold() != v3_rel])
+		r = leg if None is not leg else (v3_found[0] if v3_found else None)
 	return r
 # @used-by :func:`_unwrap_v2_nested_node()`
 # @used-by :func:`dfh_canonicalize_root_dir()`
@@ -309,7 +324,9 @@ def dfh_has_v2_markers(root: Path, reg: Any) -> bool:
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :func:`_project_json_path()`
+# @used-by :func:`_v2_default_profile()`
 # @used-by :func:`dfh_discover_overlay_file()`
+# @used-by :func:`dfh_infer_default_profile()`
 # @used-by tests/241–260/254.py::T254::t1
 def dfh_has_v3_sentinel(root: Path, reg: Any=None) -> bool:
 	return dfh_v3_sentinel_path(root, reg).is_file()
@@ -322,14 +339,14 @@ def dfh_infer_default_profile(root: Path, overlay_file: Path | None, reg: Any, *
 	meta, agent, j_name = (rv.get('META_DIR_NAME', '_'), rv.get('AGENT_DIR_NAME', 'ꘖ'), rv.get('JOURNAL_DIR_NAME', 'ꙮ'))
 	has_v2_sw = (dfh_v2_software_deliverable_dir(root, reg) / '.git').exists() and 'v2_software' in reg.project_profiles
 	# 2027-01-02
-	# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
-	# https://github.com/dmitry-ai/harness/issues/1664
-	if explicit_fs_version in (2, 3):
-		r = _v2_default_profile(root, agent, reg, has_v2_sw, 'default')
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	if explicit_fs_version in (2, 3) or dfh_has_v3_sentinel(root, reg):
+		r = _v2_default_profile(root, reg, 'default', explicit_fs_version)
 	elif (None is not overlay_file and overlay_file.parent.name == agent and overlay_file.parent.parent.name == meta) or ((root / meta).is_dir() and ((root / 'code').is_dir() or (root / meta / j_name).is_dir() or (root / meta / agent).is_dir())):
 		r = 'dual_repo'
 	elif 1 != explicit_fs_version and dfh_has_v2_markers(root, reg) and (has_v2_sw or 'v2' in reg.project_profiles):
-		r = _v2_default_profile(root, agent, reg, has_v2_sw, 'v2')
+		r = _v2_default_profile(root, reg, 'v2', explicit_fs_version)
 	else:
 		pjson_prof = _project_json_fs_profile(root, agent, reg, explicit_fs_version)
 		r = pjson_prof if None is not pjson_prof else 'default'
@@ -387,6 +404,7 @@ def dfh_journal_cache_sig(root: Path, reg: Any) -> tuple:
 			except OSError:
 				sig.append((rel, False, 0))
 	return tuple(sig)
+# @used-by :func:`_v2_default_profile()`
 # @used-by :func:`dfh_infer_default_profile()`
 def dfh_v2_software_deliverable_dir(root: Path, reg: Any) -> Path:
 	rv = reg.resolved_variables
@@ -398,8 +416,15 @@ def dfh_v2_software_deliverable_dir(root: Path, reg: Any) -> Path:
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_raw_paths_and_vars()`
+# @used-by tests/241–260/254.py::T254::t7
 def dfh_v3_contour_paths(reg: Any=None) -> dict[str, str]:
-	return {'continuation_md': '${TRACKED_DIR}/continuation.md', 'data_dir': '${TRACKED_DIR}', 'evidence_dir': '${KB_DIR}/Evidence', 'executors_json': '${TRACKED_DIR}/executors.json', 'facts_json': '${TRACKED_DIR}/facts.json', 'grounding_cache_json': '${LOCAL_DIR}/grounding-cache.json', 'http_index_json': '${LOCAL_DIR}/http-index.json', 'kb_dir': '${TRACKED_DIR}/KB', 'local_dir': '${AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${INTERMEDIARY_DIR_NAME}', 'metrics_json': '${TRACKED_DIR}/research-metrics.json', 'project_json': '${TRACKED_DIR}/project.json', 'registrations_json': '${TRACKED_DIR}/registrations.json', 'rendered_json': '${TRACKED_DIR}/rendered.json', 'scratch_dir': '${TEMP_DIR}/scratch', 'temp_dir': '${AGENT_DIR}/${RECYCLABLE_DIR_NAME}', 'text_project_json': '${TRACKED_DIR}/text-project.json', 'tracked_dir': '${AGENT_DIR}/${ARTIFACTS_DIR_NAME}/${DELIVERABLES_DIR_NAME}', 'turns_dir': '${TRACKED_DIR}/turns', 'verified_claims_json': '${TRACKED_DIR}/verified-claims.json', 'workflow_json': '${TRACKED_DIR}/workflow.json', 'worktrees_dir': '${TEMP_DIR}/worktrees'}
+	# 2027-01-02
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	if None is reg or 'v3' not in getattr(reg, 'resolved_profiles', {}):
+		from Df.Harness.lib.path_resolve import dfh_load_registry
+		reg = dfh_load_registry()
+	return {k: reg.resolved_profiles['v3']['paths'][k] for k in V3_CONTOUR_KEYS if k in reg.resolved_profiles['v3']['paths']}
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664

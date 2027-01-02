@@ -138,6 +138,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.path_discovery.dfh_default_platform_paths()`
 # @used-by :func:`Df.Harness.lib.path_discovery.dfh_derive_platform_system_paths()`
+# @used-by :func:`Df.Harness.lib.path_schema.dfh_v3_contour_paths()`
 # @used-by :func:`Df.Harness.lib.request_binding.dfh_canonical_path()`
 # @used-by :func:`Df.Harness.lib.runtime_cache._load_uncached_settings()`
 # @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
@@ -196,7 +197,9 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by tests/241–260/244.py
 # @used-by tests/241–260/245.py
 # @used-by tests/241–260/247.py
+# @used-by tests/241–260/254.py
 # @used-by tests/241–260/254.py::T254::t2
+# @used-by tests/241–260/254.py::T254::t7
 # @used-by tests/41–60/51.py
 # @used-by tests/41–60/53.py
 # @used-by tests/41–60/54.py
@@ -307,6 +310,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by tests/241–260/243.py
 # @used-by tests/241–260/254.py::T254::t1
 # @used-by tests/241–260/254.py::T254::t5
+# @used-by tests/241–260/254.py::T254::t7
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)
 	fast_key = (id(reg), str(path_or_root), bool(exact_root))

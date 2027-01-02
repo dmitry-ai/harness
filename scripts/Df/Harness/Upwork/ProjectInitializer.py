@@ -16,12 +16,15 @@ from Df.Harness.Upwork.JobUrlParser import JobUrlParser
 from Df.Harness.Upwork.KbProjectMdFormatter import KbProjectMdFormatter
 from Df.Harness.Upwork.ProjectConfigurator import ProjectConfigurator
 from Df.Harness.Upwork.ProjectDirResolver import ProjectDirResolver
+from Df.Harness.lib.path_schema import V3_SENTINEL_NAME
+from Df.Harness.lib.storage import dfh_local_dir_for, dfh_temp_dir_for
 import json
 from pathlib import Path
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ProjectInitializer:
 	# @used-by :func:`agent_tools.upwork_project.initialize_upwork_project()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
+	# @used-by tests/241–260/254.py::T254::t8
 	def __init__(self, url_or_id: str, domain_or_topic=None, date_str=None, daily_root=None, primary_agents_dir=PRIMARY_AGENTS_DIR, extracted_data=None, register_antigravity=None, antigravity_projects_dir=None, antigravity_folders_json=None, site_hypothesis=None, platform=None, register_native=None, all_platforms=None, launcher_root=None, conversation_id=None, topic=None, *, default_daily_root=None, platform_settings_fn=None, configure_fn=None, resolve_dir_fn=None, register_ag_fn=None, extra_sources_fn=None) -> None:
 		self.__url_or_id, self.__domain_or_topic, self.__topic, self.__date_str = (url_or_id, domain_or_topic, topic, date_str)
 		self.__daily_root, self.__primary_agents_dir, self.__extracted_data = (daily_root, primary_agents_dir, extracted_data)
@@ -94,6 +97,7 @@ class ProjectInitializer:
 		return data
 	# @used-by :func:`agent_tools.upwork_project.initialize_upwork_project()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_init()`
+	# @used-by tests/241–260/254.py::T254::t8
 	def initialize(self) -> dict:
 		platform = platform_name(self.__platform)
 		job_id, day = (JobUrlParser.normalize_job_id(self.__url_or_id), request_day(self.__date_str))
@@ -102,8 +106,11 @@ class ProjectInitializer:
 		default_daily = Path(self.__default_daily_root).resolve() if None is not self.__default_daily_root else (Path(settings()['workspace_root']).resolve() / settings()['daily_root'])
 		daily = Path(self.__daily_root).resolve() if None is not self.__daily_root else default_daily
 		root = ProjectDirResolver(job_id, label, day.isoformat(), daily, default_daily_root=default_daily).resolve_or_create() if None is self.__resolve_dir_fn else self.__resolve_dir_fn(job_id, label, day.isoformat(), daily)
-		(root / 'ꘖ/data').mkdir(parents=True, exist_ok=True)
-		with locked(root / 'ꘖ/data/init.lock'):
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
+		with locked(root / 'ꘖ/Ⰿ/♕/init.lock'):
+			self.__prepare_v3_contours(root)
 			state, snapshot = self.__init_locked_state(root, job_id, day, data, label_kind, platform)
 		info = self.__maybe_register(root, state['request_date'], platform, daily, default_daily)
 		handoffs = self.__maybe_handoff(root, job_id)
@@ -116,18 +123,28 @@ class ProjectInitializer:
 	# @used-by :meth:`ProjectInitializer.__init_locked_state()`
 	@staticmethod
 	def __load_and_prepare_fs(root: Path, job_id: str) -> dict:
-		state_file = root / 'ꘖ/project.json'
+		# 2027-01-02
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
+		state_file = root / 'ꘖ/Ⰿ/♕/project.json'
 		existing = json.loads(state_file.read_text(encoding='utf-8')) if state_file.exists() else None
 		state = existing if None is not existing else {'job_id': job_id, 'initialized': False, 'created_by': 'upwork-init', 'created_at': datetime.now(timezone.utc).isoformat()}
 		if state['job_id'] != job_id:
 			raise ValueError('Project identity mismatch')
-		is_v1 = (isinstance(existing, dict) and 1 == existing.get('fs_version')) or ((root / 'KB/Project.md').is_file() and not (root / '🕮').is_dir() and not (root / 'Ⰿ').is_dir())
-		if not is_v1:
-			for v2_dir in (root / '🕮', root / 'Ⰿ/≻', root / 'Ⰿ/≺'):
-				v2_dir.mkdir(parents=True, exist_ok=True)
-			state['fs_version'] = 2
-			state.setdefault('journal_version', 3)
-		else:
-			state.setdefault('fs_version', 1)
+		for v3_dir in (root / '🕮', root / 'Ⰿ/≻', root / 'Ⰿ/≺'):
+			v3_dir.mkdir(parents=True, exist_ok=True)
+		state['fs_version'] = 3
+		state.setdefault('journal_version', 3)
 		replace_bytes(state_file, OnceFileWriter.json_bytes(state))
 		return state
+	# 2027-01-02
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	# @used-by :meth:`ProjectInitializer.initialize()`
+	@staticmethod
+	def __prepare_v3_contours(root: Path) -> None:
+		sentinel = root / 'ꘖ/Ⰿ/♕' / V3_SENTINEL_NAME
+		if not sentinel.is_file():
+			replace_bytes(sentinel, OnceFileWriter.json_bytes({'schema_version': 1, 'version': 3}))
+		dfh_local_dir_for(root, exact_root=True)
+		dfh_temp_dir_for(root, exact_root=True)

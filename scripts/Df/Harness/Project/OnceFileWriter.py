@@ -37,6 +37,7 @@ class OnceFileWriter:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_or_make_new()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__load_and_prepare_fs()`
+	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__prepare_v3_contours()`
 	@staticmethod
 	def json_bytes(value) -> bytes:
 		return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')

@@ -108,6 +108,7 @@ class ProjectPaths:
 	# @used-by :meth:`ProjectPaths.to_dict()`
 	# @used-by tests/241–260/254.py::T254::t1
 	# @used-by tests/241–260/254.py::T254::t5
+	# @used-by tests/241–260/254.py::T254::t7
 	def __getattr__(self, name: str) -> Any:
 		if '_direct_similar_projects' == name:
 			return self.direct_similar_projects
@@ -136,11 +137,12 @@ class ProjectPaths:
 			raise ValueError(f'Unknown project path profile: {self.profile!r}')
 		prof_spec = self.registry.resolved_profiles[self.profile]
 		# 2027-01-02
-		# "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
-		# https://github.com/dmitry-ai/harness/issues/1664
+		# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+		# https://github.com/dmitry-ai/harness/issues/1703
 		self.v3_sentinel_sig = dfh_v3_sentinel_sig(self.root, self.registry)
-		self.is_v3 = bool(self.v3_sentinel_sig[0])
-		self.fs_version = 3 if self.is_v3 else (ov_fs_ver if None is not ov_fs_ver and 3 != ov_fs_ver else prof_spec['fs_version'])
+		eff_fs = ov_fs_ver if None is not ov_fs_ver else prof_spec['fs_version']
+		self.is_v3 = bool(self.v3_sentinel_sig[0]) or 3 == eff_fs
+		self.fs_version = 3 if self.is_v3 else eff_fs
 		return prof_spec
 	# @used-by :meth:`ProjectPaths.__init__()`
 	def __init_raw_paths_and_vars(self, prof_spec: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:

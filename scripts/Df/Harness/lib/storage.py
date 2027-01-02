@@ -176,6 +176,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__write_worktree_backup()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Runtime.LauncherRenderer.LauncherRenderer.__resolve_store()`
+# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__prepare_v3_contours()`
 # @used-by tests/241–260/254.py::T254::t2
 # @used-by tests/241–260/254.py::T254::t6
 def dfh_local_dir_for(path: Path, *, exact_root: bool=False) -> Path:
@@ -433,6 +434,7 @@ def dfh_replace_stream(path: Path, src: Any, *, on_chunk: Callable[[bytes], Any]
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
 # @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.shadow_replay_base()`
+# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__prepare_v3_contours()`
 # @used-by tests/241–260/254.py::T254::t2
 # @used-by tests/241–260/254.py::T254::t6
 def dfh_temp_dir_for(path: Path, *, exact_root: bool=False) -> Path:

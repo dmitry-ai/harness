@@ -4,11 +4,17 @@ from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer, HARNESS_GLOBAL_IGNORE_PATTERNS
+from Df.Harness.Idea.ProjectContext import ProjectContext
+from Df.Harness.Idea.V2LayoutAuditor import V2LayoutAuditor
+from Df.Harness.Migrate.V3ProjectAuditor import V3ProjectAuditor
+from Df.Harness.Upwork.ProjectInitializer import ProjectInitializer
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
-from Df.Harness.lib.path_schema import dfh_has_v3_sentinel, dfh_v3_sentinel_path, dfh_v3_sentinel_sig, dfh_validate_overlay
+from Df.Harness.lib.path_schema import dfh_has_v3_sentinel, dfh_v3_contour_paths, dfh_v3_sentinel_path, dfh_v3_sentinel_sig, dfh_validate_overlay
 from Df.Harness.lib.storage import dfh_local_dir_for, dfh_locked, dfh_replace_bytes, dfh_temp_dir_for, dfh_tracked_dir_for
+import json
 import tempfile
 import unittest
+dfh_load_registry()
 # 2027-01-02
 # "Implement V3 three-contour path resolution, atomic-tmp/locks routing, and ignore rules (Slice S1)":
 # https://github.com/dmitry-ai/harness/issues/1664
@@ -121,7 +127,11 @@ class T254(unittest.TestCase):
 			dir_sentinel.rmdir()
 			dir_sentinel.write_text('{"version":3}\n', encoding='utf-8')
 			pp_v3 = dfh_project_paths(root, exact_root=True)
-			self.assertEqual((True, 3, 'v2_upwork', root / 'ꘖ/Ⰿ/♕/paths.json'), (pp_v3.is_v3, pp_v3.fs_version, pp_v3.profile, pp_v3.overlay_file))
+			# 2027-01-02
+			# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+			# https://github.com/dmitry-ai/harness/issues/1703
+			# RATCHET-OK: Issue #1703 switches inferred V3 Upwork profile from transitional v2_upwork to canonical v3_upwork
+			self.assertEqual((True, 3, 'v3_upwork', root / 'ꘖ/Ⰿ/♕/paths.json'), (pp_v3.is_v3, pp_v3.fs_version, pp_v3.profile, pp_v3.overlay_file))
 	# 2027-01-02
 	# "Skip mkdir in _ensure_v3_gitignore when contour .gitignore is already valid":
 	# https://github.com/dmitry-ai/harness/issues/1694
@@ -137,3 +147,61 @@ class T254(unittest.TestCase):
 			(root / 'ꘖ/♺/.gitignore').write_bytes(b'*\n')
 			with patch.object(Path, 'mkdir', side_effect=AssertionError('unexpected mkdir')):
 				self.assertEqual((root / 'ꘖ/Ⰿ/♙', root / 'ꘖ/♺'), (dfh_local_dir_for(root), dfh_temp_dir_for(root)))
+	# 2027-01-02
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		reg = dfh_load_registry()
+		self.assertTrue({'v3', 'v3_software', 'v3_upwork'}.issubset(reg.resolved_profiles))
+		self.assertEqual(3, reg.resolved_profiles['v3']['fs_version'])
+		self.assertEqual(reg.resolved_profiles['v3']['paths']['tracked_dir'], dfh_v3_contour_paths(reg)['tracked_dir'])
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'v3prof'
+			(root / 'ꘖ/Ⰿ/♕').mkdir(parents=True)
+			(root / 'ꘖ/Ⰿ/♕/paths.json').write_text('{"version":1,"fs_version":3}\n', encoding='utf-8')
+			pp = dfh_project_paths(root, exact_root=True)
+			self.assertEqual((True, 3, 'v3'), (pp.is_v3, pp.fs_version, pp.profile))
+	# 2027-01-02
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			daily = Path(tmp).resolve() / 'daily'
+			proj_dir = daily / '2027/01/02/1 - demo.test'
+			proj_dir.mkdir(parents=True)
+			cap = {'description': 'Fix bug', 'job_id': '~019999999999999999', 'title': 'Demo Job'}
+			res = ProjectInitializer('~019999999999999999', domain_or_topic='demo.test', date_str='2027-01-02', daily_root=daily, default_daily_root=daily.parent / 'other', extracted_data=cap, platform='antigravity', register_native=False, configure_fn=lambda *a, **kw: None, resolve_dir_fn=lambda *_a: proj_dir, extra_sources_fn=lambda *a, **kw: []).initialize()
+			proj = Path(res['project_dir'])
+			self.assertEqual({'schema_version': 1, 'version': 3}, json.loads((proj / 'ꘖ/Ⰿ/♕/.v3-layout.json').read_text(encoding='utf-8')))
+			self.assertEqual(3, json.loads((proj / 'ꘖ/Ⰿ/♕/project.json').read_text(encoding='utf-8'))['fs_version'])
+			self.assertEqual((b'*\n', b'*\n', False), ((proj / 'ꘖ/Ⰿ/♙/.gitignore').read_bytes(), (proj / 'ꘖ/♺/.gitignore').read_bytes(), (proj / 'ꘖ/data').exists()))
+			self.assertFalse((proj / 'ꘖ/♺/init.lock').exists())
+			self.assertTrue(bool(list((proj / 'ꘖ/♺/locks').glob('*-init.lock'))))
+			self.assertTrue(V3ProjectAuditor(proj).audit()['valid'])
+	# 2027-01-02
+	# "Unify V3 path profiles, ProjectInitializer provisioning, and IDEA V3 metadata loading (Slice A1)":
+	# https://github.com/dmitry-ai/harness/issues/1703
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp).resolve() / 'idea-v3'
+			for rel in ('ꙮ/≻', 'ꙮ/≺', '🕮', 'Ⰿ', '.git', '.agents/rules', 'ꘖ/Ⰿ/♕/apps/magento'):
+				(root / rel).mkdir(parents=True, exist_ok=True)
+			(root / '.agents/context.json').write_text('{}', encoding='utf-8')
+			(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
+			(root / '.gitignore').write_text('ꘖ/Ⰿ/♙/\nꘖ/♺/\n', encoding='utf-8')
+			(root / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"schema_version":1,"version":3}\n', encoding='utf-8')
+			(root / 'ꘖ/Ⰿ/♕/paths.json').write_text('{"version":1,"fs_version":3,"journal_version":3,"profile":"v3"}\n', encoding='utf-8')
+			(root / 'ꘖ/Ⰿ/♕/environments.json').write_text('{"environments":{"local":{"url":"https://a.test/"}}}', encoding='utf-8')
+			(root / 'ꘖ/Ⰿ/♕/project.json').write_text('{"fs_version":3,"apps":["magento"]}', encoding='utf-8')
+			(root / 'ꘖ/Ⰿ/♕/apps/magento/config.json').write_text('{"owned_modules":{}}', encoding='utf-8')
+			ctx = ProjectContext.scan(root)
+			self.assertEqual((3, {'local': {'url': 'https://a.test/'}}, {'owned_modules': {}}), (ctx.paths_overlay.get('fs_version'), ctx.environments.get('environments'), ctx.app_config('magento')))
+			self.assertEqual(([], []), V2LayoutAuditor.audit(ctx, ()))
+			(root / '.gitignore').write_text('ꘖ/data/\n', encoding='utf-8')
+			self.assertTrue(V2LayoutAuditor.audit(ctx, ())[1])
