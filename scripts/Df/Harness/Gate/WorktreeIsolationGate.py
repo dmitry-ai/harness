@@ -1,21 +1,16 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from datetime import datetime, timezone
 from pathlib import Path
 from Df.Core.lib.git import df_git_root
 from Df.Core.lib.state import df_is_windows
 # 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 import json
-import time
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class WorktreeIsolationGate:
 	NAME = 'EXEC-5-WORKTREE-GATE'
 	PRIORITY = 97
-	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
-	STALLED_FAILED_TURN_MAX_AGE_SECONDS = 900
 	TOOLS = frozenset({'write_file', 'edit_file', 'run_command'})
-	__ACTIVE_TURN_MAX_AGE_SECONDS = 86400
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	__CALLER_ID_KEYS = ('conversationId', 'conversation_id', 'sessionId', 'session_id')
 	# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
@@ -27,6 +22,7 @@ class WorktreeIsolationGate:
 	__SERVER_SITE_VARS = ('${APACHE_SITES_DIR}', '${NGINX_SITES_DIR}')
 	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
+	# @used-by tests/241–260/259.py::T259::t4
 	# @used-by tests/41–60/42.py::T42::t7
 	# @used-by tests/41–60/53.py::T53::t1
 	# @used-by tests/41–60/53.py::T53::t10
@@ -54,20 +50,26 @@ class WorktreeIsolationGate:
 		return r
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+	# 2027-01-02
+	# "Remove rogue TTLs from WorktreeIsolationGate and add V3 turns discovery + LivenessProbe (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1687
 	# @used-by :meth:`WorktreeIsolationGate.__collect_turns_in_dir()`
 	@staticmethod
-	def __active_turn_entry(path: Path, cutoff: float, now: float) -> tuple[str, str, dict] | None:
+	def __active_turn_entry(path: Path) -> tuple[str, str, dict] | None:
 		r: tuple[str, str, dict] | None = None
 		try:
 			data = json.loads(path.read_text(encoding='utf-8-sig'))
 		except (OSError, ValueError):
 			data = None
 		if isinstance(data, dict) and 'open' == data.get('status'):
-			ts = WorktreeIsolationGate.__turn_timestamp(data, path)
-			if cutoff <= ts and (not WorktreeIsolationGate.__is_stalled_failed_turn(data, ts, now)):
+			plat, cid = (str(data.get('platform') or '').strip().lower(), str(data.get('conversation_id') or '').strip())
+			dead = False
+			if cid and plat in ('antigravity', 'opencode'):
+				from Df.Harness.Journal.LivenessProbe import LivenessProbe
+				dead = LivenessProbe.STATE_MISSING_OR_KILLED == LivenessProbe.classify_platform_liveness(data, cid)
+			if not dead:
 				tk = str(data.get('key') or data.get('turn_key') or path.stem).strip() or path.stem
-				tid = str(data.get('conversation_id') or tk).strip() or tk
-				r = (tid, tk, data)
+				r = (cid or tk, tk, data)
 		return r
 	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
@@ -97,7 +99,10 @@ class WorktreeIsolationGate:
 		found, seen = ([], set())
 		for base in roots:
 			for anc in (base, *base.parents)[:7]:
-				for rel in ('ꘖ/data/turns', '_/ꘖ/data/turns'):
+				# 2027-01-02
+				# "Remove rogue TTLs from WorktreeIsolationGate and add V3 turns discovery + LivenessProbe (Slice S6)":
+				# https://github.com/dmitry-ai/harness/issues/1687
+				for rel in ('ꘖ/Ⰿ/♕/turns', 'ꘖ/data/turns', '_/ꘖ/data/turns'):
 					cand = anc / rel
 					key = str(cand).casefold()
 					if key not in seen and cand.is_dir():
@@ -110,11 +115,9 @@ class WorktreeIsolationGate:
 	def __collect_repo_turns(cls, repo_root: Path, cwd: str | None) -> tuple[dict[str, tuple[dict, tuple[str, ...]]], Path | None]:
 		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 		repo_owner = RepoOwnerResolver.resolve_repo_owner(repo_root, allow_registry_scan=False)
-		now = time.time()
-		cutoff = now - max(60, int(cls.__ACTIVE_TURN_MAX_AGE_SECONDS))
 		active, matched_tdir = ({}, None)
 		for tdir, tdir_owner in cls.__candidate_turns_dirs(repo_root, repo_owner, cwd):
-			hits = cls.__collect_turns_in_dir(tdir, (repo_root, repo_owner, tdir_owner), cutoff, now)
+			hits = cls.__collect_turns_in_dir(tdir, (repo_root, repo_owner, tdir_owner))
 			if hits:
 				matched_tdir = matched_tdir if None is not matched_tdir else tdir
 				cls.__merge_turn_hits(active, hits)
@@ -122,7 +125,7 @@ class WorktreeIsolationGate:
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`WorktreeIsolationGate.__collect_repo_turns()`
 	@classmethod
-	def __collect_turns_in_dir(cls, turns_dir: Path, scope: tuple[Path, Path | None, Path], cutoff: float, now: float) -> dict[str, tuple[list[dict], tuple[str, ...]]]:
+	def __collect_turns_in_dir(cls, turns_dir: Path, scope: tuple[Path, Path | None, Path]) -> dict[str, tuple[list[dict], tuple[str, ...]]]:
 		from Df.Harness.Gate.RepoTouchLedger import RepoTouchLedger
 		repo_root, repo_owner, tdir_owner = scope
 		repo_key = cls.__norm_path(repo_root)
@@ -133,7 +136,7 @@ class WorktreeIsolationGate:
 			entries = []
 		for path in entries:
 			if not path.name.endswith(AUX_TURN_SUFFIXES):
-				ent = cls.__active_turn_entry(path, cutoff, now)
+				ent = cls.__active_turn_entry(path)
 				if None is not ent:
 					ledger = RepoTouchLedger.read_turn_repos(turns_dir, ent[1])
 					if repo_key in ledger or cls.__turn_targets_repo(ent[2], repo_root, repo_owner, tdir_owner):
@@ -247,12 +250,6 @@ class WorktreeIsolationGate:
 		else:
 			r = any((norm.startswith(pfx) and len(norm) > len(pfx) for pfx in cls.__SERVER_SITE_PREFIXES)) and cls.__is_server_profile_repo(repo_root)
 		return r
-	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
-	# @used-by :meth:`WorktreeIsolationGate.__active_turn_entry()`
-	@staticmethod
-	def __is_stalled_failed_turn(data: dict, ts: float, now: float) -> bool:
-		rc = data.get('readiness_check')
-		return isinstance(rc, dict) and (False is rc.get('verified')) and WorktreeIsolationGate.STALLED_FAILED_TURN_MAX_AGE_SECONDS < now - ts
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`WorktreeIsolationGate.__is_non_overlapping_server_site()`
 	@classmethod
@@ -342,23 +339,4 @@ class WorktreeIsolationGate:
 			tr = lc.get('touched_repos') if isinstance(lc.get('touched_repos'), dict) else {}
 			repo_key = cls.__norm_path(repo_root)
 			r = any((cls.__norm_path(k) == repo_key for k in tr if str(k).strip()))
-		return r
-	# @used-by :meth:`WorktreeIsolationGate.__active_turn_entry()`
-	@staticmethod
-	def __turn_timestamp(data: dict, path: Path) -> float:
-		r = 0.0
-		for key in ('updated_at', 'created_at'):
-			val = data.get(key)
-			if isinstance(val, str) and val.strip():
-				try:
-					dt = datetime.fromisoformat(val.strip().replace('Z', '+00:00'))
-					r = (dt if None is not dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
-					break
-				except ValueError:
-					pass
-		if 0.0 == r:
-			try:
-				r = path.stat().st_mtime
-			except OSError:
-				r = 0.0
 		return r

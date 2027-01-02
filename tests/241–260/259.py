@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.WorktreeIsolationGate import WorktreeIsolationGate
+from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
 from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
@@ -68,3 +70,26 @@ class T259(unittest.TestCase):
 			with patch.object(ExecutionReceiptRepository, 'record', return_value={'ok': True}):
 				IssueFirstPostToolReceipt.record_post_tool_delta({'CommandLine': 'echo hi'}, pay, ctx)
 			self.assertFalse(snap_p.exists())
+	# 2027-01-02
+	# "Remove rogue TTLs from WorktreeIsolationGate and add V3 turns discovery + LivenessProbe (Slice S6)":
+	# https://github.com/dmitry-ai/harness/issues/1687
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t4(self) -> None:
+		self.assertFalse(hasattr(WorktreeIsolationGate, 'STALLED_FAILED_TURN_MAX_AGE_SECONDS'))
+		self.assertFalse(hasattr(WorktreeIsolationGate, '_WorktreeIsolationGate__ACTIVE_TURN_MAX_AGE_SECONDS'))
+		with tempfile.TemporaryDirectory() as tmp:
+			ws, ext = (Path(tmp).resolve() / 'ws', Path(tmp).resolve() / 'ext')
+			tdir = ws / 'ꘖ/Ⰿ/♕/turns'
+			tdir.mkdir(parents=True)
+			(ext / '.git').mkdir(parents=True)
+			(ws / 'ꘖ/Ⰿ/♕/.v3-layout.json').write_text('{"version":3}\n', encoding='utf-8')
+			(ext / 'a.py').write_text('x = 1\n', encoding='utf-8')
+			for nm, cid in (('t1.json', 'c1'), ('t2.json', 'c2')):
+				(tdir / nm).write_text(json.dumps({'conversation_id': cid, 'platform': 'antigravity', 'project_root': str(ext), 'status': 'open', 'updated_at': '2020-01-01T00:00:00+00:00'}), encoding='utf-8')
+			gate = WorktreeIsolationGate()
+			with patch.object(ActiveWorktreeLocator, 'list_active_worktrees', return_value=[]):
+				with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_RUNNING_LIVE):
+					self.assertIsNotNone(gate.check('edit_file', {'Path': str(ext / 'a.py')}, {'cwd': str(ws)}))
+				with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lambda _s, c: LivenessProbe.STATE_MISSING_OR_KILLED if 'c2' == c else LivenessProbe.STATE_RUNNING_LIVE):
+					self.assertIsNone(gate.check('edit_file', {'Path': str(ext / 'a.py')}, {'cwd': str(ws)}))

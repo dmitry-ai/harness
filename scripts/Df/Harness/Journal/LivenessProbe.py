@@ -317,6 +317,7 @@ class LivenessProbe:
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._is_native_idle_for_sync()`
 	# @used-by :func:`Df.Harness.lib.journal_sync_ops._native_sync_skip_reason()`
+	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__active_turn_entry()`
 	# @used-by :meth:`Df.Harness.Gc.RecyclableGcService.RecyclableGcService.__owner_doc_pinned()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__child_sidecar_stale()`
 	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__liveness_stale_reason()`

@@ -14,6 +14,7 @@ from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Gate.WorktreeIsolationGate import WorktreeIsolationGate
 from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
+from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Policy.JournalReferenceAttachmentReader import JournalReferenceAttachmentReader
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
@@ -154,18 +155,19 @@ class T42(unittest.TestCase):
 			(ext / '.git').mkdir(parents=True)
 			(ext / 'vhost.conf').write_text('DocumentRoot /\n', encoding='utf-8')
 			now = datetime.now(timezone.utc)
-			stale_ts = (now - timedelta(seconds=WorktreeIsolationGate.STALLED_FAILED_TURN_MAX_AGE_SECONDS + 120)).isoformat()
 			fresh_ts = (now - timedelta(seconds=60)).isoformat()
 			# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 			(tdir / 't1.json').write_text(json.dumps({'conversation_id': 'c1', 'project_root': str(ext), 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
-			(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'project_root': str(ext), 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': stale_ts}), encoding='utf-8')
-			old_epoch = (now - timedelta(seconds=WorktreeIsolationGate.STALLED_FAILED_TURN_MAX_AGE_SECONDS + 120)).timestamp()
-			os.utime(tdir / 't2.json', (old_epoch, old_epoch))
+			# 2027-01-02
+			# "Remove rogue TTLs from WorktreeIsolationGate and add V3 turns discovery + LivenessProbe (Slice S6)":
+			# https://github.com/dmitry-ai/harness/issues/1687
+			(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'platform': 'antigravity', 'project_root': str(ext), 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
 			gate = WorktreeIsolationGate()
 			with patch.object(ActiveWorktreeLocator, 'list_active_worktrees', return_value=[]):
-				self.assertIsNone(gate.check('edit_file', {'Path': str(ext / 'vhost.conf')}, {'cwd': str(ws)}))
-				(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'project_root': str(ext), 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
-				self.assertIsNotNone(gate.check('edit_file', {'Path': str(ext / 'vhost.conf')}, {'cwd': str(ws)}))
+				with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_MISSING_OR_KILLED):
+					self.assertIsNone(gate.check('edit_file', {'Path': str(ext / 'vhost.conf')}, {'cwd': str(ws)}))
+				with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_RUNNING_LIVE):
+					self.assertIsNotNone(gate.check('edit_file', {'Path': str(ext / 'vhost.conf')}, {'cwd': str(ws)}))
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
